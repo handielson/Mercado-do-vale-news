@@ -1,6 +1,6 @@
 # v1.2.919-auto-link-ptbr
 
-Data: 28/11/2026. Branch: `main`. Status: **pendente**.
+Data: 28/11/2026. Branch: `main`. Status: **publicada** (API, 28/11 ~15h50).
 Aviso "Anúncios ligados ao estoque" sempre em português; espera e tenta de novo no limite de requisições da Shopee. Registro: `docs/versoes/2026-11-28-v1.2.919-auto-link-ptbr.md`.
 
 ---

@@ -1,7 +1,7 @@
 {
   "version": "v1.2.919-auto-link-ptbr",
   "date": "2026-11-28",
-  "status": "pendente",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.919-auto-link-ptbr",
   "release_vps": "/var/www/mdv-site/releases/20261126-200500-v1-2-918-baixa-estoque",
@@ -43,9 +43,9 @@
     "previous": "/var/www/mdv-site/releases/20261126-171500-v1-2-917-separador-comprovante"
   },
   "api_release": {
-    "status": "pendente",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "marketplace-auto-link-v2: só services/marketplaceAutoLink.cjs muda"
+    "note": "marketplace-auto-link-v2 (services/marketplaceAutoLink.cjs); backup /var/www/mdv-api/backups/auto-link-ptbr-1795895487"
   },
   "nginx_release": {
     "status": "publicada",
