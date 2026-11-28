@@ -58,3 +58,35 @@ test('deploy: loader inclui os extras e rota/rotina registradas', () => {
   assert.match(o, /marketplaceAutoLinkVps\.start\(\)/);
   assert.equal(patch(o), o);
 });
+
+// marketplace-auto-link-v2: aviso do grupo sempre em português e espera no limite de requisições da Shopee
+const { erroEmPortugues } = require('../services/marketplaceAutoLink.cjs');
+
+test('erros conhecidos das APIs viram português', () => {
+  const rate = 'Shopee /api/v2/product/get_item_base_info: Too many requests. You have reached the rate limit. Please try again later.';
+  assert.equal(erroEmPortugues(rate), 'a Shopee limitou as consultas (muitas requisições seguidas); tenta de novo na próxima rodada');
+  assert.match(erroEmPortugues('Shopee x: Invalid access_token.'), /acesso .*vencido|inválido/);
+  assert.match(erroEmPortugues('fetch failed'), /sem conexão/);
+  assert.match(erroEmPortugues('HTTP 502 - <!DOCTYPE html>'), /fora do ar/);
+  assert.equal(erroEmPortugues('produto sem SKU'), 'produto sem SKU', 'mensagem já em português fica igual');
+  assert.match(erroEmPortugues('Something weird happened'), /^erro da API \(Something weird happened\)$/);
+});
+
+test('limite de requisições: espera e tenta de novo; aviso sai em português', async () => {
+  const w = world(); const notes = []; let calls = 0;
+  const shopee = async (path, conn, p) => {
+    if (path.endsWith('get_item_base_info') && calls++ < 2) throw new Error('Shopee /api/v2/product/get_item_base_info: Too many requests. You have reached the rate limit. Please try again later.');
+    return w.shopee(path, conn, p);
+  };
+  const a = createMarketplaceAutoLink({ pool: w.pool, shopee, ml: w.ml, resync: async () => {}, notify: async (t) => notes.push(t), logger: {}, pauseMs: 0, rateLimitWaitMs: 0 });
+  const r = await a.run();
+  assert.equal(r['Shopee MV'].erro, undefined, 'na 3ª tentativa passou');
+  assert.equal(r['Shopee MV'].ligado, 2);
+
+  const w2 = world(); const notes2 = [];
+  const sempre = async (path, conn, p) => { if (path.endsWith('get_item_base_info')) throw new Error('Shopee /api/v2/product/get_item_base_info: Too many requests. You have reached the rate limit. Please try again later.'); return w2.shopee(path, conn, p); };
+  const b = createMarketplaceAutoLink({ pool: w2.pool, shopee: sempre, ml: w2.ml, resync: async () => {}, notify: async (t) => notes2.push(t), logger: {}, pauseMs: 0, rateLimitWaitMs: 0 });
+  await b.run();
+  assert.match(notes2[0], /erro: a Shopee limitou as consultas/);
+  assert.doesNotMatch(notes2[0], /Too many requests|rate limit/i);
+});

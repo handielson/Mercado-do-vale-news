@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.918-baixa-estoque",
-  "date": "2026-11-26",
-  "status": "publicada",
+  "version": "v1.2.919-auto-link-ptbr",
+  "date": "2026-11-28",
+  "status": "pendente",
   "branch": "main",
-  "tag": "v1.2.918-baixa-estoque",
+  "tag": "v1.2.919-auto-link-ptbr",
   "release_vps": "/var/www/mdv-site/releases/20261126-200500-v1-2-918-baixa-estoque",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Baixa de estoque (Produtos & Estoque → Baixa de estoque): avaria/descarte, uso na loja, brinde, perda, outro; saída no Bling com tipo, motivo e responsável nas observações.",
+  "summary": "Aviso \"Anúncios ligados ao estoque\" do grupo sempre em português; no limite de requisições da Shopee a ligação espera e tenta de novo (20s/40s/80s) antes de desistir da loja.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,10 +32,10 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "ver docs/versoes/2026-11-26-v1.2.918-baixa-estoque.md"
+    "ver docs/versoes/2026-11-28-v1.2.919-auto-link-ptbr.md"
   ],
   "validations": [
-    "node --test tmp-tests/stock-write-offs.test.cjs (8/8)"
+    "node --test tmp-tests/marketplace-auto-link.test.cjs (4/4)"
   ],
   "site_release": {
     "status": "publicada",
@@ -43,9 +43,9 @@
     "previous": "/var/www/mdv-site/releases/20261126-171500-v1-2-917-separador-comprovante"
   },
   "api_release": {
-    "status": "publicada",
+    "status": "pendente",
     "service": "mdv-api",
-    "note": "stock-write-off-v1 (services/stockWriteOffs.cjs + rotas /stock-write-offs); backup /var/www/mdv-api/backups/stock-write-offs-1795733388301"
+    "note": "marketplace-auto-link-v2: só services/marketplaceAutoLink.cjs muda"
   },
   "nginx_release": {
     "status": "publicada",
@@ -100,7 +100,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.904-layout-celular publicada.",
+  "pending_previous": "v1.2.918-baixa-estoque publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.21)",

@@ -13,9 +13,32 @@ const crypto = require('crypto');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const up = (s) => String(s || '').trim().toUpperCase();
 
-function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async () => {}, logger = console, pauseMs = 250 }) {
+// marketplace-auto-link-v2 (28/11/2026): o aviso do grupo do WhatsApp sai sempre em português.
+// As APIs (Shopee, Mercado Livre) devolvem erro em inglês; aqui vira texto que a equipe entende.
+const isRateLimit = (m) => /too many requests|rate limit|error_too_many|429/i.test(String(m || ''));
+function erroEmPortugues(err) {
+  const m = String((err && err.message) || err || '').trim();
+  if (isRateLimit(m)) return 'a Shopee limitou as consultas (muitas requisições seguidas); tenta de novo na próxima rodada';
+  if (/access[_ ]?token|invalid_token|token (expired|invalid)|unauthori[sz]ed|\b401\b/i.test(m)) return 'acesso da loja vencido ou inválido; reconectar a loja nas configurações';
+  if (/forbidden|\b403\b|permission|not allowed/i.test(m)) return 'a loja não deu permissão para essa consulta';
+  if (/fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|socket hang up|timeout/i.test(m)) return 'sem conexão com a API do marketplace (caiu ou demorou demais)';
+  if (/\b50[0-4]\b|bad gateway|service unavailable|internal server error/i.test(m)) return 'API do marketplace fora do ar no momento';
+  if (/[ãõçáéíóúâê]|\b(não|sem|erro|loja|produto)\b/i.test(m)) return m.slice(0, 200);
+  return `erro da API (${m.slice(0, 160)})`;
+}
+
+function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async () => {}, logger = console, pauseMs = 250, rateLimitWaitMs = 20000 }) {
   let ready = null;
   let running = false;
+  // Limite de requisições da Shopee: espera (20s, 40s, 80s) e tenta de novo antes de desistir da loja.
+  const shopeeCall = async (...args) => {
+    for (let tentativa = 0; ; tentativa++) {
+      try { return await shopee(...args); } catch (e) {
+        if (!isRateLimit(e && e.message) || tentativa >= 3) throw e;
+        await sleep(rateLimitWaitMs * 2 ** tentativa);
+      }
+    }
+  };
   function ensure() {
     if (!ready) ready = pool.query(`CREATE TABLE IF NOT EXISTS shopee_stock_extra_links (
       connection_id VARCHAR(64) NOT NULL, shopee_item_id BIGINT NOT NULL, shopee_model_id BIGINT NOT NULL DEFAULT 0,
@@ -35,18 +58,18 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
   async function shopeeUnits(conn) {
     const ids = [];
     for (let offset = 0; ; offset += 100) {
-      const j = await shopee('/api/v2/product/get_item_list', conn, { offset, page_size: 100, item_status: 'NORMAL' });
+      const j = await shopeeCall('/api/v2/product/get_item_list', conn, { offset, page_size: 100, item_status: 'NORMAL' });
       ids.push(...(j.response?.item || []).map((i) => i.item_id));
       if (!j.response?.has_next_page) break;
       await sleep(pauseMs);
     }
     const units = [];
     for (let i = 0; i < ids.length; i += 50) {
-      const j = await shopee('/api/v2/product/get_item_base_info', conn, { item_id_list: ids.slice(i, i + 50).join(',') });
+      const j = await shopeeCall('/api/v2/product/get_item_base_info', conn, { item_id_list: ids.slice(i, i + 50).join(',') });
       for (const it of j.response?.item_list || []) {
         if (it.has_model) {
           await sleep(pauseMs);
-          const mj = await shopee('/api/v2/product/get_model_list', conn, { item_id: it.item_id });
+          const mj = await shopeeCall('/api/v2/product/get_model_list', conn, { item_id: it.item_id });
           for (const md of mj.response?.model || []) units.push({ item: Number(it.item_id), model: Number(md.model_id), sku: md.model_sku, hasModel: true });
         } else units.push({ item: Number(it.item_id), model: 0, sku: it.item_sku, hasModel: false });
       }
@@ -137,11 +160,11 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
       const shops = [{ id: 'primary', name: 'Shopee MV' }, ...conns.map((c) => ({ id: String(c.id), name: c.display_name }))];
       for (const s of only === 'ml' ? [] : shops) {
         const report = { ligado: 0, variacao_corrigida: 0, anuncio_extra: 0, sku_repetido: 0 };
-        try { await linkShopee(s.id, bySku, touched, report); } catch (e) { report.erro = String(e.message || e).slice(0, 200); }
+        try { await linkShopee(s.id, bySku, touched, report); } catch (e) { report.erro = erroEmPortugues(e); }
         out[s.name] = report;
       }
       const mlReport = { ligado: 0, sku_repetido: 0 };
-      try { await linkMercadoLivre(bySku, touched, mlReport); } catch (e) { mlReport.erro = String(e.message || e).slice(0, 200); }
+      try { await linkMercadoLivre(bySku, touched, mlReport); } catch (e) { mlReport.erro = erroEmPortugues(e); }
       out['Mercado Livre'] = mlReport;
       const ids = [...touched];
       for (let i = 0; i < ids.length; i += 100) { await resync(ids.slice(i, i + 100)).catch((e) => logger.warn?.(`[auto-link] estoque: ${e.message}`)); }
@@ -164,4 +187,4 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
   return { run, start, ensure };
 }
 
-module.exports = { createMarketplaceAutoLink };
+module.exports = { createMarketplaceAutoLink, erroEmPortugues };
