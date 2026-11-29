@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.919-auto-link-ptbr",
-  "date": "2026-11-28",
-  "status": "publicada",
+  "version": "v1.2.920-divisor-grupo",
+  "date": "2026-11-29",
+  "status": "pendente",
   "branch": "main",
-  "tag": "v1.2.919-auto-link-ptbr",
+  "tag": "v1.2.920-divisor-grupo",
   "release_vps": "/var/www/mdv-site/releases/20261126-200500-v1-2-918-baixa-estoque",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Aviso \"Anúncios ligados ao estoque\" do grupo sempre em português; no limite de requisições da Shopee a ligação espera e tenta de novo (20s/40s/80s) antes de desistir da loja.",
+  "summary": "Mensagens do grupo \"Vendas Marketplaces MdV\" terminam com o divisor ---------------------------- (o mesmo dos comprovantes), separando uma da outra.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,9 +32,10 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "ver docs/versoes/2026-11-28-v1.2.919-auto-link-ptbr.md"
+    "ver docs/versoes/2026-11-29-v1.2.920-divisor-grupo.md"
   ],
   "validations": [
+    "node --test tmp-tests/marketplace-sales-group.test.cjs (7/7)",
     "node --test tmp-tests/marketplace-auto-link.test.cjs (4/4)"
   ],
   "site_release": {
@@ -43,9 +44,9 @@
     "previous": "/var/www/mdv-site/releases/20261126-171500-v1-2-917-separador-comprovante"
   },
   "api_release": {
-    "status": "publicada",
+    "status": "pendente",
     "service": "mdv-api",
-    "note": "marketplace-auto-link-v2 (services/marketplaceAutoLink.cjs); backup /var/www/mdv-api/backups/auto-link-ptbr-1795895487"
+    "note": "marketplace-sales-group-divisor: só services/marketplaceSalesGroup.cjs muda"
   },
   "nginx_release": {
     "status": "publicada",
@@ -100,7 +101,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.918-baixa-estoque publicada.",
+  "pending_previous": "v1.2.919-auto-link-ptbr publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.21)",

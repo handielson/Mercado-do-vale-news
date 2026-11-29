@@ -94,3 +94,16 @@ test('v5: venda já avisada no grupo → etiqueta só com os itens, sem repetir 
   assert.match(msg, /Etiqueta impressa/); assert.match(msg, /🚚 Rastreio: AP1BR/); assert.match(msg, /📦 1x Capa A03 \(Rosa\) · CCSAGA03ROS/);
   assert.doesNotMatch(msg, /Maria|🔗|Total/);
 });
+
+// marketplace-sales-group-divisor (29/11/2026): toda mensagem do grupo termina com o divisor (o mesmo dos comprovantes),
+// para separar uma mensagem da outra no WhatsApp.
+test('toda mensagem do grupo termina com o divisor ----------------------------', async () => {
+  const state = { cfg: { group_jid: '120363412156936763@g.us' }, sent: new Set(), sales: [] };
+  const sent = [];
+  const g = createMarketplaceSalesGroup({ pool: fakePool(state), delayMs: 0, evolution: { url: 'https://e', key: 'k', instance: 'i' },
+    fetchImpl: async (u, o) => { sent.push(JSON.parse(o.body).text); return { ok: true }; } });
+  await g.notice('🔗 *Anúncios ligados ao estoque*\n• *Shopee*: 2 ligados');
+  await g.notice('Aviso que já termina com divisor\n----------------------------');
+  assert.equal(sent[0], '🔗 *Anúncios ligados ao estoque*\n• *Shopee*: 2 ligados\n----------------------------');
+  assert.equal(sent[1].match(/-{28}/g).length, 1, 'não duplica o divisor');
+});

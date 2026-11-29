@@ -1,3 +1,10 @@
+# v1.2.920-divisor-grupo
+
+Data: 29/11/2026. Branch: `main`. Status: **pendente**.
+Mensagens do grupo de vendas terminam com o divisor ----------------------------. Registro: `docs/versoes/2026-11-29-v1.2.920-divisor-grupo.md`.
+
+---
+
 # v1.2.919-auto-link-ptbr
 
 Data: 28/11/2026. Branch: `main`. Status: **publicada** (API, 28/11 ~15h50).

@@ -12,6 +12,10 @@ const SITE = 'https://www.mercadodovale.com.br';
 const SKIP_STATUS = /^(unpaid|cancel+ed|in_cancel|payment_required|payment_in_process|pending|to_return|invalid)$/i;
 const MAX_AGE_MS = 2 * 24 * 3600e3;
 const hashOf = (text) => crypto.createHash('sha1').update(String(text)).digest('hex').slice(0, 16);
+// marketplace-sales-group-divisor (29/11/2026): toda mensagem do grupo termina com o divisor (o mesmo dos comprovantes térmicos)
+// para separar uma mensagem da outra no WhatsApp.
+const DIVISOR = '----------------------------';
+const comDivisor = (t) => { const s = String(t).replace(/\s+$/, ''); return s.endsWith(DIVISOR) ? s : `${s}\n${DIVISOR}`; };
 const semMeioEmoji = (t) => String(t).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
 const brl = (cents) => (Number(cents || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const when = (ms) => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -108,7 +112,7 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
     if (!evo.url || !evo.key || !evo.instance || typeof fetchImpl !== 'function') throw new Error('Evolution não configurada.');
     const res = await fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
       method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ number: groupJid, text: semMeioEmoji(text) }), signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ number: groupJid, text: comDivisor(semMeioEmoji(text)) }), signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) throw new Error(`Evolution respondeu ${res.status}`);
     return true;
