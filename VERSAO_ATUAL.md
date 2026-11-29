@@ -1,3 +1,10 @@
+# v1.2.921-testes-shopee-velhos
+
+Data: 29/11/2026. Branch: `main`. Status: **publicada** (só repositório).
+Removidos 4 testes da Shopee que liam arquivos apagados na migração. Registro: `docs/versoes/2026-11-29-v1.2.921-testes-shopee-velhos.md`.
+
+---
+
 # v1.2.920-divisor-grupo
 
 Data: 29/11/2026. Branch: `main`. Status: **publicada** (API, 29/11 ~14h40).

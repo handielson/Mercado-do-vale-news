@@ -736,7 +736,7 @@ Arquivos envolvidos:
 | --- | --- |
 | Motor de pre-validacao | `services/shopeeAutoPublishReadiness.ts` |
 | UI da aba Envio em massa | `pages/admin/settings/ShopeePage.tsx` |
-| Teste do motor | `tmp-tests/shopee-auto-publish-readiness.test.mjs` |
+| Teste do motor | (removido em 29/11/2026: importava `services/shopeeTemplateEngine` sem extensão e quebrava antes de testar; ver v1.2.921) |
 | Teste estatico da UI | `tmp-tests/shopee-auto-publish-bulk-ui-static.test.mjs` |
 | Documentacao operacional | `Shopee.md` |
 
