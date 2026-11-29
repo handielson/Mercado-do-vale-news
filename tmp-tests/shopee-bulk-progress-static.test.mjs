@@ -18,6 +18,13 @@ assert.match(page, /aria-label="Progresso do envio em massa Shopee"/, 'bulk prog
 assert.match(page, /width: `\$\{bulkProgressPercent\}%`/, 'bulk progress fill must reflect the computed percentage');
 assert.match(page, /bulkPendingCount/, 'bulk page must show pending queue count');
 
+// shopee-bulk-skip-v2 (29/11/2026): o "Pular" voltou numa barra por cima da janela de envio (z-index acima do modal z-50)
+assert.match(page, /data-bulk-skip-bar[\s\S]{0,1200}onClick=\{skipBulkActiveProduct\}[\s\S]{0,400}Pular este produto/, 'bulk run must show a Pular button above the publish modal');
+assert.match(page, /data-bulk-skip-bar[^>]*z-\[80\]/, 'skip bar must stay above the modal (z-50)');
+assert.match(page, /bulkSkippedIdsRef\.current\.add\(/, 'skip must remember the skipped product');
+assert.match(page, /const handleBulkModalSuccess = [\s\S]{0,300}bulkSkippedIdsRef\.current\.has\(/, 'a publish that finishes after skipping must not mark the next product');
+assert.match(page, /const handleBulkModalError = \(message: string\) => \{[\s\S]{0,300}bulkSkippedIdsRef\.current\.has\(/, 'an error that arrives after skipping must not mark the next product');
+
 assert.match(docs, /historico do lote/i, 'Shopee docs must mention batch history');
 assert.match(docs, /publicado, pulado ou falhou/i, 'Shopee docs must describe per-item outcomes');
 

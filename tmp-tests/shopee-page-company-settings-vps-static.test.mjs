@@ -11,7 +11,8 @@ assert.doesNotMatch(
 
 assert.match(
   source,
-  /const data = await getCompanyData\(\);/,
+  // 29/11/2026: carrega empresa e contas juntas
+  /const \[data, connections\] = await Promise\.all\(\[getCompanyData\(\), listShopeeConnections\(\)\]\);/,
   'ShopeePage must load company data through the shared VPS company service',
 );
 

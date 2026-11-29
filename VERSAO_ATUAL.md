@@ -1,3 +1,10 @@
+# v1.2.922-shopee-pular-marca
+
+Data: 29/11/2026. Branch: `main`. Status: **pendente**.
+Shopee: "Pular este produto" no envio em massa e busca da marca do produto de volta; testes da Shopee 139/139. Registro: `docs/versoes/2026-11-29-v1.2.922-shopee-pular-marca.md`.
+
+---
+
 # v1.2.921-testes-shopee-velhos
 
 Data: 29/11/2026. Branch: `main`. Status: **publicada** (só repositório).

@@ -5116,14 +5116,45 @@ async function handleShopeeCatalogVps(request, reply) {
           limit: clampShopeeCatalogIntVps(query.limit, 20, 1, 100),
         }));
         break;
-      case 'brand_list':
-        result = await shopeeCatalogGetVps('/api/v2/product/get_brand_list', creds, encodeShopeeCatalogParamsVps({
+      case 'brand_list': {
+        // shopee-brand-search-v2 (29/11/2026): manda brand_name e segue o next_offset da Shopee até achar a marca do produto
+        // (sem nome, devolve uma página como antes). Era do proxy da Vercel e se perdeu na migração para a VPS.
+        const brandName = String(query.brand_name || '').trim();
+        const brandPageSize = clampShopeeCatalogIntVps(query.page_size, brandName ? 100 : 20, 1, 100);
+        const brandLookup = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const fetchBrandPage = (offset) => shopeeCatalogGetVps('/api/v2/product/get_brand_list', creds, encodeShopeeCatalogParamsVps({
           category_id: query.category_id,
           status: query.status || 1,
-          page_size: clampShopeeCatalogIntVps(query.page_size, 20, 1, 100),
-          offset: clampShopeeCatalogIntVps(query.offset, 0, 0, 999999),
+          page_size: brandPageSize,
+          offset,
+          brand_name: brandName || undefined,
         }));
+        if (!brandName) { result = await fetchBrandPage(clampShopeeCatalogIntVps(query.offset, 0, 0, 999999)); break; }
+        const brandTarget = brandLookup(brandName);
+        const collectedBrands = [];
+        const seenBrandOffsets = new Set();
+        let brandOffset = String(clampShopeeCatalogIntVps(query.offset, 0, 0, 999999));
+        result = null;
+        for (let attempt = 0; attempt < 60; attempt += 1) {
+          seenBrandOffsets.add(brandOffset);
+          const page = await fetchBrandPage(brandOffset);
+          if (page?.data?.error) { result = page; break; }
+          const pageBrands = Array.isArray(page?.data?.response?.brand_list) ? page.data.response.brand_list
+            : Array.isArray(page?.data?.response?.list) ? page.data.response.list : [];
+          collectedBrands.push(...pageBrands);
+          const exactBrands = collectedBrands.filter((b) => [b?.display_brand_name, b?.brand_name, b?.name, b?.original_brand_name].some((n) => brandLookup(n) === brandTarget));
+          if (exactBrands.length) {
+            result = { status: 200, ok: true, data: { error: '', message: '', response: { brand_list: exactBrands, total_count: exactBrands.length } } };
+            break;
+          }
+          const brandHasNext = page?.data?.response?.has_next_page === true || pageBrands.length >= brandPageSize;
+          const brandNextOffset = firstShopeeCatalogStringVps(page?.data?.response?.next_offset, page?.data?.response?.next);
+          if (!brandHasNext || !brandNextOffset || seenBrandOffsets.has(brandNextOffset)) break;
+          brandOffset = brandNextOffset;
+        }
+        if (!result) result = { status: 200, ok: true, data: { error: '', message: '', response: { brand_list: collectedBrands.slice(0, brandPageSize), total_count: collectedBrands.length } } };
         break;
+      }
       case 'shop_info':
         result = await shopeeCatalogGetVps('/api/v2/shop/get_shop_info', creds);
         break;

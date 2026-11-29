@@ -23,7 +23,9 @@ if (service.includes("101029: '1 Piece'")) {
   throw new Error('Default Shopee templates must not inject 101029 as 1 Piece; model templates should own that value.');
 }
 
-if (!service.includes('sanitizeDefaultTemplateAttributeDefaults') || !service.includes("id !== 'universal_defaults' && id !== 'power_supply'")) {
+// 29/11/2026: a limpeza foi para services/shopeeTemplateRowMapper.ts (o serviço usa o mapper)
+const rowMapper = fs.readFileSync('services/shopeeTemplateRowMapper.ts', 'utf8');
+if (!service.includes('shopeeTemplateRowMapper') || !rowMapper.includes('sanitizeDefaultTemplateAttributeDefaults') || !rowMapper.includes("id !== 'universal_defaults' && id !== 'power_supply'")) {
   throw new Error('Shopee template service must sanitize old persisted 101029=1 Piece defaults from universal/power_supply templates.');
 }
 

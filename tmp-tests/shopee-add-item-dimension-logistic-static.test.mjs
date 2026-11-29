@@ -5,7 +5,8 @@ const source = fs.readFileSync('pages/admin/settings/ShopeePage.tsx', 'utf8');
 
 assert.match(
   source,
-  /const packageDimension = \{\s*package_length: Math\.max\(1, Math\.round\(packageLength \|\| 20\)\),\s*package_width: Math\.max\(1, Math\.round\(packageWidth \|\| 15\)\),\s*package_height: Math\.max\(1, Math\.round\(packageHeight \|\| 10\)\),\s*\};/s,
+  // 29/11/2026: virou useMemo, mesmos padrões 20 x 15 x 10 cm
+  /const packageDimension = useMemo\(\(\) => \(\{\s*package_length: Math\.max\(1, Math\.round\(packageLength \|\| 20\)\),\s*package_width: Math\.max\(1, Math\.round\(packageWidth \|\| 15\)\),\s*package_height: Math\.max\(1, Math\.round\(packageHeight \|\| 10\)\),/,
   'Shopee add_item payload must build mandatory package dimension with safe fallbacks'
 );
 
@@ -27,10 +28,11 @@ assert.match(
   'Shopee add_item must log how many enabled logistics channels were found'
 );
 
-const apiSource = fs.readFileSync('api/shopee-catalog.ts', 'utf8');
+// 29/11/2026: o proxy saiu de api/shopee-catalog.ts (Vercel) e está na API da VPS
+const apiSource = fs.readFileSync('vps_server.cjs', 'utf8');
 assert.match(
   apiSource,
-  /action === 'logistics_channel_list'[\s\S]*\/api\/v2\/logistics\/get_channel_list/,
+  /case 'logistics_channel_list':[\s\S]{0,200}\/api\/v2\/logistics\/get_channel_list/,
   'Shopee catalog proxy must expose logistics/get_channel_list'
 );
 
@@ -78,7 +80,8 @@ assert.match(
 
 assert.match(
   source,
-  /item_sku: cleanItemSku \|\| undefined/,
+  // 29/11/2026: o SKU local (cleanItemSku) passa pelo pai da variação quando há; vai como item_sku: publishItemSku
+  /const publishItemSku = \(variationParentIdentity\?\.item_sku \|\| cleanItemSku \|\| ''\)[\s\S]{0,2000}item_sku: publishItemSku/,
   'Shopee add_item payload must send the local product SKU as item_sku'
 );
 
@@ -114,13 +117,14 @@ assert.match(
 
 assert.match(
   apiSource,
-  /if \(brandName\) params\.set\('brand_name', brandName\);/,
+  // 29/11/2026: na VPS (shopee-brand-search-v2)
+  /brand_name: brandName \|\| undefined,/,
   'Shopee brand list proxy must pass brand_name to Shopee so searchable brands like Xiaomi are returned'
 );
 
 assert.match(
   apiSource,
-  /firstString\(data\?\.response\?\.next_offset,\s*data\?\.response\?\.next\)/,
+  /firstShopeeCatalogStringVps\(page\?\.data\?\.response\?\.next_offset, page\?\.data\?\.response\?\.next\)/,
   'Shopee brand list proxy must follow Shopee next_offset cursor instead of numeric pagination'
 );
 
@@ -162,7 +166,8 @@ assert.doesNotMatch(
 
 assert.match(
   apiSource,
-  /typeof v === 'number' && Number\.isFinite\(v\)/,
+  // 29/11/2026: na VPS (firstShopeeCatalogStringVps aceita número)
+  /function firstShopeeCatalogStringVps[\s\S]{0,200}typeof value === 'number' && Number\.isFinite\(value\)/,
   'Shopee video upload must accept numeric video_id/video_upload_id responses'
 );
 
@@ -186,7 +191,7 @@ assert.match(
 
 assert.match(
   apiSource,
-  /shopeeGet\([\s\S]*'\/api\/v2\/media_space\/get_video_upload_result'[\s\S]*video_upload_id/,
+  /shopeeCatalogGetVps\('\/api\/v2\/media_space\/get_video_upload_result', creds, encodeShopeeCatalogParamsVps\(\{ video_upload_id/,
   'Shopee video upload result must be polled with the media_space get endpoint and video_upload_id'
 );
 

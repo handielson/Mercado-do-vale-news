@@ -35,7 +35,8 @@ assert.match(
 assert.match(page, /selectedConnectionId/, 'admin page must keep an explicit selected Shopee store');
 assert.match(page, /Loja Shopee em uso/, 'admin page must expose the operational store selector');
 assert.match(page, /normalizeShopeeConnectionId\(row\.connection_id\) === selectedConnectionId/, 'product links must be filtered by selected store');
-assert.match(page, /selectedConnectionId === PRIMARY_SHOPEE_CONNECTION_ID[\s\S]*?normalizePositiveId\(p\.shopee_item_id\)/, 'legacy primary item ids must never appear as Glaucia links');
+// 29/11/2026: a proteção foi para toShopeeProductFromVpsProduct, que recebe a conta como connectionId
+assert.match(page, /\|\| \(connectionId === PRIMARY_SHOPEE_CONNECTION_ID\s*\?\s*normalizePositiveId\(p\.shopee_item_id\)\s*:\s*null\)/, 'legacy primary item ids must never appear as Glaucia links');
 assert.match(page, /connection_id:\s*selectedConnectionId/, 'manual and imported links must persist the selected store');
 assert.match(page, /connectionId=\{selectedConnectionId\}/, 'publish, orders and finance flows must receive the selected store');
 assert.match(productsService, /idx|connection_id|normalizeConnectionId/, 'product link service must scope operations by connection id');

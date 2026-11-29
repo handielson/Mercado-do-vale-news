@@ -2147,13 +2147,34 @@ export default function ShopeePage() {
         toast.success(`Envio em massa finalizado: ${nextCompletedIds.length} produto(s) enviados.`);
     };
 
+    // shopee-bulk-skip-v2 (29/11/2026): o "Pular" voltou (saiu junto com a barra flutuante em 16/05, commit b7d192a2).
+    // Um envio que já estava em andamento e termina DEPOIS de pular é ignorado, para não marcar o produto seguinte.
+    const bulkSkippedIdsRef = useRef<Set<string>>(new Set());
+
+    const skipBulkActiveProduct = () => {
+        const id = bulkActiveProduct?.id;
+        if (!id) return;
+        bulkSkippedIdsRef.current.add(id);
+        advanceBulkRun(id, 'skipped', 'Pulado por você durante o envio em massa.');
+    };
+
     const handleBulkModalSuccess = (publishedProductIds?: string[]) => {
-        advanceBulkRun(bulkActiveProduct?.id, 'published', undefined, publishedProductIds);
+        const id = bulkActiveProduct?.id;
+        if (id && bulkSkippedIdsRef.current.has(id)) {
+            toast.info('Um produto que você pulou terminou de enviar mesmo assim. Confira ele na lista.');
+            loadProducts();
+            return;
+        }
+        advanceBulkRun(id, 'published', undefined, publishedProductIds);
     };
 
     const handleBulkModalError = (message: string) => {
-        advanceBulkRun(bulkActiveProduct?.id, 'failed', message);
+        const id = bulkActiveProduct?.id;
+        if (id && bulkSkippedIdsRef.current.has(id)) return;
+        advanceBulkRun(id, 'failed', message);
     };
+
+    const bulkCurrentPosition = bulkActiveProduct ? bulkQueueIds.findIndex(id => id === bulkActiveProduct.id) + 1 : 0;
 
     const variationGroups = useMemo(
         () => {
@@ -3168,6 +3189,25 @@ export default function ShopeePage() {
                     </div>
 
                     {bulkActiveProduct && (
+                        <>
+                        <div
+                            data-bulk-skip-bar
+                            className="fixed left-1/2 top-4 z-[80] w-[min(92vw,520px)] -translate-x-1/2 rounded-2xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-lg"
+                        >
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="min-w-0 truncate">
+                                    Envio em massa {bulkCurrentPosition || 1}/{bulkQueueIds.length || 1} · {bulkActiveRunItem?.name || bulkActiveProduct.name}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={skipBulkActiveProduct}
+                                    title="Pula este produto e abre o próximo do lote"
+                                    className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-white transition-colors hover:bg-white/20"
+                                >
+                                    Pular este produto
+                                </button>
+                            </div>
+                        </div>
                         <ShopeeSyncModal
                             key={bulkActiveProduct.id}
                             product={bulkActiveProduct}
@@ -3184,6 +3224,7 @@ export default function ShopeePage() {
                             onSuccess={handleBulkModalSuccess}
                             onError={handleBulkModalError}
                         />
+                        </>
                     )}
                 </div>
             )}
