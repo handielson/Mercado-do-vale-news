@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.922-shopee-pular-marca",
-  "date": "2026-11-29",
+  "version": "v1.2.923-zj9200-papel",
+  "date": "2026-12-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.922-shopee-pular-marca",
+  "tag": "v1.2.923-zj9200-papel",
   "release_vps": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: volta o botão \"Pular este produto\" no envio em massa (saiu em 16/05) e a busca da marca do produto na lista de marcas (perdida na migração Vercel→VPS). Testes da Shopee 139/139.",
+  "summary": "Impressão: driver próprio TSPL para a ZJiang ZJ-9200 no CCE (perfis de papel: bobina contínua, etiqueta com espaço/marca preta) e lista \"o que sai em cada impressora\" (~/impressoras/config.json, editada no painel do servidor). Comprovantes dos marketplaces passam do Lenovo para a ZJ-9200.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,12 +32,11 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "ver docs/versoes/2026-11-29-v1.2.922-shopee-pular-marca.md"
+    "ver docs/versoes/2026-12-01-v1.2.923-zj9200-papel.md"
   ],
   "validations": [
-    "node --test tmp-tests/shopee*.test.* (139/139)",
-    "node --test tmp-tests/shopee-brand-search.test.cjs (4/4, Shopee falsa de 3 páginas)",
-    "vite build ok (Linux)"
+    "node --test tmp-tests/printer-driver.test.cjs tmp-tests/tspl-label.test.cjs tmp-tests/comprovante-entrada.test.cjs (16/16)",
+    "teste físico no CCE: TSPL puro e PDF 90x100 reduzido para bobina 58 mm, saiu certo"
   ],
   "site_release": {
     "status": "publicada",
@@ -97,12 +96,12 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.921-testes-shopee-velhos publicada.",
+  "pending_previous": "v1.2.922-shopee-pular-marca publicada.",
   "print_agent_release": {
     "status": "publicada",
-    "host": "CCE cotacao-servidor (192.168.1.21)",
+    "host": "CCE cotacao-servidor (192.168.1.131)",
     "service": "impressao-mdv (systemd --user, linger)",
-    "note": "Zebra (CUPS Custom.100x150mm) e P50 Marklife (parallel:/dev/usb/lp0, raster próprio) saíram do Lenovo; no Lenovo o PM2 shopee-auto-print está parado e a tarefa agendada desativada. Comprovante continua no Lenovo."
+    "note": "ZJ-9200 (USB 0416:5011, fila ZJ9200 usb://LABEL/-9X00?serial=Printer, raw TSPL) com papel ativo e lista de rotas em ~/impressoras/config.json; Comprovante dos marketplaces sai nela (rota comprovante-marketplace ligada). Zebra e P50 como antes; Lenovo fica de reserva da Comprovante (desligar a rota volta pra lá)."
   },
   "n8n_release": {
     "status": "publicada",

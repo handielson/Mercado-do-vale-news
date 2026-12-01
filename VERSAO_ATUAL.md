@@ -1,3 +1,10 @@
+# v1.2.923-zj9200-papel
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE).
+ZJiang ZJ-9200 no CCE com driver próprio TSPL, papel ativo/perfis de papel e lista "o que sai em cada impressora"; comprovantes dos marketplaces saem nela. Registro: `docs/versoes/2026-12-01-v1.2.923-zj9200-papel.md`.
+
+---
+
 # v1.2.922-shopee-pular-marca
 
 Data: 29/11/2026. Branch: `main`. Status: **publicada** (API + site, 29/11 ~15h20).

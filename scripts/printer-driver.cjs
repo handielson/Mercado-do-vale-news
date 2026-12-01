@@ -43,7 +43,7 @@ function parseLpstat(stdout) {
         .map((name) => ({ deviceId: name, name }));
 }
 
-function createPrinterDriver({ platform = process.platform, exec = promisify(execFile), windowsDriver = () => require('pdf-to-printer'), env = process.env, encodeMarklife = null } = {}) {
+function createPrinterDriver({ platform = process.platform, exec = promisify(execFile), windowsDriver = () => require('pdf-to-printer'), env = process.env, encodeMarklife = null, encodeTspl = null, loadConfig = null } = {}) {
     if (platform === 'win32') {
         return {
             print: (...args) => windowsDriver().print(...args),
@@ -52,6 +52,20 @@ function createPrinterDriver({ platform = process.platform, exec = promisify(exe
         };
     }
     const map = () => parsePrinterMap(env.MDV_CUPS_PRINTERS || '');
+    // printer-driver-v5: lista "o que sai em cada impressora" + impressoras TSPL com perfil de papel (impressao-config.cjs).
+    // Lido a cada trabalho, para o que for mudado na página de impressoras valer na hora. Arquivo com erro = ignora e avisa.
+    const config = () => {
+        try { return (loadConfig || ((e) => require('./impressao-config.cjs').carregar(e)))(env); }
+        catch (e) { console.warn('[IMPRESSORA] config de impressoras ignorada:', e.message); return null; }
+    };
+    const route = (options = {}) => {
+        if (options.semRota) return options; // arquivo mandado pela página: vai exatamente para a impressora escolhida
+        const cfg = config();
+        const r = require('./impressao-config.cjs').resolver(cfg, options.printer);
+        if (!r) return options;
+        if (r.impressora !== options.printer) console.log(`[IMPRESSORA] ${options.printer} → ${r.impressora} (lista: ${r.rota})`);
+        return { ...options, printer: r.impressora, papel: options.papel || r.papel || undefined, nomeSistema: options.nomeSistema || options.printer };
+    };
     // printer-driver-v3: impressora "adiada" (MDV_CUPS_DEFER, ex. "Comprovante") ainda não existe neste servidor.
     // O trabalho é guardado em MDV_PRINT_PENDING_DIR e sai sozinho quando a impressora ganhar fila no MDV_CUPS_PRINTERS.
     const deferred = () => String(env.MDV_CUPS_DEFER || '').split(/[;,]/).map((n) => n.trim()).filter(Boolean);
@@ -98,6 +112,7 @@ function createPrinterDriver({ platform = process.platform, exec = promisify(exe
         try {
             for (const json of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
                 const meta = JSON.parse(fs.readFileSync(path.join(dir, json), 'utf8'));
+                meta.options = route(meta.options || {});
                 if (isDeferred(meta.options?.printer)) continue;
                 const pdf = path.join(dir, json.replace(/\.json$/, '.pdf'));
                 if (fs.existsSync(pdf)) await printNow(pdf, meta.options || {});
@@ -111,6 +126,17 @@ function createPrinterDriver({ platform = process.platform, exec = promisify(exe
     const printNow = async (file, options = {}) => {
         const remoto = remotes()[options.printer];
         if (remoto) return sendRemote(file, options, remoto);
+        const cfg = config();
+        const propria = cfg?.impressoras?.[options.printer];
+        if (propria && propria.driver === 'tspl') {
+            const papel = require('./impressao-config.cjs').papelDe(cfg, options.printer, options.papel);
+            const bytes = await (encodeTspl || require('./tspl-label.cjs').encodePdf)(file, { ...papel, copias: Number(options.copies) || papel.copias });
+            const raw = `${file}.tspl.bin`;
+            fs.writeFileSync(raw, bytes);
+            try { await exec('lp', ['-d', propria.fila, '-o', 'raw', '-t', `${path.basename(String(file))} [${papel.id}]`, '--', raw], { timeout: 60000 }); }
+            finally { fs.rmSync(raw, { force: true }); }
+            return;
+        }
         const alvo = map()[options.printer];
         const opts = alvo ? { ...options, printer: alvo.queue } : options;
         if (alvo?.kind === 'marklife') {
@@ -126,7 +152,8 @@ function createPrinterDriver({ platform = process.platform, exec = promisify(exe
     return {
         pendingDir,
         flush,
-        async print(file, options = {}) {
+        async print(file, pedido = {}) {
+            const options = route(pedido);
             if (isDeferred(options.printer)) return stash(file, options, 'ainda não está neste servidor');
             await flush().catch((e) => console.warn('[IMPRESSORA] pendentes:', e.message));
             if (remotes()[options.printer]) {
@@ -141,8 +168,9 @@ function createPrinterDriver({ platform = process.platform, exec = promisify(exe
             const { stdout } = await exec('lpstat', ['-e'], { timeout: 15000 });
             const filas = parseLpstat(stdout).map((p) => p.name);
             const m = map();
-            const nomes = Object.entries(m).filter(([, v]) => filas.includes(v.queue)).map(([nome]) => nome);
-            const soltas = filas.filter((f) => !Object.values(m).some((v) => v.queue === f));
+            const proprias = Object.entries(config()?.impressoras || {}).filter(([, v]) => filas.includes(v.fila));
+            const nomes = [...Object.entries(m).filter(([, v]) => filas.includes(v.queue)).map(([nome]) => nome), ...proprias.map(([nome]) => nome)];
+            const soltas = filas.filter((f) => !Object.values(m).some((v) => v.queue === f) && !proprias.some(([, v]) => v.fila === f));
             const adiadas = deferred().filter((n) => isDeferred(n));
             const remotas = Object.keys(remotes()).filter((n) => !nomes.includes(n) && !adiadas.includes(n));
             return [...nomes, ...soltas, ...adiadas, ...remotas].map((name) => ({ deviceId: name, name }));

@@ -98,3 +98,47 @@ test('printer-driver-v4: impressora remota manda PDF e depois o .json por scp; s
   assert.strictEqual(calls.filter((c) => c[0] === 'lp').length, 0);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('printer-driver-v5: lista ligada manda o Comprovante para a ZJ-9200 (TSPL, papel ativo); desligada volta pro Lenovo', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { createPrinterDriver } = require('../scripts/printer-driver.cjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rota-'));
+  const pdf = path.join(dir, 'resumo.pdf'); fs.writeFileSync(pdf, '%PDF-1.4 teste');
+  const cfgFile = path.join(dir, 'config.json');
+  const salvar = (ligado) => fs.writeFileSync(cfgFile, JSON.stringify({
+    impressoras: { 'ZJ-9200': { fila: 'ZJ9200', driver: 'tspl', papelAtivo: 'bobina-58' } },
+    rotas: { 'comprovante-marketplace': { ligado } },
+  }));
+  salvar(true);
+  const calls = []; const papeis = [];
+  const env = { MDV_CUPS_PRINTERS: 'ZDesigner ZD220-203dpi ZPL=Zebra', MDV_IMPRESSORAS_CONFIG: cfgFile, MDV_PRINT_PENDING_DIR: path.join(dir, 'pend'),
+    MDV_REMOTE_PRINTERS: 'Comprovante=Lenovo@192.168.1.30:C:/x' };
+  const exec = async (cmd, args) => { calls.push([cmd, ...args]); return { stdout: cmd === 'lpstat' ? 'Zebra\nZJ9200\n' : '' }; };
+  const d = createPrinterDriver({ platform: 'linux', exec, env, encodeTspl: async (f, papel) => { papeis.push(papel); return Buffer.from('tspl'); } });
+  await d.print(pdf, { printer: 'Comprovante', media: 'Custom.90x100mm' });
+  const lp = calls.filter((c) => c[0] === 'lp');
+  assert.strictEqual(lp.length, 1);
+  assert.deepStrictEqual(lp[0].slice(1, 5), ['-d', 'ZJ9200', '-o', 'raw']);
+  assert.strictEqual(papeis[0].id, 'bobina-58');
+  assert.strictEqual(papeis[0].largura, 58);
+  assert.strictEqual(calls.filter((c) => c[0] === 'scp').length, 0);
+  // papel escolhido na hora vale só para aquele trabalho
+  await d.print(pdf, { printer: 'ZJ-9200', papel: 'etiqueta-40x30' });
+  assert.strictEqual(papeis[1].id, 'etiqueta-40x30');
+  // a ZJ-9200 aparece com o nome dela, não como fila solta
+  assert.deepStrictEqual((await d.getPrinters()).map((p) => p.name).filter((n) => /ZJ/.test(n)), ['ZJ-9200']);
+  salvar(false); calls.length = 0;
+  await d.print(pdf, { printer: 'Comprovante' });
+  assert.strictEqual(calls.filter((c) => c[0] === 'lp').length, 0);
+  assert.strictEqual(calls.filter((c) => c[0] === 'scp').length, 2);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('printer-driver-v5: sem o arquivo de config nada muda (P50 continua indo pra P50)', async () => {
+  const { createPrinterDriver } = require('../scripts/printer-driver.cjs');
+  const calls = [];
+  const env = { MDV_CUPS_PRINTERS: 'P50 Printer=P50:marklife', MDV_IMPRESSORAS_CONFIG: '/nao/existe.json' };
+  const d = createPrinterDriver({ platform: 'linux', env, exec: async (c, a) => { calls.push([c, ...a]); return { stdout: '' }; }, encodeMarklife: async () => Buffer.from('p') });
+  await d.print('/tmp/q.pdf', { printer: 'P50 Printer' });
+  assert.deepStrictEqual(calls[0].slice(0, 3), ['lp', '-d', 'P50']);
+});
