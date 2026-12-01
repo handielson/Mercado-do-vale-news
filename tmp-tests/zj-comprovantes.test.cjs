@@ -25,9 +25,9 @@ test('via de marketplace e de fechamento de caixa', () => {
   assert.match(m, /VENDA SHOPEE G/); assert.match(m, /Pedido: S1/); assert.match(m, /Fone \(Preto\)/);
   const c = texto(linhasDe({ tipo: 'caixa', evento: 'fechamento', caixa: 7, at: '2026-12-01T21:00:00Z', operador: 'Beto', fundo: 10000, esperado: 20990, contado: 20900, diferenca: -90,
     justificativa: 'troco', resumo: { vendas: 3, totalVendas: 15000, porForma: { money: 10990, pix: 4010 }, movimentos: [{ tipo: 'sangria', direcao: 'out', valor: 5000 }] } }));
-  assert.match(c, /FECHAMENTO DE CAIXA Nº 7/); assert.match(c, /Vendas \(3\) \| R\$ 150,00/); assert.match(c, /Pix \| R\$ 40,10/);
+  assert.match(c, /FECHAMENTO DE CAIXA\nCaixa nº 7 · /); assert.match(c, /Vendas \(3\) \| R\$ 150,00/); assert.match(c, /Pix \| R\$ 40,10/);
   assert.match(c, /Sangria \| -R\$ 50,00/); assert.match(c, /Diferença \| -R\$ 0,90/); assert.match(c, /Justificativa: troco/);
-  assert.match(texto(linhasDe({ tipo: 'caixa', evento: 'abertura', caixa: 8, fundo: 15000 })), /ABERTURA DE CAIXA Nº 8[\s\S]*Fundo de troco \| R\$ 150,00/);
+  assert.match(texto(linhasDe({ tipo: 'caixa', evento: 'abertura', caixa: 8, fundo: 15000 })), /ABERTURA DE CAIXA\nCaixa nº 8[\s\S]*Fundo de troco \| R\$ 150,00/);
 });
 
 function ambiente(rotas = {}) {

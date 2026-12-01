@@ -28,8 +28,8 @@ function linhasDe(e, { loja = 'MERCADO DO VALE' } = {}) {
   const texto = (t) => t && L.push({ tipo: 'texto', esq: String(t) });
   L.push({ tipo: 'titulo', esq: loja });
   if (e.tipo === 'caixa') {
-    L.push({ tipo: 'sub', esq: e.evento === 'abertura' ? `ABERTURA DE CAIXA${e.caixa ? ` Nº ${e.caixa}` : ''}` : `FECHAMENTO DE CAIXA${e.caixa ? ` Nº ${e.caixa}` : ''}` });
-    texto(quando(e.at));
+    L.push({ tipo: 'sub', esq: e.evento === 'abertura' ? 'ABERTURA DE CAIXA' : 'FECHAMENTO DE CAIXA' });
+    texto(`${e.caixa ? `Caixa nº ${e.caixa} · ` : ''}${quando(e.at)}`);
     texto(e.operador && `Operador: ${e.operador}`);
     L.push({ tipo: 'sep' });
     if (e.evento === 'abertura') {
