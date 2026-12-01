@@ -67,6 +67,11 @@ function linhasDe(e, { loja = 'MERCADO DO VALE' } = {}) {
       texto(`${i.qtd}x ${i.nome || 'Produto'}${i.variacao ? ` (${i.variacao})` : ''}${i.cor ? ` (${i.cor})` : ''}`);
       const det = [i.sku && `SKU ${i.sku}`, i.imei && `IMEI ${i.imei}`, i.garantiaMeses && `Garantia ${i.garantiaMeses}m`].filter(Boolean).join(' · ');
       if (det) L.push({ tipo: 'texto', esq: `  ${det}`, pequeno: true });
+      // zj-local-v1: mesmo quadro da Comprovante (local com peças em cada local + estoque total) para separar o pedido
+      if (i.local !== undefined) {
+        const total = Number.isFinite(i.estoqueTotal) ? `Estoque total: ${Math.max(0, Math.round(i.estoqueTotal))} un.${Math.round(i.estoqueTotal) <= 0 ? ' · ÚLTIMA PEÇA' : ''}` : '';
+        L.push({ tipo: 'quadro', esq: `LOCAL: ${i.local || 'Não cadastrado'}`, dir: total });
+      }
       par(i.qtd > 1 && i.unitario ? `  ${i.qtd} x ${brl(i.unitario)}` : '', brl(i.total));
       if (i.desconto) par('  desconto', `-${brl(i.desconto * (i.qtd || 1))}`);
     }
@@ -103,6 +108,16 @@ function desenharPdf(linhas, larguraMm, arquivo, { PDFDocument = require('pdfkit
       const tam = l.tipo === 'titulo' ? pt + 3 : l.tipo === 'sub' ? pt + 1 : l.tipo === 'total' ? pt + 1.5 : l.pequeno ? pt - 1 : pt;
       const fnt = ['titulo', 'sub', 'total'].includes(l.tipo) ? negrito : normal;
       doc.font(fnt).fontSize(tam);
+      if (l.tipo === 'quadro') {
+        doc.font(negrito).fontSize(pt);
+        const h1 = doc.heightOfString(l.esq, { width: larg - 6 });
+        doc.font(normal).fontSize(pt - 1);
+        const h2 = l.dir ? doc.heightOfString(l.dir, { width: larg - 6 }) : 0;
+        doc.rect(2, y, larg, h1 + h2 + 5).lineWidth(1).stroke();
+        doc.font(negrito).fontSize(pt).text(l.esq, 5, y + 2, { width: larg - 6 });
+        if (l.dir) doc.font(normal).fontSize(pt - 1).text(l.dir, 5, y + 2 + h1, { width: larg - 6 });
+        y += h1 + h2 + 8; continue;
+      }
       if (l.tipo === 'sep') { doc.moveTo(2, y + 2).lineTo(W - 2, y + 2).lineWidth(0.6).dash(2, { space: 1.5 }).stroke().undash(); y += 5; continue; }
       if (l.tipo === 'par' || l.tipo === 'total') {
         const dir = String(l.dir || '');
@@ -132,6 +147,27 @@ function desenharPdf(linhas, larguraMm, arquivo, { PDFDocument = require('pdfkit
     out.on('finish', () => ok(arquivo)); out.on('error', falha);
     doc.pipe(out); desenhar(doc); doc.end();
   });
+}
+
+/** zj-local-v1: acrescenta o local (com peças por local) e o estoque total em cada item de marketplace/site.
+ * Mesma ação que a Comprovante usa: POST /api/shopee-actions get_stock_locations (só leitura). Falhou: "indisponível agora". */
+async function locaisDoEstoque(evento, { vpsUrl, chave, fetchImpl = globalThis.fetch, log = console }) {
+  if (!['marketplace', 'site'].includes(evento.tipo)) return evento;
+  const skus = [...new Set((evento.itens || []).map((i) => String(i.sku || '').trim()).filter(Boolean))];
+  let mapa = null;
+  if (skus.length && vpsUrl && chave) {
+    try {
+      const res = await fetchImpl(`${vpsUrl}/api/shopee-actions`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sync-key': chave },
+        body: JSON.stringify({ action: 'get_stock_locations', payload: { skus, connection_id: 'primary' } }), signal: AbortSignal.timeout(30000) });
+      if (res.ok) { const j = await res.json(); mapa = require('./receipt-stock-location.cjs').receiptStockMap(j?.items || j?.data?.items); }
+      else log.warn(`[ZJ] locais do estoque: API respondeu ${res.status}`);
+    } catch (e) { log.warn('[ZJ] locais do estoque:', e.message); }
+  }
+  return { ...evento, itens: (evento.itens || []).map((i) => {
+    if (!mapa) return { ...i, local: 'indisponível agora' };
+    const info = mapa[String(i.sku || '').trim().toUpperCase()];
+    return { ...i, local: info?.stockLocation || '', estoqueTotal: info?.stockTotal ?? null };
+  }) };
 }
 
 /** Estado: { cursor (ISO), impressos: { ref: ms } }. */
@@ -195,7 +231,12 @@ function criarServico({ env = process.env, fetchImpl = globalThis.fetch } = {}) 
     if (!res.ok) throw new Error(`feed respondeu ${res.status}`);
     return res.json();
   };
-  const imprimir = async (evento, copia) => {
+  // zj-local-v1: locais do estoque pela mesma ação que a Comprovante usa (POST /api/shopee-actions get_stock_locations, só leitura)
+  const vpsUrl = String(env.VITE_VPS_URL || env.MDV_PRINT_API_URL || '').replace(/\/+$/, '');
+  const chave = env.VITE_VPS_SYNC_KEY || env.VPS_SYNC_KEY || '';
+  const comLocais = (evento) => locaisDoEstoque(evento, { vpsUrl, chave, fetchImpl });
+  const imprimir = async (eventoFeed, copia) => {
+    const evento = await comLocais(eventoFeed);
     const cfg = cfgMod.carregar(env);
     const papel = cfgMod.papelDe(cfg, copia.impressora, copia.papel);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zj-'));
@@ -221,4 +262,4 @@ if (require.main === module) {
   tick(); setInterval(tick, cada);
 }
 
-module.exports = { linhasDe, desenharPdf, rodada, lerEstado, gravarEstado, criarServico, DIVISOR, SOBREPOR_MS };
+module.exports = { linhasDe, desenharPdf, rodada, locaisDoEstoque, lerEstado, gravarEstado, criarServico, DIVISOR, SOBREPOR_MS };

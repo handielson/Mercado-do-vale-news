@@ -88,3 +88,30 @@ test('venda de marketplace antiga que muda de status depois que o serviço come�
   await rodada(base); t += 120e3; await rodada(base);
   assert.deepEqual(impressos, ['marketplace:shopee:p:NOVA']);
 });
+
+test('zj-local-v1: quadro LOCAL com peças por local e estoque total (última peça)', () => {
+  const L = linhasDe({ tipo: 'marketplace', canal: 'mercado_livre', pedido: 'M1', total: 100, itens: [
+    { nome: 'Cabo', qtd: 1, total: 100, sku: 'LE-6628', local: 'A1 (3 un.) | B2 (1 un.)', estoqueTotal: 4 },
+    { nome: 'Capa', qtd: 1, total: 100, sku: 'X', local: '', estoqueTotal: 0 }] });
+  const q = L.filter((l) => l.tipo === 'quadro');
+  assert.deepEqual(q.map((l) => [l.esq, l.dir]), [['LOCAL: A1 (3 un.) | B2 (1 un.)', 'Estoque total: 4 un.'], ['LOCAL: Não cadastrado', 'Estoque total: 0 un. · ÚLTIMA PEÇA']]);
+  assert.equal(linhasDe({ tipo: 'pdv', itens: [{ nome: 'x', qtd: 1, total: 1 }] }).filter((l) => l.tipo === 'quadro').length, 0);
+});
+
+test('zj-local-v1: consulta os locais como a Comprovante (resposta com items direto) e avisa quando falha', async () => {
+  const { locaisDoEstoque } = require('../scripts/zj-comprovantes.cjs');
+  const pedidos = [];
+  const fetchImpl = async (url, op) => { pedidos.push({ url, op }); return { ok: true, json: async () => ({ success: true, items: [{ sku: 'LE-6628',
+    location_details: [{ label: 'Deposito / Caixa 33', quantity: 2 }, { label: 'Loja', quantity: 0 }], stock_total: 2 }] }) }; };
+  const ev = await locaisDoEstoque({ tipo: 'marketplace', itens: [{ sku: 'le-6628' }, { sku: 'SEM' }] }, { vpsUrl: 'https://api', chave: 'k', fetchImpl });
+  assert.equal(pedidos[0].url, 'https://api/api/shopee-actions');
+  assert.equal(pedidos[0].op.headers['x-sync-key'], 'k');
+  assert.deepEqual(JSON.parse(pedidos[0].op.body), { action: 'get_stock_locations', payload: { skus: ['le-6628', 'SEM'], connection_id: 'primary' } });
+  assert.equal(ev.itens[0].local, 'Deposito / Caixa 33 (2 un.)'); assert.equal(ev.itens[0].estoqueTotal, 2);
+  assert.equal(ev.itens[1].local, '');
+  const quieto2 = { warn() {} };
+  const falha = await locaisDoEstoque({ tipo: 'site', itens: [{ sku: 'A' }] }, { vpsUrl: 'https://api', chave: 'k', fetchImpl: async () => { throw new Error('rede'); }, log: quieto2 });
+  assert.equal(falha.itens[0].local, 'indisponível agora');
+  const pdv = { tipo: 'pdv', itens: [{ sku: 'A' }] };
+  assert.equal(await locaisDoEstoque(pdv, { vpsUrl: 'x', chave: 'k', fetchImpl }), pdv);
+});
