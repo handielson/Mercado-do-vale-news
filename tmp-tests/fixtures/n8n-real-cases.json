@@ -133,5 +133,22 @@
         "created_at": "2026-12-01T17:23:15.000Z"
       }
     ]
+  },
+  "storeAddressMix": {
+    "_doc": "Defeito 3 (cliente fictícia 'Vanusa', 01/12 ~14:24): pergunta da loja misturada com dúvida da PayJoy; a IA respondeu 'vou confirmar' para a localização. Endereço fictício.",
+    "conversation": "Precisa de que\nOnde fica essa lojo\nLoja",
+    "output": "Para fazer a análise da PayJoy, você precisa de um celular ativo e de um documento oficial com foto. O preenchimento é feito diretamente no link que te enviei, e a análise não garante aprovação.  Sobre a localização da loja, vou confirmar essa informação para você.",
+    "settings": {
+      "name": "Loja Exemplo",
+      "address_street": "RUA EXEMPLO",
+      "address_number": "10",
+      "address_complement": "LOJA A",
+      "address_neighborhood": "CENTRO",
+      "address_city": "CIDADE TESTE",
+      "address_state": "PE",
+      "address_zip_code": "56000-000",
+      "address_lat": null,
+      "address_lng": null
+    }
   }
 }

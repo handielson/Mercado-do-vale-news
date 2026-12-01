@@ -165,3 +165,40 @@ test('defeito 2: rajada sem conteúdo não marca; sem pergunta marca a última c
   // sem as linhas da rajada (sem id das outras): só marca a própria se tiver conteúdo; "Loja" não
   assert.deepEqual(dividir(qb.rows, 'FAKE-Q-0003', { withRows: false }), []);
 });
+
+// ---------- Defeito 3: endereço da loja nunca "vou confirmar" (store-address-always-v1) ----------
+const sa = cases.storeAddressMix;
+function dividirTexto(output, conversation, { intencao = 'payjoy_duvida', settings = sa.settings } = {}) {
+  const nodes = {
+    'switc Mensagens': { conversation, messageId: 'FAKE-A-1', remoteJid: '5500000000002@s.whatsapp.net', Instancia: 'mdv' },
+    'Controle Bot - Aplicar Controle': { conversation, recentMessages: [] },
+    'Vendas - Buscar Configuracoes Loja': settings,
+    'Parse Classificacao': { intencao },
+    'Resolver Acao de Conversacao': {}, 'Contato - Resolver': {}, 'Contato - Preparar': {},
+  };
+  const $ = (name) => ({ first: () => { if (!(name in nodes)) throw new Error('sem nó ' + name); return { json: nodes[name] }; } });
+  // a saudação automática do primeiro contato (depende da hora) não entra na comparação
+  return new Function('$json', '$', code('Dividir mensagens'))({ output, messageId: 'FAKE-A-1' }, $).map((i) => String(i.json.message))
+    .filter((m) => !/^(?:Bom dia|Boa tarde|Boa noite)! Tudo bem\? 😊$/.test(m));
+}
+
+test('defeito 3 (Vanusa): "Onde fica essa lojo" junto com dúvida da PayJoy → endereço real + link do Maps, sem "vou confirmar"', { skip }, () => {
+  const msgs = dividirTexto(sa.output, sa.conversation);
+  const all = msgs.join('\n');
+  assert.doesNotMatch(all, /vou confirmar|posso confirmar/i);
+  assert.match(all, /celular ativo e de um documento oficial/, 'a resposta da PayJoy continua');
+  assert.ok(msgs.includes('📍 Nosso endereço: Rua Exemplo, 10 - Loja A - Centro - Cidade Teste/PE - CEP 56000-000'));
+  assert.ok(msgs.some((m) => m.startsWith('📍 Localização da loja: https://www.google.com/maps/search/?api=1&query=RUA%20EXEMPLO')));
+  // mesmo sem o classificador (só o texto), e com "endereço" escrito de outro jeito
+  assert.ok(dividirTexto('Claro! 😊', 'qual o endereço de vocês?', { intencao: 'outro' }).some((m) => m.startsWith('📍 Nosso endereço:')));
+});
+
+test('defeito 3 / não quebrar: sem pergunta da loja, com localização compartilhada, ou resposta que já tem o endereço: nada muda', { skip }, () => {
+  assert.deepEqual(dividirTexto('Temos sim! 😊', 'tem o redmi 15c?', { intencao: 'buscar_produto' }), ['Temos sim! 😊']);
+  assert.deepEqual(dividirTexto('Recebi sua localização.', '[localização compartilhada]', { intencao: 'consultar_entrega' }), ['Recebi sua localização.']);
+  assert.deepEqual(dividirTexto('Entregamos no seu endereço sim.', 'vocês entregam no meu endereço?', { intencao: 'consultar_entrega' }), ['Entregamos no seu endereço sim.']);
+  const ready = '📍 Nosso endereço: Rua Exemplo, 10|||📍 Localização da loja: https://www.google.com/maps/search/?api=1&query=x';
+  assert.equal(dividirTexto(ready, 'onde fica a loja?', { intencao: 'localizacao_loja' }).length, 2);
+  // sem endereço cadastrado: não inventa
+  assert.deepEqual(dividirTexto('Claro! 😊', 'onde fica a loja?', { settings: {} }), ['Claro! 😊']);
+});

@@ -1,3 +1,10 @@
+# v1.2.932-bot-endereco-loja
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~15h04).
+Pergunta de onde fica a loja sempre recebe o endereço real e o link do Maps, mesmo misturada com outra. Registro: `docs/versoes/2026-12-01-v1.2.932-bot-endereco-loja.md`.
+
+---
+
 # v1.2.931-bot-marcar-pergunta
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~14h59).
