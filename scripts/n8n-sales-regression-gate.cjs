@@ -5,7 +5,9 @@ const tests=['tmp-tests/n8n-sales-end-to-end.test.cjs','tmp-tests/n8n-sales-vari
   'tmp-tests/n8n-sales-catalog-timeout-guard.test.cjs',
   'tmp-tests/n8n-sales-conversation-contract.test.cjs','tmp-tests/n8n-sales-order-contract.test.cjs',
   'tmp-tests/n8n-conversation-state-api-static.test.mjs','tmp-tests/n8n-admin-handoff-relay-static.test.mjs',
-  'tmp-tests/n8n-payjoy-contextual-intent.test.cjs','tmp-tests/n8n-payjoy-knowledge.test.cjs'];
+  'tmp-tests/n8n-payjoy-contextual-intent.test.cjs','tmp-tests/n8n-payjoy-knowledge.test.cjs',
+  // regra do dono (01/12/2026): conversa real que deu errado vira teste permanente
+  'tmp-tests/n8n-real-conversation-regressions.test.cjs'];
 function fingerprint(workflow){return crypto.createHash('sha256').update(JSON.stringify({nodes:workflow.nodes,connections:workflow.connections})).digest('hex');}
 function runGate(snapshot,{stdio='inherit'}={}){
   if(!snapshot)throw new Error('Informe --snapshot com o candidato exato. A suite nao altera automaticamente o workflow nem ignora testes.');

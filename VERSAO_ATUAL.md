@@ -1,3 +1,10 @@
+# v1.2.929-bot-print-rajada
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~14h47).
+Print da PayJoy mandado junto com um texto (rajada) não se perde mais: a execução da imagem responde e junta os textos. Registro: `docs/versoes/2026-12-01-v1.2.929-bot-print-rajada.md`.
+
+---
+
 # v1.2.928-bot-video-variacao
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~13h39).
