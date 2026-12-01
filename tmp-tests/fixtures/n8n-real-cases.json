@@ -57,9 +57,9 @@
     ]
   },
   "payjoyPrintRepeat": {
-    "_doc": "Defeito 1 (reclamação do dono, mesma cliente, 01/12 14:20–14:27): mandou imagem, o robô perguntou se era o resultado da PayJoy e, 5 min depois, pediu o print de novo. Minutos relativos ao 'agora' do teste.",
+    "_doc": "Defeito 1 (reclamação do dono, mesma cliente, 01/12 14:20–14:27): mandou imagem, o robô perguntou se era o resultado da PayJoy e, 5 min depois, pediu o print de novo. Minutos relativos ao 'agora' do teste. A mensagem que pede o link é usada no lugar de 'esses preços são no boleto' (essa pergunta passou a ter resposta própria na v1.2.933, caso boletoPrices).",
     "remoteJid": "5500000000001@s.whatsapp.net",
-    "conversation": "esses preços são no boleto",
+    "conversation": "pode mandar o link da payjoy",
     "config": {
       "payjoy_analysis_url": "https://app.payjoy.com/br/d2c",
       "store_address": "Rua Exemplo, 1 - Centro - Cidade - PE",
@@ -150,5 +150,9 @@
       "address_lat": null,
       "address_lng": null
     }
+  },
+  "boletoPrices": {
+    "_doc": "Defeito 4 (execução 78849, 01/12 ~14:26): 'esses preços são no boleto' recebeu 'Sim! Temos financiamento...' (parecia que a lista valia no boleto).",
+    "conversation": "0esses preços são no boleto"
   }
 }

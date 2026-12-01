@@ -202,3 +202,18 @@ test('defeito 3 / não quebrar: sem pergunta da loja, com localização comparti
   // sem endereço cadastrado: não inventa
   assert.deepEqual(dividirTexto('Claro! 😊', 'onde fica a loja?', { settings: {} }), ['Claro! 😊']);
 });
+
+// ---------- Defeito 4: "esses preços são no boleto" (payjoy-boleto-prices-v1) ----------
+test('defeito 4: "esses preços são no boleto" → lista é PIX à vista e cartão 12x; boleto só pela PayJoy (análise); oferece o link', { skip }, () => {
+  const store = {};
+  const r = pagamento(cases.boletoPrices.conversation, [{ direction: 'outbound', text: 'Segue a lista atualizada de celulares disponíveis. 📱', min: 2 }], store);
+  assert.doesNotMatch(r.output, /^Sim\b/);
+  assert.match(r.output, /preços da lista são à vista no PIX ou no cartão de crédito em até 12x/);
+  assert.match(r.output, /No boleto, a compra é só pelo financiamento da PayJoy: a entrada e as parcelas são definidas pela análise de crédito/);
+  assert.match(r.output, /Quer que eu envie o link/);
+  assert.doesNotMatch(r.output, /payjoy\.com/, 'oferece; o link vai quando o cliente aceitar');
+  assert.equal(store.payjoyByJid[rep.remoteJid].status, 'awaiting_link_confirmation');
+  // não quebrar: pedido explícito do link continua mandando o link; "aceitam boleto?" continua no ramo de sempre
+  assert.match(pagamento('pode mandar o link da payjoy', []).output, /payjoy\.com/);
+  assert.match(pagamento('vocês aceitam boleto?', []).output, /^Sim! Temos financiamento de celulares pela PayJoy/);
+});

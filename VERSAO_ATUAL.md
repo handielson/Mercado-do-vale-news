@@ -1,3 +1,10 @@
+# v1.2.933-bot-boleto-precos
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~15h08).
+"Esses preços são no boleto" → lista é PIX à vista/cartão 12x; boleto só pela PayJoy; oferece o link. Registro: `docs/versoes/2026-12-01-v1.2.933-bot-boleto-precos.md`.
+
+---
+
 # v1.2.932-bot-endereco-loja
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~15h04).
