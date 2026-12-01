@@ -1,3 +1,10 @@
+# v1.2.926-bot-marcar-mensagem
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~13h10).
+Robô responde marcando a mensagem do cliente só quando precisa (mais de uma mensagem, ou escreveu no meio do envio). Registro: `docs/versoes/2026-12-01-v1.2.926-bot-marcar-mensagem.md`.
+
+---
+
 # v1.2.925-bot-orcamento
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~12h43).

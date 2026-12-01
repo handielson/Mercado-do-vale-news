@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.925-bot-orcamento",
+  "version": "v1.2.926-bot-marcar-mensagem",
   "date": "2026-12-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.925-bot-orcamento",
+  "tag": "v1.2.926-bot-marcar-mensagem",
   "release_vps": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô do WhatsApp: teto de preço entendido (\"abaixo dos 1.000\", \"menos de mil\", \"na base de\", \"uns 800\", \"até 1.000\" com ponto) e teto + conversa de celular lista os celulares do mais barato dentro do teto, em vez de buscar o texto e chamar atendente (caso do cliente Gildson em 01/12). Deploy do n8n: buffer do backup de 16 para 64 MB (o fluxo passou de 16 MB).",
+  "summary": "Robô do WhatsApp responde MARCANDO a mensagem do cliente só quando precisa: quando ele mandou mais de uma mensagem antes da resposta ou escreveu enquanto o robô ainda enviava (casos Gildson e Daysa, 01/12). Conversa normal continua sem marcar.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,12 +32,12 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "ver docs/versoes/2026-12-01-v1.2.925-bot-orcamento.md"
+    "ver docs/versoes/2026-12-01-v1.2.926-bot-marcar-mensagem.md"
   ],
   "validations": [
-    "MDV_N8N_SALES_SNAPSHOT=<fluxo de produção> node --test tmp-tests/n8n-budget-phrases.test.cjs (3/3)",
-    "node scripts/n8n-sales-regression-gate.cjs --snapshot <candidato> (152/152)",
-    "deploy --apply: só Vendas - Preparar Busca mudou; robô respondeu mensagem nova em 24 s depois do deploy"
+    "MDV_N8N_SALES_SNAPSHOT=<fluxo de produção> node --test tmp-tests/n8n-quote-when-needed.test.cjs (5/5)",
+    "n8n-sales-regression-gate no candidato (152/152)",
+    "fluxo ativo = candidato (fingerprint 1bf820bb…), entity/history alinhados"
   ],
   "site_release": {
     "status": "publicada",
@@ -97,7 +97,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.924-zj-vias-extras publicada.",
+  "pending_previous": "v1.2.925-bot-orcamento publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -107,10 +107,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "e8f6c2f94f9a03b0e655a7fdfc1d82983531e7896075a7ffb7ccb0695e60e521",
-    "previous_fingerprint": "f7d4ea55b91372442707678b2b5890a3d86a235ed445c4196c8b71701b7438cc",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-01T15-43-06-992Z-45a1612c.aes256gcm.json",
-    "note": "budget-phrases-v1 no nó Vendas - Preparar Busca"
+    "fingerprint": "1bf820bb32b61fb73a526acdc04ebb99869cf71fff7fe10aeda3756b419bf345",
+    "previous_fingerprint": "e8f6c2f94f9a03b0e655a7fdfc1d82983531e7896075a7ffb7ccb0695e60e521",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-01T16-10-20-222Z-bb84f3cf.aes256gcm.json",
+    "note": "quote-when-needed-v1 no nó Dividir mensagens. O deploy foi cortado pelo limite de 3 min do comando depois de trocar o fluxo e antes de religar o runner; runner religado à mão em ~1 min, sem execução cortada. Numa tentativa anterior (12:54) o corte deixou o n8n parado ~3 min sem trocar o fluxo."
   },
   "db_release": {
     "status": "publicada",
