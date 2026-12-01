@@ -1,3 +1,10 @@
+# v1.2.930-bot-print-uma-vez
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~14h54).
+Robô não pede o print da PayJoy de novo; imagem ilegível → avisa uma vez e pede os valores por texto. Registro: `docs/versoes/2026-12-01-v1.2.930-bot-print-uma-vez.md`.
+
+---
+
 # v1.2.929-bot-print-rajada
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~14h47).

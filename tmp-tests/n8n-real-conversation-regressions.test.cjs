@@ -88,3 +88,46 @@ test('defeito 1: texto depois da janela de 8 s não repete a imagem; duas imagen
   const [w] = juntar(img('IMG2'), two);
   assert.equal(w.burstConversationV1, '[Imagem recebida]\nJá fiz');
 });
+
+// ---------- Defeito 1b: pedir o print uma vez só (payjoy-print-once-v1) ----------
+const rep = cases.payjoyPrintRepeat;
+const recentOf = (rows) => rows.map((r) => ({ direction: r.direction, text: r.text, created_at: new Date(Date.now() - r.min * 60000).toISOString() }));
+function pagamento(conversation, recent, store = {}) {
+  const source = { conversation, remoteJid: rep.remoteJid, recentMessages: recentOf(recent) };
+  const nodes = { 'Resolver Acao de Conversacao': source, 'Controle Bot - Aplicar Controle': source };
+  const $ = (name) => ({ first: () => { if (!(name in nodes)) throw new Error('sem nó ' + name); return { json: nodes[name] }; } });
+  return new Function('$', '$json', '$getWorkflowStaticData', code('Pagamento - Politica'))($, { ...rep.config }, () => store)[0].json;
+}
+function calcular(vision, recent, store = {}) {
+  const source = { remoteJid: rep.remoteJid, recentMessages: recentOf(recent) };
+  const $ = (name) => ({ first: () => ({ json: name === 'Controle Bot - Aplicar Controle' ? source : {} }) });
+  return new Function('$', '$json', '$getWorkflowStaticData', code('PayJoy - Calcular entrada do print'))($, vision, () => store)[0].json;
+}
+const printAsk = /\b(?:envie|mande|enviar)\b[^.?!|]{0,40}\b(?:print|foto|imagem)\b|print leg[ií]vel/i;
+
+test('defeito 1b (pediu o print 2x em minutos): com o print já pedido/imagem já mandada, a explicação da PayJoy não pede print de novo', { skip }, () => {
+  const out = pagamento(rep.conversation, rep.recent).output;
+  assert.match(out, /payjoy\.com/, 'continua mandando o link');
+  assert.doesNotMatch(out, printAsk);
+  assert.match(out, /me informe por texto o valor aprovado e o percentual de entrada/);
+  assert.equal((out.match(/Não consegui ver/g) || []).length, 1);
+  // primeira vez (sem pedido antes): o pedido do print continua
+  const first = pagamento('quero fazer pela payjoy, me manda o link', rep.recent.filter((r) => !/Imagem|PayJoy/.test(r.text)));
+  assert.match(first.output, /Envie um print desse resultado/);
+});
+
+test('defeito 1b: imagem ilegível → diz uma vez que não conseguiu ver e pede os valores por texto, sem pedir print', { skip }, () => {
+  const fail = { error: 'x' };
+  const a = calcular(fail, rep.recent).output;
+  assert.match(a, /^Não consegui ver/);
+  assert.match(a, /por texto o valor aprovado e o percentual de entrada/);
+  assert.doesNotMatch(a, printAsk);
+  const b = calcular(fail, [...rep.recent, { direction: 'outbound', text: a, min: 0.1 }]).output;
+  assert.doesNotMatch(b, /Não consegui ver/, 'não repete o "não consegui ver"');
+  assert.doesNotMatch(b, printAsk);
+  const pending = calcular({ status: 'completed', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"isPayjoyResult":true,"legible":true,"approvalStatus":"pending","approvedAmount":null,"entryPercent":null}' }] }] }, rep.recent).output;
+  assert.doesNotMatch(pending, printAsk);
+  const noAmount = calcular({ status: 'completed', output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '{"isPayjoyResult":true,"legible":true,"approvalStatus":"approved","approvedAmount":null,"entryPercent":25}' }] }] }, rep.recent).output;
+  assert.doesNotMatch(noAmount, printAsk);
+  assert.match(noAmount, /por texto/);
+});
