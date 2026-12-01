@@ -102,5 +102,36 @@
         "min": 0.2
       }
     ]
+  },
+  "quoteBurst": {
+    "_doc": "Defeito 2 (cliente fictícia 'Vanusa', 01/12 ~14:23): rajada 'Precisa de que' / 'Onde fica essa lojo' / 'Loja'; o robô marcou 'Loja'. Deve marcar a primeira pergunta de verdade.",
+    "remoteJid": "5500000000002@s.whatsapp.net",
+    "output": "Para fazer a análise da PayJoy, você precisa de um celular ativo e de um documento oficial com foto.",
+    "rows": [
+      {
+        "direction": "outbound",
+        "message_text": "Claro! 😊 Você faz a análise diretamente com a PayJoy e preenche seus dados no site deles, pelo link abaixo: 👇",
+        "wa_message_id": null,
+        "created_at": "2026-12-01T17:22:42.000Z"
+      },
+      {
+        "direction": "inbound",
+        "message_text": "Precisa de que",
+        "wa_message_id": "FAKE-Q-0001",
+        "created_at": "2026-12-01T17:22:46.000Z"
+      },
+      {
+        "direction": "inbound",
+        "message_text": "Onde fica essa lojo",
+        "wa_message_id": "FAKE-Q-0002",
+        "created_at": "2026-12-01T17:23:04.000Z"
+      },
+      {
+        "direction": "inbound",
+        "message_text": "Loja",
+        "wa_message_id": "FAKE-Q-0003",
+        "created_at": "2026-12-01T17:23:15.000Z"
+      }
+    ]
   }
 }

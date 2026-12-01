@@ -64,8 +64,8 @@ test('conversa normal (uma mensagem, robô quieto) não marca; canal Meta e imag
   const rowsMix = [{ direction: 'outbound', text: 'lista 1', created_at: new Date(Date.parse(t(2)) - 5000).toISOString() }, { direction: 'inbound', text: 'Só faz no cartão', created_at: t(2) }, { direction: 'outbound', text: 'lista 2', created_at: new Date(Date.parse(t(2)) + 5000).toISOString() }];
   assert.deepEqual(quoted(run(wf, { output: 'Não!', conversation: 'Só faz no cartão', rows: rowsMix, meta: true })), []);
   assert.deepEqual(quoted(run(wf, { output: 'x', conversation: '[Imagem recebida]', rows: rowsMix })), []);
-  // o mesmo caso sem o patch: nada marcado (era o defeito)
-  assert.deepEqual(quoted(run(before, { output: 'Não!', conversation: 'Só faz no cartão', rows: rowsMix })), []);
+  // o mesmo caso sem o patch: nada marcado (era o defeito) — só dá para conferir com um snapshot anterior à v1
+  if (!JSON.stringify(before).includes(m.MARK)) assert.deepEqual(quoted(run(before, { output: 'Não!', conversation: 'Só faz no cartão', rows: rowsMix })), []);
 });
 
 test('marcação definida antes (garantia) continua mandando; só o nó Dividir mensagens muda; idempotente', { skip }, () => {
@@ -75,6 +75,7 @@ test('marcação definida antes (garantia) continua mandando; só o nó Dividir 
   const items = run(wf, { output: 'A garantia é de 1 ano.', conversation: 'garantia?', rows, extra: { replyToWaMessageId: 'WA-OUTRA', replyToText: 'e a garantia?' } });
   assert.deepEqual(quoted(items), [[1, 'WA-OUTRA', 'e a garantia?']]);
   assert.deepEqual(m.patchWorkflow(wf), wf);
-  assert.deepEqual(wf.nodes.filter((n, i) => JSON.stringify(n) !== JSON.stringify(before.nodes[i])).map((n) => n.name), [m.NODE]);
+  // snapshot anterior à v1: só o nó Dividir mensagens muda; snapshot que já tem a v1 (produção): nada muda
+  assert.deepEqual(wf.nodes.filter((n, i) => JSON.stringify(n) !== JSON.stringify(before.nodes[i])).map((n) => n.name), JSON.stringify(before).includes(m.MARK) ? [] : [m.NODE]);
   assert.deepEqual(wf.connections, before.connections);
 });

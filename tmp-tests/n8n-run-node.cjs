@@ -7,8 +7,8 @@ function runNode(workflow, name, rd, opts = {}) {
   const nodes = opts.nodes || {};
   const $ = (n) => ({ first: () => (n in nodes ? { json: nodes[n] } : (out(rd, n)[0] || (() => { throw new Error('nó não executado: ' + n); })())),
     all: () => (n in nodes ? [{ json: nodes[n] }] : out(rd, n)), isExecuted: n in nodes || Boolean(rd[n]) });
-  const prev = rd[name]?.[0]?.source?.[0]?.previousNode;
-  const json = opts.json || out(rd, prev)[0]?.json || {};
+  const src = rd[name]?.[0]?.source?.[0] || {};
+  const json = opts.json || rd[src.previousNode]?.[src.previousNodeRun || 0]?.data?.main?.[src.previousNodeOutput || 0]?.[0]?.json || {};
   const store = opts.store || {};
   const realNow = Date.now;
   const t0 = opts.now || rd[name]?.[0]?.startTime;

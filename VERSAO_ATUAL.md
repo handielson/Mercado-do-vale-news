@@ -1,3 +1,10 @@
+# v1.2.931-bot-marcar-pergunta
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~14h59).
+Na rajada o robô marca a primeira pergunta de verdade, nunca mensagem curta sem conteúdo. Registro: `docs/versoes/2026-12-01-v1.2.931-bot-marcar-pergunta.md`.
+
+---
+
 # v1.2.930-bot-print-uma-vez
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~14h54).

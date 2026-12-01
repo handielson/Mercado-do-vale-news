@@ -131,3 +131,37 @@ test('defeito 1b: imagem ilegível → diz uma vez que não conseguiu ver e pede
   assert.doesNotMatch(noAmount, printAsk);
   assert.match(noAmount, /por texto/);
 });
+
+// ---------- Defeito 2: mensagem marcada errada na rajada (quote-best-message-v1) ----------
+const qb = cases.quoteBurst;
+function dividir(rows, ownId, { output = qb.output, burst, withRows = true } = {}) {
+  const own = rows.find((r) => r.wa_message_id === ownId);
+  const inbound = rows.filter((r) => r.direction === 'inbound');
+  const conv = burst ?? inbound.map((r) => r.message_text).join('\n');
+  const recentMessages = rows.map((r) => ({ direction: r.direction, text: r.message_text, created_at: new Date(Date.now() - (Date.parse(rows[rows.length - 1].created_at) - Date.parse(r.created_at)) - 15000).toISOString() }));
+  const nodes = {
+    'switc Mensagens': { conversation: own.message_text, messageId: ownId, remoteJid: qb.remoteJid, Instancia: 'mdv' },
+    'Controle Bot - Aplicar Controle': { conversation: conv, recentMessages },
+    'Rajada - Juntar mensagens': { burstConversationV1: conv, burstCountV1: inbound.length },
+    'Resolver Acao de Conversacao': {}, 'Contato - Resolver': {}, 'Contato - Preparar': {},
+  };
+  if (withRows) nodes['Rajada - Buscar mensagens'] = { rows };
+  const $ = (name) => ({ first: () => { if (!(name in nodes)) throw new Error('sem nó ' + name); return { json: nodes[name] }; } });
+  return new Function('$json', '$', code('Dividir mensagens'))({ output, messageId: ownId }, $).map((i) => i.json)
+    .filter((i) => i.replyToWaMessageId).map((i) => [i.messageIndex, i.replyToWaMessageId, i.replyToText]);
+}
+
+test('defeito 2 (Vanusa): rajada "Precisa de que"/"Onde fica essa lojo"/"Loja" marca a primeira pergunta, nunca "Loja"', { skip }, () => {
+  assert.deepEqual(dividir(qb.rows, 'FAKE-Q-0003'), [[1, 'FAKE-Q-0001', 'Precisa de que']]);
+});
+
+test('defeito 2: rajada sem conteúdo não marca; sem pergunta marca a última com conteúdo; sem id confiável não marca outra', { skip }, () => {
+  const base = qb.rows[0];
+  const r = (text, id, s) => ({ direction: 'inbound', message_text: text, wa_message_id: id, created_at: new Date(Date.parse(base.created_at) + s * 1000).toISOString() });
+  assert.deepEqual(dividir([base, r('Sim', 'S1', 5), r('ok', 'S2', 8), r('👍', 'S3', 9)], 'S3'), []);
+  assert.deepEqual(dividir([base, r('[Imagem recebida]', 'I1', 5), r('Já fiz', 'S4', 9)], 'I1', { burst: '[Imagem recebida]\nJá fiz' }), []);
+  assert.deepEqual(dividir([base, r('É tudo nas bases dos 1.000', 'G1', 5), r('Queria algo mais em conta abaixo dos 1.000 kkkkk', 'G2', 20)], 'G2'),
+    [[1, 'G2', 'Queria algo mais em conta abaixo dos 1.000 kkkkk']]);
+  // sem as linhas da rajada (sem id das outras): só marca a própria se tiver conteúdo; "Loja" não
+  assert.deepEqual(dividir(qb.rows, 'FAKE-Q-0003', { withRows: false }), []);
+});

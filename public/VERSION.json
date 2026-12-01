@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.930-bot-print-uma-vez",
+  "version": "v1.2.931-bot-marcar-pergunta",
   "date": "2026-12-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.930-bot-print-uma-vez",
+  "tag": "v1.2.931-bot-marcar-pergunta",
   "release_vps": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô do WhatsApp: não pede o print da PayJoy de novo quando já pediu ou o cliente já mandou imagem; imagem ilegível → diz uma vez e pede os valores por texto.",
+  "summary": "Robô do WhatsApp: na rajada marca a primeira pergunta de verdade do cliente, nunca mensagem curta sem conteúdo (ex.: 'Loja').",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,17 +32,19 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-payjoy-print-once.cjs",
-    "tmp-tests/n8n-payjoy-print-once.test.cjs",
+    "scripts/n8n-quote-best-message.cjs",
+    "tmp-tests/n8n-quote-best-message.test.cjs",
+    "tmp-tests/n8n-quote-when-needed.test.cjs",
     "tmp-tests/n8n-run-node.cjs",
     "tmp-tests/n8n-real-conversation-regressions.test.cjs",
     "tmp-tests/fixtures/n8n-real-cases.json",
-    "docs/versoes/2026-12-01-v1.2.930-bot-print-uma-vez.md"
+    "docs/versoes/2026-12-01-v1.2.931-bot-marcar-pergunta.md"
   ],
   "validations": [
-    "tmp-tests/n8n-payjoy-print-once.test.cjs com execução real 78849 (2/2)",
-    "n8n-sales-regression-gate (159/159, 2 casos permanentes novos)",
-    "fluxo ativo = candidato (1dfde46d…)"
+    "tmp-tests/n8n-quote-best-message.test.cjs com execução real 78848 (2/2)",
+    "tmp-tests/n8n-quote-when-needed.test.cjs (5/5)",
+    "n8n-sales-regression-gate (161/161, 2 casos permanentes novos)",
+    "fluxo ativo = candidato (40dae7cc…)"
   ],
   "site_release": {
     "status": "publicada",
@@ -102,7 +104,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.929-bot-print-rajada publicada.",
+  "pending_previous": "v1.2.930-bot-print-uma-vez publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -112,10 +114,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "1dfde46dc6111a524f8a7b1c0986508c5c7fc4bf0a077ab69f3b1d06734d0af2",
-    "previous_fingerprint": "1080205f07de26d741678a38af8d3110ca8ae2323056ec8e3342a27cd986053c",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-01T17-54-11-901Z-c1f63cd3.aes256gcm.json",
-    "note": "payjoy-print-once-v1: não repete o pedido do print; leitura falha pede os valores por texto."
+    "fingerprint": "40dae7cc1b3fdb2be2712d9a054f2bf4f1187cae5417296ceb6a45f52a84d86e",
+    "previous_fingerprint": "1dfde46dc6111a524f8a7b1c0986508c5c7fc4bf0a077ab69f3b1d06734d0af2",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-01T17-58-56-211Z-71614528.aes256gcm.json",
+    "note": "quote-best-message-v1: na rajada marca a primeira pergunta de verdade; nunca mensagem sem conteúdo."
   },
   "db_release": {
     "status": "publicada",
