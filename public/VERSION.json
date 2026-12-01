@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.923-zj9200-papel",
+  "version": "v1.2.924-zj-vias-extras",
   "date": "2026-12-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.923-zj9200-papel",
+  "tag": "v1.2.924-zj-vias-extras",
   "release_vps": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Impressão: driver próprio TSPL para a ZJiang ZJ-9200 no CCE (perfis de papel: bobina contínua, etiqueta com espaço/marca preta) e lista \"o que sai em cada impressora\" (~/impressoras/config.json, editada no painel do servidor). Comprovantes dos marketplaces passam do Lenovo para a ZJ-9200.",
+  "summary": "ZJ-9200 (impressora complementar do CCE): via extra automática de cada venda (PDV, site, marketplaces) e de cada abertura/fechamento de caixa, com o divisor. Rota nova só de leitura GET /print/receipt-feed (token de aparelho da central de impressão) e serviço zj-comprovantes no CCE. A Comprovante do Lenovo, o PDV e o agente de etiquetas não mudaram; o item que desviava a Comprovante saiu da lista.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,11 +32,12 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "ver docs/versoes/2026-12-01-v1.2.923-zj9200-papel.md"
+    "ver docs/versoes/2026-12-01-v1.2.924-zj-vias-extras.md"
   ],
   "validations": [
-    "node --test tmp-tests/printer-driver.test.cjs tmp-tests/tspl-label.test.cjs tmp-tests/comprovante-entrada.test.cjs (16/16)",
-    "teste físico no CCE: TSPL puro e PDF 90x100 reduzido para bobina 58 mm, saiu certo"
+    "node --test receipt-feed, zj-comprovantes, printer-driver, tspl-label, comprovante-entrada, central-printing, marketplace-sales-group (49/49 + 1 novo)",
+    "deploy --receipt-feed-check: só o módulo novo + registro da rota",
+    "feed real com o token do CCE: fechamento caixa 27, abertura caixa 28, venda PDV, vendas de marketplace"
   ],
   "site_release": {
     "status": "publicada",
@@ -96,12 +97,12 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.922-shopee-pular-marca publicada.",
+  "pending_previous": "v1.2.923-zj9200-papel publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
-    "service": "impressao-mdv (systemd --user, linger)",
-    "note": "ZJ-9200 (USB 0416:5011, fila ZJ9200 usb://LABEL/-9X00?serial=Printer, raw TSPL) com papel ativo e lista de rotas em ~/impressoras/config.json; Comprovante dos marketplaces sai nela (rota comprovante-marketplace ligada). Zebra e P50 como antes; Lenovo fica de reserva da Comprovante (desligar a rota volta pra lá)."
+    "service": "impressao-mdv + zj-comprovantes (systemd --user)",
+    "note": "zj-comprovantes imprime a via extra na ZJ-9200 (itens venda-pdv, venda-site, venda-marketplace, caixa em ~/impressoras/config.json); estado em ~/impressoras/zj-comprovantes.json. Comprovante do Lenovo, Zebra e P50 sem mudança."
   },
   "n8n_release": {
     "status": "publicada",
@@ -136,6 +137,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "shopee-brand-search-v2 aplicado no server.js da produção (scripts/patch-shopee-brand-search.cjs); backup /var/www/mdv-api/backups/brand-search-1795976113; testado na Shopee real: categorias 100490/100481 com brand_name=Xiaomi devolvem 1147183 Xiaomi"
+    "note": "receipt-feed-v1: services/receiptFeedServer.cjs + registro depois da central de impressão em server.js/vps_server.js/vps_server.cjs (scripts/deploy-receipt-feed.cjs, modo --receipt-feed-only); pm2 restart ok, /status 200, rota sem token 401",
+    "backup": "/var/www/mdv-api/backups/receipt-feed-1796136625481"
   }
 }

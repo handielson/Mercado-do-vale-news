@@ -826,6 +826,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // receipt-feed-v1: rota só de leitura para as vias extras da ZJ-9200 do CCE
+  if (process.argv.includes('--receipt-feed-only') || process.argv.includes('--receipt-feed-check')) {
+    await require('./scripts/deploy-receipt-feed.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--receipt-feed-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--shopee-g-stock-only') || process.argv.includes('--shopee-g-stock-check')) {
     await require('./scripts/deploy-shopee-g-stock.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--shopee-g-stock-check'),

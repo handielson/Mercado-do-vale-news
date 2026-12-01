@@ -38,9 +38,10 @@ test('encolhe para caber: comprovante de 90 mm na bobina de 58 (área 48)', () =
 
 test('config: rota ligada só vale se a impressora existe; papel da rota > ativo', () => {
   const cfg = { impressoras: { 'ZJ-9200': { fila: 'ZJ9200', driver: 'tspl', papelAtivo: 'etiqueta-50x30' } }, papeis: PAPEIS_PADRAO,
-    rotas: { a: { nomeSistema: 'Comprovante', para: 'ZJ-9200', ligado: true, papel: '' }, b: { nomeSistema: 'X', para: 'Nao', ligado: true } } };
+    rotas: { a: { nomeSistema: 'Comprovante', para: 'ZJ-9200', ligado: true, papel: '' }, b: { nomeSistema: 'X', para: 'Nao', ligado: true }, c: { tipo: 'copia', nomeSistema: 'Y', para: 'ZJ-9200', ligado: true } } };
   assert.deepStrictEqual(resolver(cfg, 'Comprovante'), { impressora: 'ZJ-9200', papel: '', rota: 'a' });
   assert.strictEqual(resolver(cfg, 'X'), null);
+  assert.strictEqual(resolver(cfg, 'Y'), null); // via extra nunca desvia
   assert.strictEqual(papelDe(cfg, 'ZJ-9200', '').id, 'etiqueta-50x30');
   assert.strictEqual(papelDe(cfg, 'ZJ-9200', 'bobina-80').id, 'bobina-80');
   assert.strictEqual(carregar({ MDV_IMPRESSORAS_CONFIG: '/nao/existe.json' }), null);

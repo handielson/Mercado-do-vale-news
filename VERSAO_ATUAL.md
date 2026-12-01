@@ -1,3 +1,10 @@
+# v1.2.924-zj-vias-extras
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (API + serviço no CCE).
+ZJ-9200 complementar: via extra automática de cada venda (PDV, site, marketplaces) e abertura/fechamento de caixa; rota só de leitura `/print/receipt-feed`. Comprovante do Lenovo sem mudança. Registro: `docs/versoes/2026-12-01-v1.2.924-zj-vias-extras.md`.
+
+---
+
 # v1.2.923-zj9200-papel
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE).

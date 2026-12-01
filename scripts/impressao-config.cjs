@@ -6,10 +6,10 @@
 // {
 //   "impressoras": { "ZJ-9200": { "fila": "ZJ9200", "driver": "tspl", "papelAtivo": "bobina-58" } },
 //   "papeis": { "bobina-58": { "nome": "Bobina 58 mm", "tipo": "continuo", "largura": 58, "areaUtil": 48, "altura": 0, ... } },
-//   "rotas": { "comprovante-marketplace": { "titulo": "...", "nomeSistema": "Comprovante", "para": "ZJ-9200", "ligado": true, "papel": "" } }
+//   "rotas": { "venda-pdv": { "ligado": true, "papel": "" }, "etiqueta-produto": { "ligado": false } }
 // }
-// Rota ligada: o trabalho que o sistema manda para "nomeSistema" sai em "para" (papel da rota, ou o papel ativo dela).
-// Rota desligada: segue para "nomeSistema" como antes (CUPS, Lenovo ou guardado).
+// Item "copia" ligado: a impressora de "para" imprime uma via extra (serviço zj-comprovantes). Não desvia nada.
+// Item de etiqueta ligado: o trabalho que o sistema manda para "nomeSistema" sai em "para"; desligado, segue como antes.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -24,10 +24,14 @@ const PAPEIS_PADRAO = {
     'etiqueta-40x30': { nome: 'Etiqueta 40 x 30 mm', tipo: 'gap', gap: 2, largura: 40, altura: 30, densidade: 8, velocidade: 4, offsetX: 0, offsetY: 0 },
 };
 
+// impressao-config-v2 (01/12/2026): a ZJ-9200 é COMPLEMENTAR. Os itens "copia" só fazem ela imprimir uma via extra
+// (serviço zj-comprovantes no CCE, lendo GET /print/receipt-feed); nada é desviado e a Comprovante do Lenovo nunca muda.
+// O item antigo "comprovante-marketplace" (que desviava a Comprovante) saiu de vez.
 const ROTAS_PADRAO = {
-    'comprovante-marketplace': { titulo: 'Comprovantes dos marketplaces (resumo Shopee / Mercado Livre / TikTok)', nomeSistema: 'Comprovante', para: 'ZJ-9200', ligado: true, papel: '' },
-    'comprovante-venda': { titulo: 'Comprovante de venda (PDV e site)', nomeSistema: 'Comprovante Venda', para: 'ZJ-9200', ligado: true, papel: '', emBreve: true },
-    'caixa': { titulo: 'Abertura e fechamento de caixa', nomeSistema: 'Comprovante Caixa', para: 'ZJ-9200', ligado: true, papel: '', emBreve: true },
+    'venda-pdv': { titulo: 'Vendas do PDV (via extra)', tipo: 'copia', feed: 'pdv', para: 'ZJ-9200', ligado: true, papel: '' },
+    'venda-site': { titulo: 'Vendas do site (via extra)', tipo: 'copia', feed: 'site', para: 'ZJ-9200', ligado: true, papel: '' },
+    'venda-marketplace': { titulo: 'Vendas dos marketplaces (via extra; a Comprovante do Lenovo continua igual)', tipo: 'copia', feed: 'marketplace', para: 'ZJ-9200', ligado: true, papel: '' },
+    'caixa': { titulo: 'Abertura e fechamento de caixa (via extra)', tipo: 'copia', feed: 'caixa', para: 'ZJ-9200', ligado: true, papel: '' },
     'etiqueta-produto': { titulo: 'Etiquetas de produto (no lugar da P50)', nomeSistema: 'P50 Printer', para: 'ZJ-9200', ligado: false, papel: '' },
     'etiqueta-envio': { titulo: 'Etiquetas de envio (no lugar da Zebra)', nomeSistema: 'ZDesigner ZD220-203dpi ZPL', para: 'ZJ-9200', ligado: false, papel: 'etiqueta-100x150' },
 };
@@ -42,7 +46,8 @@ function carregar(env = process.env) {
     if (!fs.existsSync(arquivo)) return null;
     const salvo = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
     const rotas = {};
-    for (const [id, r] of Object.entries({ ...ROTAS_PADRAO, ...(salvo.rotas || {}) })) rotas[id] = { ...(ROTAS_PADRAO[id] || {}), ...r };
+    // só itens conhecidos (um item salvo que saiu da lista, como o antigo comprovante-marketplace, é ignorado)
+    for (const [id, r] of Object.entries(ROTAS_PADRAO)) rotas[id] = { ...r, ...(salvo.rotas?.[id] || {}), tipo: r.tipo, feed: r.feed, nomeSistema: r.nomeSistema, para: r.para };
     return { impressoras: salvo.impressoras || {}, papeis: { ...PAPEIS_PADRAO, ...(salvo.papeis || {}) }, rotas };
 }
 
@@ -53,6 +58,7 @@ function carregar(env = process.env) {
 function resolver(cfg, nome) {
     if (!cfg || !nome) return null;
     for (const [id, r] of Object.entries(cfg.rotas)) {
+        if (r.tipo === 'copia') continue; // via extra: nunca desvia nada
         if (r.ligado && r.nomeSistema === nome && r.para && cfg.impressoras[r.para]) return { impressora: r.para, papel: r.papel || '', rota: id };
     }
     return null;
@@ -65,4 +71,11 @@ function papelDe(cfg, impressora, pedido) {
     return { id, ...cfg.papeis[id] };
 }
 
-module.exports = { carregar, resolver, papelDe, caminho, PAPEIS_PADRAO, ROTAS_PADRAO };
+/** Itens de via extra ligados: [{ id, feed, impressora, papel }] (só para impressoras cadastradas). */
+function copiasLigadas(cfg) {
+    if (!cfg) return [];
+    return Object.entries(cfg.rotas).filter(([, r]) => r.tipo === 'copia' && r.ligado && cfg.impressoras[r.para])
+        .map(([id, r]) => ({ id, feed: r.feed, impressora: r.para, papel: r.papel || '' }));
+}
+
+module.exports = { carregar, resolver, papelDe, copiasLigadas, caminho, PAPEIS_PADRAO, ROTAS_PADRAO };

@@ -1,0 +1,224 @@
+'use strict';
+// zj-comprovantes-v1 (01/12/2026): impressora COMPLEMENTAR do CCE (ZJ-9200). Imprime uma via extra de cada venda
+// (PDV, site, marketplaces) e de cada abertura/fechamento de caixa, com o divisor entre uma e outra.
+// - Lê GET /print/receipt-feed na API (só leitura, token de aparelho da central de impressão).
+// - O que sai e em que papel: itens "copia" de ~/impressoras/config.json (página de impressoras do painel).
+// - Não mexe em nada que já roda: Comprovante do Lenovo, PDV e agente de etiquetas continuam iguais.
+// - Na primeira vez só marca o ponto de partida (não despeja o histórico). Não repete (refs impressos, 4 dias)
+//   e não perde: se a impressão falhar, o cursor não passa daquele evento e tenta de novo.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const DIVISOR = '----------------------------';
+const TZ = 'America/Recife';
+const FORMA = { money: 'Dinheiro', dinheiro: 'Dinheiro', credit: 'Crédito', debit: 'Débito', pix: 'Pix', a_prazo: 'A prazo', online: 'Online' };
+const CANAL = { shopee: 'Shopee', mercado_livre: 'Mercado Livre', tiktok: 'TikTok Shop' };
+const MOV = { opening_float: 'Fundo de troco', sangria: 'Sangria', suprimento: 'Suprimento', deposito: 'Depósito', retirada: 'Retirada', ajuste: 'Ajuste' };
+const SOBREPOR_MS = 10 * 60e3; // pede de novo os últimos 10 min (venda que chega atrasada no banco); os refs evitam repetir
+
+const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/ /g, ' ');
+const quando = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+const forma = (f) => FORMA[String(f || '').toLowerCase()] || String(f || '—');
+
+/** Evento do feed → linhas da via: { tipo: 'titulo'|'sub'|'texto'|'par'|'total'|'sep'|'divisor', esq, dir } */
+function linhasDe(e, { loja = 'MERCADO DO VALE' } = {}) {
+  const L = [];
+  const par = (esq, dir) => L.push({ tipo: 'par', esq, dir });
+  const texto = (t) => t && L.push({ tipo: 'texto', esq: String(t) });
+  L.push({ tipo: 'titulo', esq: loja });
+  if (e.tipo === 'caixa') {
+    L.push({ tipo: 'sub', esq: e.evento === 'abertura' ? `ABERTURA DE CAIXA${e.caixa ? ` Nº ${e.caixa}` : ''}` : `FECHAMENTO DE CAIXA${e.caixa ? ` Nº ${e.caixa}` : ''}` });
+    texto(quando(e.at));
+    texto(e.operador && `Operador: ${e.operador}`);
+    L.push({ tipo: 'sep' });
+    if (e.evento === 'abertura') {
+      par('Fundo de troco', brl(e.fundo));
+      for (const [k, v] of Object.entries(e.contagemAbertura || {})) if (Number(v)) par(`  ${k}`, `${v}x`);
+      texto(e.obsAbertura && `Obs.: ${e.obsAbertura}`);
+    } else {
+      texto(e.abertoEm && `Aberto em ${quando(e.abertoEm)}`);
+      texto(e.fechadoPor && `Fechado por ${e.fechadoPor}`);
+      const r = e.resumo || {};
+      if (r.vendas != null) par(`Vendas (${r.vendas})`, brl(r.totalVendas));
+      const porForma = e.porForma || r.porForma || {};
+      if (Object.keys(porForma).length) { L.push({ tipo: 'sep' }); texto('Por forma de pagamento:'); for (const [k, v] of Object.entries(porForma)) par(`  ${forma(k)}`, brl(v)); }
+      if (r.estornos) par('Estornos', String(r.estornos));
+      const movs = (r.movimentos || []).filter((m) => m.tipo !== 'opening_float');
+      if (movs.length) { L.push({ tipo: 'sep' }); for (const m of movs) par(`${MOV[m.tipo] || m.tipo}${m.descricao ? ` (${m.descricao})` : ''}`, `${m.direcao === 'out' ? '-' : '+'}${brl(m.valor)}`); }
+      L.push({ tipo: 'sep' });
+      par('Fundo de troco', brl(e.fundo));
+      par('Esperado em dinheiro', brl(e.esperado));
+      par('Contado', brl(e.contado));
+      L.push({ tipo: 'total', esq: 'Diferença', dir: `${e.diferenca > 0 ? '+' : ''}${brl(e.diferenca)}` });
+      texto(e.justificativa && `Justificativa: ${e.justificativa}`);
+    }
+  } else {
+    const titulo = e.tipo === 'pdv' ? `VENDA PDV${e.caixa ? ` · CAIXA ${e.caixa}` : ''}` : e.tipo === 'site' ? 'VENDA SITE'
+      : `VENDA ${(CANAL[e.canal] || e.canal || 'MARKETPLACE').toUpperCase()}${e.canal === 'shopee' && e.conexao && e.conexao !== 'primary' ? ' G' : ''}`;
+    L.push({ tipo: 'sub', esq: titulo });
+    texto(quando(e.tipo === 'marketplace' ? (e.criadoEm || e.at) : (e.criadoEm || e.at)));
+    if (e.tipo === 'marketplace') texto(`Pedido: ${e.pedido}`);
+    else if (e.id) texto(`Nº ${String(e.id).slice(0, 8).toUpperCase()}`);
+    texto(e.cliente && `Cliente: ${e.cliente}${e.cidade ? ` (${e.cidade})` : ''}`);
+    texto(e.vendedor && `Vendedor: ${e.vendedor}`);
+    L.push({ tipo: 'sep' });
+    for (const i of e.itens || []) {
+      texto(`${i.qtd}x ${i.nome || 'Produto'}${i.variacao ? ` (${i.variacao})` : ''}${i.cor ? ` (${i.cor})` : ''}`);
+      const det = [i.sku && `SKU ${i.sku}`, i.imei && `IMEI ${i.imei}`, i.garantiaMeses && `Garantia ${i.garantiaMeses}m`].filter(Boolean).join(' · ');
+      if (det) L.push({ tipo: 'texto', esq: `  ${det}`, pequeno: true });
+      par(i.qtd > 1 && i.unitario ? `  ${i.qtd} x ${brl(i.unitario)}` : '', brl(i.total));
+      if (i.desconto) par('  desconto', `-${brl(i.desconto * (i.qtd || 1))}`);
+    }
+    L.push({ tipo: 'sep' });
+    if (e.subtotal && e.subtotal !== e.total) par('Subtotal', brl(e.subtotal));
+    if (e.desconto) par('Desconto', `-${brl(e.desconto)}`);
+    if (e.entrega) par('Entrega', brl(e.entrega));
+    L.push({ tipo: 'total', esq: 'TOTAL', dir: brl(e.total) });
+    for (const p of e.pagamentos || []) {
+      par(`${forma(p.forma)}${p.parcelas > 1 ? ` ${p.parcelas}x` : ''}`, brl(p.recebido || p.valor));
+      if (p.troco) par('  Troco', brl(p.troco));
+      if (p.vencimento) texto(`  Vence em ${p.vencimento.split('-').reverse().join('/')}`);
+    }
+    if (e.postarAte) texto(`Postar até ${quando(e.postarAte)}`);
+    texto(e.observacao && `Obs.: ${e.observacao}`);
+  }
+  L.push({ tipo: 'texto', esq: 'Via de controle · não é documento fiscal', pequeno: true, centro: true });
+  L.push({ tipo: 'divisor', esq: DIVISOR });
+  return L;
+}
+
+/** Linhas → PDF (pdfkit, fonte com acento). Largura = área útil do papel; altura = do conteúdo. */
+function desenharPdf(linhas, larguraMm, arquivo, { PDFDocument = require('pdfkit') } = {}) {
+  const mm = 72 / 25.4;
+  const W = larguraMm * mm;
+  const fonte = ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'];
+  const tem = fonte.every((f) => fs.existsSync(f));
+  const [normal, negrito] = tem ? fonte : ['Helvetica', 'Helvetica-Bold'];
+  const pt = Math.max(7, Math.min(10, W / 19)); // 48 mm ≈ 7,1 pt
+  const desenhar = (doc) => {
+    let y = 2;
+    const larg = W - 4;
+    for (const l of linhas) {
+      const tam = l.tipo === 'titulo' ? pt + 3 : l.tipo === 'sub' ? pt + 1 : l.tipo === 'total' ? pt + 1.5 : l.pequeno ? pt - 1 : pt;
+      const fnt = ['titulo', 'sub', 'total'].includes(l.tipo) ? negrito : normal;
+      doc.font(fnt).fontSize(tam);
+      if (l.tipo === 'sep') { doc.moveTo(2, y + 2).lineTo(W - 2, y + 2).lineWidth(0.6).dash(2, { space: 1.5 }).stroke().undash(); y += 5; continue; }
+      if (l.tipo === 'par' || l.tipo === 'total') {
+        const dir = String(l.dir || '');
+        const wDir = doc.widthOfString(dir);
+        const hEsq = l.esq ? doc.heightOfString(l.esq, { width: larg - wDir - 4 }) : tam;
+        if (l.esq) doc.text(l.esq, 2, y, { width: larg - wDir - 4 });
+        doc.text(dir, 2, y + Math.max(0, hEsq - doc.currentLineHeight()), { width: larg, align: 'right' });
+        y += Math.max(hEsq, doc.currentLineHeight()) + 1;
+        continue;
+      }
+      const centro = l.centro || ['titulo', 'sub', 'divisor'].includes(l.tipo);
+      const h = doc.heightOfString(l.esq || ' ', { width: larg, align: centro ? 'center' : 'left' });
+      doc.text(l.esq || ' ', 2, y, { width: larg, align: centro ? 'center' : 'left' });
+      y += h + (l.tipo === 'titulo' ? 2 : 1);
+    }
+    return y + 2;
+  };
+  // 1ª passada mede a altura; a 2ª desenha na página do tamanho certo
+  const medida = new PDFDocument({ size: [W, 20000], margin: 0, autoFirstPage: true });
+  if (tem) { medida.registerFont(normal, normal); medida.registerFont(negrito, negrito); }
+  const H = desenhar(medida);
+  medida.end();
+  const doc = new PDFDocument({ size: [W, Math.ceil(H)], margin: 0 });
+  if (tem) { doc.registerFont(normal, normal); doc.registerFont(negrito, negrito); }
+  return new Promise((ok, falha) => {
+    const out = fs.createWriteStream(arquivo);
+    out.on('finish', () => ok(arquivo)); out.on('error', falha);
+    doc.pipe(out); desenhar(doc); doc.end();
+  });
+}
+
+/** Estado: { cursor (ISO), impressos: { ref: ms } }. */
+function lerEstado(arquivo) { try { return JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { return null; } }
+function gravarEstado(arquivo, estado, agora = Date.now()) {
+  for (const [ref, em] of Object.entries(estado.impressos || {})) if (agora - em > 4 * 24 * 3600e3) delete estado.impressos[ref];
+  fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+  fs.writeFileSync(`${arquivo}.tmp`, JSON.stringify(estado));
+  fs.renameSync(`${arquivo}.tmp`, arquivo);
+}
+
+/**
+ * Uma rodada. Dependências injetáveis para teste:
+ * buscar(sinceIso, feeds) → { agora, eventos }; imprimir(evento, copia) → Promise; config() → cfg (impressao-config)
+ */
+async function rodada({ estadoArq, buscar, imprimir, config, copiasLigadas, agora = () => Date.now(), log = console }) {
+  const estado = lerEstado(estadoArq);
+  if (!estado) { // primeira vez: só marca o ponto de partida
+    gravarEstado(estadoArq, { cursor: new Date(agora()).toISOString(), inicio: new Date(agora()).toISOString(), impressos: {} }, agora());
+    log.log('[ZJ] primeira vez: começando a partir de agora (sem imprimir o histórico).');
+    return { impressos: 0, primeira: true };
+  }
+  const copias = copiasLigadas(config());
+  if (!copias.length) { estado.cursor = new Date(agora()).toISOString(); gravarEstado(estadoArq, estado, agora()); return { impressos: 0 }; }
+  const porFeed = Object.fromEntries(copias.map((c) => [c.feed, c]));
+  const since = new Date(Date.parse(estado.cursor) - SOBREPOR_MS).toISOString();
+  const r = await buscar(since, Object.keys(porFeed));
+  let impressos = 0; let falhouEm = null;
+  for (const e of r.eventos || []) {
+    if (estado.impressos[e.ref]) continue;
+    const copia = porFeed[e.tipo];
+    if (!copia) continue;
+    // venda de marketplace reaparece quando muda de status (enviada, entregue...): só vale a criada depois que o serviço começou
+    if (e.tipo === 'marketplace' && e.criadoEm && estado.inicio && Date.parse(e.criadoEm) < Date.parse(estado.inicio) - SOBREPOR_MS) { estado.impressos[e.ref] = agora(); continue; }
+    try {
+      await imprimir(e, copia);
+      estado.impressos[e.ref] = agora(); impressos += 1;
+      gravarEstado(estadoArq, estado, agora());
+      log.log(`[ZJ] via extra impressa: ${e.ref}`);
+    } catch (err) {
+      log.warn(`[ZJ] não imprimiu ${e.ref}: ${err.message}`);
+      falhouEm = falhouEm || e.at;
+    }
+  }
+  // não passa do que falhou (tenta de novo na próxima rodada); senão vai até o "agora" do servidor
+  estado.cursor = falhouEm && Date.parse(falhouEm) < Date.parse(r.agora) ? new Date(Date.parse(falhouEm) - 1000).toISOString() : r.agora;
+  gravarEstado(estadoArq, estado, agora());
+  return { impressos, falhou: !!falhouEm };
+}
+
+function criarServico({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const cfgMod = require('./impressao-config.cjs');
+  const estadoArq = env.ZJ_ESTADO || path.join(os.homedir(), 'impressoras', 'zj-comprovantes.json');
+  const api = String(env.MDV_PRINT_API_URL || '').replace(/\/+$/, '');
+  const token = env.MDV_PRINT_DEVICE_TOKEN;
+  if (!api || !token) throw new Error('faltou MDV_PRINT_API_URL / MDV_PRINT_DEVICE_TOKEN no .env.local');
+  const driver = require('./printer-driver.cjs').createPrinterDriver({ env });
+  const buscar = async (since, feeds) => {
+    const url = `${api}/print/receipt-feed?since=${encodeURIComponent(since)}&tipos=${encodeURIComponent(feeds.join(','))}`;
+    const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(`feed respondeu ${res.status}`);
+    return res.json();
+  };
+  const imprimir = async (evento, copia) => {
+    const cfg = cfgMod.carregar(env);
+    const papel = cfgMod.papelDe(cfg, copia.impressora, copia.papel);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zj-'));
+    try {
+      const nome = `VIA-${evento.ref.replace(/[^\w.-]+/g, '_').slice(0, 80)}.pdf`;
+      const pdf = await desenharPdf(linhasDe(evento), Number(papel.areaUtil || papel.largura || 48), path.join(dir, nome));
+      await driver.print(pdf, { printer: copia.impressora, papel: papel.id, semRota: true });
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+  return { rodada: () => rodada({ estadoArq, buscar, imprimir, config: () => cfgMod.carregar(env), copiasLigadas: cfgMod.copiasLigadas }) };
+}
+
+if (require.main === module) {
+  try { require('dotenv').config({ path: path.join(__dirname, '..', '.env.local') }); } catch {}
+  const s = criarServico();
+  const cada = Number(process.env.ZJ_INTERVALO_MS || 30000);
+  let rodando = false;
+  const tick = async () => {
+    if (rodando) return; rodando = true;
+    try { await s.rodada(); } catch (e) { console.warn('[ZJ] rodada:', e.message); } finally { rodando = false; }
+  };
+  console.log(`[ZJ] vias extras da ZJ-9200: consulta a cada ${cada / 1000} s.`);
+  tick(); setInterval(tick, cada);
+}
+
+module.exports = { linhasDe, desenharPdf, rodada, lerEstado, gravarEstado, criarServico, DIVISOR, SOBREPOR_MS };
