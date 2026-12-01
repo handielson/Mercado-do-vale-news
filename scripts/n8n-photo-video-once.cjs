@@ -3,37 +3,68 @@
 // photo-video-once-v1 (01/12/2026, nó "Vendas - Verificar Pos Lista"), caso Regina (01/12): pediu a foto "desse Redmi 15C"
 // e a lista tinha o 15C em duas versões (4/256 e 8/256). O robô mandou a ficha técnica duas vezes e fechou com
 // "me diga o numero e a cor", confuso. Regras do dono:
-//   1. Foto de um celular específico: manda também o vídeo do produto (se existir de verdade — HEAD 200, video/*, até 15 MB).
+//   1. Foto de um celular específico: manda também o vídeo do produto, como a página do produto faz: o do próprio SKU ou,
+//      sem ele, o de outra variação do mesmo modelo (conferido em /check-video).
 //   2. Ficha técnica e fotos não se repetem (mesma imagem, uma vez só).
 //   3. Um modelo só: o fechamento pergunta se é ele ou outro da lista. Vários modelos: sem vídeo, fechamento de antes.
 const MARK = 'photo-video-once-v1';
 const NODE = 'Vendas - Verificar Pos Lista';
 const NODES = [NODE];
 
-const FN_ANCHOR = 'async function buildPhotoMessages(item, selectedOption) {';
-const FN_NEW = String.raw`// ${MARK}: vídeo do produto quando o cliente pede a foto de um celular específico.
-var skipVideoV1 = false;
+// photo-video-once-v2 (01/12): vídeo como na página do produto (próprio SKU ou variação do mesmo modelo, via /check-video).
+const MARK2 = 'photo-video-once-v2';
+const VIDEO_FN = String.raw`// ${MARK2}
 async function productVideoMessageV1(item, selectedOption) {
+  // Igual à página do produto: vídeo do próprio SKU; sem ele, o de outra variação do MESMO modelo (mesmo model_id e nome),
+  // preferindo a mesma cor e depois a mesma memória. Todo vídeo é conferido em /check-video (arquivo existe de verdade).
   try {
-    const facts = await resolveExactMediaFactsV287(item, selectedOption);
-    for (const raw of [facts?.videoUrl, facts?.marketingVideoUrl]) {
-      const url = String(raw || '').trim();
-      if (!/^https:\/\/\S+\.mp4$/i.test(url) || /\/=\.mp4$/i.test(url)) continue;
+    const apiV1 = 'https://api.xiaomipetrolina.com.br';
+    const getV1 = (url) => helpers.httpRequest({ method: 'GET', url, headers: { Accept: 'application/json' }, json: true, timeout: 8000 });
+    const rowsV1 = (payload) => Array.isArray(payload) ? payload : (Array.isArray(payload?.rows) ? payload.rows : []);
+    const keyV1 = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const checkV1 = async (sku) => {
       try {
-        const head = await helpers.httpRequest({ method: 'HEAD', url, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 5000 });
-        const headers = head?.headers || {};
-        const size = Number(headers['content-length'] || 0);
-        if (Number(head?.statusCode || 0) !== 200 || !/video/i.test(String(headers['content-type'] || ''))) continue;
-        if (size > 15 * 1024 * 1024) continue;
-      } catch (_) { continue; }
-      return { type: 'video', mediaUrl: url, mimetype: 'video/mp4',
-        fileName: 'video-' + (normalize(item?.color).replace(/\s+/g, '-') || 'produto') + '.mp4',
-        caption: 'Vídeo do ' + String(selectedOption?.name || 'aparelho').trim(), delayMs: 1200 };
+        const r = await getV1(apiV1 + '/check-video?sku=' + encodeURIComponent(sku));
+        const url = String(r?.url || '').trim();
+        return r?.exists === true && /^https:\/\/\S+\.mp4$/i.test(url) ? url : '';
+      } catch (_) { return ''; }
+    };
+    const sku = String(item?.sku || '').trim();
+    if (!sku) return null;
+    let url = await checkV1(sku);
+    if (!url) {
+      const product = rowsV1(await getV1(apiV1 + '/products?status=active&compact=true&limit=1&sku=' + encodeURIComponent(sku)))
+        .find((candidate) => keyV1(candidate?.sku) === keyV1(sku));
+      const modelId = String(product?.model_id || '').trim();
+      const nameKey = keyV1(product?.name);
+      if (product && modelId && modelId !== '0' && nameKey.length >= 4) {
+        const color = keyV1(product?.specs?.color || product?.specs?.cor || item?.color);
+        const memory = keyV1(product?.specs?.ram) + '/' + keyV1(product?.specs?.storage);
+        const siblings = rowsV1(await getV1(apiV1 + '/products?status=active&compact=true&limit=50&model_id=' + encodeURIComponent(modelId)))
+          .filter((candidate) => String(candidate?.model_id || '').trim() === modelId && keyV1(candidate?.sku) !== keyV1(sku) && candidate?.sku)
+          .filter((candidate) => { const n = keyV1(candidate?.name); return n === nameKey || n.startsWith(nameKey + ' ') || nameKey.startsWith(n + ' '); })
+          .map((candidate) => ({ sku: String(candidate.sku).trim(),
+            score: (keyV1(candidate?.specs?.color || candidate?.specs?.cor) === color ? 2 : 0)
+              + (keyV1(candidate?.specs?.ram) + '/' + keyV1(candidate?.specs?.storage) === memory ? 1 : 0)
+              + (candidate?.video_url || candidate?.marketing_video_url ? 4 : 0) }))
+          .sort((x, y) => y.score - x.score)
+          .slice(0, 6);
+        for (const sibling of siblings) { url = await checkV1(sibling.sku); if (url) break; }
+      }
     }
+    if (!url) return null;
+    return { type: 'video', mediaUrl: url, mimetype: 'video/mp4',
+      fileName: 'video-' + (keyV1(selectedOption?.name).replace(/\s+/g, '-') || 'produto') + '.mp4',
+      caption: 'Vídeo do ' + String(selectedOption?.name || 'aparelho').trim(), delayMs: 1200 };
   } catch (_) {}
   return null;
 }
-async function buildPhotoMessages(item, selectedOption) {
+`;
+
+const FN_ANCHOR = 'async function buildPhotoMessages(item, selectedOption) {';
+const FN_NEW = String.raw`// ${MARK}: vídeo do produto quando o cliente pede a foto de um celular específico.
+var skipVideoV1 = false;
+${VIDEO_FN}async function buildPhotoMessages(item, selectedOption) {
   const messages = await buildPhotoMessagesBaseV1(item, selectedOption);
   if (skipVideoV1 || wantsBlueprintOnlyV309 || !messages.some((message) => message?.type === 'image')) return messages;
   const video = await productVideoMessageV1(item, selectedOption);
@@ -97,15 +128,29 @@ function once(code, oldText, newText, label) {
   return code.replace(oldText, () => newText);
 }
 
+function checkSyntax(code) {
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  new AsyncFunction('$input', '$', '$json', '$getWorkflowStaticData', 'helpers', code); // sintaxe
+}
+
+function upgradeVideo(code) {
+  const start = code.indexOf('async function productVideoMessageV1');
+  const marker = code.lastIndexOf('// ' + MARK2, start);
+  const from = marker >= 0 && marker > start - 200 ? marker : start;
+  const end = code.indexOf('async function buildPhotoMessages(item, selectedOption) {\n  const messages', start);
+  if (start < 0 || end < 0) throw new Error(`${MARK2}: função do vídeo não encontrada`);
+  return code.slice(0, from) + VIDEO_FN + code.slice(end);
+}
+
 function patchCode(code) {
-  if (code.includes(MARK)) return code;
+  if (code.includes(MARK2)) return code;
+  if (code.includes(MARK)) { const up = upgradeVideo(code); checkSyntax(up); return up; }
   let next = once(code, FN_ANCHOR, FN_NEW, 'buildPhotoMessages');
   next = once(next, ALL_OLD, ALL_NEW, 'fotos de todas as cores');
   next = once(next, LOOP_OLD, LOOP_NEW, 'início das fotos de vários itens');
   next = once(next, PUSH_OLD, PUSH_NEW, 'fotos de cada item');
   next = once(next, CLOSE_OLD, CLOSE_NEW, 'fechamento das fotos');
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  new AsyncFunction('$input', '$', '$json', '$getWorkflowStaticData', 'helpers', next); // sintaxe
+  checkSyntax(next);
   return next;
 }
 
@@ -117,4 +162,4 @@ function patchWorkflow(workflow) {
   return next;
 }
 
-module.exports = { MARK, NODE, NODES, patchWorkflow, patchCode };
+module.exports = { MARK, MARK2, NODE, NODES, patchWorkflow, patchCode };

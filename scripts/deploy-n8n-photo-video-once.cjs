@@ -1,6 +1,6 @@
 'use strict';
 
-// Dry run by default. Publishes photo-video-once-v1 (nó Vendas - Verificar Pos Lista: vídeo na foto de um celular específico, ficha sem repetir, fechamento claro). Exige MDV_N8N_EXEC_REGINA (execution_data 78824) para o teste focado.
+// Dry run by default. Publishes photo-video-once-v1/v2 (nó Vendas - Verificar Pos Lista: vídeo na foto de um celular específico, ficha sem repetir, fechamento claro). Exige MDV_N8N_EXEC_REGINA (execution_data 78824) para o teste focado.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');

@@ -1,3 +1,10 @@
+# v1.2.928-bot-video-variacao
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~13h39).
+Vídeo na foto de celular específico vem também de outra variação do mesmo modelo, como na página do produto (ex.: Redmi 15C). Registro: `docs/versoes/2026-12-01-v1.2.928-bot-video-variacao.md`.
+
+---
+
 # v1.2.927-bot-foto-video
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~13h25).
