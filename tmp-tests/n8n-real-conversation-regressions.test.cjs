@@ -248,3 +248,47 @@ test('v1.2.934 / não quebrar: lista normal inteira; teto de preço vale antes (
   assert.equal(contexto('celular 8gb de memória boa', { phoneMemoryFilterRequest: true, requestedRamGb: [8], requestedStorageGb: [] }).join(','), '8GB/256GB,8GB/256GB,8GB/512GB');
   assert.equal(contexto('redmi 15 com memória boa', { specificDeviceModelRequest: true }).length, 7);
 });
+
+// ---------- v1.2.935: print da PayJoy COM legenda na rajada (burst-image-caption-v1) ----------
+const captionRows = (rows) => rows.map((r) => r.wa_message_id === pj.imageId
+  ? { ...r, message_text: 'olha aí o resultado', message_type: 'imageMessage' } : { ...r, message_type: r.direction === 'inbound' ? 'conversation' : 'text' });
+const imgCap = (id) => ({ ...img(id), conversation: 'olha aí o resultado', whatsappOriginalCaption: 'olha aí o resultado' });
+
+test('v1.2.935: imagem COM legenda + "Já fiz" no contexto da PayJoy → a imagem responde com a legenda no texto juntado e chega ao print', { skip }, () => {
+  const rows = captionRows(pj.rows);
+  const [win] = juntar(imgCap(pj.imageId), rows);
+  assert.ok(win, 'a execução da imagem com legenda não pode parar');
+  assert.equal(win.burstConversationV1, 'olha aí o resultado\nJá fiz');
+  assert.deepEqual(juntar(txt(pj.textId, 'Já fiz'), rows), []);
+  const source = { ...imgCap(pj.imageId), payjoyImageBase64: 'QUJDRA==', payjoyImageMimeType: 'image/jpeg' };
+  const nodes = { 'Controle Bot - Verificar Cliente': source, 'Rajada - Juntar mensagens': win };
+  const $ = (name) => ({ first: () => ({ json: nodes[name] }) });
+  const store = {};
+  const recentMessages = rows.map((r) => ({ direction: r.direction, text: r.message_text, created_at: new Date(Date.now() - (Date.parse(rows[rows.length - 1].created_at) - Date.parse(r.created_at)) - 20000).toISOString() }));
+  const [applied] = new Function('$', '$json', '$getWorkflowStaticData', '$execution', code('Controle Bot - Aplicar Controle'))($, { control: {}, recentMessages }, () => store, { id: '1' });
+  const [prepared] = new Function('$json', '$getWorkflowStaticData', code('WhatsApp - Preparar print PayJoy'))(applied.json, () => store);
+  assert.equal(prepared.json.payjoyPrint, true);
+  assert.equal(prepared.json.payjoyImageBase64, 'QUJDRA==');
+});
+
+test('v1.2.935: o histórico grava a imagem como imageMessage (texto continua a legenda); texto e Meta não mudam', { skip }, () => {
+  const node = wf().nodes.find((n) => n.name === 'Controle Bot - Registrar Entrada');
+  const expr = node.parameters.bodyParameters.parameters.find((p) => p.name === 'messageType').value.replace(/^=\{\{/, '').replace(/\}\}$/, '');
+  const evalType = (json) => new Function('$', 'return (' + expr + ');')(() => ({ first: () => ({ json }) }));
+  assert.equal(evalType({ whatsappImageReceived: true, messageType: 'conversation' }), 'imageMessage');
+  assert.equal(evalType({ messageType: 'conversation' }), 'conversation');
+  assert.equal(evalType({ messageType: 'audioMessage' }), 'audioMessage');
+  assert.equal(evalType({}), 'text');
+  const message = node.parameters.bodyParameters.parameters.find((p) => p.name === 'message').value;
+  assert.match(message, /json\.conversation/, 'o texto gravado continua sendo a legenda / [Imagem recebida]');
+});
+
+test('v1.2.935 / não quebrar: imagem com legenda SEM PayJoy no histórico → regra antiga (a última mensagem responde e junta)', { skip }, () => {
+  const rows = captionRows(pj.rows).filter((row) => !/payjoy/i.test(row.message_text));
+  assert.deepEqual(juntar(imgCap(pj.imageId), rows), []);
+  const [t] = juntar(txt(pj.textId, 'Já fiz'), rows);
+  assert.equal(t.burstConversationV1, 'olha aí o resultado\nJá fiz');
+  // imagem com legenda sozinha (PayJoy no histórico) segue normal
+  const [alone] = juntar(imgCap(pj.imageId), captionRows(pj.rows).slice(0, -1));
+  assert.equal(alone.burstReasonV1, 'mensagem_unica');
+});

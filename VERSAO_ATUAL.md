@@ -1,3 +1,10 @@
+# v1.2.935-bot-print-com-legenda
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~15h27).
+Print da PayJoy com legenda numa rajada também chega ao leitor do print. Registro: `docs/versoes/2026-12-01-v1.2.935-bot-print-com-legenda.md`.
+
+---
+
 # v1.2.934-bot-memoria-boa
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~15h21).

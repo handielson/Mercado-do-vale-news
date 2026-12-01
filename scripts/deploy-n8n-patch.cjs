@@ -46,7 +46,7 @@ async function main() {
     const changedNodes = after.nodes.filter((node, index) => JSON.stringify(node) !== JSON.stringify(before.nodes[index])).map(node => node.name);
     const alreadyApplied = fingerprint(before) === fingerprint(after);
     assert.deepEqual([...changedNodes].sort(), alreadyApplied ? [] : [...NODES].sort(), 'Unexpected workflow nodes changed');
-    for (const name of NODES) assert.equal(typeof after.nodes.find(node => node.name === name).parameters.jsCode, "string");
+    for (const name of NODES) { const node = after.nodes.find(item => item.name === name); assert.ok(node, `Missing node ${name}`); if (node.type === "n8n-nodes-base.code") assert.equal(typeof node.parameters.jsCode, "string"); }
     if (alreadyApplied) {
       console.log(JSON.stringify({ workflowId: WORKFLOW_ID, fingerprint: fingerprint(before), alreadyApplied: true, applied: false }));
       return;
