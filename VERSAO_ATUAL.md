@@ -1,3 +1,10 @@
+# v1.2.927-bot-foto-video
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~13h25).
+Foto de um celular específico manda também o vídeo (se existir); ficha técnica/fotos sem repetir; fechamento pergunta se é aquele modelo ou outro da lista. Registro: `docs/versoes/2026-12-01-v1.2.927-bot-foto-video.md`.
+
+---
+
 # v1.2.926-bot-marcar-mensagem
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~13h10).

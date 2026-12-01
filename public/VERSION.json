@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.926-bot-marcar-mensagem",
+  "version": "v1.2.927-bot-foto-video",
   "date": "2026-12-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.926-bot-marcar-mensagem",
+  "tag": "v1.2.927-bot-foto-video",
   "release_vps": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô do WhatsApp responde MARCANDO a mensagem do cliente só quando precisa: quando ele mandou mais de uma mensagem antes da resposta ou escreveu enquanto o robô ainda enviava (casos Gildson e Daysa, 01/12). Conversa normal continua sem marcar.",
+  "summary": "Robô do WhatsApp: quando o cliente pede a foto de um celular específico, manda também o vídeo do produto (se existir); ficha técnica e fotos não se repetem; o fechamento pergunta se é aquele modelo ou outro da lista (caso Regina, 01/12).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,12 +32,12 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "ver docs/versoes/2026-12-01-v1.2.926-bot-marcar-mensagem.md"
+    "ver docs/versoes/2026-12-01-v1.2.927-bot-foto-video.md"
   ],
   "validations": [
-    "MDV_N8N_SALES_SNAPSHOT=<fluxo de produção> node --test tmp-tests/n8n-quote-when-needed.test.cjs (5/5)",
+    "MDV_N8N_SALES_SNAPSHOT=<fluxo de produção> MDV_N8N_EXEC_REGINA=<execução 78824> node --test tmp-tests/n8n-photo-video-once.test.cjs (5/5)",
     "n8n-sales-regression-gate no candidato (152/152)",
-    "fluxo ativo = candidato (fingerprint 1bf820bb…), entity/history alinhados"
+    "fluxo ativo = candidato (fingerprint 117fb52a…), entity/history alinhados"
   ],
   "site_release": {
     "status": "publicada",
@@ -97,7 +97,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.925-bot-orcamento publicada.",
+  "pending_previous": "v1.2.926-bot-marcar-mensagem publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -107,10 +107,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "1bf820bb32b61fb73a526acdc04ebb99869cf71fff7fe10aeda3756b419bf345",
-    "previous_fingerprint": "e8f6c2f94f9a03b0e655a7fdfc1d82983531e7896075a7ffb7ccb0695e60e521",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-01T16-10-20-222Z-bb84f3cf.aes256gcm.json",
-    "note": "quote-when-needed-v1 no nó Dividir mensagens. O deploy foi cortado pelo limite de 3 min do comando depois de trocar o fluxo e antes de religar o runner; runner religado à mão em ~1 min, sem execução cortada. Numa tentativa anterior (12:54) o corte deixou o n8n parado ~3 min sem trocar o fluxo."
+    "fingerprint": "117fb52a902f2b0dd49a47e8d0623781e41cf2f3364685a047ab2eb276d16a78",
+    "previous_fingerprint": "1bf820bb32b61fb73a526acdc04ebb99869cf71fff7fe10aeda3756b419bf345",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-01T16-25-10-635Z-de0ea970.aes256gcm.json",
+    "note": "photo-video-once-v1 no nó Vendas - Verificar Pos Lista. Deploy completo dentro do limite, com vigia no VPS; replay 0."
   },
   "db_release": {
     "status": "publicada",
