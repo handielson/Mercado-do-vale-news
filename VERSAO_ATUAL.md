@@ -1,3 +1,10 @@
+# v1.2.925-bot-orcamento
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~12h43).
+Robô entende teto de preço ("abaixo dos 1.000", "até 1.000") e lista os celulares do mais barato dentro do teto em vez de chamar atendente. Registro: `docs/versoes/2026-12-01-v1.2.925-bot-orcamento.md`.
+
+---
+
 # v1.2.924-zj-vias-extras
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (API + serviço no CCE).

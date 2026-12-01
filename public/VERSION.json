@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.924-zj-vias-extras",
+  "version": "v1.2.925-bot-orcamento",
   "date": "2026-12-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.924-zj-vias-extras",
+  "tag": "v1.2.925-bot-orcamento",
   "release_vps": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "ZJ-9200 (impressora complementar do CCE): via extra automática de cada venda (PDV, site, marketplaces) e de cada abertura/fechamento de caixa, com o divisor. Rota nova só de leitura GET /print/receipt-feed (token de aparelho da central de impressão) e serviço zj-comprovantes no CCE. A Comprovante do Lenovo, o PDV e o agente de etiquetas não mudaram; o item que desviava a Comprovante saiu da lista.",
+  "summary": "Robô do WhatsApp: teto de preço entendido (\"abaixo dos 1.000\", \"menos de mil\", \"na base de\", \"uns 800\", \"até 1.000\" com ponto) e teto + conversa de celular lista os celulares do mais barato dentro do teto, em vez de buscar o texto e chamar atendente (caso do cliente Gildson em 01/12). Deploy do n8n: buffer do backup de 16 para 64 MB (o fluxo passou de 16 MB).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,12 +32,12 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "ver docs/versoes/2026-12-01-v1.2.924-zj-vias-extras.md"
+    "ver docs/versoes/2026-12-01-v1.2.925-bot-orcamento.md"
   ],
   "validations": [
-    "node --test receipt-feed, zj-comprovantes, printer-driver, tspl-label, comprovante-entrada, central-printing, marketplace-sales-group (49/49 + 1 novo)",
-    "deploy --receipt-feed-check: só o módulo novo + registro da rota",
-    "feed real com o token do CCE: fechamento caixa 27, abertura caixa 28, venda PDV, vendas de marketplace"
+    "MDV_N8N_SALES_SNAPSHOT=<fluxo de produção> node --test tmp-tests/n8n-budget-phrases.test.cjs (3/3)",
+    "node scripts/n8n-sales-regression-gate.cjs --snapshot <candidato> (152/152)",
+    "deploy --apply: só Vendas - Preparar Busca mudou; robô respondeu mensagem nova em 24 s depois do deploy"
   ],
   "site_release": {
     "status": "publicada",
@@ -97,7 +97,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.923-zj9200-papel publicada.",
+  "pending_previous": "v1.2.924-zj-vias-extras publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -107,8 +107,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "f7d4ea55b91372442707678b2b5890a3d86a235ed445c4196c8b71701b7438cc",
-    "backup": "/root/n8n-backups/meta-attendance-2026-11-26T19-14-10-640Z-de9c35b5.aes256gcm.json"
+    "fingerprint": "e8f6c2f94f9a03b0e655a7fdfc1d82983531e7896075a7ffb7ccb0695e60e521",
+    "previous_fingerprint": "f7d4ea55b91372442707678b2b5890a3d86a235ed445c4196c8b71701b7438cc",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-01T15-43-06-992Z-45a1612c.aes256gcm.json",
+    "note": "budget-phrases-v1 no nó Vendas - Preparar Busca"
   },
   "db_release": {
     "status": "publicada",

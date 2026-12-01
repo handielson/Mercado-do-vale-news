@@ -89,7 +89,8 @@ async function remoteProgram(request){
   return {body,messageId:String(key.id)};
  };
  if(request.mode==='extract_replay'){const r=extractReplay(request.data,request.status);return r.body?{messageId:r.messageId,remoteJid:r.body.data.key.remoteJid}:r;}
- const execute=(args,input)=>cp.execFileSync('docker',args,{input,encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:30000,maxBuffer:16*1024*1024}).trim();
+ // n8n-deploy-buffer-v1 (01/12/2026): o fluxo ativo + histórico passou de 16 MB (17,9 MB) e o backup estourava o buffer.
+ const execute=(args,input)=>cp.execFileSync('docker',args,{input,encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:60000,maxBuffer:64*1024*1024}).trim();
  const db=execute(['ps','--filter','label=com.docker.swarm.service.name=n8n_n8n-db','--format','{{.Names}}']).split('\n').filter(Boolean);
  if(db.length!==1 || !/^n8n_n8n-db[.\w-]*$/.test(db[0]))throw Error('Postgres container unavailable');
  const sql=text=>execute(['exec','-i',db[0],'psql','-U','postgres','-d','n8n','-X','-q','-t','-A','-v','ON_ERROR_STOP=1'],text);
