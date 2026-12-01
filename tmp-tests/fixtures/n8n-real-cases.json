@@ -154,5 +154,60 @@
   "boletoPrices": {
     "_doc": "Defeito 4 (execução 78849, 01/12 ~14:26): 'esses preços são no boleto' recebeu 'Sim! Temos financiamento...' (parecia que a lista valia no boleto).",
     "conversation": "0esses preços são no boleto"
+  },
+  "topMemory": {
+    "_doc": "Extra / v1.2.934 (execução 78846, 01/12 ~14:22): 'Mande para mim as opções de celular disponíveis de memória boa' mandou as 23 opções, inclusive 4/128. Dono: 'sempre mandar as maiores que temos'. Produtos fictícios.",
+    "conversation": "Mande  para mim as opções  de celular disponíveis de memória boa",
+    "products": [
+      [
+        "fx-a",
+        "Phone A",
+        "4GB",
+        "128GB",
+        89900
+      ],
+      [
+        "fx-b",
+        "Phone B",
+        "6GB",
+        "128GB",
+        99900
+      ],
+      [
+        "fx-c",
+        "Phone C",
+        "8GB",
+        "256GB",
+        129900
+      ],
+      [
+        "fx-d",
+        "Phone D",
+        "12GB",
+        "256GB",
+        226400
+      ],
+      [
+        "fx-e",
+        "Phone E",
+        "12GB",
+        "512GB",
+        259900
+      ],
+      [
+        "fx-f",
+        "Phone F",
+        "8GB",
+        "512GB",
+        95000
+      ],
+      [
+        "fx-g",
+        "Phone G",
+        "8GB",
+        "256GB",
+        98000
+      ]
+    ]
   }
 }

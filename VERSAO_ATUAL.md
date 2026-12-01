@@ -1,3 +1,10 @@
+# v1.2.934-bot-memoria-boa
+
+Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~15h21).
+"Memória boa" lista só as versões com a maior RAM ou o maior armazenamento em estoque. Registro: `docs/versoes/2026-12-01-v1.2.934-bot-memoria-boa.md`.
+
+---
+
 # v1.2.933-bot-boleto-precos
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~15h08).

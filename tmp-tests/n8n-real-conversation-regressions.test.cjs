@@ -217,3 +217,34 @@ test('defeito 4: "esses preços são no boleto" → lista é PIX à vista e cart
   assert.match(pagamento('pode mandar o link da payjoy', []).output, /payjoy\.com/);
   assert.match(pagamento('vocês aceitam boleto?', []).output, /^Sim! Temos financiamento de celulares pela PayJoy/);
 });
+
+// ---------- v1.2.934: "memória boa" → só as maiores memórias em estoque (sales-top-memory-v1) ----------
+const { priceCatalogFixture } = require('./n8n-sales-price-catalog-fixture.cjs');
+const tm = cases.topMemory;
+const tmProducts = tm.products.map(([id, model, ram, storage, price]) => ({ id, model_id: model, model_name: model, name: model + ' Preto', brand: 'Xiaomi',
+  status: 'active', stock_quantity: 1, price_retail: price, specs: { ram, storage, color: 'Preto' }, slug: id, images: [] }));
+function contexto(conversation, extra = {}) {
+  const jid = '5500000000003@s.whatsapp.net';
+  const base = { conversation, productSearchOriginalText: conversation, productCategoryId: 'smartphones', productSearchKind: 'categoria', productSearchTerm: 'smartphones', remoteJid: jid, ...extra };
+  const sources = { 'Vendas - Preparar Busca': base, 'Vendas - Buscar Produtos': JSON.parse(JSON.stringify(tmProducts)), 'switc Mensagens': base };
+  const lookup = (name) => { if (!(name in sources)) throw new Error('sem nó ' + name); const v = Array.isArray(sources[name]) ? sources[name] : [sources[name]];
+    return { first: () => ({ json: v[0] }), all: () => v.map((json) => ({ json })), item: { json: v[0] } }; };
+  const state = {}; const fees = [{ channel: 'presencial', installments: 12, applied_fee_pct: 11.9 }];
+  const r = new Function('$json', '$input', '$', '$getWorkflowStaticData', '$execution', '$runIndex', 'helpers', code('Vendas - Contexto Produtos'))(
+    {}, { all: () => fees.map((json) => ({ json })), first: () => ({ json: fees[0] }) }, lookup, () => state, { id: '900002' }, 0, priceCatalogFixture(state, tmProducts))[0].json;
+  const out = String(r.deterministicCatalogOutput || r.output || '');
+  return (out.match(/📱 \d+GB\/\d+GB/g) || []).map((s) => s.slice(3)).sort();
+}
+
+test('v1.2.934 (memória boa, execução 78846): lista só as versões com a maior RAM ou o maior armazenamento em estoque', { skip }, () => {
+  assert.deepEqual(contexto(tm.conversation), ['12GB/256GB', '12GB/512GB', '8GB/512GB']);
+  for (const phrase of ['quero um celular com mais memória', 'tem celular que cabe muita coisa?', 'celular com bastante armazenamento', 'qual o de memória maior?'])
+    assert.deepEqual(contexto(phrase), ['12GB/256GB', '12GB/512GB', '8GB/512GB'], phrase);
+});
+
+test('v1.2.934 / não quebrar: lista normal inteira; teto de preço vale antes (maiores até R$ 1.000); memória dita pelo cliente não vira "maiores"', { skip }, () => {
+  assert.equal(contexto('quais celulares disponíveis?').length, 7);
+  assert.deepEqual(contexto('celular de memória boa abaixo de 1.000', { maxPriceCents: 100000 }), ['8GB/256GB', '8GB/512GB']);
+  assert.equal(contexto('celular 8gb de memória boa', { phoneMemoryFilterRequest: true, requestedRamGb: [8], requestedStorageGb: [] }).join(','), '8GB/256GB,8GB/256GB,8GB/512GB');
+  assert.equal(contexto('redmi 15 com memória boa', { specificDeviceModelRequest: true }).length, 7);
+});
