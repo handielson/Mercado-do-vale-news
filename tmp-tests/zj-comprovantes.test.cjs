@@ -30,8 +30,11 @@ test('via de marketplace e de fechamento de caixa', () => {
   assert.match(texto(linhasDe({ tipo: 'caixa', evento: 'abertura', caixa: 8, fundo: 15000 })), /ABERTURA DE CAIXA\nCaixa nº 8[\s\S]*Fundo de troco \| R\$ 150,00/);
 });
 
+const pastas = [];
+test.after(() => { for (const d of pastas) fs.rmSync(d, { recursive: true, force: true }); }); // não deixa lixo em /tmp
 function ambiente(rotas = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zj-'));
+  pastas.push(dir);
   const cfgFile = path.join(dir, 'config.json');
   fs.writeFileSync(cfgFile, JSON.stringify({ impressoras: { 'ZJ-9200': { fila: 'ZJ9200', driver: 'tspl', papelAtivo: 'bobina-58' } }, rotas }));
   const env = { MDV_IMPRESSORAS_CONFIG: cfgFile };
