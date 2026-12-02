@@ -104,6 +104,7 @@ test('toda mensagem do grupo termina com o divisor ----------------------------'
     fetchImpl: async (u, o) => { sent.push(JSON.parse(o.body).text); return { ok: true }; } });
   await g.notice('🔗 *Anúncios ligados ao estoque*\n• *Shopee*: 2 ligados');
   await g.notice('Aviso que já termina com divisor\n----------------------------');
-  assert.equal(sent[0], '🔗 *Anúncios ligados ao estoque*\n• *Shopee*: 2 ligados\n----------------------------');
+  // agentes-identificados-v1: aviso sem agente sai como da Marta (dona do grupo).
+  assert.equal(sent[0], '🛒 *Marta dos Marketplaces*\n🔗 *Anúncios ligados ao estoque*\n• *Shopee*: 2 ligados\n----------------------------');
   assert.equal(sent[1].match(/-{28}/g).length, 1, 'não duplica o divisor');
 });

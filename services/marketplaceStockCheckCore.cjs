@@ -13,7 +13,7 @@
 //   stock_quantity do MdV, o "real" é o certo corrigido por essa diferença (o Bling manda).
 // - Celulares e tablets (categorias abaixo ou produto com aparelho em `units`): o MdV é a fonte; o Bling só aparece.
 // - Shopee G: as vendas dela viram saída no Bling (shopee_g_stock_moves); saída parada aparece como fila parada.
-const { channelLabel, comDivisor, semMeioEmoji } = require('./marketplaceSalesGroup.cjs');
+const { channelLabel, comDivisor, semMeioEmoji, comAgente } = require('./marketplaceSalesGroup.cjs');
 
 const AGENT_NAME = 'Miguel do Mercado';
 const PAGE = 'https://www.mercadodovale.com.br/admin/estoque/auditoria?aba=anuncios';
@@ -197,7 +197,8 @@ function conferidosLinha(conferidos) {
   const partes = Object.entries(conferidos.por_canal || {}).map(([c, n]) => `${c} ${nf(n)}`);
   return `🔎 Anúncios conferidos: *${nf(conferidos.total)}*${partes.length ? ` (${partes.join(' · ')})` : ''}`;
 }
-function finish(text) { return comDivisor(semMeioEmoji(text)); }
+// agentes-identificados-v1: toda mensagem do Miguel já sai assinada (o grupo é o da Marta; sem isso sairia como dela).
+function finish(text) { return comDivisor(semMeioEmoji(comAgente('miguel', text))); }
 
 /** Primeira rodada: um único resumo, sem despejar a lista. */
 function firstMessage(summary, { link = PAGE } = {}) {

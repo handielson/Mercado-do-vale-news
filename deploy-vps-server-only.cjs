@@ -970,6 +970,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // agentes-identificados-v1: toda mensagem de agente no grupo começa com o nome de quem manda
+  if (process.argv.includes('--agentes-identificados-only') || process.argv.includes('--agentes-identificados-check')) {
+    await require('./scripts/deploy-agentes-identificados.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--agentes-identificados-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--openai-finance-only') || process.argv.includes('--openai-finance-check')) {
     await require('./scripts/deploy-openai-finance.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--openai-finance-check'),

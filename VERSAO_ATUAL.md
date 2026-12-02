@@ -1,3 +1,10 @@
+# v1.2.945-agentes-identificados
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~16h06).
+Toda mensagem de agente nos grupos começa com o nome de quem manda (Marta, Estela, Miguel, Sincronização de celulares). Registro: `docs/versoes/2026-12-02-v1.2.945-agentes-identificados.md`.
+
+---
+
 # v1.2.944-admin-senha-preservada
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~15h00).

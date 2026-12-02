@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.944-admin-senha-preservada",
+  "version": "v1.2.945-agentes-identificados",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.944-admin-senha-preservada",
+  "tag": "v1.2.945-agentes-identificados",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Login do admin: a senha não volta mais para a do .env a cada reinício da API; o bootstrap só cria o login quando ele não existe.",
+  "summary": "Toda mensagem de agente nos grupos do WhatsApp começa com o nome de quem manda (🛒 Marta dos Marketplaces, 📦 Estela do Estoque, 🔎 Miguel do Mercado, 📱 Sincronização de celulares).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -35,16 +35,20 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "vps_server.js",
-    "vps_server.cjs",
-    "scripts/deploy-admin-password-preserved.cjs",
-    "tmp-tests/admin-password-preserved.test.cjs",
+    "services/marketplaceSalesGroup.cjs",
+    "services/stockAuditServer.cjs",
+    "services/blingStockWebhookQueue.cjs",
+    "services/marketplaceStockCheckCore.cjs",
+    "services/phoneBlingStockSync.cjs",
+    "tmp-tests/agentes-identificados.test.cjs",
+    "tmp-tests/marketplace-sales-group.test.cjs",
+    "scripts/deploy-agentes-identificados.cjs",
     "deploy-vps-server-only.cjs",
-    "docs/versoes/2026-12-02-v1.2.944-admin-senha-preservada.md"
+    "docs/versoes/2026-12-02-v1.2.945-agentes-identificados.md"
   ],
   "validations": [
-    "tmp-tests/admin-password-preserved.test.cjs 5/5 (falha 5/5 no código antigo)",
-    "produção: customer_auth.updated_at do admin igual antes/depois do restart; log 'senha preservada'; /status 200"
+    "node --test agentes-identificados + marketplace-sales-group + stock-auditor + marketplace-stock-check: 60/60",
+    "produção: 5 módulos com md5 igual ao local, pm2 mdv-api online, /status 200"
   ],
   "site_release": {
     "status": "publicada",
@@ -104,7 +108,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.943-miguel-do-mercado publicada (API + site).",
+  "pending_previous": "v1.2.944-admin-senha-preservada publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -146,7 +150,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "admin-password-preserved-v1: ensureDefaultAdminAccount não sobrescreve login existente; patch nos 3 arquivos de produção",
-    "backup": "/var/www/mdv-api/backups/admin-password-preserved-1796234419693"
+    "note": "agentes-identificados-v1: cabeçalho do agente (campo agente) em send/notice do grupo; Estela, Miguel, Marta (Bling não repassado) e sincronização de celulares assinados. server.js sem mudança.",
+    "backup": "/var/www/mdv-api/backups/agentes-identificados-1796238344296"
   }
 }

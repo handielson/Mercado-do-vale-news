@@ -7,7 +7,7 @@
 const crypto = require('node:crypto');
 const core = require('./stockAuditCore.cjs');
 const { loadAuditData, normRows } = require('./stockAuditData.cjs');
-const { comDivisor, semMeioEmoji, SKIP_STATUS } = require('./marketplaceSalesGroup.cjs');
+const { comDivisor, semMeioEmoji, comAgente, SKIP_STATUS } = require('./marketplaceSalesGroup.cjs');
 
 const SITE = 'https://www.mercadodovale.com.br';
 const PAGE = `${SITE}/admin/estoque/auditoria`;
@@ -79,7 +79,7 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
   async function send(text) {
     const cfg = await config();
     if (!cfg.group_jid || cfg.enabled === '0') return false;
-    await evoFetch(`/message/sendText/${encodeURIComponent(evo.instance)}`, { method: 'POST', body: JSON.stringify({ number: cfg.group_jid, text: comDivisor(semMeioEmoji(text)) }) });
+    await evoFetch(`/message/sendText/${encodeURIComponent(evo.instance)}`, { method: 'POST', body: JSON.stringify({ number: cfg.group_jid, text: comDivisor(semMeioEmoji(comAgente('estela', text))) }) }); // agentes-identificados-v1
     return true;
   }
 
@@ -348,7 +348,10 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
     fastify.post('/admin/stock-audit/group/create', pre, wrap(async (req) => createGroup({ subject: req.body?.subject })));
   }
 
-  return { run, list, countList, tickSales, tickDaily, dailyNumbers, createGroup, start, register, config, setConfig, recentSales, saleContext };
+  // stock-proposals-v1: aviso no grupo da Estela (📦 Estoque MdV) quando uma correção aprovada é aplicada ou falha.
+  async function notice(text) { return send(text); }
+
+  return { run, list, countList, tickSales, tickDaily, dailyNumbers, createGroup, start, register, config, setConfig, recentSales, saleContext, notice };
 }
 
 module.exports = { createStockAuditor, summaryMessage, AGENT_NAME, DEFAULT_GROUP_NAME, PAGE };

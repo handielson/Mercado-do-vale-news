@@ -16,6 +16,24 @@ const hashOf = (text) => crypto.createHash('sha1').update(String(text)).digest('
 // para separar uma mensagem da outra no WhatsApp.
 const DIVISOR = '----------------------------';
 const comDivisor = (t) => { const s = String(t).replace(/\s+$/, ''); return s.endsWith(DIVISOR) ? s : `${s}\n${DIVISOR}`; };
+// agentes-identificados-v1 (02/12/2026): toda mensagem de agente no grupo começa com o nome de quem manda
+// (pedido do dono: "quando algum agente mandar mensagem no grupo, quero que se identifique").
+// send/notice põem o cabeçalho; se o texto já vier assinado por um agente conhecido, fica como está (não duplica).
+const AGENTES = Object.freeze({
+  marta: '🛒 *Marta dos Marketplaces*',
+  estela: '📦 *Estela do Estoque*',
+  miguel: '🔎 *Miguel do Mercado*',
+  celulares: '📱 *Sincronização de celulares*',
+});
+const AGENTE_PADRAO = 'marta'; // dona do grupo "Vendas Marketplaces MdV": aviso sem agente sai como dela
+const temAgente = (t) => Object.values(AGENTES).some((h) => String(t).startsWith(`${h}\n`) || String(t) === h);
+function comAgente(agente, text) {
+  const s = String(text ?? '');
+  if (temAgente(s)) return s;
+  const head = AGENTES[agente];
+  if (!head) throw new Error(`Agente desconhecido: ${agente}`);
+  return `${head}\n${s}`;
+}
 const semMeioEmoji = (t) => String(t).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
 const brl = (cents) => (Number(cents || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const when = (ms) => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -108,11 +126,11 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
   async function wasAnnounced(ref) { const [r] = await pool.query('SELECT 1 FROM marketplace_group_sent WHERE ref = ? AND ok = 1 LIMIT 1', [ref]); return r.length > 0; }
   async function markSent(ref, kind, ok = 1) { await pool.query('INSERT IGNORE INTO marketplace_group_sent (ref, kind, ok) VALUES (?, ?, ?)', [ref.slice(0, 190), kind, ok ? 1 : 0]); }
 
-  async function send(groupJid, text) {
+  async function send(groupJid, text, { agente = AGENTE_PADRAO } = {}) {
     if (!evo.url || !evo.key || !evo.instance || typeof fetchImpl !== 'function') throw new Error('Evolution não configurada.');
     const res = await fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
       method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ number: groupJid, text: comDivisor(semMeioEmoji(text)) }), signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ number: groupJid, text: comDivisor(semMeioEmoji(comAgente(agente, text))) }), signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) throw new Error(`Evolution respondeu ${res.status}`);
     return true;
@@ -193,7 +211,7 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
           const links = await productLinks((sale.details?.items || []).map((i) => i.sku));
           text = saleMessage({ ...sale, external_id: sale.external_id || it.row.external_id }, { label: channelLabel(it.row.channel, it.row.connection_id, names), links });
         } else text = printMessage({ ...it.print, summary: it.lookup ? await summaryFor(...it.lookup) : '' });
-        try { await send(cfg.group_jid, text); await markSent(it.ref, it.kind); sent += 1; }
+        try { await send(cfg.group_jid, text, { agente: 'marta' }); await markSent(it.ref, it.kind); sent += 1; }
         catch (e) { logger.warn?.(`[marketplace-group] envio falhou (${it.ref}): ${e.message}`); break; }
         await new Promise((r) => setTimeout(r, delayMs));
       }
@@ -215,7 +233,7 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
     const names = await shopeeNames();
     const label = body.label ? String(body.label).slice(0, 40) : channelLabel('shopee', String(body.connection || ''), names);
     const summary = await summaryFor('shopee', [order]);
-    await send(cfg.group_jid, printMessage({ summary, ok, label, order, tracking: String(body.tracking || '').trim().slice(0, 60), stage: body.stage, reason, instructions: body.instructions }));
+    await send(cfg.group_jid, printMessage({ summary, ok, label, order, tracking: String(body.tracking || '').trim().slice(0, 60), stage: body.stage, reason, instructions: body.instructions }), { agente: 'marta' });
     await markSent(ref, 'print', ok);
     return { ok: true };
   }
@@ -247,14 +265,16 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
   }
 
   // Aviso avulso no grupo (ex.: estoque da loja PF não baixado).
-  async function notice(text) {
+  // agentes-identificados-v1: notice(text, { agente }) ou notice({ agente, texto }). Sem agente e sem cabeçalho = Marta.
+  async function notice(text, opts = {}) {
+    const msg = text && typeof text === 'object' ? text : { texto: text, agente: opts.agente };
     const cfg = await config();
     if (!cfg.group_jid || cfg.enabled === '0') return false;
-    return send(cfg.group_jid, text);
+    return send(cfg.group_jid, msg.texto, { agente: msg.agente || AGENTE_PADRAO });
   }
 
   return { tick, printEvent, start, register, config, setConfig, saleMessage, printMessage, notice };
 }
 
 // stock-auditor-v1: o auditor de estoque usa o mesmo divisor e a mesma limpeza de emoji no grupo dele.
-module.exports = { shortSummary, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji };
+module.exports = { AGENTES, comAgente, temAgente, shortSummary, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji };
