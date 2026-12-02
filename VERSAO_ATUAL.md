@@ -1,3 +1,10 @@
+# v1.2.943-miguel-do-mercado
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + site, 02/12 ~14h30).
+Miguel do Mercado: confere o estoque dos anúncios (Shopee MV, Shopee G, Mercado Livre, TikTok) contra o estoque certo e o Bling; mostra na aba Anúncios da Auditoria de estoque. Avisos no grupo desligados até o dono ligar. Fase 1: só lê e propõe. Registro: `docs/versoes/2026-12-02-v1.2.943-miguel-do-mercado.md`.
+
+---
+
 # v1.2.942-avisos-nos-grupos
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~13h55).

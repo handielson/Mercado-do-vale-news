@@ -15,13 +15,20 @@
 //   Sem função registrada, usa a Estela que já roda no server.js (stockAuditorVps.dailyNumbers(dia), services/
 //   stockAuditServer.cjs), passada como getEstela. Sem nenhuma das duas (módulo ainda não publicado), "estela" sai
 //   null e o painel mostra "ainda em construção".
+// - miguel (Miguel do Mercado, conferência do estoque dos anúncios, marketplace-stock-check-v1): opcional. O próprio
+//   Miguel se registra com setMiguel(checker) quando roda no server.js; sem ele, "miguel" sai null. Números: verificacoes
+//   (rodadas no dia), anuncios_conferidos (na última rodada), anuncios_por_canal, problemas_por_tipo (abertos agora),
+//   novos_no_dia, resolvidos_no_dia, mais frase/estado/problemas/ultima no mesmo formato da Estela.
 const { channelLabel } = require('./marketplaceSalesGroup.cjs');
 
 const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_MARCOS = 40;
 let estelaReport = null;
+let miguelSource = null;
 
 function setEstelaReport(fn) { estelaReport = typeof fn === 'function' ? fn : null; }
+/** marketplace-stock-check-v1: o Miguel (objeto com dailyNumbers(dia)) se registra aqui. */
+function setMiguel(src) { miguelSource = src && typeof src.dailyNumbers === 'function' ? src : null; }
 
 /** Dia de hoje em Recife (AAAA-MM-DD). */
 function hojeRecife(ms = Date.now()) {
@@ -130,6 +137,22 @@ function deEstela(n, { hoje = true } = {}) {
     ultima: Number.isFinite(ultima) ? ultima : null, marcos: Array.isArray(n.marcos) ? n.marcos : [] };
 }
 
+const TIPOS_MIGUEL = { anuncio_acima: 'acima do real', anuncio_abaixo: 'abaixo/zerado', anuncio_produto_inativo: 'de produto inativo',
+  anuncio_sem_cadastro: 'sem cadastro', fila_parada: 'fila parada' };
+/** Números do Miguel (dailyNumbers do conferente dos anúncios) → formato do painel. */
+function deMiguel(n) {
+  if (!n || typeof n !== 'object') return null;
+  const rodadas = Number(n.verificacoes || 0), conferidos = Number(n.anuncios_conferidos || 0);
+  const tipos = n.problemas_por_tipo && typeof n.problemas_por_tipo === 'object' ? n.problemas_por_tipo : {};
+  const abertos = Object.values(tipos).reduce((s, v) => s + Number(v || 0), 0);
+  const partes = Object.keys(TIPOS_MIGUEL).filter((t) => Number(tipos[t])).map((t) => `${num(tipos[t])} ${TIPOS_MIGUEL[t]}`);
+  const frase = rodadas
+    ? `Miguel conferiu ${pl(conferidos, 'anúncio', 'anúncios')} em ${pl(rodadas, 'rodada', 'rodadas')}; ${abertos ? `${pl(abertos, 'problema aberto', 'problemas abertos')} (${partes.join(', ')})` : 'nenhum problema aberto'}.`
+    : `Miguel não rodou a conferência dos anúncios neste dia${abertos ? `; ${pl(abertos, 'problema aberto', 'problemas abertos')}` : ''}.`;
+  const ultima = n.ultima_rodada ? ms(n.ultima_rodada) : null;
+  return { ...n, trabalhou: rodadas > 0, estado: 'trabalhando', frase, problemas: abertos, ultima: Number.isFinite(ultima) ? ultima : null, marcos: Array.isArray(n.marcos) ? n.marcos : [] };
+}
+
 function createAgentsDailyReport({ pool, now = () => Date.now(), getEstela = null } = {}) {
   async function relatorio(query = {}) {
     const dia = query.dia ? String(query.dia) : hojeRecife(now());
@@ -143,7 +166,10 @@ function createAgentsDailyReport({ pool, now = () => Date.now(), getEstela = nul
         if (auditor && typeof auditor.dailyNumbers === 'function') estela = deEstela(await auditor.dailyNumbers(dia), { hoje: dia === hojeRecife(now()) });
       }
     } catch (e) { estela = { trabalhou: false, estado: 'erro', frase: `Estela: não consegui montar o relatório (${String(e?.message || e).slice(0, 120)}).`, problemas: 0 }; }
-    return { dia, gerado_em: now(), marta, estela };
+    let miguel = null;
+    try { if (miguelSource) miguel = deMiguel(await miguelSource.dailyNumbers(dia)); }
+    catch (e) { miguel = { trabalhou: false, estado: 'erro', frase: `Miguel: não consegui montar o relatório (${String(e?.message || e).slice(0, 120)}).`, problemas: 0 }; }
+    return { dia, gerado_em: now(), marta, estela, miguel };
   }
   return { relatorio };
 }
@@ -166,4 +192,4 @@ function registerAgentsReportRoutes(fastify, { pool, authorize, now, getEstela }
   return api;
 }
 
-module.exports = { registerAgentsReportRoutes, createAgentsDailyReport, setEstelaReport, deEstela, lerEnvio, limitesDia, hojeRecife };
+module.exports = { registerAgentsReportRoutes, createAgentsDailyReport, setEstelaReport, deEstela, setMiguel, deMiguel, lerEnvio, limitesDia, hojeRecife };

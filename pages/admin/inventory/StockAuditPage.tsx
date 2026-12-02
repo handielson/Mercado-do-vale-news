@@ -2,7 +2,9 @@
 // Fase 1: só mostra as divergências, a prova e a correção proposta. O botão "aplicar" ainda não age.
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ClipboardList, Download, Loader2, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { vpsClient } from '@/services/vpsClient';
+import MarketplaceStockPanel from './MarketplaceStockPanel';
 
 type Finding = {
   id: string; key: string; type: string; grupo: string; titulo: string; severidade: 'erro' | 'atencao' | 'conferir';
@@ -42,7 +44,7 @@ const provaText = (v: unknown): string => (Array.isArray(v) ? v.map(provaText).j
   : v && typeof v === 'object' ? Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k}: ${provaText(x)}`).join(' · ') : String(v ?? '—'));
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
-export default function StockAuditPage() {
+function EstelaAuditTab() {
   const [data, setData] = useState<Audit | null>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
@@ -187,6 +189,29 @@ export default function StockAuditPage() {
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+// marketplace-stock-check-v1: duas abas na mesma tela. "Estoque" (Estela) e "Anúncios" (Miguel, ?aba=anuncios).
+export default function StockAuditPage() {
+  const [params, setParams] = useSearchParams();
+  const aba = params.get('aba') === 'anuncios' ? 'anuncios' : 'estoque';
+  const go = (next: 'estoque' | 'anuncios') => {
+    const p = new URLSearchParams(params);
+    if (next === 'anuncios') p.set('aba', 'anuncios'); else p.delete('aba');
+    setParams(p, { replace: true });
+  };
+  const tab = (id: 'estoque' | 'anuncios', label: string) => (
+    <button onClick={() => go(id)} className={`rounded-t-lg border-b-2 px-4 py-2 text-sm font-medium ${aba === id ? 'border-emerald-600 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>{label}</button>
+  );
+  return (
+    <div>
+      <div className="flex gap-1 border-b border-gray-200 px-4 pt-3 md:px-6">
+        {tab('estoque', 'Estoque (Estela)')}
+        {tab('anuncios', 'Anúncios nos marketplaces (Miguel)')}
+      </div>
+      {aba === 'anuncios' ? <MarketplaceStockPanel /> : <EstelaAuditTab />}
     </div>
   );
 }

@@ -844,6 +844,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // marketplace-stock-check-v1: Miguel do Mercado (estoque dos anúncios dos marketplaces, só leitura)
+  if (process.argv.includes('--miguel-only') || process.argv.includes('--miguel-check')) {
+    await require('./scripts/deploy-marketplace-stock-check.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--miguel-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // agents-daily-report-v1: rota só de leitura do relatório diário dos agentes (Marta e Estela)
   if (process.argv.includes('--agents-report-only') || process.argv.includes('--agents-report-check')) {
     await require('./scripts/deploy-agents-report.cjs').deploy({appDir,apiProc,exec,root:__dirname,
