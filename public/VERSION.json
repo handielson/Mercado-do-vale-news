@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.945-agentes-identificados",
+  "version": "v1.2.946-propostas-estoque",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.945-agentes-identificados",
+  "tag": "v1.2.946-propostas-estoque",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Toda mensagem de agente nos grupos do WhatsApp começa com o nome de quem manda (🛒 Marta dos Marketplaces, 📦 Estela do Estoque, 🔎 Miguel do Mercado, 📱 Sincronização de celulares).",
+  "summary": "Estela e Miguel ligados ao Antônio: propostas de correção de estoque na aba Aprovar do painel; rota de aplicar só com aprovação registrada (lista fechada, idempotente, histórico com antes/depois; caixa pede confirmação a mais).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -35,20 +35,19 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/marketplaceSalesGroup.cjs",
+    "services/stockProposalsCore.cjs",
+    "services/stockProposalsServer.cjs",
     "services/stockAuditServer.cjs",
-    "services/blingStockWebhookQueue.cjs",
-    "services/marketplaceStockCheckCore.cjs",
-    "services/phoneBlingStockSync.cjs",
-    "tmp-tests/agentes-identificados.test.cjs",
-    "tmp-tests/marketplace-sales-group.test.cjs",
-    "scripts/deploy-agentes-identificados.cjs",
+    "scripts/deploy-stock-proposals.cjs",
+    "tmp-tests/stock-proposals.test.cjs",
+    "docs/propostas-estoque.md",
     "deploy-vps-server-only.cjs",
-    "docs/versoes/2026-12-02-v1.2.945-agentes-identificados.md"
+    "docs/versoes/2026-12-02-v1.2.946-propostas-estoque.md"
   ],
   "validations": [
-    "node --test agentes-identificados + marketplace-sales-group + stock-auditor + marketplace-stock-check: 60/60",
-    "produção: 5 módulos com md5 igual ao local, pm2 mdv-api online, /status 200"
+    "node --test stock-proposals + stock-auditor + marketplace-stock-check + agents-daily-report: 69/69; agentes-identificados 8/8",
+    "produção: patch nos 3 arquivos (+26 linhas cada), pm2 online, /status 200; GET /agent/monitor/stock-proposals 401 sem chave e 200 com a monitorKey do painel (267 propostas: Estela 176, Miguel 91; 158 avisos)",
+    "nenhuma proposta aplicada"
   ],
   "site_release": {
     "status": "publicada",
@@ -108,7 +107,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.944-admin-senha-preservada publicada (API).",
+  "pending_previous": "v1.2.945-agentes-identificados publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -150,7 +149,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "agentes-identificados-v1: cabeçalho do agente (campo agente) em send/notice do grupo; Estela, Miguel, Marta (Bling não repassado) e sincronização de celulares assinados. server.js sem mudança.",
-    "backup": "/var/www/mdv-api/backups/agentes-identificados-1796238344296"
+    "note": "stock-proposals-v1: bloco depois de registerBotMonitorRoutes; rotas /agent/monitor/stock-proposals (+ /historico, /aplicar, /recusar); tabelas stock_proposal_state/stock_proposal_log (CREATE IF NOT EXISTS).",
+    "backup": "/var/www/mdv-api/backups/stock-proposals-1796239381314"
   }
 }

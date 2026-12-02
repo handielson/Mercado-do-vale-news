@@ -1,3 +1,10 @@
+# v1.2.946-propostas-estoque
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~16h23).
+Estela e Miguel ligados ao Antônio: propostas de correção de estoque na aba Aprovar do painel; rota de aplicar só com aprovação registrada (lista fechada, idempotente, histórico com antes/depois; caixa pede confirmação a mais). Registro: `docs/versoes/2026-12-02-v1.2.946-propostas-estoque.md`.
+
+---
+
 # v1.2.945-agentes-identificados
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~16h06).

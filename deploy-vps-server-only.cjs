@@ -979,6 +979,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // stock-proposals-v1: propostas de correção (Estela/Miguel) + rota de aplicar com aprovação
+  if (process.argv.includes('--stock-proposals-only') || process.argv.includes('--stock-proposals-check')) {
+    await require('./scripts/deploy-stock-proposals.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--stock-proposals-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--openai-finance-only') || process.argv.includes('--openai-finance-check')) {
     await require('./scripts/deploy-openai-finance.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--openai-finance-check'),

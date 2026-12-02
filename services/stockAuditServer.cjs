@@ -274,11 +274,13 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
     const by = Object.fromEntries(checks.map((r) => [r.status, Number(r.n)]));
     const [open] = await pool.query('SELECT type, COUNT(*) AS n FROM stock_audit_findings WHERE resolved_at IS NULL GROUP BY type');
     const [resolved] = await pool.query('SELECT COUNT(*) AS n FROM stock_audit_findings WHERE DATE(resolved_at) = ?', [day]);
+    // stock-proposals-v1: correções da Estela aplicadas no dia (aprovadas no painel). Sem a tabela ainda = 0.
+    const [aplicadas] = await pool.query(`SELECT COUNT(*) AS n FROM stock_proposal_log WHERE agente = 'estela' AND evento = 'aplicar' AND resultado = 'aplicada' AND DATE(created_at) = ?`, [day]).catch(() => [[{ n: 0 }]]);
     return {
       agente: AGENT_NAME, dia: day,
       vendas_conferidas: (by.ok || 0) + (by.problema || 0), vendas_ok: by.ok || 0, vendas_com_problema: by.problema || 0,
       problemas_por_tipo: Object.fromEntries(open.map((r) => [r.type, Number(r.n)])),
-      propostas_abertas: open.reduce((s, r) => s + Number(r.n), 0), propostas_aplicadas: 0, resolvidas_no_dia: Number(resolved[0]?.n || 0),
+      propostas_abertas: open.reduce((s, r) => s + Number(r.n), 0), propostas_aplicadas: Number(aplicadas[0]?.n || 0), resolvidas_no_dia: Number(resolved[0]?.n || 0),
       ultima_rodada: last?.at || null,
     };
   }
