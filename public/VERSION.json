@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.940-estela-do-estoque",
+  "version": "v1.2.941-relatorio-agentes",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.940-estela-do-estoque",
+  "tag": "v1.2.941-relatorio-agentes",
   "release_vps": "/var/www/mdv-site/releases/20261202-124520-v1-2-940-estela-do-estoque",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Estela do Estoque: auditor de estoque que cruza vendas (PDV, site, marketplaces), saídas, aparelhos/IMEI e o Bling; mostra divergências com prova e correção proposta na tela Auditoria de estoque, com CSV de contagem dos celulares, e confere cada venda nova no grupo próprio do WhatsApp (grupo criado depois). Fase 1: só enxerga e propõe.",
+  "summary": "Relatório diário dos agentes: rota só leitura /agent/monitor/agents-report (Marta: vendas por canal, etiquetas, Bling não repassado; Estela: números do dia do auditor).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -34,24 +34,17 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/stockAuditCore.cjs",
-    "services/stockAuditData.cjs",
-    "services/stockAuditServer.cjs",
-    "scripts/deploy-stock-auditor.cjs",
-    "pages/admin/inventory/StockAuditPage.tsx",
-    "tmp-tests/stock-auditor.test.cjs",
-    "services/marketplaceSalesGroup.cjs",
-    "routes/index.tsx",
-    "layouts/AdminLayout.tsx",
-    "infra/nginx/mdv-site-production.conf",
-    "infra/nginx/mdv-site-staging.conf",
-    "docs/versoes/2026-12-02-v1.2.940-estela-do-estoque.md"
+    "services/agentsDailyReport.cjs",
+    "scripts/deploy-agents-report.cjs",
+    "tmp-tests/agents-daily-report.test.cjs",
+    "deploy-vps-server-only.cjs",
+    "vps_server.js",
+    "vps_server.cjs",
+    "docs/versoes/2026-12-02-v1.2.941-relatorio-agentes.md"
   ],
   "validations": [
-    "stock-auditor 24/24",
-    "marketplace-sales-group 7/7",
-    "sync-nginx-spa-routes --check ok",
-    "npm run build ok"
+    "tmp-tests/agents-daily-report.test.cjs 7/7",
+    "produção: sem chave 401, com chave 200 com estela preenchido; /status 200"
   ],
   "site_release": {
     "status": "publicada",
@@ -111,7 +104,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.939-baixa-celular-mdv publicada (API + site).",
+  "pending_previous": "v1.2.940-estela-do-estoque publicada (API + site + nginx).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -153,6 +146,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "stock-auditor-v1: services/stockAudit*.cjs + marketplaceSalesGroup.cjs; bloco depois de marketplaceSalesGroupVps.start() no server.js de produção"
+    "note": "agents-daily-report-v1: GET /agent/monitor/agents-report (x-agent-key do monitor), linha depois do registro do botMonitorApi em server.js/vps_server.js/vps_server.cjs",
+    "backup": "/var/www/mdv-api/backups/agents-report-1796226937788"
   }
 }

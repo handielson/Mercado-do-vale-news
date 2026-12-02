@@ -14057,6 +14057,10 @@ const productManualCostVps = createProductManualCostService({ pool });
 require('./services/agentCostApi.cjs').registerAgentCostRoutes(fastify, { pool, manualCost: productManualCostVps });
 // bot-monitor-v1: leitura para os agentes de monitoramento do robô (painel do servidor de casa), chave MDV_MONITOR_KEY.
 const botMonitorApiVps = require('./services/botMonitorApi.cjs').registerBotMonitorRoutes(fastify, { pool });
+// agents-daily-report-v1: relatório do dia da Marta (grupo de vendas dos marketplaces) e da Estela (auditor de estoque), só leitura.
+// A Estela (stockAuditorVps, stock-auditor-v1) é lida na hora do pedido; sem ela no server.js, o relatório sai com estela null.
+require('./services/agentsDailyReport.cjs').registerAgentsReportRoutes(fastify, { pool, authorize: botMonitorApiVps.authorize,
+  getEstela: () => { try { return stockAuditorVps; } catch { return null; } } });
 fastify.patch('/admin/products/:id/cost', { preHandler: requireAdminBearerToken }, async (request, reply) => {
   try {
     const auth = await getVpsBearerAuthContext(request);

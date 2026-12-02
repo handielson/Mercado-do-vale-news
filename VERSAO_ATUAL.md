@@ -1,3 +1,10 @@
+# v1.2.941-relatorio-agentes
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~12h57).
+Relatório diário dos agentes: rota só leitura /agent/monitor/agents-report (Marta: vendas por canal, etiquetas, Bling não repassado; Estela: números do dia do auditor). Registro: `docs/versoes/2026-12-02-v1.2.941-relatorio-agentes.md`.
+
+---
+
 # v1.2.940-estela-do-estoque
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + site + nginx, 02/12 ~12h50).

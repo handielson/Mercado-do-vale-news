@@ -844,6 +844,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // agents-daily-report-v1: rota só de leitura do relatório diário dos agentes (Marta e Estela)
+  if (process.argv.includes('--agents-report-only') || process.argv.includes('--agents-report-check')) {
+    await require('./scripts/deploy-agents-report.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--agents-report-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--shopee-g-stock-only') || process.argv.includes('--shopee-g-stock-check')) {
     await require('./scripts/deploy-shopee-g-stock.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--shopee-g-stock-check'),
