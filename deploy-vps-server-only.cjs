@@ -844,6 +844,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // admin-password-preserved-v1: bootstrap do admin não sobrescreve a senha de login que já existe
+  if (process.argv.includes('--admin-password-preserved-only') || process.argv.includes('--admin-password-preserved-check')) {
+    await require('./scripts/deploy-admin-password-preserved.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--admin-password-preserved-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // marketplace-stock-check-v1: Miguel do Mercado (estoque dos anúncios dos marketplaces, só leitura)
   if (process.argv.includes('--miguel-only') || process.argv.includes('--miguel-check')) {
     await require('./scripts/deploy-marketplace-stock-check.cjs').deploy({appDir,apiProc,exec,root:__dirname,

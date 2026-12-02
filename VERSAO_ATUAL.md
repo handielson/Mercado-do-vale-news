@@ -1,3 +1,10 @@
+# v1.2.944-admin-senha-preservada
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~15h00).
+Login do admin: a senha não volta mais para a do .env a cada reinício da API; o bootstrap só cria o login quando ele não existe. Registro: `docs/versoes/2026-12-02-v1.2.944-admin-senha-preservada.md`.
+
+---
+
 # v1.2.943-miguel-do-mercado
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + site, 02/12 ~14h30).

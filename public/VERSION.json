@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.943-miguel-do-mercado",
+  "version": "v1.2.944-admin-senha-preservada",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.943-miguel-do-mercado",
+  "tag": "v1.2.944-admin-senha-preservada",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Miguel do Mercado: confere o estoque dos anúncios da Shopee MV, Shopee G, Mercado Livre e TikTok contra o estoque certo e o Bling; aponta anúncio acima do real, zerado, de produto inativo, sem cadastro e fila parada; mostra na aba Anúncios da Auditoria de estoque (avisos no grupo desligados até o dono ligar). Fase 1: só lê e propõe.",
+  "summary": "Login do admin: a senha não volta mais para a do .env a cada reinício da API; o bootstrap só cria o login quando ele não existe.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -35,21 +35,16 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/marketplaceStockCheckCore.cjs",
-    "services/marketplaceStockCheckServer.cjs",
-    "scripts/deploy-marketplace-stock-check.cjs",
-    "pages/admin/inventory/MarketplaceStockPanel.tsx",
-    "tmp-tests/marketplace-stock-check.test.cjs",
-    "services/agentsDailyReport.cjs",
-    "pages/admin/inventory/StockAuditPage.tsx",
-    "layouts/AdminLayout.tsx",
+    "vps_server.js",
+    "vps_server.cjs",
+    "scripts/deploy-admin-password-preserved.cjs",
+    "tmp-tests/admin-password-preserved.test.cjs",
     "deploy-vps-server-only.cjs",
-    "docs/versoes/2026-12-02-v1.2.943-miguel-do-mercado.md"
+    "docs/versoes/2026-12-02-v1.2.944-admin-senha-preservada.md"
   ],
   "validations": [
-    "marketplace-stock-check + agents-daily-report + stock-auditor 52/52",
-    "npm run build ok",
-    "produção: rotas do Miguel sem chave 401, agents-report com miguel, /status 200"
+    "tmp-tests/admin-password-preserved.test.cjs 5/5 (falha 5/5 no código antigo)",
+    "produção: customer_auth.updated_at do admin igual antes/depois do restart; log 'senha preservada'; /status 200"
   ],
   "site_release": {
     "status": "publicada",
@@ -109,7 +104,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.942-avisos-nos-grupos publicada (API).",
+  "pending_previous": "v1.2.943-miguel-do-mercado publicada (API + site).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -151,7 +146,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "marketplace-stock-check-v1: bloco depois de stockAuditorVps.start() no server.js de produção; publicado à mão com o patch() do script (deploy não coube no limite de tempo da ferramenta); notify=0 gravado antes do restart",
-    "backup": "/var/www/mdv-api/backups/miguel-stock-check-1796232450470"
+    "note": "admin-password-preserved-v1: ensureDefaultAdminAccount não sobrescreve login existente; patch nos 3 arquivos de produção",
+    "backup": "/var/www/mdv-api/backups/admin-password-preserved-1796234419693"
   }
 }
