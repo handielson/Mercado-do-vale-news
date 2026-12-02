@@ -104,6 +104,7 @@ const SerializedUnitsPage = lazy(() => import('../pages/admin/inventory/Serializ
 const UnitHistoryPage = lazy(() => import('../pages/admin/inventory/UnitHistoryPage'));
 const UnitTransferPage = lazy(() => import('../pages/admin/inventory/UnitTransferPage'));
 const StockWriteOffsPage = lazy(() => import('../pages/admin/inventory/StockWriteOffsPage'));
+const StockAuditPage = lazy(() => import('../pages/admin/inventory/StockAuditPage'));
 const SEODashboardPage = lazy(() => import('../pages/admin/settings/SEODashboardPage').then(module => ({ default: module.SEODashboardPage })));
 const SEOBlacklistPage = lazy(() => import('../pages/admin/settings/SEOBlacklistPage').then(module => ({ default: module.SEOBlacklistPage })));
 const ReviewsPage = lazy(() => import('../pages/admin/catalog/ReviewsPage').then(module => ({ default: module.ReviewsPage })));
@@ -518,6 +519,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute requireAdmin={true}>
         <AdminLayout><UnitHistoryPage /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/admin/estoque/auditoria",
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><StockAuditPage /></AdminLayout>
       </ProtectedRoute>
     )
   },

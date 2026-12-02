@@ -256,4 +256,5 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
   return { tick, printEvent, start, register, config, setConfig, saleMessage, printMessage, notice };
 }
 
-module.exports = { shortSummary, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS };
+// stock-auditor-v1: o auditor de estoque usa o mesmo divisor e a mesma limpeza de emoji no grupo dele.
+module.exports = { shortSummary, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji };

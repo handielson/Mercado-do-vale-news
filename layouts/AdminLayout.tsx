@@ -160,6 +160,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
         { to: '/admin/products/storefronts', icon: <Globe size={18} />, label: 'Publicação nos sites', keywords: 'precos canais lojas publicar' },
         { to: '/admin/inventory', icon: <ClipboardList size={18} />, label: 'Estoque', keywords: 'quantidade inventario' },
         { to: '/admin/aparelhos', icon: <Smartphone size={18} />, label: 'Aparelhos', keywords: 'imei serial historico aparelho celular devolucao' },
+        { to: '/admin/estoque/auditoria', icon: <ShieldCheck size={18} />, label: 'Auditoria de estoque', keywords: 'estela auditor divergencia conferencia contagem imei bling duplicada baixa' },
         { to: '/admin/estoque/baixas', icon: <PackageMinus size={18} />, label: 'Baixa de estoque', keywords: 'baixa avaria defeito lixo descarte uso na loja brinde perda retirada' },
         { to: '/admin/inventory/locations', icon: <Warehouse size={18} />, label: 'Locais de Estoque', keywords: 'depositos locais prateleira caixa balcao almoxarifado' },
         { to: '/admin/products/labels', icon: <Barcode size={18} />, label: 'Etiquetas', keywords: 'imprimir etiqueta codigo barras ean sku' },

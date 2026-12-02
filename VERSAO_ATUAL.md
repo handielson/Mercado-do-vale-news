@@ -1,3 +1,10 @@
+# v1.2.940-estela-do-estoque
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + site + nginx, 02/12 ~12h50).
+Estela do Estoque: auditor de estoque (vendas, saídas, aparelhos/IMEI e Bling) com divergências, prova e correção proposta na tela Auditoria de estoque e CSV de contagem dos celulares. Fase 1: só enxerga e propõe. Grupo do WhatsApp ainda não criado. Registro: `docs/versoes/2026-12-02-v1.2.940-estela-do-estoque.md`.
+
+---
+
 # v1.2.939-baixa-celular-mdv
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + site, 02/12 ~12h45).

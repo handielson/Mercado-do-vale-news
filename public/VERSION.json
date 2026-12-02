@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.939-baixa-celular-mdv",
+  "version": "v1.2.940-estela-do-estoque",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.939-baixa-celular-mdv",
-  "release_vps": "/var/www/mdv-site/releases/20261202-124308-v1-2-939-baixa-celular-mdv",
+  "tag": "v1.2.940-estela-do-estoque",
+  "release_vps": "/var/www/mdv-site/releases/20261202-124520-v1-2-940-estela-do-estoque",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Baixa administrativa de celular grava só no MdV (status written_off, com quem fez e o motivo no histórico do aparelho), sem exigir bling_id e sem mandar nada ao Bling; a sincronização de celulares espelha o saldo. Produto comum continua indo primeiro ao Bling. A devolução de itens também não manda mais entrada de celular ao Bling.",
+  "summary": "Estela do Estoque: auditor de estoque que cruza vendas (PDV, site, marketplaces), saídas, aparelhos/IMEI e o Bling; mostra divergências com prova e correção proposta na tela Auditoria de estoque, com CSV de contagem dos celulares, e confere cada venda nova no grupo próprio do WhatsApp (grupo criado depois). Fase 1: só enxerga e propõe.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -29,39 +29,34 @@
     "ncm_bling": "412 de 3.129 produtos ativos do Bling com NCM vazio/inválido/extinto (150 com estoque). Lista na Sheet https://claude.ai/artifact/6NDwmUX2uZtJuG89TrUGZo; corrigir no cadastro do Bling, começando pelos com estoque.",
     "debit_fee": "Taxa do débito está 0% no cadastro de taxas: digitar a taxa real da maquininha.",
     "server_js_fora_do_git": "server.js de produção tem bot-focus-product-v1, marketplace-sales-group-v1, bling-stock-inbox-v2, shopee-g-stock-v1, marketplace-auto-link-v1 que não estão no vps_server.js do git",
-    "phone_bling_sync_live": "Ligar MDV_PHONE_BLING_SYNC=live no .env da API quando o dono terminar a contagem dos celulares."
+    "phone_bling_sync_live": "Ligar MDV_PHONE_BLING_SYNC=live no .env da API quando o dono terminar a contagem dos celulares.",
+    "stock_audit_group": "Criar o grupo do WhatsApp da Estela (POST /admin/stock-audit/group/create) quando o dono decidir grupos e participantes."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/stockWriteOffs.cjs",
-    "services/unitStatusSchema.cjs",
-    "services/unitLocation.cjs",
-    "services/unitTimeline.cjs",
-    "services/saleReturnServer.cjs",
-    "scripts/deploy-stock-write-offs-v2.cjs",
-    "deploy-vps-server-only.cjs",
-    "services/saleReturnService.ts",
-    "pages/admin/inventory/StockWriteOffsPage.tsx",
-    "pages/admin/inventory/UnitHistoryPage.tsx",
-    "pages/admin/inventory/SerializedUnitsPage.tsx",
-    "pages/admin/products/ModelProductAggregatorPage.tsx",
-    "components/inventory/UnitJournalModal.tsx",
-    "tmp-tests/stock-write-offs.test.cjs",
-    "tmp-tests/sale-return-quantity.test.mjs",
-    "docs/versoes/2026-12-02-v1.2.939-baixa-celular-mdv.md"
+    "services/stockAuditCore.cjs",
+    "services/stockAuditData.cjs",
+    "services/stockAuditServer.cjs",
+    "scripts/deploy-stock-auditor.cjs",
+    "pages/admin/inventory/StockAuditPage.tsx",
+    "tmp-tests/stock-auditor.test.cjs",
+    "services/marketplaceSalesGroup.cjs",
+    "routes/index.tsx",
+    "layouts/AdminLayout.tsx",
+    "infra/nginx/mdv-site-production.conf",
+    "infra/nginx/mdv-site-staging.conf",
+    "docs/versoes/2026-12-02-v1.2.940-estela-do-estoque.md"
   ],
   "validations": [
-    "stock-write-offs 18/18",
-    "sale-return-quantity 4/4",
-    "sale-return-routes 31/31",
-    "unit-* e stock-entry-lock ok",
-    "deploy-unit-visibility 4/4",
-    "produção: /stock-write-offs/kinds 200, enum units.status com written_off, contagens preservadas"
+    "stock-auditor 24/24",
+    "marketplace-sales-group 7/7",
+    "sync-nginx-spa-routes --check ok",
+    "npm run build ok"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261202-124308-v1-2-939-baixa-celular-mdv",
-    "previous": "/var/www/mdv-site/releases/20261202-123216-v1-2-937-pdv-venda-duplicada"
+    "release": "/var/www/mdv-site/releases/20261202-124520-v1-2-940-estela-do-estoque",
+    "previous": "/var/www/mdv-site/releases/20261202-124308-v1-2-939-baixa-celular-mdv"
   },
   "nginx_release": {
     "status": "publicada",
@@ -116,7 +111,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.938-celular-bling-simulacao publicada (API, simulação).",
+  "pending_previous": "v1.2.939-baixa-celular-mdv publicada (API + site).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -158,8 +153,6 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "stock-write-off-v2: módulos + migração do enum units.status (written_off) + aviso à sincronização de celulares; pm2 online, /status 200",
-    "backup": "/var/www/mdv-api/backups/stock-write-offs-v2-1796226120668",
-    "db_backup": "/var/www/mdv-api/backups/stock-write-offs-v2-db-1796226072677"
+    "note": "stock-auditor-v1: services/stockAudit*.cjs + marketplaceSalesGroup.cjs; bloco depois de marketplaceSalesGroupVps.start() no server.js de produção"
   }
 }
