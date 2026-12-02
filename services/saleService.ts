@@ -128,16 +128,27 @@ const restoreCancelledSaleInventory = async (
         const productId = String(row.product_id || '').trim();
         if (productId) returnedQuantities.set(productId, (returnedQuantities.get(productId) || 0) + row.quantity_restored);
     }
-    const releasedQuantities = await releaseSaleSerializedUnits(saleId, items);
-    for (const [productId, quantity] of releasedQuantities) {
-        returnedQuantities.set(productId, (returnedQuantities.get(productId) || 0) + quantity);
-    }
+    // phone-bling-mirror: aparelho com IMEI volta so no MdV; a sincronizacao MdV -> Bling espelha o saldo.
+    await releaseSaleSerializedUnits(saleId, items);
     await syncReturnedSaleStockToBling(items, returnedQuantities, reason);
 };
 
 interface TableDataResponse<T> {
     rows?: T[];
     total?: number;
+}
+
+// phone-bling-mirror: categoria Smartphones (celulares) do MdV.
+export const SMARTPHONES_CATEGORY_ID = '8b7c4852-c195-4527-8fd7-c3cc2debda42';
+
+// Celular ou item com aparelho/IMEI: o estoque e do MdV e nao vai ao Bling pelo navegador.
+export function isPhoneSaleItem(item: Partial<SaleItem> & Record<string, any>): boolean {
+    const unit = item?.serialized_unit;
+    if (unit?.unitId || unit?.imei1 || unit?.imei2 || unit?.serial) return true;
+    if (item?.serialized_unit_id) return true;
+    if (item?.product_specs?.imei1 || item?.product_specs?.imei2) return true;
+    if (String(item?.product_category_id || '') === SMARTPHONES_CATEGORY_ID) return true;
+    return String(item?.product_category_slug || '').toLowerCase() === 'smartphones';
 }
 
 function parseJsonField<T>(value: unknown, fallback: T): T {
@@ -219,6 +230,52 @@ function appendIssueToFinalizationLog(
         finalization_warnings: warnings,
         updated_at: new Date().toISOString(),
     }, null, 2);
+}
+
+type BlingStockSyncResult = {
+    product_id: string;
+    sku: string | null;
+    quantity: number;
+    ok: boolean;
+    error?: string;
+    at: string;
+};
+
+// sale-duplicate-guard-v1: resultado de cada saida de estoque no Bling fica no log da venda.
+function appendBlingStockSyncToLog(logValue: string, results: BlingStockSyncResult[]): string {
+    const base = parseJsonField<Record<string, unknown>>(logValue, { raw_log: logValue });
+    return JSON.stringify({
+        ...base,
+        bling_stock_sync: {
+            sent: results.filter(result => result.ok).length,
+            failed: results.filter(result => !result.ok).length,
+            items: results,
+        },
+    }, null, 2);
+}
+
+export type SimilarRecentSale = {
+    id: string;
+    short_id: string;
+    created_at: string;
+    total: number;
+    minutes_ago: number;
+};
+
+// sale-duplicate-guard-v1: venda igual recente (mesmo cliente, itens e total). So aviso; nunca bloqueia.
+export async function findSimilarRecentSales(input: {
+    customer_id: string;
+    total: number;
+    items: Array<{ product_id?: string | null; quantity: number }>;
+    exclude_sale_id?: string;
+}): Promise<SimilarRecentSale[]> {
+    const response = await vpsClient.post<{ similar?: SimilarRecentSale[] }>('/sales/similar-recent', {
+        customer_id: input.customer_id,
+        total: input.total,
+        exclude_sale_id: input.exclude_sale_id || '',
+        items: input.items.filter(item => item.product_id).map(item => ({ product_id: item.product_id, quantity: item.quantity })),
+    });
+    return Array.isArray(response?.similar) ? response.similar : [];
 }
 
 function isMainStoreStockDecrement(row: StockLocationPriorityDecrementResult): boolean {
@@ -649,7 +706,9 @@ export const createSale = async (saleInput: SaleInput): Promise<Sale> => {
             throw new Error('Venda não pode conter múltiplos pagamentos a prazo.');
         }
 
-        const saleId = createLocalId();
+        // sale-duplicate-guard-v1: a chave da tentativa (uma por carrinho) e o id da venda;
+        // a chave primaria de sales impede uma segunda venda com a mesma chave.
+        const saleId = saleInput.idempotency_key || createLocalId();
         const deliveryPersonCustomerId = resolveDeliveryPersonCustomerId(saleInput);
         const legacyDeliveryPersonId = resolveLegacyDeliveryPersonId(saleInput);
         const saleData = {
@@ -686,11 +745,24 @@ export const createSale = async (saleInput: SaleInput): Promise<Sale> => {
         // Venda com IMEI: venda, itens e unidades sao gravados no mesmo commit.
         const hasSerializedUnits = saleInput.items.some(item => item.serialized_unit?.unitId);
         const saleItems = saleInput.items.map(item => serializeSaleItemRowForTable(item, saleId));
-        const sale = normalizeSaleRow(await vpsClient.post<Sale>(
+        const createdRow: any = await vpsClient.post<Sale>(
             hasSerializedUnits ? '/sales/finalize-serialized' : '/table-data/sales',
             hasSerializedUnits ? { sale: serializeSaleRowForTable(saleData), items: saleItems } : serializeSaleRowForTable(saleData)
-        ));
+        );
+        const sale = normalizeSaleRow(createdRow);
         if (!sale) throw new Error('Failed to create sale');
+
+        // sale-duplicate-guard-v1: a mesma chave voltou e a venda ja existia. Nada e lancado de novo
+        // (itens, estoque, Bling, debito, WhatsApp). Excecao: venda sem itens e sem IMEI, cuja primeira
+        // tentativa caiu logo depois de gravar a venda; ai os passos seguintes ainda nao rodaram.
+        const idempotentReplay = Boolean(createdRow?.idempotent_replay);
+        if (idempotentReplay && (hasSerializedUnits || Number(createdRow?.idempotent_items_count || 0) > 0)) {
+            console.warn(`[saleService] Venda ${sale.id} ja estava registrada: nenhum lancamento repetido.`);
+            return {
+                ...sale,
+                idempotent_replay: true,
+            } as Sale;
+        }
 
         // Insert sale items (persiste serialized_unit_id pra rastreio do IMEI)
 
@@ -752,19 +824,34 @@ export const createSale = async (saleInput: SaleInput): Promise<Sale> => {
         }
 
         // Sync bidirecional: deduzir estoque no Bling (fire-and-forget, não bloqueia a venda)
+        // phone-bling-mirror: celular/aparelho com IMEI nao vai ao Bling pelo navegador. O MdV e a fonte do
+        // estoque de celulares e a sincronizacao MdV -> Bling espelha o saldo. Acessorios seguem indo ao Bling.
         const itemsToSyncBling = saleItemsPersisted ? saleInput.items.filter(
-            item => item.track_inventory && item.product_id
+            item => item.track_inventory && item.product_id && !isPhoneSaleItem(item)
         ) : [];
-        void (async () => {
+        // Cada item tenta sozinho: a falha de um nao impede os outros. O resultado vai para o log da venda.
+        const blingStockResultsPromise: Promise<BlingStockSyncResult[]> = (async () => {
+            const results: BlingStockSyncResult[] = [];
             for (const item of itemsToSyncBling) {
-                await syncStockToBling(
-                    item.product_id!,
-                    item.quantity,
-                    `Venda #${formatReferenceNumber(sale.id)} — PDV Mercado do Vale`,
-                    { comboSelections: item.comboSelections }
-                );
+                try {
+                    await syncStockToBling(
+                        item.product_id!,
+                        item.quantity,
+                        `Venda #${formatReferenceNumber(sale.id)} — PDV Mercado do Vale`,
+                        { comboSelections: item.comboSelections }
+                    );
+                    results.push({ product_id: item.product_id!, sku: item.product_sku || null, quantity: item.quantity, ok: true, at: new Date().toISOString() });
+                } catch (error) {
+                    console.error(`[saleService] Falha ao sincronizar estoque Bling da venda ${sale.id}:`, error);
+                    results.push({
+                        product_id: item.product_id!, sku: item.product_sku || null, quantity: item.quantity, ok: false,
+                        error: error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300),
+                        at: new Date().toISOString(),
+                    });
+                }
             }
-        })().catch((error) => console.error(`[saleService] Falha ao sincronizar estoque Bling da venda ${sale.id}:`, error));
+            return results;
+        })();
 
         // Create delivery credit if applicable
         if (legacyDeliveryPersonId && saleInput.delivery_total && saleInput.delivery_total > 0) {
@@ -859,23 +946,34 @@ export const createSale = async (saleInput: SaleInput): Promise<Sale> => {
         }
 
         const finalization_status = finalizationIssues.length > 0 ? 'needs_review' : 'success';
+        const finalFinalizationLog = appendIssueToFinalizationLog(saleInput.finalization_log, sale.id, finalization_status, finalizationIssues, finalizationWarnings);
+        // Depois da auditoria principal, grava no log da venda o resultado de cada saida no Bling.
+        const recordBlingStockResults = () => {
+            if (!itemsToSyncBling.length) return;
+            void blingStockResultsPromise
+                .then(results => patchSale(sale.id, { finalization_log: appendBlingStockSyncToLog(finalFinalizationLog, results) as any }))
+                .catch(error => console.error(`[saleService] Falha ao registrar o resultado do Bling da venda ${sale.id}:`, error));
+        };
         if (finalization_status === 'needs_review' || saleInput.finalization_log) {
             try {
-                return await patchSale(sale.id, {
+                const patched = await patchSale(sale.id, {
                     finalization_status,
                     finalization_error_summary: finalizationIssues.map(issue => `${issue.step}: ${issue.message}`).join('\n') || null as any,
-                    finalization_log: appendIssueToFinalizationLog(saleInput.finalization_log, sale.id, finalization_status, finalizationIssues, finalizationWarnings),
+                    finalization_log: finalFinalizationLog,
                 });
+                recordBlingStockResults();
+                return patched;
             } catch (finalizationPatchError) {
                 console.error(`[saleService] Falha ao atualizar auditoria da venda ${sale.id}:`, finalizationPatchError);
             }
         }
+        recordBlingStockResults();
 
         return {
             ...sale,
             finalization_status,
             finalization_error_summary: finalizationIssues.map(issue => `${issue.step}: ${issue.message}`).join('\n') || undefined,
-            finalization_log: appendIssueToFinalizationLog(saleInput.finalization_log, sale.id, finalization_status, finalizationIssues, finalizationWarnings),
+            finalization_log: finalFinalizationLog,
         };
     } catch (error) {
         console.error('Error creating sale:', error);

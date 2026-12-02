@@ -18,7 +18,7 @@ import { printSaleReceipt } from '../../utils/printSaleReceipt';
 import { printDanfeNfce } from '../../utils/printDanfeNfce';
 import { companyFiscalService } from '../../services/companyFiscalService';
 import { printPixQr } from '../../utils/printPixQr';
-import { createSale } from '../../services/saleService';
+import { createSale, findSimilarRecentSales } from '../../services/saleService';
 import { pdvDisplayService } from '../../services/pdvDisplayService';
 import { buildPdvPixPrintData } from '../../services/pdvDisplayService';
 import { warrantyDocumentService } from '../../services/warrantyDocumentService';
@@ -209,6 +209,9 @@ export default function PDVPage() {
     const [saleViaPayJoy, setSaleViaPayJoy] = useState(false);
     const [isFinalizing, setIsFinalizing] = useState(false);
     const isFinalizingRef = useRef(false);
+    // sale-duplicate-guard-v1: chave da tentativa de venda, uma por carrinho. Vira o id da venda;
+    // se a mesma venda for enviada de novo (clique duplo, nova tentativa), a API devolve a ja criada.
+    const saleAttemptKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
     const [finalizeSteps, setFinalizeSteps] = useState<FinalizeStep[]>([]);
     const [activeFinalizationLog, setActiveFinalizationLog] = useState<PdvSaleFinalizationLog | null>(null);
     const [pdvPixPayment, setPdvPixPayment] = useState<PdvPixPayment | null>(null);
@@ -872,9 +875,30 @@ export default function PDVPage() {
     };
 
     // Finalizar venda
+    // sale-duplicate-guard-v1: o botao trava no clique, antes de qualquer espera (caixa, aviso, envio).
     const handleFinalizeSale = async () => {
         if (isFinalizingRef.current || isFinalizing) return;
+        isFinalizingRef.current = true;
+        setIsFinalizing(true);
+        try {
+            await finalizeSaleLocked();
+        } finally {
+            isFinalizingRef.current = false;
+            setIsFinalizing(false);
+        }
+    };
 
+    const getSaleAttemptKey = (fingerprint: string): string => {
+        if (!saleAttemptKeyRef.current || saleAttemptKeyRef.current.fingerprint !== fingerprint) {
+            const key = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+                ? crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+            saleAttemptKeyRef.current = { fingerprint, key };
+        }
+        return saleAttemptKeyRef.current.key;
+    };
+
+    const finalizeSaleLocked = async () => {
         if (pixPaymentPending) {
             toast.error('Aguarde o Pix ser aprovado antes de finalizar a venda');
             return;
@@ -912,8 +936,41 @@ export default function PDVPage() {
             return;
         }
 
-        isFinalizingRef.current = true;
-        setIsFinalizing(true);
+        // Mesmo carrinho = mesma chave. Mudou cliente, item, valor ou pagamento = chave nova.
+        const saleAttemptKey = getSaleAttemptKey(JSON.stringify({
+            customer: selectedCustomer.id,
+            items: cartItems.map(item => [item.product_id, item.serialized_unit?.unitId || null, item.quantity, item.unit_price, item.discount || 0, item.warranty_price || 0]),
+            payments: payments.map(payment => [payment.method, payment.amount, payment.installments || null]),
+            delivery: [deliveryType || null, deliveryPersonId || null, deliveryCostStore, deliveryCostCustomer],
+            discounts: [promotionalDiscount, appliedFinalAdjustmentDiscount],
+            total,
+        }));
+
+        // Venda igual recente (mesmo cliente, itens e total) com outra chave: nao bloqueia, pergunta ao operador.
+        try {
+            const similar = await findSimilarRecentSales({
+                customer_id: selectedCustomer.id,
+                total,
+                items: cartItems,
+                exclude_sale_id: saleAttemptKey,
+            });
+            if (similar.length > 0) {
+                const previous = similar[0];
+                const when = previous.minutes_ago < 1 ? 'menos de 1 min' : `${previous.minutes_ago} min`;
+                const confirmed = window.confirm(
+                    `Já existe uma venda igual há ${when} (venda #${previous.short_id}: mesmo cliente, mesmos itens e mesmo total).\n\n`
+                    + 'É outra venda mesmo?\n\nOK = registrar outra venda\nCancelar = não registrar'
+                );
+                if (!confirmed) {
+                    toast.info(`Venda não registrada. Confira a venda #${previous.short_id}.`);
+                    return;
+                }
+            }
+        } catch (similarError) {
+            // O aviso nunca impede a venda: se a consulta falhar, segue normal.
+            console.warn('[PDV] Nao foi possivel conferir venda parecida:', similarError);
+        }
+
         const initialFinalizeSteps: FinalizeStep[] = [
             { id: 'validate', label: 'Validando venda', status: 'saving' },
             { id: 'sale', label: 'Registrando venda na VPS', status: 'idle' },
@@ -941,7 +998,8 @@ export default function PDVPage() {
             delivery_cost_customer: deliveryCostCustomer,
             delivery_total: deliveryTotal,
             promotional_discount: promotionalDiscount + appliedFinalAdjustmentDiscount,
-            referral_code: referralCode.trim() || undefined
+            referral_code: referralCode.trim() || undefined,
+            idempotency_key: saleAttemptKey,
         };
 
         let finalizationLog = buildPdvSaleFinalizationLog({
@@ -979,6 +1037,33 @@ export default function PDVPage() {
             updateFinalizeStep('sale', 'saving');
             if (hasAPrazoPayment) updateFinalizeStep('debt', 'saving');
             const sale = await createSale(saleInput);
+            if (sale.idempotent_replay) {
+                // A mesma venda ja estava registrada: nada e lancado de novo (cupom, Telegram, termo, estoque, Bling).
+                saleAttemptKeyRef.current = null;
+                updateFinalizeStep('sale', 'done', 'Venda já estava registrada');
+                updateFinalizeStep('debt', 'done');
+                updateFinalizeStep('receipt', 'done', 'Nada foi lançado de novo');
+                toast.info('Esta venda já estava registrada', {
+                    description: `Venda #${sale.id.slice(0, 8)}: nada foi lançado de novo`
+                });
+                setLastSaleId(sale.id);
+                setLastSaleData({ sale, customer: selectedCustomer, items: cartItems, finalizationLog });
+                setShowSuccessModal(true);
+                setCartItems([]);
+                setSelectedCustomer(undefined);
+                setPayments([]);
+                setSaleViaPayJoy(false);
+                setPdvPixPayment(null);
+                setDeliveryType(undefined);
+                setDeliveryPersonId(undefined);
+                setDeliveryCostStore(0);
+                setDeliveryCostCustomer(0);
+                setPromotionalDiscount(0);
+                setFinalAdjustmentDiscount(0);
+                setReferralCode('');
+                handleClearCoupon();
+                return;
+            }
             finalizationLog = updatePdvSaleFinalizationLog(finalizationLog, {
                 sale_id: sale.id,
                 status: sale.finalization_status === 'needs_review' ? 'needs_review' : 'success',
@@ -1111,7 +1196,8 @@ export default function PDVPage() {
             // Mostrar modal de sucesso
             setShowSuccessModal(true);
 
-            // Limpar todo o PDV
+            // Limpar todo o PDV (e a chave: o proximo carrinho e outra venda)
+            saleAttemptKeyRef.current = null;
             setCartItems([]);
             setSelectedCustomer(undefined);
             setPayments([]);
@@ -1142,9 +1228,6 @@ export default function PDVPage() {
             const detail = error instanceof Error ? error.message : 'Erro desconhecido ao finalizar venda';
             setFinalizeSteps((current) => current.map((step) => step.status === 'saving' ? { ...step, status: 'error', detail, debug } : step));
             toast.error('Erro ao finalizar venda. Verifique os dados e tente novamente.');
-        } finally {
-            isFinalizingRef.current = false;
-            setIsFinalizing(false);
         }
     };
 

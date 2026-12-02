@@ -156,6 +156,9 @@ export interface Sale {
     cash_session_id?: string | null;
     refund_cash_session_id?: string | null;
 
+    // sale-duplicate-guard-v1: a API devolveu a venda ja criada com a mesma chave.
+    idempotent_replay?: boolean;
+
     // Importação legada (MV-Gestao)
     legacy_sale_id?: string;
     legacy_pdf_url?: string;
@@ -198,6 +201,10 @@ export interface SaleInput {
 
     // Caixa PDV (sessao vinculada)
     cash_session_id?: string | null;
+
+    // sale-duplicate-guard-v1: chave da tentativa de venda (vira o id da venda).
+    // Gerada uma vez por carrinho no PDV; a API devolve a venda ja criada se a mesma chave voltar.
+    idempotency_key?: string;
 }
 
 /**

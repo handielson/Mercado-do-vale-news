@@ -1,3 +1,10 @@
+# v1.2.937-pdv-venda-duplicada
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + site, 02/12 ~12h30).
+PDV não cria venda duplicada: trava do botão + chave por carrinho, API devolve a venda já criada, mesmo aparelho não entra em duas vendas pagas, aviso de venda parecida; celular não vai mais ao Bling pelo PDV. Registro: `docs/versoes/2026-12-02-v1.2.937-pdv-venda-duplicada.md`.
+
+---
+
 # v1.2.936-bot-lista-memoria-todas-marcas
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (n8n, 02/12 ~11h48).

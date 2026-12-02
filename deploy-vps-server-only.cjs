@@ -818,6 +818,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // stock-auditor-v1: Estela do Estoque (auditor de estoque, só enxerga e propõe) + grupo próprio no WhatsApp
+  if (process.argv.includes('--stock-auditor-only') || process.argv.includes('--stock-auditor-check')) {
+    await require('./scripts/deploy-stock-auditor.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--stock-auditor-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--marketplace-group-only') || process.argv.includes('--marketplace-group-check')) {
     await require('./scripts/deploy-marketplace-group.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--marketplace-group-check'),
@@ -854,6 +863,24 @@ async function main() {
   if (process.argv.includes('--marketplace-auto-link-only') || process.argv.includes('--marketplace-auto-link-check')) {
     await require('./scripts/deploy-marketplace-auto-link.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--marketplace-auto-link-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
+  // sale-duplicate-guard-v1: trava de venda duplicada (mesma chave, mesmo aparelho) e aviso de venda parecida
+  if (process.argv.includes('--sale-duplicate-guard-only') || process.argv.includes('--sale-duplicate-guard-check')) {
+    await require('./scripts/deploy-sale-duplicate-guard.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--sale-duplicate-guard-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
+  // phone-bling-sync-v1: MdV -> Bling do saldo de celulares (simulação até MDV_PHONE_BLING_SYNC=live) e trava de eco do webhook
+  if (process.argv.includes('--phone-bling-sync-only') || process.argv.includes('--phone-bling-sync-check')) {
+    await require('./scripts/deploy-phone-bling-sync.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--phone-bling-sync-check'),
       read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
       write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
     });

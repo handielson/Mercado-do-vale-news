@@ -30392,6 +30392,9 @@ async function reconcilePurchaseCoinsVps({ apply = false, limit = 500 } = {}) {
 // PURCHASE_CASHBACK_CORE_END
 
 // INSERT individual
+// sale-duplicate-guard-v1: aviso de venda parecida recente (só leitura).
+require('./services/saleDuplicateGuard.cjs').registerSaleDuplicateRoutes(fastify, { pool, preHandler: requireSyncKeyOrAdmin });
+
 fastify.post('/sales/finalize-serialized', { preHandler: requireSyncKeyOrAdmin }, async (req, reply) => {
   let result;
   try {
@@ -30410,7 +30413,8 @@ fastify.post('/sales/finalize-serialized', { preHandler: requireSyncKeyOrAdmin }
     void Promise.all([notifyTelegramPdvSaleVps(result.sale.id), recordMobilePdvSaleVps(result.sale.id)])
       .catch(error => console.error('[sales] Falha na notificacao apos commit:', error.message));
   }
-  return result.sale;
+  // sale-duplicate-guard-v1: mesma chave de novo devolve a venda já criada, marcada para o PDV não repetir efeitos.
+  return result.replay ? { ...result.sale, idempotent_replay: true } : result.sale;
 });
 
 fastify.post('/table-data/:name', { preHandler: requireSyncKey }, async (req, reply) => {
@@ -30435,6 +30439,11 @@ fastify.post('/table-data/:name', { preHandler: requireSyncKey }, async (req, re
     if (cashError) return reply.code(409).send({ error: cashError });
   }
   if (pk === 'id' && !insertBody.id) insertBody.id = crypto.randomUUID();
+  // sale-duplicate-guard-v1: mesma chave (id) devolve a venda já criada; aparelho de outra venda paga é recusado.
+  if (name === 'sales' || name === 'sale_items') {
+    const saleGuardResult = await require('./services/saleDuplicateGuard.cjs').guardTableInsert(pool, name, [insertBody]);
+    if (saleGuardResult) return reply.code(saleGuardResult.statusCode).send(saleGuardResult.body);
+  }
   if (name === 'products') {
     const [id] = await insertProductRecordsWithGroupPrices(pool, [insertBody]);
     const [rows] = await pool.query('SELECT * FROM products WHERE id=?', [id]);
@@ -30483,10 +30492,18 @@ fastify.post('/table-data/:name', { preHandler: requireSyncKey }, async (req, re
       connection.release();
     }
   } else {
-    await pool.query(
-      `INSERT INTO \`${name}\` (${colList}) VALUES (${placeholders})`,
-      vals
-    );
+    try {
+      await pool.query(
+        `INSERT INTO \`${name}\` (${colList}) VALUES (${placeholders})`,
+        vals
+      );
+    } catch (insertError) {
+      // sale-duplicate-guard-v1: dois envios da mesma venda ao mesmo tempo: o segundo recebe a venda já criada.
+      if (name !== 'sales' || insertError?.code !== 'ER_DUP_ENTRY') throw insertError;
+      const saleGuardRace = await require('./services/saleDuplicateGuard.cjs').guardTableInsert(pool, name, [insertBody]);
+      if (!saleGuardRace) throw insertError;
+      return reply.code(saleGuardRace.statusCode).send(saleGuardRace.body);
+    }
   }
 
   const [rows] = await pool.query(
@@ -30536,6 +30553,11 @@ fastify.post('/table-data/:name/bulk', { preHandler: requireSyncKey }, async (re
     if (pk === 'id' && !next.id) next.id = crypto.randomUUID();
     return next;
   });
+  // sale-duplicate-guard-v1: venda repetida ou aparelho de outra venda paga não entram pelo insert em massa.
+  if (name === 'sales' || name === 'sale_items') {
+    const saleGuardResult = await require('./services/saleDuplicateGuard.cjs').guardTableInsert(pool, name, insertRows, { bulk: true });
+    if (saleGuardResult) return reply.code(saleGuardResult.statusCode).send(saleGuardResult.body);
+  }
   if (name === 'products') {
     const ids = await insertProductRecordsWithGroupPrices(pool, insertRows);
     return { inserted: ids.length };

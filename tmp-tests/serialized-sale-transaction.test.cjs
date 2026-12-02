@@ -45,6 +45,12 @@ function fixture(failure, smartphone = false) {
           if(!working.basis.some(b=>b.sale_id===sale_id&&b.unit_id===unit_id)) working.basis.push({sale_id,unit_id,configuration_id,unit_cost,purchase_cost});
           return [{}];
         }
+        // sale-duplicate-guard-v1: itens de outras vendas pagas com o mesmo aparelho.
+        if (sql.includes('FROM sale_items si JOIN sales s')) {
+          const [saleId, ids = []] = args;
+          return [working.items.filter(item => item.sale_id !== saleId && ids.includes(item.serialized_unit_id)
+            && working.sales.some(sale => sale.id === item.sale_id && sale.payment_status === 'paid'))];
+        }
         if (sql.startsWith('SELECT * FROM units')) return [working.units.filter(row => row.id === args[0])];
         if (sql.startsWith('SELECT id, status, sale_id FROM units')) return [working.units.filter(row => row.sale_id === args[0])];
         if (sql.startsWith('INSERT INTO')) {

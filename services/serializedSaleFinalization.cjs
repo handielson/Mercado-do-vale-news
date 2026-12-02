@@ -74,12 +74,16 @@ async function finalizeSerializedSaleOnce({ pool, sale: inputSale, items: inputI
       productsById.set(productId, products[0]);
     }
     let controlledCosts = false;
+    const lockedUnits = [];
     for (const item of [...selected].sort((a, b) => String(a.serialized_unit_id).localeCompare(String(b.serialized_unit_id)))) {
       const [units] = await db.query('SELECT * FROM units WHERE id = ? FOR UPDATE', [item.serialized_unit_id]);
       const unit = units[0];
       if (!unit || unit.product_id !== item.product_id || unit.status !== 'available' || unit.sale_id || unit.order_id) fail('A unidade selecionada nao esta mais disponivel. Atualize a busca e selecione outro aparelho.');
+      lockedUnits.push(unit);
       controlledCosts = valuation.apply(productsById.get(item.product_id), unit, item) || controlledCosts;
     }
+    // sale-duplicate-guard-v1: o mesmo aparelho (id ou IMEI) nao entra numa segunda venda paga.
+    await require('./saleDuplicateGuard.cjs').assertUnitsNotInOtherPaidSale(db, { saleId: sale.id, units: lockedUnits });
     if (controlledCosts) {
       const money = value => {
         const amount = Number(value ?? 0);

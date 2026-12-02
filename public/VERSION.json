@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.936-bot-lista-memoria-todas-marcas",
+  "version": "v1.2.937-pdv-venda-duplicada",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.936-bot-lista-memoria-todas-marcas",
-  "release_vps": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca",
+  "tag": "v1.2.937-pdv-venda-duplicada",
+  "release_vps": "/var/www/mdv-site/releases/20261202-123216-v1-2-937-pdv-venda-duplicada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô do WhatsApp: pedido de lista com memória e modelo citado traz também os celulares de outras marcas com a mesma memória (ex.: Realme 14 5G 12/512).",
+  "summary": "PDV sem venda duplicada: trava do botão e chave de idempotência por carrinho; a API devolve a venda já criada; o mesmo aparelho não entra em duas vendas pagas; aviso de venda parecida recente (POST /sales/similar-recent); envio ao Bling item a item (finalization_log.bling_stock_sync); celular não vai mais ao Bling pelo PDV nem no cancelamento.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,22 +32,30 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-memory-list-all-brands.cjs",
-    "tmp-tests/n8n-memory-list-all-brands.test.cjs",
-    "tmp-tests/n8n-run-node.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "tmp-tests/fixtures/n8n-real-cases.json",
-    "docs/versoes/2026-12-02-v1.2.936-bot-lista-memoria-todas-marcas.md"
+    "services/saleDuplicateGuard.cjs",
+    "scripts/deploy-sale-duplicate-guard.cjs",
+    "services/serializedSaleFinalization.cjs",
+    "services/saleService.ts",
+    "pages/pdv/PDVPage.tsx",
+    "types/sale.ts",
+    "vps_server.js",
+    "vps_server.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/sale-duplicate-guard.test.cjs",
+    "tmp-tests/serialized-sale-transaction.test.cjs",
+    "docs/versoes/2026-12-02-v1.2.937-pdv-venda-duplicada.md"
   ],
   "validations": [
-    "tmp-tests/n8n-memory-list-all-brands.test.cjs com execução real 79112 (2/2)",
-    "n8n-sales-regression-gate (171/171, 2 casos permanentes novos)",
-    "fluxo ativo = candidato (24abb007…)"
+    "tmp-tests/sale-duplicate-guard.test.cjs 9/9",
+    "tmp-tests/serialized-sale-transaction.test.cjs 15/15",
+    "pdv-sales-repair-plan-static ok",
+    "sale-service-vps-table-data-static ok",
+    "produção: /sales/similar-recent 200; reenvio de id existente devolve a mesma venda (idempotent_replay), 750 → 750 vendas"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca",
-    "previous": "/var/www/mdv-site/releases/20261126-200500-v1-2-918-baixa-estoque"
+    "release": "/var/www/mdv-site/releases/20261202-123216-v1-2-937-pdv-venda-duplicada",
+    "previous": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca"
   },
   "nginx_release": {
     "status": "publicada",
@@ -102,7 +110,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.935-bot-print-com-legenda publicada.",
+  "pending_previous": "v1.2.936-bot-lista-memoria-todas-marcas publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -144,7 +152,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "receipt-feed-v1: services/receiptFeedServer.cjs + registro depois da central de impressão em server.js/vps_server.js/vps_server.cjs (scripts/deploy-receipt-feed.cjs, modo --receipt-feed-only); pm2 restart ok, /status 200, rota sem token 401",
-    "backup": "/var/www/mdv-api/backups/receipt-feed-1796136625481"
+    "note": "sale-duplicate-guard-v1: services/saleDuplicateGuard.cjs + serializedSaleFinalization.cjs; âncoras em server.js/vps_server.js/vps_server.cjs (scripts/deploy-sale-duplicate-guard.cjs, modo --sale-duplicate-guard-only); pm2 online, /status 200, /sales/similar-recent sem token 401",
+    "backup": "/var/www/mdv-api/backups/sale-duplicate-guard-1796224988110"
   }
 }
