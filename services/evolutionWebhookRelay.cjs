@@ -30,6 +30,16 @@ function editedTextOf(data = {}) {
   return '';
 }
 
+// clara-comandos-v1 (02/12/2026): mensagem de grupo (@g.us) nunca vai ao n8n (o robô de vendas não fala em grupo; até
+// aqui a Evolution nem mandava, por causa do groupsIgnore). Com onGroupEvent, a Clara dos Comandos recebe o evento depois
+// da resposta à Evolution (não atrasa nada).
+function groupJidOf(body) {
+  const data = body?.data;
+  const item = Array.isArray(data) ? data[0] : (Array.isArray(data?.messages) ? data.messages[0] : data);
+  const jid = String(item?.key?.remoteJid || item?.remoteJid || '');
+  return jid.endsWith('@g.us') ? jid : '';
+}
+
 /** true = repassa ao n8n; false = confirmação de entrega/leitura sem conteúdo para o bot. */
 function shouldRelayEvolutionEvent(body) {
   const event = String(body?.event || '').trim().toLowerCase().replace(/_/g, '.');
@@ -42,12 +52,17 @@ function shouldRelayEvolutionEvent(body) {
   return !(statuses.length && statuses.every((status) => ACK_STATUSES.has(status)));
 }
 
-function registerEvolutionWebhookRelay(fastify, { targetUrl = N8N_BOT_WEBHOOK_URL, instanceName = '', fetchImpl = globalThis.fetch, guard, logger = console } = {}) {
-  const stats = { since: new Date().toISOString(), relayed: 0, dropped: 0, failed: 0, rejected: 0, lastRelayAt: null, lastDropAt: null, lastError: null };
+function registerEvolutionWebhookRelay(fastify, { targetUrl = N8N_BOT_WEBHOOK_URL, instanceName = '', fetchImpl = globalThis.fetch, guard, logger = console, onGroupEvent = null } = {}) {
+  const stats = { since: new Date().toISOString(), relayed: 0, dropped: 0, failed: 0, rejected: 0, groups: 0, lastRelayAt: null, lastDropAt: null, lastError: null, groupHandler: typeof onGroupEvent === 'function' };
   fastify.post('/webhooks/evolution/whatsapp', { bodyLimit: 64 * 1024 * 1024 }, async (req, reply) => {
     const body = req.body && typeof req.body === 'object' ? req.body : null;
     if (!body) { stats.rejected += 1; return reply.code(400).send({ ok: false, error: 'JSON obrigatório' }); }
     if (instanceName && body.instance && String(body.instance) !== instanceName) { stats.rejected += 1; return reply.code(403).send({ ok: false, error: 'Instância não autorizada' }); }
+    if (groupJidOf(body)) {
+      stats.groups += 1;
+      if (typeof onGroupEvent === 'function') setImmediate(() => Promise.resolve().then(() => onGroupEvent(body)).catch((error) => logger.warn?.('[evolution-webhook-relay] grupo:', error?.message || error)));
+      return { ok: true, relayed: false, group: true };
+    }
     if (!shouldRelayEvolutionEvent(body)) {
       stats.dropped += 1; stats.lastDropAt = new Date().toISOString();
       return { ok: true, relayed: false };
@@ -69,4 +84,4 @@ function registerEvolutionWebhookRelay(fastify, { targetUrl = N8N_BOT_WEBHOOK_UR
   return stats;
 }
 
-module.exports = { N8N_BOT_WEBHOOK_URL, N8N_BOT_RELAY_URL, shouldRelayEvolutionEvent, editedTextOf, registerEvolutionWebhookRelay };
+module.exports = { N8N_BOT_WEBHOOK_URL, N8N_BOT_RELAY_URL, shouldRelayEvolutionEvent, editedTextOf, groupJidOf, registerEvolutionWebhookRelay };

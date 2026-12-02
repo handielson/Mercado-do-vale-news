@@ -1,0 +1,413 @@
+'use strict';
+
+// clara-comandos-v1 (02/12/2026): 🗂️ Clara dos Comandos — lê o que os ADMINS do robô escrevem nos 4 grupos do MdV
+// (🛒 Marketplaces, 📦 Estoque, 💬 Atendimento do robô, 🛠️ Sistema) e segue o pedido. Lista FECHADA de ações:
+//   a) responder a um cliente pelo número do robô (texto entre aspas vai igual; "diga que..." vira frase curta);
+//   b) aprovar/recusar proposta (mesma fila dos comandos "agentes aprovar/recusar");
+//   c) pausar/reativar o robô para um cliente (rota /n8n-bot/client-control/block);
+//   d) repassar pedido de correção/tarefa (fila "Pedidos do dono"; sobre o robô também vai para o Antônio Aplicador).
+// Nada de dinheiro, estoque, senha ou publicação. Nunca manda a cliente sem ter certeza de quem é: na dúvida, pergunta.
+// As mensagens chegam pelo relay da Evolution (services/evolutionWebhookRelay.cjs, onGroupEvent); o n8n não vê grupos.
+// Tudo fica no histórico (clara_command_log) com mensagem original, interpretação, ação e resultado.
+
+const MARK = 'clara-comandos-v1';
+const PREFIX = '🗂️ *Clara dos Comandos*';
+const SETORES = { atendimento: '💬 Atendimento do robô', sistema: '🛠️ Sistema', estoque: '📦 Estoque', marketplaces: '🛒 Marketplaces' };
+const HUMAN_SOURCES = ['whatsapp-manual-handoff', 'admin-whatsapp-relay', 'agente-servidor-aprovado', 'admin-catalog-share'];
+const TZ = 'America/Recife';
+
+const clean = (value, limit = 500) => String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, limit);
+const digits = (value) => String(value ?? '').replace(/\D/g, '');
+const norm = (value) => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const hhmm = (sec) => new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(sec * 1000));
+const last4 = (phone) => digits(phone).slice(-4);
+
+// ---------- leitura do pedido (regras; a IA só entra quando as regras não bastam) ----------
+
+const ACK = /^(ok|okay|blz|beleza|valeu|vlw|obrigad[oa]s?|obg|show|top|certo|entendi|sim|nao|isso|perfeito|massa|otimo|kk+|rs+|👍|✅|🙏|👏)[\s!.]*$/u;
+const VERBO_RESPONDER = '(?:responda|responde|responder|diga|diz|dizer|fala|fale|falar|manda|mande|mandar|envia|envie|enviar|avisa|avise|avisar|informa|informe|informar|explica|explique|explicar)';
+const RE_RESPONDER = new RegExp(`^(?:clara[,:!]?\\s*)?(?:por favor[,:]?\\s*)?${VERBO_RESPONDER}\\b`);
+const RE_RECUSAR = /\b(recusa|recusar|recuso|recusad[oa]|reprova|reprovar|reprovo|reprovad[oa]|nao aprov\w*|nao autoriz\w*|nao pode (?:corrigir|aplicar)|descarta|descartar)\b/;
+const RE_APROVAR = /\b(aprova|aprovar|aprovo|aprovad[oa]|pode corrigir|pode aplicar|pode seguir|autorizo|autorizad[oa])\b/;
+const RE_PAUSAR = /\b(pausa|pausar|pause|para|parar|pare|desliga|desligar|desligue|silencia|bloqueia|bloquear|segura)\b[^.]{0,25}\b(robo|bot|ia)\b/;
+const RE_REATIVAR = /\b(reativa|reativar|reative|ativa|ativar|ative|liga|ligar|ligue|volta|voltar|volte|libera|liberar|libere|solta|soltar|desbloqueia|desbloquear)\b[^.]{0,25}\b(robo|bot|ia)\b/;
+const RE_PEDIDO = /\b(corrig\w*|corrij\w*|conserta\w*|conserte|arrum\w*|ajust\w*|errad[oa]s?|errou|erro|bug|cria|criar|crie|faz|faca|fazer|relatorio\w*|melhor\w*|muda|mudar|mude|troca|trocar|troque|adiciona\w*|coloca\w*|coloque|tira|tirar|tire|remove\w*|implementa\w*|verifica\w*|verifique|investiga\w*|precisa\w*|quero|queria)\b/;
+const RE_SENSIVEL = /\b(preco|precos|valor|valores|desconto|pix|pagamento|reembolso|estorno|dinheiro|estoque|senha|token|chave|publica\w*|deploy)\b/;
+
+function extrairAspas(texto) {
+  const m = String(texto).match(/["“”]([^"“”]{2,1500})["“”]/);
+  return m ? m[1].trim() : '';
+}
+
+// "Responda ao cliente, que toda venda..." → "toda venda..."; "responde a Raquel que ..." → nome Raquel
+function extrairFala(texto) {
+  let resto = String(texto).trim()
+    .replace(/^clara[,:!]?\s*/i, '')
+    .replace(/^por favor[,:]?\s*/i, '')
+    .replace(new RegExp(`^${VERBO_RESPONDER}\\b`, 'i'), '')
+    .trim();
+  let nome = '';
+  const alvo = resto.match(/^(?:a|à|ao|aos|as|às|pro|pra|para|p\/)\s+(?:o\s+|a\s+)?(cliente|ele|ela|moça|moço|rapaz|senhor|senhora|[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ú@]*)(?:\s*·?\s*\.{0,3}\s*\d{4}\b)?/u);
+  if (alvo) {
+    if (/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/u.test(alvo[1]) && !/^(Cliente|Ele|Ela)$/i.test(alvo[1])) nome = alvo[1];
+    resto = resto.slice(alvo[0].length).trim();
+  }
+  resto = resto.replace(/^[,:;\-–]+\s*/, '').replace(/^(?:dizendo|falando|avisando|informando)?\s*que\s+/i, '').replace(/^[,:;\-–]+\s*/, '').trim();
+  return { fala: resto, nome };
+}
+
+function fraseEducada(fala) {
+  const t = String(fala).trim().replace(/\s+/g, ' ').replace(/[\s,;:]+$/, '');
+  if (!t) return '';
+  const cap = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[.!?]$/.test(cap) ? cap : `${cap}.`;
+}
+
+function numeroProposta(texto) {
+  const n = norm(texto);
+  const m = n.match(/#\s*(\d{1,4})\b/)
+    || n.match(/\b(?:aprov\w*|recus\w*|reprov\w*|proposta|corrigir|aplicar)\s*#?(\d{1,4})\b/)
+    || n.match(/^#?(\d{1,4})\s*[-:,.]?\s*(?:aprov|recus|reprov)/);
+  return m ? Number(m[1]) : null;
+}
+
+/** Interpreta só o texto do admin. Devolve { acao, ... }; acao ∈ responder|aprovar|recusar|pausar|reativar|pedido|ignorar|desconhecido. */
+function interpretar(textoOriginal) {
+  const texto = clean(textoOriginal, 2000);
+  const n = norm(texto);
+  if (!n || ACK.test(n)) return { acao: 'ignorar' };
+  const aspas = extrairAspas(texto);
+  if (RE_RESPONDER.test(n) || (aspas && /\bcliente\b/.test(n))) {
+    const { fala, nome } = extrairFala(texto);
+    if (aspas) return { acao: 'responder', texto: aspas, exato: true, nome };
+    return { acao: 'responder', texto: fala, exato: false, nome };
+  }
+  if (RE_RECUSAR.test(n)) return { acao: 'recusar', proposta: numeroProposta(texto), motivo: texto };
+  if (RE_APROVAR.test(n)) return { acao: 'aprovar', proposta: numeroProposta(texto) };
+  if (RE_REATIVAR.test(n)) return { acao: 'reativar' };
+  if (RE_PAUSAR.test(n)) return { acao: 'pausar' };
+  if (RE_PEDIDO.test(n)) return { acao: 'pedido' };
+  return { acao: 'desconhecido' };
+}
+
+// ---------- de qual cliente ele está falando ----------
+
+/** Pistas de cliente num texto: telefones completos, finais de 4 dígitos e nomes ("Raquel · 7426"). */
+function pistas(texto) {
+  const t = String(texto || '');
+  const fones = new Set();
+  const finais = new Set();
+  const nomes = new Map(); // final → nome
+  for (const m of t.matchAll(/(?:wa\.me\/|\+)?(?<!\d)(55\d{10,11}|\d{10,11})(?!\d)/g)) fones.add(m[1].startsWith('55') ? m[1] : `55${m[1]}`);
+  for (const m of t.matchAll(/(?:·|\.{2,}|…|\bfinal\s*|\bterminad[oa] em\s*)\s*(\d{4})(?!\d)/gi)) finais.add(m[1]);
+  // "Bruna · 7426", "Joana ...5382", "Joana (...5382)"
+  for (const m of t.matchAll(/([A-Za-zÀ-ú@][\wÀ-ú@]*)\s*\(?\s*(?:·|\.{2,}|…)\s*(\d{4})(?!\d)/g)) {
+    if (!/^(cliente|final|o|a|de|do|da)$/i.test(m[1])) nomes.set(m[2], m[1]);
+  }
+  for (const f of fones) finais.add(f.slice(-4));
+  return { fones: [...fones], finais: [...finais], nomes };
+}
+
+const parecido = (contato, nome) => {
+  const a = norm(contato).replace(/[^a-z0-9@ ]/g, '');
+  const b = norm(nome).replace(/[^a-z0-9@ ]/g, '');
+  if (!a || !b || b.length < 3) return false;
+  const primeiro = b.split(' ').find((w) => w.length >= 3) || b;
+  return a.includes(primeiro) || primeiro.includes(a.split(' ')[0]);
+};
+
+/**
+ * Acha o cliente com certeza ou diz por que não deu.
+ * recentes: [{remote_jid, phone, contact_name}] das últimas 72 h (só conversas privadas).
+ */
+function acharCliente({ textoAdmin = '', nomeAdmin = '', contexto = '', recentes = [] }) {
+  const doAdmin = pistas(textoAdmin);
+  // final solto ("o 5382") só vale se bater com um cliente recente
+  const soltos = [...String(textoAdmin).matchAll(/(?<![\d#])(\d{4})(?![\d])/g)].map((m) => m[1])
+    .filter((f) => recentes.some((c) => last4(c.phone || c.remote_jid) === f));
+  const finaisAdmin = [...new Set([...doAdmin.finais, ...soltos])];
+  const usarAdmin = doAdmin.fones.length || finaisAdmin.length || nomeAdmin;
+  const p = usarAdmin ? { fones: doAdmin.fones, finais: finaisAdmin, nomes: doAdmin.nomes } : pistas(contexto);
+  const nomeDica = usarAdmin ? nomeAdmin : '';
+
+  let candidatos = [];
+  if (p.fones.length) {
+    const tails = p.fones.map((f) => f.slice(-8));
+    candidatos = recentes.filter((c) => tails.includes(digits(c.phone || c.remote_jid).slice(-8)));
+    if (!candidatos.length && p.fones.length === 1) {
+      const f = p.fones[0];
+      return { ok: true, cliente: { remote_jid: `${f}@s.whatsapp.net`, phone: f, contact_name: p.nomes.get(f.slice(-4)) || '' }, fonte: 'telefone' };
+    }
+  } else if (p.finais.length) {
+    if (p.finais.length > 1) return { ok: false, motivo: 'varios', finais: p.finais };
+    candidatos = recentes.filter((c) => last4(c.phone || c.remote_jid) === p.finais[0]);
+  } else if (nomeDica) {
+    // só o nome: se o aviso tem finais, o nome escolhe entre eles (não sai procurando outra pessoa com o mesmo nome)
+    const doAviso = pistas(contexto).finais;
+    const base = doAviso.length ? recentes.filter((c) => doAviso.includes(last4(c.phone || c.remote_jid))) : recentes;
+    candidatos = base.filter((c) => parecido(c.contact_name, nomeDica));
+  } else {
+    return { ok: false, motivo: 'sem_pista' };
+  }
+  const unicos = [...new Map(candidatos.map((c) => [c.remote_jid, c])).values()];
+  if (unicos.length > 1) {
+    const nome = nomeDica || (p.finais.length === 1 ? p.nomes.get(p.finais[0]) : '');
+    const filtrados = nome ? unicos.filter((c) => parecido(c.contact_name, nome)) : [];
+    if (filtrados.length === 1) return { ok: true, cliente: filtrados[0], fonte: 'final+nome' };
+    return { ok: false, motivo: 'varios', candidatos: unicos.slice(0, 5) };
+  }
+  if (!unicos.length) return { ok: false, motivo: 'nao_achei', finais: p.finais };
+  return { ok: true, cliente: unicos[0], fonte: p.fones.length ? 'telefone' : 'final' };
+}
+
+function propostaDoContexto(contexto) {
+  const nums = [...new Set([...String(contexto || '').matchAll(/#(\d{1,4})\b/g)].map((m) => Number(m[1])))];
+  return nums.length === 1 ? nums[0] : null;
+}
+
+// ---------- IA (opcional): frase educada e classificação do que as regras não entenderam ----------
+
+function createClaraAi({ apiKey = process.env.CLARA_OPENAI_API_KEY || '', model = process.env.CLARA_AI_MODEL || 'gpt-4.1-mini', fetchImpl = globalThis.fetch, logger = console } = {}) {
+  const ligada = Boolean(apiKey && typeof fetchImpl === 'function');
+  async function chat(system, user) {
+    if (!ligada) return null;
+    try {
+      const res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, temperature: 0, max_tokens: 300, response_format: { type: 'json_object' },
+          messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) throw new Error(`OpenAI ${res.status}`);
+      const body = await res.json();
+      return JSON.parse(body?.choices?.[0]?.message?.content || 'null');
+    } catch (error) {
+      logger.warn?.('[clara] IA indisponível:', String(error?.message || error).slice(0, 120));
+      return null;
+    }
+  }
+  return {
+    ligada,
+    // Só reescreve o que o dono disse: sem número, link, promessa ou informação nova.
+    async frase(fala) {
+      const out = await chat(
+        'Você escreve mensagens de WhatsApp de uma loja de celulares para um cliente. Reescreva a instrução do dono como UMA ou duas frases curtas e educadas em português do Brasil, falando direto com o cliente. NÃO acrescente nenhuma informação, número, prazo, preço, link, promessa ou saudação longa que o dono não disse. Responda em JSON: {"texto": "..."}',
+        String(fala).slice(0, 600));
+      const texto = clean(out?.texto, 600);
+      if (!texto) return null;
+      const numerosDono = new Set(digits(fala) ? String(fala).match(/\d+/g) : []);
+      const numerosIa = String(texto).match(/\d+/g) || [];
+      if (numerosIa.some((x) => !numerosDono.has(x)) || /https?:|www\./i.test(texto) || texto.length > Math.max(200, fala.length * 2 + 80)) return null;
+      return texto;
+    },
+    async classificar(texto, contexto) {
+      const out = await chat(
+        'Você recebe a mensagem do dono de uma loja num grupo interno de WhatsApp e o último aviso do grupo. Diga qual ação ele quer, escolhendo SÓ uma: "responder" (mandar mensagem ao cliente), "aprovar" ou "recusar" (proposta de correção), "pausar" ou "reativar" (robô para um cliente), "pedido" (correção ou tarefa para a equipe de desenvolvimento), "conversa" (não é pedido). Se for responder, dê em "texto" o que ele quer dizer ao cliente, sem inventar nada. JSON: {"acao": "...", "texto": "..."}',
+        `Mensagem do dono: ${String(texto).slice(0, 800)}\n\nÚltimo aviso do grupo: ${String(contexto || '(nenhum)').slice(0, 1500)}`);
+      const acao = String(out?.acao || '');
+      if (!['responder', 'aprovar', 'recusar', 'pausar', 'reativar', 'pedido', 'conversa'].includes(acao)) return null;
+      return { acao, texto: clean(out?.texto, 600) };
+    },
+  };
+}
+
+// ---------- webhook da Evolution ----------
+
+const textoDaMensagem = (m = {}) => String(
+  m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption || m.videoMessage?.caption || m.documentMessage?.caption || '',
+).trim();
+
+function contextInfoDe(data = {}) {
+  if (data.contextInfo) return data.contextInfo;
+  for (const value of Object.values(data.message || {})) if (value && typeof value === 'object' && value.contextInfo) return value.contextInfo;
+  return null;
+}
+
+/** Normaliza o evento da Evolution para o que a Clara usa. Devolve null se não for mensagem de grupo. */
+function lerEvento(body = {}) {
+  const event = String(body?.event || '').toLowerCase().replace(/_/g, '.');
+  if (event !== 'messages.upsert') return null;
+  const data = Array.isArray(body.data) ? body.data[0] : (Array.isArray(body.data?.messages) ? body.data.messages[0] : body.data);
+  const key = data?.key || {};
+  const grupo = String(key.remoteJid || '');
+  if (!grupo.endsWith('@g.us')) return null;
+  const ctx = contextInfoDe(data);
+  const citado = ctx?.quotedMessage ? { id: clean(ctx.stanzaId, 160), texto: textoDaMensagem(ctx.quotedMessage) } : null;
+  const autores = [key.participantAlt, key.participantPn, key.senderPn, key.participant, data.participant]
+    .map((v) => String(v || '')).filter(Boolean);
+  const ts = Number(data.messageTimestamp?.low ?? data.messageTimestamp);
+  return {
+    grupo, id: clean(key.id, 160), fromMe: key.fromMe === true, texto: textoDaMensagem(data.message || {}),
+    audio: Boolean(data.message?.audioMessage), autores, pushName: clean(data.pushName, 80), citado,
+    at: Number.isFinite(ts) && ts > 0 ? ts : null,
+  };
+}
+
+// ---------- núcleo ----------
+
+function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClientBlocked, enqueueAgentCommand, findAdmin,
+  isLocked = async () => false, ai = createClaraAi({ apiKey: '' }), mode = () => process.env.CLARA_MODO || 'ligada', now = () => Date.now(), logger = console } = {}) {
+  const envios = [];
+  const nowSec = () => Math.floor(now() / 1000);
+
+  async function responderGrupo(grupo, texto) {
+    try { await sendGroup(grupo, `${PREFIX}\n${texto}`); return true; } catch (error) { logger.warn?.('[clara] grupo:', error?.message || error); return false; }
+  }
+
+  async function quemEscreveu(ev) {
+    for (const autor of ev.autores) {
+      const admin = await findAdmin(autor);
+      if (admin) return admin;
+    }
+    return null;
+  }
+
+  async function contextoDe(ev) {
+    if (ev.citado?.texto) {
+      const salvo = ev.citado.id ? await store.findGroupMessage(ev.grupo, ev.citado.id) : null;
+      return { texto: ev.citado.texto, at: salvo?.at ?? null, origem: 'citado' };
+    }
+    const ultimo = await store.lastNotice(ev.grupo, nowSec() - 6 * 3600);
+    return ultimo ? { texto: ultimo.text, at: ultimo.at, origem: 'ultimo_aviso' } : { texto: '', at: null, origem: 'nenhum' };
+  }
+
+  function nomeCurto(c) {
+    const nome = clean(c.contact_name, 40);
+    return `${nome ? `${nome} ` : ''}(...${last4(c.phone || c.remote_jid)})`;
+  }
+
+  async function executarResponder({ ev, interp, ctx, setor, admin }) {
+    const recentes = await store.recentClients(nowSec() - 72 * 3600);
+    const achado = acharCliente({ textoAdmin: ev.texto, nomeAdmin: interp.nome, contexto: ctx.texto, recentes });
+    if (!achado.ok) {
+      const lista = achado.candidatos?.length ? ` Achei: ${achado.candidatos.map(nomeCurto).join(', ')}.`
+        : achado.finais?.length > 1 ? ` O aviso fala de mais de um: ${achado.finais.map((f) => `...${f}`).join(', ')}.` : '';
+      return { acao: 'perguntar', pendente: { acao: 'responder', texto: interp.texto, exato: interp.exato },
+        resposta: `❓ De qual cliente você está falando?${lista} Responda com o final do número (ex.: "5382") e eu mando.` };
+    }
+    const cliente = achado.cliente;
+    if (!interp.texto) return { acao: 'perguntar', resposta: `❓ O que você quer que eu diga a ${nomeCurto(cliente)}? Escreva entre aspas.` };
+    // já houve resposta humana depois do aviso? então não manda
+    const ref = ctx.at || (await store.lastInboundAt(cliente.remote_jid)) || nowSec() - 3600;
+    const humano = await store.lastHumanReplyAfter(cliente.remote_jid, ref);
+    if (humano) return { acao: 'responder', resultado: 'ja_respondido', cliente: cliente.remote_jid,
+      resposta: `⏭️ Não mandei: ${nomeCurto(cliente)} já foi respondido às ${hhmm(humano.at)}.` };
+    let texto = interp.texto;
+    if (!interp.exato) texto = (await ai.frase(interp.texto)) || fraseEducada(interp.texto);
+    if (await isLocked()) return { acao: 'responder', resultado: 'travado', resposta: '🔒 A trava de emergência dos agentes está ligada: não mandei nada ao cliente.' };
+    const agora = now();
+    while (envios.length && agora - envios[0] > 3600e3) envios.shift();
+    if (envios.length >= 30) return { acao: 'responder', resultado: 'limite', resposta: '⚠️ Já mandei 30 mensagens a clientes nesta hora. Responda direto pelo WhatsApp da loja.' };
+    if (mode() === 'ensaio') return { acao: 'responder', resultado: 'ensaio', cliente: cliente.remote_jid, texto, resposta: `🧪 (ensaio) Eu responderia a ${nomeCurto(cliente)}: "${texto}"` };
+    const envio = await sendCustomer(cliente, texto);
+    if (!envio?.ok) return { acao: 'responder', resultado: 'falhou', cliente: cliente.remote_jid, resposta: `❌ Não consegui mandar a ${nomeCurto(cliente)}. Responda pelo WhatsApp da loja.` };
+    envios.push(agora);
+    await recordTeamReply(cliente, texto, envio.waMessageId, admin).catch((e) => logger.warn?.('[clara] registro:', e?.message || e));
+    return { acao: 'responder', resultado: 'enviado', cliente: cliente.remote_jid, texto, resposta: `✅ Respondi a ${nomeCurto(cliente)}: "${texto}"` };
+  }
+
+  async function executar(ev, interp, ctx, setor, admin) {
+    switch (interp.acao) {
+      case 'responder': return executarResponder({ ev, interp, ctx, setor, admin });
+      case 'aprovar':
+      case 'recusar': {
+        const n = interp.proposta || propostaDoContexto(ctx.texto);
+        if (!n) return { acao: 'perguntar', pendente: { acao: interp.acao }, resposta: `❓ Qual proposta você quer ${interp.acao}? Mande o número (ex.: "${interp.acao} 138").` };
+        if (await isLocked()) return { acao: interp.acao, resultado: 'travado', resposta: '🔒 A trava de emergência dos agentes está ligada: não mexi na proposta.' };
+        if (mode() === 'ensaio') return { acao: interp.acao, resultado: 'ensaio', proposta: n, resposta: `🧪 (ensaio) Eu ${interp.acao === 'aprovar' ? 'aprovaria' : 'recusaria'} a proposta #${n}.` };
+        const motivo = interp.acao === 'recusar' ? clean(String(interp.motivo || '').replace(/^\D*\d{1,4}\b[\s,.:;-]*/, ''), 200) : '';
+        await enqueueAgentCommand({ action: interp.acao, target: clean(`${n}${motivo ? ` ${motivo}` : ''}`, 300) }, admin);
+        return { acao: interp.acao, resultado: 'na_fila', proposta: n,
+          resposta: `${interp.acao === 'aprovar' ? '✅ Aprovei' : '🚫 Recusei'} a proposta #${n}. O servidor de casa aplica em até 1 minuto e avisa aqui.` };
+      }
+      case 'pausar':
+      case 'reativar': {
+        const recentes = await store.recentClients(nowSec() - 72 * 3600);
+        const achado = acharCliente({ textoAdmin: ev.texto, contexto: ctx.texto, recentes });
+        if (!achado.ok) return { acao: 'perguntar', pendente: { acao: interp.acao }, resposta: `❓ Para qual cliente eu ${interp.acao === 'pausar' ? 'pauso' : 'reativo'} o robô? Mande o final do número.` };
+        if (mode() === 'ensaio') return { acao: interp.acao, resultado: 'ensaio', cliente: achado.cliente.remote_jid, resposta: `🧪 (ensaio) Eu ${interp.acao === 'pausar' ? 'pausaria' : 'reativaria'} o robô para ${nomeCurto(achado.cliente)}.` };
+        const ok = await setClientBlocked(achado.cliente, interp.acao === 'pausar', admin);
+        if (!ok) return { acao: interp.acao, resultado: 'falhou', resposta: '❌ Não consegui mudar o robô para esse cliente. Tente pelo painel.' };
+        return { acao: interp.acao, resultado: 'feito', cliente: achado.cliente.remote_jid,
+          resposta: interp.acao === 'pausar' ? `⏸️ Pausei o robô para ${nomeCurto(achado.cliente)}. Ele só volta quando você mandar reativar.` : `▶️ Reativei o robô para ${nomeCurto(achado.cliente)}.` };
+      }
+      case 'pedido': {
+        const paraAntonio = setor === 'atendimento' || /\b(robo|bot)\b/.test(norm(`${ev.texto} ${ctx.texto}`));
+        const sensivel = RE_SENSIVEL.test(norm(ev.texto));
+        const id = await store.createRequest({ setor, texto: ev.texto, contexto: ctx.texto, grupo: ev.grupo, admin: admin?.phone, paraAntonio, sensivel, waMessageId: ev.id });
+        return { acao: 'pedido', resultado: 'registrado', pedido: id,
+          resposta: `📝 Anotei o pedido #${id} (${SETORES[setor] || setor}) na fila "Pedidos do dono" do painel, status *novo*.${paraAntonio ? ' Também vai como proposta para o Antônio Aplicador.' : ''} Quem faz é o coordenador com os agentes de desenvolvimento; eu não mexo em código.${sensivel ? ' (Mexe em dinheiro/estoque/senha/publicação: só com você aprovando no painel.)' : ''}` };
+      }
+      default:
+        return { acao: 'perguntar', resposta: '❓ Não entendi o que fazer. Posso: responder ao cliente (escreva o texto entre aspas), aprovar/recusar a proposta, pausar/reativar o robô para um cliente ou anotar um pedido de correção. Qual?' };
+    }
+  }
+
+  async function processar(ev, setor) {
+    if (!ev.texto && !ev.audio) return { ignorado: 'sem_texto' };
+    const admin = await quemEscreveu(ev);
+    if (!admin) return { ignorado: 'nao_admin' };
+    if (!(await store.claim(ev.id, ev.grupo))) return { ignorado: 'repetido' };
+    if (ev.audio && !ev.texto) {
+      await store.finish(ev.id, { admin: admin.phone, original: '[áudio]', interpretacao: { acao: 'audio' }, acao: 'perguntar', resultado: 'audio', resposta: 'áudio' });
+      await responderGrupo(ev.grupo, '🎧 Ainda não ouço áudio. Me mande o pedido em texto, por favor.');
+      return { acao: 'audio' };
+    }
+    const ctx = await contextoDe(ev);
+    let interp = interpretar(ev.texto);
+    // resposta a uma pergunta minha ("o 5382", "#138")?
+    const pendente = await store.pendingQuestion(ev.grupo, nowSec() - 15 * 60);
+    if (pendente && ['desconhecido', 'ignorar'].includes(interp.acao) && /\d{3,4}|#\d|[A-ZÁÉÍÓÚ]/u.test(ev.texto)) {
+      const p = pendente.pendente || {};
+      const nomeResp = (ev.texto.match(/[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ú@]{2,}/u) || [''])[0];
+      interp = { ...p, proposta: p.acao === 'aprovar' || p.acao === 'recusar' ? numeroProposta(`#${digits(ev.texto)}`) : undefined, nome: nomeResp };
+      await store.clearPending(pendente.id);
+      const ctxPend = { texto: pendente.contexto || ctx.texto, at: pendente.contexto_at ?? ctx.at, origem: 'pergunta' };
+      const r = await executar(ev, interp, ctxPend, setor, admin);
+      return fechar(ev, admin, interp, ctxPend, r);
+    }
+    if (interp.acao === 'ignorar') { await store.finish(ev.id, { admin: admin.phone, original: ev.texto, interpretacao: interp, acao: 'ignorar', resultado: 'conversa' }); return { acao: 'ignorar' }; }
+    let via = 'regras';
+    if (interp.acao === 'desconhecido' && ai.ligada) {
+      const c = await ai.classificar(ev.texto, ctx.texto);
+      if (c?.acao === 'conversa') { await store.finish(ev.id, { admin: admin.phone, original: ev.texto, interpretacao: { acao: 'conversa', via: 'ia' }, acao: 'ignorar', resultado: 'conversa' }); return { acao: 'ignorar' }; }
+      if (c) { via = 'ia'; interp = c.acao === 'responder' ? { acao: 'responder', texto: c.texto, exato: false, nome: '' } : c.acao === 'aprovar' || c.acao === 'recusar' ? { acao: c.acao, proposta: numeroProposta(ev.texto), motivo: ev.texto } : { acao: c.acao }; }
+    }
+    if (interp.acao === 'desconhecido' && ev.texto.length >= 25) interp = { acao: 'pedido' }; // fora da lista e longo: vira pedido
+    const r = await executar(ev, interp, ctx, setor, admin);
+    return fechar(ev, admin, { ...interp, via }, ctx, r);
+  }
+
+  async function fechar(ev, admin, interp, ctx, r) {
+    const enviado = await responderGrupo(ev.grupo, r.resposta);
+    await store.finish(ev.id, { admin: admin.phone, original: ev.texto, citado: ctx.texto, interpretacao: interp, acao: r.acao,
+      resultado: r.resultado || (r.acao === 'perguntar' ? 'pergunta' : ''), resposta: r.resposta, cliente: r.cliente, textoCliente: r.texto,
+      pendente: r.pendente || null, contextoAt: ctx.at, grupoAvisado: enviado });
+    return r;
+  }
+
+  /** Entrada pelo relay da Evolution (já sem n8n). Nunca lança. */
+  async function handleWebhook(body) {
+    try {
+      if (mode() === 'desligada') return { ignorado: 'desligada' };
+      const ev = lerEvento(body);
+      if (!ev || !ev.id) return { ignorado: 'nao_grupo' };
+      const grupos = await store.groups();
+      const setor = grupos.get(ev.grupo);
+      if (!setor) return { ignorado: 'grupo_fora' };
+      if (ev.fromMe) {
+        // aviso do próprio robô: só guarda como contexto (as respostas da Clara não contam como aviso)
+        if (ev.texto && !ev.texto.startsWith(PREFIX)) await store.saveGroupMessage({ grupo: ev.grupo, id: ev.id, texto: ev.texto, at: ev.at || nowSec() });
+        return { ignorado: 'robo' };
+      }
+      return await processar(ev, setor);
+    } catch (error) {
+      logger.error?.('[clara] falhou:', String(error?.message || error).slice(0, 200));
+      return { erro: true };
+    }
+  }
+
+  return { handleWebhook, processar };
+}
+
+module.exports = { MARK, PREFIX, SETORES, HUMAN_SOURCES, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };

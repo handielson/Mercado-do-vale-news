@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.946-propostas-estoque",
+  "version": "v1.2.947-clara-comandos",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.946-propostas-estoque",
+  "tag": "v1.2.947-clara-comandos",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Estela e Miguel ligados ao Antônio: propostas de correção de estoque na aba Aprovar do painel; rota de aplicar só com aprovação registrada (lista fechada, idempotente, histórico com antes/depois; caixa pede confirmação a mais).",
+  "summary": "Clara dos Comandos (clara-comandos-v1), em modo ensaio: o dono pede nos grupos do MdV e a Clara diz o que faria (responder cliente, aprovar/recusar proposta, pausar/reativar robô, anotar pedido). Mensagens de grupo não vão mais ao n8n; Evolution entrega os grupos (groupsIgnore=false).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -31,23 +31,25 @@
     "server_js_fora_do_git": "server.js de produção tem bot-focus-product-v1, marketplace-sales-group-v1, bling-stock-inbox-v2, shopee-g-stock-v1, marketplace-auto-link-v1 que não estão no vps_server.js do git",
     "phone_bling_sync_live": "Ligar MDV_PHONE_BLING_SYNC=live no .env da API quando o dono terminar a contagem dos celulares.",
     "stock_audit_group": "Criar o grupo do WhatsApp da Estela (POST /admin/stock-audit/group/create) quando o dono decidir grupos e participantes.",
-    "miguel_notify": "Avisos do Miguel no grupo desligados (notify=0). O dono liga com POST /admin/marketplace-stock-check/config {\"notify\":true}."
+    "miguel_notify": "Avisos do Miguel no grupo desligados (notify=0). O dono liga com POST /admin/marketplace-stock-check/config {\"notify\":true}.",
+    "clara_modo": "Clara dos Comandos em modo ensaio (CLARA_MODO=ensaio no .env da API). Ligar de verdade só quando o dono decidir. Desfazer a entrada dos grupos: node scripts/configure-evolution-groups-clara.cjs --revert."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/stockProposalsCore.cjs",
-    "services/stockProposalsServer.cjs",
-    "services/stockAuditServer.cjs",
-    "scripts/deploy-stock-proposals.cjs",
-    "tmp-tests/stock-proposals.test.cjs",
-    "docs/propostas-estoque.md",
+    "services/claraComandos.cjs",
+    "services/claraComandosServer.cjs",
+    "services/evolutionWebhookRelay.cjs",
+    "scripts/deploy-clara-comandos.cjs",
+    "scripts/configure-evolution-groups-clara.cjs",
+    "tmp-tests/clara-comandos.test.cjs",
     "deploy-vps-server-only.cjs",
-    "docs/versoes/2026-12-02-v1.2.946-propostas-estoque.md"
+    "docs/versoes/2026-12-02-v1.2.947-clara-comandos.md"
   ],
   "validations": [
-    "node --test stock-proposals + stock-auditor + marketplace-stock-check + agents-daily-report: 69/69; agentes-identificados 8/8",
-    "produção: patch nos 3 arquivos (+26 linhas cada), pm2 online, /status 200; GET /agent/monitor/stock-proposals 401 sem chave e 200 com a monitorKey do painel (267 propostas: Estela 176, Miguel 91; 158 avisos)",
-    "nenhuma proposta aplicada"
+    "node --test tmp-tests/clara-comandos.test.cjs: 15/15",
+    "produção: patch nos 3 arquivos (+15 linhas, 1 trocada), pm2 online, /status 200; CLARA_MODO=ensaio no .env (status da Clara: modo ensaio, ia false, 4 grupos)",
+    "Evolution botmercadodovale: groupsIgnore true → false (webhook no relay e relay com a Clara conferidos); stats groupHandler=true, grupos chegando à Clara",
+    "privado continua no n8n: relay repassou depois da mudança, execuções do SkrkB4vyKVDnQ68t com success, nenhuma mensagem @g.us em n8n_bot_messages"
   ],
   "site_release": {
     "status": "publicada",
@@ -107,7 +109,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.945-agentes-identificados publicada (API).",
+  "pending_previous": "v1.2.946-propostas-estoque publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -149,7 +151,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "stock-proposals-v1: bloco depois de registerBotMonitorRoutes; rotas /agent/monitor/stock-proposals (+ /historico, /aplicar, /recusar); tabelas stock_proposal_state/stock_proposal_log (CREATE IF NOT EXISTS).",
-    "backup": "/var/www/mdv-api/backups/stock-proposals-1796239381314"
+    "note": "clara-comandos-v1: bloco depois de registerBotMonitorRoutes + relay da Evolution com onGroupEvent (grupos nunca vão ao n8n). CLARA_MODO=ensaio no .env; sem chave OpenAI.",
+    "backup": "/var/www/mdv-api/backups/clara-comandos-1796240395195"
   }
 }

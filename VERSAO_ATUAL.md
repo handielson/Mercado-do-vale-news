@@ -1,3 +1,10 @@
+# v1.2.947-clara-comandos
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + Evolution, 02/12 ~16h50).
+Clara dos Comandos (clara-comandos-v1), em modo ensaio: o dono pede nos grupos do MdV e a Clara diz o que faria (responder cliente, aprovar/recusar proposta, pausar/reativar robô, anotar pedido). Mensagens de grupo não vão mais ao n8n; Evolution entrega os grupos (groupsIgnore=false). Registro: `docs/versoes/2026-12-02-v1.2.947-clara-comandos.md`.
+
+---
+
 # v1.2.946-propostas-estoque
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~16h23).

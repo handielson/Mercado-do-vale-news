@@ -970,6 +970,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // clara-comandos-v1: 🗂️ Clara dos Comandos + desvio dos grupos no relay da Evolution (sem n8n)
+  if (process.argv.includes('--clara-only') || process.argv.includes('--clara-check')) {
+    await require('./scripts/deploy-clara-comandos.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--clara-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // agentes-identificados-v1: toda mensagem de agente no grupo começa com o nome de quem manda
   if (process.argv.includes('--agentes-identificados-only') || process.argv.includes('--agentes-identificados-check')) {
     await require('./scripts/deploy-agentes-identificados.cjs').deploy({appDir,apiProc,exec,root:__dirname,
