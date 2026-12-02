@@ -1,3 +1,10 @@
+# v1.2.948-bot-familia-revenda-uma-conversa
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (n8n, 02/12 ~16h25 e ~17h06; registro ~17h20).
+Robô: pedido de linha/família (redmi note, redimi, poco, realme…) lista toda a linha em estoque com preço à vista; 'todos os modelos' continua na família pedida; pedido genérico de modelos + valores manda a lista em vez de chamar atendente. 'Vou vender um agora' (revendedor) não recebe mais 'não compramos usados', que só sai quando o cliente oferece o aparelho dele. Uma conversa por vez: pergunta no meio da lista espera a lista acabar e não se mistura com indicação, fotos ou vídeo. Aplicado no n8n em 02/12 (~16h25 e ~17h06 locais). Gate 181/181. Observação: o source_node de 'Controle Bot - Registrar Saida' agora pode ter o sufixo ' [resto N lista L]'. Registro: `docs/versoes/2026-12-02-v1.2.948-bot-familia-revenda-uma-conversa.md`.
+
+---
+
 # v1.2.947-clara-comandos
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + Evolution, 02/12 ~16h50).

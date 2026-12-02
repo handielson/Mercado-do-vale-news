@@ -324,3 +324,161 @@ test('v1.2.936 / não quebrar: só o modelo + memória (sem pedir a lista) conti
   assert.ok(list.length > 0);
   assert.ok(!list.includes('14 5G 12GB/512GB'), list.join(' ; '));
 });
+
+// ---------- v1.2.945: linha/família lista a linha toda; "redimi" = redmi; "todos os modelos" continua na família (family-line-list-v1) ----------
+const fl = cases.familyLineList;
+function buscaContexto(conversation, { salesSearchQuery = '', salesRequestKind = 'busca', recentMessages = [] } = {}) {
+  const jid = '5500000000005@s.whatsapp.net';
+  const items = fl.products.map(([id, model, brand, ram, storage, price]) => ({ id, model_id: model, model_name: model, name: model + ' Preto', brand,
+    status: 'active', stock_quantity: 1, price_retail: price, specs: { ram, storage, color: 'Preto' }, slug: id, images: [] }));
+  const input = { conversation, classificacaoMensagem: conversation, remoteJid: jid, intencao: 'vendas_produtos', salesSearchQuery, salesRequestKind,
+    salesConversationState: { ativo: false }, recentMessages };
+  const store = {};
+  const prepared = new Function('$', '$json', '$getWorkflowStaticData', '$execution', '$input', code('Vendas - Preparar Busca'))(
+    () => ({ first: () => ({ json: {} }) }), input, () => store, { id: '900005' }, { first: () => ({ json: input }), all: () => [{ json: input }] })[0].json;
+  // busca por texto (sem categoria): a API não acha "redimi note" / "modelo do chão" → item vazio, como na execução real
+  const products = prepared.productCategoryId ? items : [{}];
+  const sources = { 'Vendas - Preparar Busca': prepared, 'Vendas - Buscar Produtos': JSON.parse(JSON.stringify(products)), 'switc Mensagens': input };
+  const lookup = (name) => { if (!(name in sources)) throw new Error('sem nó ' + name); const v = Array.isArray(sources[name]) ? sources[name] : [sources[name]];
+    return { first: () => ({ json: v[0] }), all: () => v.map((json) => ({ json })), item: { json: v[0] } }; };
+  const fees = [{ channel: 'presencial', installments: 12, applied_fee_pct: 11.9 }];
+  const r = new Function('$json', '$input', '$', '$getWorkflowStaticData', '$execution', '$runIndex', 'helpers', code('Vendas - Contexto Produtos'))(
+    {}, { all: () => fees.map((json) => ({ json })), first: () => ({ json: fees[0] }) }, lookup, () => store, { id: '900005' }, 0, priceCatalogFixture(store, items))[0].json;
+  const out = String(r.deterministicCatalogOutput || '');
+  return { r, out, list: (out.match(/\d+\. [^\[]+\[\[BR\]\]\s*📱 \d+GB\/\d+GB/g) || []).map((s) => s.replace(/^\d+\. /, '').replace(/\[\[BR\]\]\s*📱 /, ' ')) };
+}
+const redmiNoteAll = ['Redmi Note 15 4G 6GB/128GB', 'Redmi Note 17 4GB/128GB', 'Redmi Note 17 6GB/128GB', 'Redmi Note 17 8GB/256GB'];
+const minsAgo = (m) => new Date(Date.now() - m * 60000).toISOString();
+
+test('v1.2.945 (79169): "Manda os modelos redimi note / E valores" → todos os Redmi Note em estoque com valor à vista, sem atendente', { skip }, () => {
+  for (const salesSearchQuery of ['redimi note', 'modelos redimi note', '']) {
+    const { r, out, list } = buscaContexto(fl.familyBurst, { salesSearchQuery });
+    assert.deepEqual(list, redmiNoteAll, 'busca "' + salesSearchQuery + '": ' + list.join(' ; '));
+    assert.equal(r.requiresSpecialistHandoff, false);
+    assert.match(out, /à vista no PIX/);
+    assert.doesNotMatch(out, /n[aã]o encontrei|n[aã]o consegui confirmar/i);
+  }
+  const { list } = buscaContexto('manda os redmi note', { salesSearchQuery: 'redmi note' });
+  assert.deepEqual(list, redmiNoteAll, 'grafia certa também lista a linha toda');
+});
+
+test('v1.2.945: "manda os redimi 256gb" → só os Redmi com 256GB (inclui o Note), sem Poco/Realme', { skip }, () => {
+  const { r, list } = buscaContexto('Manda os redimi 256gb', { salesSearchQuery: 'redimi 256gb' });
+  assert.equal(r.requiresSpecialistHandoff, false);
+  assert.deepEqual([...list].sort(), ['Redmi 15C 4GB/256GB', 'Redmi 17 4G 6GB/256GB', 'Redmi Note 17 8GB/256GB']);
+});
+
+test('v1.2.945 (79170): "Mandar todos modelos" logo depois de pedir Redmi Note continua no Redmi Note; sem família antes → lista completa', { skip }, () => {
+  const recentMessages = [{ direction: 'inbound', text: 'Manda os modelos redimi note', created_at: minsAgo(9) }, { direction: 'inbound', text: 'E valores', created_at: minsAgo(9) },
+    { direction: 'inbound', text: fl.allModels, created_at: minsAgo(0.2) }];
+  for (const salesSearchQuery of ['', 'todos modelos']) {
+    const { r, list } = buscaContexto(fl.allModels, { salesSearchQuery, salesRequestKind: 'categoria', recentMessages });
+    assert.deepEqual(list, redmiNoteAll, 'busca "' + salesSearchQuery + '"');
+    assert.equal(r.requiresSpecialistHandoff, false);
+  }
+  const alone = buscaContexto(fl.allModels, { salesRequestKind: 'categoria' });
+  assert.equal(alone.list.length, fl.products.length, alone.list.join(' ; '));
+  const old = buscaContexto(fl.allModels, { recentMessages: recentMessages.map((m, i) => (i < 2 ? { ...m, created_at: minsAgo(45) } : m)) });
+  assert.equal(old.list.length, fl.products.length, 'pedido de família de 45 min atrás não prende a lista');
+});
+
+test('v1.2.945 (79167): "manda o modelo aí do chão… e os valores aí" (termo que não existe) → lista de celulares, sem "não consegui confirmar"', { skip }, () => {
+  const { r, list } = buscaContexto(fl.audioBurst, { salesSearchQuery: fl.audioSearch });
+  assert.equal(r.requiresSpecialistHandoff, false);
+  assert.notEqual(r.salesAvailabilityStatus, 'search_inconclusive');
+  assert.equal(list.length, fl.products.length);
+});
+
+test('v1.2.945 / não quebrar: modelo com número continua só o modelo; acessório não vira lista de celular', { skip }, () => {
+  assert.deepEqual(buscaContexto('quanto ta o redmi note 15?', { salesSearchQuery: 'redmi note 15' }).list, ['Redmi Note 15 4G 6GB/128GB']);
+  assert.deepEqual(buscaContexto('quanto ta o redimi note 17 8gb 256gb?', { salesSearchQuery: 'redimi note 17 8gb 256gb' }).list, ['Redmi Note 17 8GB/256GB']);
+  assert.deepEqual(buscaContexto('poco x8 pro', { salesSearchQuery: 'poco x8 pro' }).list, ['Poco X8 Pro 5G 8GB/256GB']);
+  const capa = buscaContexto('tem capinha e os valores dos modelos?', { salesSearchQuery: 'capinha' });
+  assert.equal(capa.r.familyLineRequestV1, undefined);
+});
+
+// ---------- v1.2.945: "Vou vender um agora" não é oferta de usado (used-offer-guard-v1) ----------
+const rs = cases.resaleNotUsedOffer;
+function dividirUsado(conversation, output = rs.output) {
+  const recentMessages = [...rs.history.map((text, i) => ({ direction: 'inbound', text, created_at: minsAgo(12 - i) })),
+    { direction: 'outbound', text: 'Boa tarde, ' + rs.name + '! Tudo bem? 😊', created_at: minsAgo(11) }, { direction: 'inbound', text: conversation, created_at: minsAgo(0.2) }];
+  const nodes = {
+    'switc Mensagens': { conversation, messageId: 'FAKE-U-1', remoteJid: '5500000000006@s.whatsapp.net', Instancia: 'mdv', clienteNome: rs.name },
+    'Controle Bot - Aplicar Controle': { conversation, recentMessages },
+    'Resolver Acao de Conversacao': {}, 'Contato - Resolver': {}, 'Contato - Preparar': {},
+  };
+  const $ = (name) => ({ first: () => { if (!(name in nodes)) throw new Error('sem nó ' + name); return { json: nodes[name] }; } });
+  return new Function('$json', '$', code('Dividir mensagens'))({ output, messageId: 'FAKE-U-1', clienteNome: rs.name }, $).map((i) => i.json.message).join(' | ');
+}
+
+test('v1.2.945 (79172): "Vou vender um agora" depois de pedir modelos → sem "não compramos usados"; segue a venda com pergunta curta', { skip }, () => {
+  const out = dividirUsado(rs.conversation);
+  assert.doesNotMatch(out, /usad|entrada ou troca|n[aã]o compra/i, out);
+  assert.match(out, /modelos dispon[ií]veis com os valores/);
+  assert.doesNotMatch(dividirUsado('vou revender, tenho cliente'), /usad/i);
+  // resposta com outra informação útil: só a frase da política sai
+  const mixed = dividirUsado(rs.conversation, 'Entendi, ' + rs.name + '! O Mercado do Vale não compra celulares usados. O Redmi Note 17 8GB/256GB sai por R$ 1.659,00 à vista no PIX.');
+  assert.doesNotMatch(mixed, /usad/i);
+  assert.match(mixed, /Redmi Note 17 8GB\/256GB sai por R\$ 1\.659,00/);
+});
+
+test('v1.2.945 / não quebrar: oferta clara de aparelho do cliente (vender o meu, troca, entrada, usado) continua recebendo a política', { skip }, () => {
+  for (const offer of rs.realOffers) assert.match(dividirUsado(offer), /n[aã]o compra celulares usados/, offer);
+  const agent = wf().nodes.find((n) => n.name === 'Agente Geral - Atendimento').parameters.options.systemMessage;
+  assert.match(agent, /used-offer-guard-v1: .*Vou vender um agora/);
+});
+
+// ---------- v1.2.945: uma conversa por vez — lista em andamento + pergunta nova não se intercalam (one-conversation-at-a-time-v1) ----------
+const oc = cases.oneConversationAtATime;
+const ocPlan = () => oc.plan.map(([messageType, message, mediaKind], i) => ({ messageType, message, caption: message, mediaKind: mediaKind || 'image',
+  messageIndex: i + 1, totalMessages: oc.plan.length, remoteJid: oc.remoteJid, inboundWaMessageId: oc.listId, catalogDeliveryCandidateV1: true }));
+function aplicarAtual(item, rows, plan = ocPlan()) {
+  const nodes = { 'Loop - Enviar mensagens em ordem': [item], 'Dividir mensagens': plan, 'switc Mensagens': [{ remoteJid: oc.remoteJid }] };
+  const $ = (name) => ({ first: () => { if (!nodes[name]) throw new Error('sem nó ' + name); return { json: nodes[name][0] }; },
+    all: () => (nodes[name] || []).map((json) => ({ json })), isExecuted: Boolean(nodes[name]) });
+  const check = { rows };
+  return new Function('$', '$json', '$getWorkflowStaticData', '$execution', '$input', code('Controle Bot - Aplicar mensagem atual'))(
+    $, check, () => ({}), { id: '1' }, { first: () => ({ json: check }), all: () => [{ json: check }] });
+}
+const ocRows = (newText, { lastSource = 'Controle Bot - Registrar Saida', lastAgoS = 8 } = {}) => [
+  { direction: 'inbound', wa_message_id: oc.listId, message_text: oc.listRequest, source_node: 'Controle Bot - Registrar Entrada', created_at: minsAgo(3) },
+  { direction: 'outbound', wa_message_id: null, message_text: oc.plan[2][1], source_node: 'Controle Bot - Registrar Saida', created_at: minsAgo(1) },
+  { direction: 'inbound', wa_message_id: oc.questionId, message_text: newText, source_node: 'Controle Bot - Registrar Entrada', created_at: minsAgo(0.5) },
+  { direction: 'outbound', wa_message_id: null, message_text: oc.plan[3][1], source_node: lastSource, created_at: new Date(Date.now() - lastAgoS * 1000).toISOString() },
+];
+
+test('v1.2.945 (79177): pergunta nova no meio da lista → a lista termina, mas indicação, foto e vídeo não saem por cima da resposta', { skip }, () => {
+  const sent = (newText) => ocPlan().slice(4).filter((item) => aplicarAtual(item, ocRows(newText)).length).map((item) => item.message.slice(0, 12));
+  assert.deepEqual(sent(oc.question), [oc.plan[4][1].slice(0, 12)], 'só a última parte da lista');
+  // não quebrar (catalog-finish-send-v1): "?", "por favor", "cadê" e continuação da compra deixam tudo sair
+  for (const t of ['?', 'Por favor', 'cadê', 'e as fotos?']) assert.equal(sent(t).length, 4, t);
+});
+
+test('v1.2.945 (79178): a resposta da pergunta espera o envio da lista acabar (marcador do Registrar Saida); sem envio em andamento responde na hora', { skip }, () => {
+  const mine = { messageType: 'text', message: 'Sim! Temos financiamento pela PayJoy.', messageIndex: 1, totalMessages: 2, remoteJid: oc.remoteJid, inboundWaMessageId: oc.questionId };
+  const plan = [mine, { ...mine, messageIndex: 2 }];
+  const realSet = global.setTimeout; let waited = 0;
+  global.setTimeout = (fn, ms) => { waited = ms; fn(); return 0; };
+  try {
+    const held = aplicarAtual(mine, ocRows(oc.question, { lastSource: 'Controle Bot - Registrar Saida [resto 4 lista 1]' }), plan);
+    assert.ok(held && typeof held.then === 'function', 'espera');
+    assert.ok(waited > 8000 && waited <= 11000, 'espera ' + waited);
+    waited = 0;
+    assert.ok(Array.isArray(aplicarAtual(mine, ocRows(oc.question), plan)), 'saída sem marcador: não espera');
+    assert.ok(Array.isArray(aplicarAtual(mine, ocRows(oc.question, { lastSource: 'Controle Bot - Registrar Saida [resto 4 lista 1]', lastAgoS: 60 }), plan)), 'envio parado: não espera');
+    assert.ok(Array.isArray(aplicarAtual({ ...mine, messageIndex: 2 }, ocRows(oc.question, { lastSource: 'Controle Bot - Registrar Saida [resto 4 lista 1]' }), plan)), 'só a 1ª mensagem espera');
+    assert.equal(waited, 0);
+  } finally { global.setTimeout = realSet; }
+});
+
+test('v1.2.945: Registrar Saida grava quanto falta do envio ("[resto N lista L]") sem mudar o começo do source_node', { skip }, () => {
+  const node = wf().nodes.find((n) => n.name === 'Controle Bot - Registrar Saida');
+  const expr = node.parameters.bodyParameters.parameters.find((p) => p.name === 'sourceNode').value.replace(/^=\{\{/, '').replace(/\}\}$/, '');
+  const plan = ocPlan();
+  const run = (json, executed = true) => new Function('$', '$json', 'return (' + expr + ');')(() => ({ isExecuted: executed, all: () => plan.map((j) => ({ json: j })) }), json);
+  assert.equal(run({ messageIndex: 2 }), 'Controle Bot - Registrar Saida [resto 6 lista 3]');
+  assert.equal(run({ messageIndex: 5 }), 'Controle Bot - Registrar Saida [resto 3 lista 0]');
+  assert.equal(run({ messageIndex: 8 }), 'Controle Bot - Registrar Saida');
+  assert.equal(run({}, false), 'Controle Bot - Registrar Saida');
+  assert.doesNotMatch(run({ messageIndex: 2 }), /handoff|admin|manual|atendente|human/i, 'não vira "equipe" no monitor');
+});

@@ -264,5 +264,140 @@
         134900
       ]
     ]
+  },
+  "familyLineList": {
+    "_doc": "Execuções 79167/79169/79170 (02/12, cliente revendedor): áudio \"manda o modelo aí do chão… e os valores aí\" virou busca \"modelo do chão\" → handoff \"Não consegui confirmar qual modelo\" (robô pausado); depois \"Manda os modelos redimi note\" / \"E valores\" e \"Mandar todos modelos\" ficaram sem resposta. Mesmo sem a pausa, \"redimi\" não era reconhecido e \"redmi note\" (linha) virava modelo exato. Produtos com nomes do catálogo, ids e preços fictícios.",
+    "audioBurst": "Opa\nEi, manda o modelo aí do chão que tu quer aí, se for.\nE os valores aí.",
+    "audioSearch": "modelo do chão",
+    "familyBurst": "Manda os modelos redimi note\nE valores",
+    "allModels": "Mandar todos modelos",
+    "products": [
+      [
+        "fx-rn15-6-128",
+        "Redmi Note 15 4G",
+        "Xiaomi",
+        "6GB",
+        "128GB",
+        133000
+      ],
+      [
+        "fx-rn17-4-128",
+        "Redmi Note 17",
+        "Xiaomi",
+        "4GB",
+        "128GB",
+        138500
+      ],
+      [
+        "fx-rn17-6-128",
+        "Redmi Note 17",
+        "Xiaomi",
+        "6GB",
+        "128GB",
+        149900
+      ],
+      [
+        "fx-rn17-8-256",
+        "Redmi Note 17",
+        "Xiaomi",
+        "8GB",
+        "256GB",
+        165900
+      ],
+      [
+        "fx-r15c-4-256",
+        "Redmi 15C",
+        "Xiaomi",
+        "4GB",
+        "256GB",
+        112500
+      ],
+      [
+        "fx-r17-6-256",
+        "Redmi 17 4G",
+        "Xiaomi",
+        "6GB",
+        "256GB",
+        149000
+      ],
+      [
+        "fx-px8p-8-256",
+        "Poco X8 Pro 5G",
+        "Xiaomi",
+        "8GB",
+        "256GB",
+        266000
+      ],
+      [
+        "fx-rmc73-8-256",
+        "Realme C73",
+        "Realme",
+        "8GB",
+        "256GB",
+        138900
+      ]
+    ]
+  },
+  "resaleNotUsedOffer": {
+    "_doc": "Execução 79172 (02/12): depois de pedir modelos e valores, o revendedor escreveu \"Vou vender um agora\" (vai vender para o cliente dele). Caiu no fallback e o Agente Geral respondeu que a loja não compra usados. Nome fictício.",
+    "conversation": "Vou vender um agora",
+    "output": "Entendi, Ana! O Mercado do Vale não compra celulares usados nem aceita como entrada ou troca.",
+    "name": "Ana",
+    "history": [
+      "Manda os modelos redimi note",
+      "E valores",
+      "Mandar todos modelos"
+    ],
+    "realOffers": [
+      "Quero vender meu celular",
+      "aceita meu celular na troca?",
+      "compra usado?",
+      "posso dar o meu redmi de entrada?",
+      "vocês só trabalham com aparelho novo?"
+    ]
+  },
+  "oneConversationAtATime": {
+    "_doc": "Execuções 79177/79178 (02/12 ~16h15): a lista de celulares saía em 13 partes (~12 s cada); no meio a cliente perguntou \"Ah nao é no boleto nao neh\". A execução da lista mandou também indicação, foto e vídeo, e a execução da pergunta respondeu ao mesmo tempo (PayJoy) → respostas intercaladas. Textos reduzidos, ids fictícios.",
+    "remoteJid": "5500000000007@s.whatsapp.net",
+    "listId": "FAKE-L-0001",
+    "questionId": "FAKE-B-0002",
+    "listRequest": "Quero receber a lista atualizada de celulares.",
+    "question": "Ah nao é no boleto nao neh",
+    "plan": [
+      [
+        "text",
+        "Boa tarde! Tudo bem? 😊"
+      ],
+      [
+        "text",
+        "Segue a lista atualizada de celulares disponíveis. 📱[[BR]]🏷️ *Xiaomi / Redmi*[[BR]]1. Redmi 15 💰 R$ 1.349,00 à vista no PIX"
+      ],
+      [
+        "text",
+        "🏷️ *POCO*[[BR]]12. Poco C71 💰 R$ 901,00 à vista no PIX"
+      ],
+      [
+        "text",
+        "🏷️ *Realme*[[BR]]18. 14 5G 💰 R$ 1.900,00 à vista no PIX"
+      ],
+      [
+        "text",
+        "🏷️ *Oukitel*[[BR]]22. C17 Plus 💰 R$ 1.300,00 à vista no PIX"
+      ],
+      [
+        "text",
+        "⭐ *Nossa indicação:*[[BR]]20. Realme C73 8GB/256GB 💰 R$ 1.389,00 à vista no PIX"
+      ],
+      [
+        "image",
+        "Realme C73 8GB/256GB · Roxo",
+        "image"
+      ],
+      [
+        "image",
+        "Realme C73 8GB/256GB",
+        "video"
+      ]
+    ]
   }
 }
