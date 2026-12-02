@@ -3,6 +3,8 @@
 // bot-monitor-v1 (21/11/2026): leitura para os agentes de monitoramento do robô (painel do servidor de casa).
 // - só leitura; acesso com a chave MDV_MONITOR_KEY no cabeçalho x-agent-key (sem a variável, a rota fica desligada);
 // - POST /agent/monitor/alert {text}: manda o alerta dos agentes no WhatsApp para os admins ativos (com freio);
+//   agent-groups-v1 (02/12/2026): {text, grupo: 'atendimento'|'sistema', privado?} manda no grupo do setor (jid na tabela
+//   agent_monitor_groups); com privado=true vai também para os admins; grupo sem jid ou que falhou cai no privado (nada se perde).
 // - GET /agent/monitor/snapshot?horas=N (1 a 48, padrão 24): conversas recentes do robô (n8n_bot_messages),
 //   controles por cliente (pausa humana/bloqueio), atendimentos humanos abertos, respostas repetidas,
 //   tempo de resposta do robô e estado da instância da Evolution.
@@ -41,6 +43,10 @@ const { createAgentMonitorLock } = require('./agentMonitorLock.cjs');
 
 const clean = (value, limit) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
+// agent-groups-v1: setores com grupo próprio e o divisor usado nos grupos (o mesmo do grupo de marketplaces)
+const GROUP_SETORES = ['atendimento', 'sistema'];
+const DIVISOR = '----------------------------';
+const comDivisor = (t) => { const s = String(t).replace(/\s+$/, ''); return s.endsWith(DIVISOR) ? s : `${s}\n${DIVISOR}`; };
 const num = (value) => (value == null ? null : Number(value));
 
 function clampHours(value) {
@@ -256,6 +262,21 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     return sent;
   }
   const trava = createAgentMonitorLock({ pool, sendAdmins: enviarAdmins, now });
+
+  // agent-groups-v1: grupos do WhatsApp por setor (painel do servidor de casa): 💬 Atendimento do robô e 🛠️ Sistema.
+  let groupsReady = null;
+  function ensureGroupsTable() {
+    if (!groupsReady) groupsReady = pool.query(`CREATE TABLE IF NOT EXISTS agent_monitor_groups (
+      setor VARCHAR(20) PRIMARY KEY, group_jid VARCHAR(60) NOT NULL, nome VARCHAR(100) NULL,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`).catch((e) => { groupsReady = null; throw e; });
+    return groupsReady;
+  }
+  async function groupJid(setor) {
+    await ensureGroupsTable();
+    const [rows] = await pool.query('SELECT group_jid FROM agent_monitor_groups WHERE setor = ? LIMIT 1', [setor]);
+    const jid = String(rows?.[0]?.group_jid || '');
+    return /^\d{10,30}@g\.us$/.test(jid) ? jid : null;
+  }
   async function alert(body = {}) {
     // alert-surrogate-v1: meio emoji (corte de texto) faz a Evolution mandar e responder erro → aviso reenviado sem parar.
     const text = String(body.text ?? '').replace(/\u0000/g, '').trim().slice(0, 3500).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
@@ -266,22 +287,39 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     if (enviados.length >= 30) return { ok: false, skipped: 'limite_hora', sent: 0 };
     const chave = text.toLowerCase();
     if (ultimos.has(chave) && agora - ultimos.get(chave) < 20 * 60e3) return { ok: true, skipped: 'repetido', sent: 0 };
-    const [rows] = await pool.query('SELECT phone FROM n8n_bot_admin_numbers WHERE active = 1');
-    const numbers = [...new Set((rows || []).map((r) => digits(r.phone)).filter((n) => n.length >= 10))];
-    if (!numbers.length) return { ok: false, skipped: 'sem_admin', sent: 0 };
-    let sent = 0;
-    for (const number of numbers) {
+    const setor = GROUP_SETORES.includes(String(body.grupo || '')) ? String(body.grupo) : null;
+    let noGrupo = false;
+    if (setor) {
       try {
-        const res = await fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
-          method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ number, text }), signal: AbortSignal.timeout(15000),
-        });
-        if (res.ok) sent += 1;
+        const jid = await groupJid(setor);
+        if (jid) {
+          const res = await fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
+            method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ number: jid, text: comDivisor(text) }), signal: AbortSignal.timeout(15000),
+          });
+          noGrupo = !!res.ok;
+        }
       } catch {}
+    }
+    let sent = noGrupo ? 1 : 0;
+    let numbers = [];
+    if (!noGrupo || body.privado === true) {
+      const [rows] = await pool.query('SELECT phone FROM n8n_bot_admin_numbers WHERE active = 1');
+      numbers = [...new Set((rows || []).map((r) => digits(r.phone)).filter((n) => n.length >= 10))];
+      if (!numbers.length && !noGrupo) return { ok: false, skipped: 'sem_admin', sent: 0 };
+      for (const number of numbers) {
+        try {
+          const res = await fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
+            method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ number, text }), signal: AbortSignal.timeout(15000),
+          });
+          if (res.ok) sent += 1;
+        } catch {}
+      }
     }
     if (sent) { enviados.push(agora); ultimos.set(chave, agora); }
     for (const [k, v] of ultimos) if (agora - v > 3600e3) ultimos.delete(k);
-    return { ok: sent > 0, sent, admins: numbers.length };
+    return { ok: sent > 0, sent, admins: numbers.length, ...(setor ? { grupo: noGrupo ? setor : null, ...(noGrupo ? {} : { fallback: 'privado' }) } : {}) };
   }
 
   let commandsReady = null;

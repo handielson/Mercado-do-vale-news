@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.941-relatorio-agentes",
+  "version": "v1.2.942-avisos-nos-grupos",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.941-relatorio-agentes",
+  "tag": "v1.2.942-avisos-nos-grupos",
   "release_vps": "/var/www/mdv-site/releases/20261202-124520-v1-2-940-estela-do-estoque",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Relatório diário dos agentes: rota só leitura /agent/monitor/agents-report (Marta: vendas por canal, etiquetas, Bling não repassado; Estela: números do dia do auditor).",
+  "summary": "agent-groups-v1: avisos dos agentes do servidor de casa nos grupos do setor (💬 Atendimento do robô MdV e 🛠️ Sistema MdV), segurança também no privado; grupo sem jid ou com falha cai no privado.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -34,17 +34,14 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/agentsDailyReport.cjs",
-    "scripts/deploy-agents-report.cjs",
-    "tmp-tests/agents-daily-report.test.cjs",
-    "deploy-vps-server-only.cjs",
-    "vps_server.js",
-    "vps_server.cjs",
-    "docs/versoes/2026-12-02-v1.2.941-relatorio-agentes.md"
+    "services/botMonitorApi.cjs",
+    "tmp-tests/bot-monitor-api.test.cjs",
+    "docs/grupos/",
+    "docs/versoes/2026-12-02-v1.2.942-avisos-nos-grupos.md"
   ],
   "validations": [
-    "tmp-tests/agents-daily-report.test.cjs 7/7",
-    "produção: sem chave 401, com chave 200 com estela preenchido; /status 200"
+    "bot-monitor-api + agent-monitor-lock 27/27",
+    "produção: /status 200, alert/snapshot sem chave 401; módulo com envio falso: sem setor → privado, setor → grupo, privado=true → grupo e privado"
   ],
   "site_release": {
     "status": "publicada",
@@ -104,7 +101,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.940-estela-do-estoque publicada (API + site + nginx).",
+  "pending_previous": "v1.2.941-relatorio-agentes publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -146,7 +143,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "agents-daily-report-v1: GET /agent/monitor/agents-report (x-agent-key do monitor), linha depois do registro do botMonitorApi em server.js/vps_server.js/vps_server.cjs",
-    "backup": "/var/www/mdv-api/backups/agents-report-1796226937788"
+    "note": "agent-groups-v1: só services/botMonitorApi.cjs (publicado à mão com os passos do deploy-bot-monitor, que não coube no limite de tempo da ferramenta); pm2 online, /status 200",
+    "backup": "/var/www/mdv-api/backups/bot-monitor-1796230779778"
   }
 }

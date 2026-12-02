@@ -281,3 +281,51 @@ test('alerta sem meio emoji', async () => {
   assert.equal(r.ok, true);
   assert.equal(corpos[0].text, 'lista  fim');
 });
+
+// agent-groups-v1 (02/12/2026): avisos dos agentes no grupo do setor
+function apiGrupos({ jids = {}, falhaGrupo = false } = {}) {
+  const envios = [];
+  const sqls = [];
+  const pool = { async query(sql, params) {
+    sqls.push(sql);
+    if (/CREATE TABLE IF NOT EXISTS agent_monitor_groups/.test(sql)) return [[]];
+    if (/FROM agent_monitor_groups/.test(sql)) return [jids[params[0]] ? [{ group_jid: jids[params[0]] }] : []];
+    if (/n8n_bot_admin_numbers/.test(sql)) return [[{ phone: '5587999990000' }]];
+    throw new Error(`sql inesperado: ${sql}`);
+  } };
+  const fetchImpl = async (url, opt) => { const b = JSON.parse(opt.body); envios.push(b); return { ok: !(falhaGrupo && /@g\.us$/.test(b.number)), json: async () => ({}) }; };
+  const api = createBotMonitorApi({ pool, key: KEY, fetchImpl, evolution: { url: 'https://e', key: 'k', instance: 'bot' } });
+  return { api, envios, sqls };
+}
+
+test('agent-groups-v1: com grupo configurado vai só no grupo, com o divisor', async () => {
+  const { api, envios } = apiGrupos({ jids: { atendimento: '120363000000000001@g.us' } });
+  const r = await api.alert({ text: 'Cliente esperando', grupo: 'atendimento' });
+  assert.deepEqual([r.ok, r.sent, r.grupo], [true, 1, 'atendimento']);
+  assert.equal(envios.length, 1);
+  assert.equal(envios[0].number, '120363000000000001@g.us');
+  assert.equal(envios[0].text, 'Cliente esperando\n----------------------------');
+});
+
+test('agent-groups-v1: privado=true vai no grupo e também nos admins (texto sem divisor no privado)', async () => {
+  const { api, envios } = apiGrupos({ jids: { sistema: '120363000000000002@g.us' } });
+  const r = await api.alert({ text: 'Login estranho', grupo: 'sistema', privado: true });
+  assert.equal(r.sent, 2);
+  assert.deepEqual(envios.map((e) => e.number), ['120363000000000002@g.us', '5587999990000']);
+  assert.equal(envios[1].text, 'Login estranho');
+});
+
+test('agent-groups-v1: grupo sem jid ou que falhou cai no privado; setor desconhecido é ignorado', async () => {
+  let t = apiGrupos();
+  let r = await t.api.alert({ text: 'a', grupo: 'sistema' });
+  assert.deepEqual([r.ok, r.grupo, r.fallback, t.envios[0].number], [true, null, 'privado', '5587999990000']);
+  t = apiGrupos({ jids: { sistema: '120363000000000002@g.us' }, falhaGrupo: true });
+  r = await t.api.alert({ text: 'b', grupo: 'sistema' });
+  assert.deepEqual(t.envios.map((e) => e.number), ['120363000000000002@g.us', '5587999990000']);
+  assert.equal(r.sent, 1);
+  t = apiGrupos({ jids: { vendas: '120363000000000003@g.us' } });
+  r = await t.api.alert({ text: 'c', grupo: 'vendas' });
+  assert.deepEqual(t.envios.map((e) => e.number), ['5587999990000']);
+  assert.ok(!t.sqls.some((s) => /agent_monitor_groups/.test(s)), 'sem setor válido nem consulta a tabela');
+  assert.equal(r.grupo, undefined);
+});

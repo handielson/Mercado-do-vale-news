@@ -1,3 +1,10 @@
+# v1.2.942-avisos-nos-grupos
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~13h55).
+agent-groups-v1: avisos dos agentes do servidor de casa nos grupos do setor (💬 Atendimento do robô MdV e 🛠️ Sistema MdV), segurança também no privado; grupo sem jid ou com falha cai no privado. Registro: `docs/versoes/2026-12-02-v1.2.942-avisos-nos-grupos.md`.
+
+---
+
 # v1.2.941-relatorio-agentes
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~12h57).
