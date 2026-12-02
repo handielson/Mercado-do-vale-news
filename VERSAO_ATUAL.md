@@ -1,3 +1,10 @@
+# v1.2.939-baixa-celular-mdv
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + site, 02/12 ~12h45).
+Baixa administrativa de celular grava só no MdV (written_off, com quem fez e o motivo no histórico), sem Bling; produto comum continua indo primeiro ao Bling; devolução não manda mais entrada de celular ao Bling. Registro: `docs/versoes/2026-12-02-v1.2.939-baixa-celular-mdv.md`.
+
+---
+
 # v1.2.938-celular-bling-simulacao
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~12h38; em simulação).

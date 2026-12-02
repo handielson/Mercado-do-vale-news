@@ -1,5 +1,6 @@
 // stock-write-off-v1: baixa administrativa de estoque — avaria (descarte), uso na loja, brinde, perda.
-// A saída é lançada no Bling com o tipo, o motivo e quem deu a baixa nas observações.
+// Produto comum: a saída é lançada no Bling com o tipo, o motivo e quem deu a baixa nas observações.
+// stock-write-off-v2: celular/tablet (com IMEI) baixa só no MdV; o Bling é ajustado pela sincronização de celulares.
 import { useEffect, useState, type FormEvent } from 'react';
 import { Loader2, PackageMinus, ScanLine, Trash2 } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
@@ -74,7 +75,9 @@ export default function StockWriteOffsPage() {
         kind, reason, responsible,
       });
       saveResponsible(responsible.trim());
-      setNotice(`Baixa feita: ${r.quantity}x ${r.product_name} (${r.kind_label}). No Bling: "${r.bling_notes}".`);
+      setNotice(r.source === 'mdv'
+        ? `Baixa feita: ${r.product_name}${r.imei ? ` (IMEI ${r.imei})` : ''} (${r.kind_label}). Gravada no MdV; o Bling é ajustado pela sincronização de celulares.`
+        : `Baixa feita: ${r.quantity}x ${r.product_name} (${r.kind_label}). No Bling: "${r.bling_notes}".`);
       setPicked(null); setResults([]); setSearch(''); setReason(''); setQuantity('1');
       loadHistory();
     } catch (err) { setError(errorText(err)); } finally { setSaving(false); }
@@ -83,7 +86,7 @@ export default function StockWriteOffsPage() {
   const input = 'h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100';
   return <div className="mx-auto max-w-4xl space-y-4 p-4">
     <div className="flex items-center gap-2"><PackageMinus className="h-5 w-5 text-slate-600" /><h1 className="text-lg font-semibold">Baixa de estoque</h1></div>
-    <p className="text-sm text-slate-600">Para avaria (vai para o lixo), retirada para uso na loja, brinde ou perda. A saída é lançada no Bling com o motivo e quem deu a baixa.</p>
+    <p className="text-sm text-slate-600">Para avaria (vai para o lixo), retirada para uso na loja, brinde ou perda. A saída é lançada no Bling com o motivo e quem deu a baixa. Celular (com IMEI) baixa só no MdV.</p>
 
     <form onSubmit={find} className="flex gap-2">
       <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Nome, SKU ou IMEI do aparelho" className={input} autoFocus />
@@ -114,7 +117,7 @@ export default function StockWriteOffsPage() {
         <label className="block"><span className="text-sm font-semibold text-slate-700">Quem deu a baixa</span>
           <input value={responsible} onChange={e => setResponsible(e.target.value)} placeholder="Seu nome" className={`mt-1 ${input}`} required /></label>
       </div>
-      <label className="block"><span className="text-sm font-semibold text-slate-700">Motivo (vai para o Bling)</span>
+      <label className="block"><span className="text-sm font-semibold text-slate-700">Motivo (fica no histórico)</span>
         <textarea value={reason} onChange={e => setReason(e.target.value)} rows={2} maxLength={300} required
           placeholder="Ex.: tela trincada identificada na venda; carregador para o balcão"
           className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" /></label>

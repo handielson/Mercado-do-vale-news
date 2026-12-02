@@ -60,6 +60,7 @@ function statusLabel(status: string): string {
         sold: 'Vendido',
         rma: 'RMA',
         hidden: 'Oculto / não localizado',
+        written_off: 'Baixado (baixa administrativa)',
     };
     return labels[status] || status || '-';
 }

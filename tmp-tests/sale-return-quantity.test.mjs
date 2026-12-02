@@ -55,5 +55,6 @@ test('aparelhos retornam somente se ainda pertencem à venda, uma vez por unidad
         { product_id: 'p', quantity: 1, serialized_unit_id: 'u3' },
     ], 'Cancelamento');
     assert.deepEqual(f.released, ['u1']);
-    assert.deepEqual(f.calls.map(call => call[1]), [1]);
+    // phone-bling-mirror: aparelho com IMEI volta só no MdV; a sincronização MdV -> Bling espelha o saldo.
+    assert.deepEqual(f.calls.map(call => call[1]), []);
 });

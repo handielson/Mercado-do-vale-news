@@ -1,7 +1,11 @@
 'use strict';
 // stock-write-off-v1: baixa administrativa de estoque (avaria/descarte, uso na loja, brinde, perda, outro).
-// Passa pelo Bling: lança uma SAÍDA no Bling com o motivo e o responsável nas observações; só depois baixa no MdV.
+// Produto comum: o estoque é do Bling. Lança uma SAÍDA no Bling com o motivo e o responsável; só depois baixa no MdV.
+// stock-write-off-v2 (02/12/2026): celular/tablet (produto com aparelhos em `units`) é do MdV. A baixa grava só no MdV
+// (units.status = 'written_off' + unit_events com quem fez e o motivo) e NÃO manda nada ao Bling: a sincronização
+// MdV -> Bling dos celulares (phone-bling-sync-v1) espelha o saldo. Não exige products.bling_id.
 const { randomUUID } = require('node:crypto');
+const { recordUnitEvent } = require('./unitLocation.cjs');
 
 const KINDS = {
   avaria: 'Avaria / defeito (descarte)',
@@ -88,8 +92,44 @@ async function postBlingMovement({ fetchImpl, authHeader, blingId, depositId, op
   }
 }
 
+// Celular/tablet: grava só no MdV, numa transação, e registra o evento do aparelho.
+async function writeOffUnit({ pool, syncProductStock, v, product, unitId, companyId, createdBy }) {
+  const id = randomUUID();
+  const reasonText = `${KINDS[v.kind]}: ${v.reason} (responsável: ${v.responsible})`;
+  const connection = await pool.getConnection();
+  let unit;
+  try {
+    await connection.beginTransaction();
+    [[unit]] = await connection.query('SELECT id, product_id, imei_1, imei_2, serial, status, deposit_id, location_id FROM units WHERE id = ? FOR UPDATE', [unitId]);
+    if (!unit || unit.product_id !== v.productId) fail(404, 'Aparelho não encontrado neste produto.');
+    if (unit.status !== 'available') fail(409, 'Só dá para baixar aparelho disponível (este está ' + unit.status + ').');
+    const [r] = await connection.query("UPDATE units SET status = 'written_off', internal_notes = CONCAT_WS('\n', NULLIF(internal_notes, ''), ?) WHERE id = ? AND status = 'available'",
+      [`Baixa: ${KINDS[v.kind]} - ${v.reason} - ${v.responsible}`, unit.id]);
+    if (!r.affectedRows) fail(409, 'O aparelho mudou de situação durante a baixa.');
+    await recordUnitEvent(connection, {
+      unitId: unit.id, productId: unit.product_id, eventType: 'written_off',
+      actor: { userId: createdBy, name: v.responsible },
+      from: { depositId: unit.deposit_id, locationId: unit.location_id },
+      statusBefore: 'available', statusAfter: 'written_off',
+      referenceType: 'stock_write_off', referenceId: id, reason: reasonText,
+    });
+    const imei = unit.imei_1 || unit.imei_2 || unit.serial || null;
+    await connection.query(`INSERT INTO stock_write_offs
+      (id, company_id, product_id, product_name, sku, quantity, kind, reason, responsible, unit_id, imei, deposit_id, location_id, sale_id,
+       bling_id, bling_deposit_id, bling_notes, created_by) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)`,
+      [id, companyId, v.productId, product.name, product.sku, v.kind, v.reason, v.responsible, unit.id, imei,
+        unit.deposit_id || null, unit.location_id || null, v.saleId, product.bling_id ? String(product.bling_id) : null, createdBy]);
+    await syncProductStock(v.productId, connection, { stockLocationInTransaction: true });
+    await connection.commit();
+    return { id, unit, imei };
+  } catch (error) {
+    try { await connection.rollback(); } catch {}
+    throw error;
+  } finally { connection.release(); }
+}
+
 function createStockWriteOffs({ pool, getBlingAuthHeader, syncProductStock, syncMarketplaceStock, getDefaultCompanyId,
-  fetchImpl = fetch, env = process.env, logger = console } = {}) {
+  notifyPhoneStatusChange, fetchImpl = fetch, env = process.env, logger = console } = {}) {
   let ready = null;
   const init = () => (ready ||= ensureTable(pool));
 
@@ -99,31 +139,36 @@ function createStockWriteOffs({ pool, getBlingAuthHeader, syncProductStock, sync
     const [[product]] = await pool.query('SELECT id, company_id, name, sku, bling_id, is_combo FROM products WHERE id = ? LIMIT 1', [v.productId]);
     if (!product) fail(404, 'Produto não encontrado.');
     if (Number(product.is_combo)) fail(409, 'Kit/combo não tem estoque próprio: dê baixa nos itens do kit.');
+
+    // Celular/tablet: produto que tem (ou já teve) aparelhos em `units`. A baixa é de um aparelho específico,
+    // fica só no MdV e não depende do Bling.
+    const [[serial]] = await pool.query('SELECT COUNT(*) AS n FROM units WHERE product_id = ?', [v.productId]);
+    if (Number(serial?.n) > 0 || v.unitId) {
+      if (!v.unitId) fail(400, 'Produto com IMEI: escolha o aparelho que vai sair.');
+      const companyId = product.company_id || await getDefaultCompanyId?.() || null;
+      const done = await writeOffUnit({ pool, syncProductStock, v, product, unitId: v.unitId, companyId, createdBy });
+      // A sincronização de celulares já vigia `units`; o aviso só deixa o motivo mais claro no Bling.
+      if (typeof notifyPhoneStatusChange === 'function') {
+        try { await notifyPhoneStatusChange([v.productId], 'baixa administrativa'); }
+        catch (e) { logger.error('[stock-write-off] aviso à sincronização de celulares falhou', v.productId, e.message); }
+      }
+      if (syncMarketplaceStock) await syncMarketplaceStock([v.productId], 'stock_write_off').catch(() => {});
+      return { id: done.id, product_id: v.productId, product_name: product.name, sku: product.sku, quantity: 1, kind: v.kind,
+        kind_label: KINDS[v.kind], reason: v.reason, responsible: v.responsible, imei: done.imei, unit_id: done.unit.id,
+        source: 'mdv', bling: 'not_sent', bling_message: 'Celular: baixa gravada só no MdV. O Bling é ajustado pela sincronização de celulares.' };
+    }
+
+    // Produto comum: o estoque é do Bling, então a saída vai primeiro ao Bling (como antes).
     if (!product.bling_id) fail(409, 'Produto sem vínculo com o Bling: a baixa precisa passar pelo Bling.');
 
-    // Produto com IMEI: a baixa é de um aparelho específico.
-    const [[serial]] = await pool.query("SELECT COUNT(*) AS n FROM units WHERE product_id = ? AND status IN ('available','reserved')", [v.productId]);
-    const serialized = Number(serial?.n) > 0;
-    let unit = null;
-    if (serialized || v.unitId) {
-      if (!v.unitId) fail(400, 'Produto com IMEI: escolha o aparelho que vai sair.');
-      [[unit]] = await pool.query('SELECT id, product_id, imei_1, imei_2, status, deposit_id, location_id FROM units WHERE id = ? LIMIT 1', [v.unitId]);
-      if (!unit || unit.product_id !== v.productId) fail(404, 'Aparelho não encontrado neste produto.');
-      if (unit.status !== 'available') fail(409, 'Só dá para baixar aparelho disponível (este está ' + unit.status + ').');
-    }
+    // Local de onde sai: o informado ou o que tiver mais saldo livre.
+    const [rows] = await pool.query(`SELECT * FROM product_stock_locations WHERE product_id = ? ${v.locationId ? 'AND location_id = ?' : ''}
+      ORDER BY (quantity - reserved_quantity) DESC LIMIT 1`, v.locationId ? [v.productId, v.locationId] : [v.productId]);
+    const balance = rows[0] || null;
+    const free = balance ? Number(balance.quantity) - Number(balance.reserved_quantity) : 0;
+    if (free < v.quantity) fail(409, `Saldo livre insuficiente${v.locationId ? ' neste local' : ''}: tem ${Math.max(0, free)}.`);
 
-    // Local de onde sai (sem IMEI): o informado ou o que tiver mais saldo livre.
-    let balance = null;
-    if (!unit) {
-      const [rows] = await pool.query(`SELECT * FROM product_stock_locations WHERE product_id = ? ${v.locationId ? 'AND location_id = ?' : ''}
-        ORDER BY (quantity - reserved_quantity) DESC LIMIT 1`, v.locationId ? [v.productId, v.locationId] : [v.productId]);
-      balance = rows[0] || null;
-      const free = balance ? Number(balance.quantity) - Number(balance.reserved_quantity) : 0;
-      if (free < v.quantity) fail(409, `Saldo livre insuficiente${v.locationId ? ' neste local' : ''}: tem ${Math.max(0, free)}.`);
-    }
-
-    const imei = unit ? (unit.imei_1 || unit.imei_2 || null) : null;
-    const notes = blingNotes({ kind: v.kind, reason: v.reason, responsible: v.responsible, imei });
+    const notes = blingNotes({ kind: v.kind, reason: v.reason, responsible: v.responsible, imei: null });
     const authHeader = await getBlingAuthHeader();
     if (!authHeader) fail(409, 'Bling desconectado: conecte o Bling antes de dar baixa.');
     const blingDepositId = await resolveBlingDeposit({ fetchImpl, authHeader, env });
@@ -134,10 +179,7 @@ function createStockWriteOffs({ pool, getBlingAuthHeader, syncProductStock, sync
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      if (unit) {
-        const [r] = await connection.query("UPDATE units SET status = 'written_off', internal_notes = CONCAT_WS('\n', NULLIF(internal_notes, ''), ?) WHERE id = ? AND status = 'available'", [`Baixa: ${KINDS[v.kind]} - ${v.reason} - ${v.responsible}`, unit.id]);
-        if (!r.affectedRows) fail(409, 'O aparelho mudou de situação durante a baixa.');
-      } else {
+      {
         const [[locked]] = await connection.query('SELECT * FROM product_stock_locations WHERE id = ? FOR UPDATE', [balance.id]);
         const previous = Number(locked.quantity);
         const next = previous - v.quantity;
@@ -155,10 +197,9 @@ function createStockWriteOffs({ pool, getBlingAuthHeader, syncProductStock, sync
       await connection.query(`INSERT INTO stock_write_offs
         (id, company_id, product_id, product_name, sku, quantity, kind, reason, responsible, unit_id, imei, deposit_id, location_id, sale_id,
          bling_id, bling_deposit_id, bling_notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [id, companyId, v.productId, product.name, product.sku, v.quantity, v.kind, v.reason, v.responsible, unit?.id || null, imei,
-          unit?.deposit_id || balance?.deposit_id || null, unit?.location_id || balance?.location_id || null, v.saleId,
+        [id, companyId, v.productId, product.name, product.sku, v.quantity, v.kind, v.reason, v.responsible, null, null,
+          balance?.deposit_id || null, balance?.location_id || null, v.saleId,
           String(product.bling_id), blingDepositId, notes, createdBy]);
-      if (unit) await syncProductStock(v.productId, connection, { stockLocationInTransaction: true });
       await connection.commit();
     } catch (error) {
       try { await connection.rollback(); } catch {}
@@ -171,7 +212,7 @@ function createStockWriteOffs({ pool, getBlingAuthHeader, syncProductStock, sync
 
     if (syncMarketplaceStock) await syncMarketplaceStock([v.productId], 'stock_write_off').catch(() => {});
     return { id, product_id: v.productId, product_name: product.name, sku: product.sku, quantity: v.quantity, kind: v.kind,
-      kind_label: KINDS[v.kind], reason: v.reason, responsible: v.responsible, imei, bling_notes: notes };
+      kind_label: KINDS[v.kind], reason: v.reason, responsible: v.responsible, imei: null, source: 'bling', bling: 'sent', bling_notes: notes };
   }
 
   async function list({ limit = 100, kind = '' } = {}) {

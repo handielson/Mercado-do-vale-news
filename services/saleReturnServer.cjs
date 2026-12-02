@@ -165,6 +165,8 @@ async function createSaleReturn({ db, saleId, body = {}, actor, request, deps })
     const limits = new Map();
     const touched = new Set();
     const restored = new Map();
+    // phone-bling-mirror: aparelho com IMEI volta só no MdV; o PDV não manda entrada dele ao Bling.
+    const serializedProducts = new Set();
     for (const c of chosen) {
       if (c.row.serializedUnitId) {
         const [[unit]] = await db.query('SELECT * FROM units WHERE id = ? FOR UPDATE', [c.row.serializedUnitId]);
@@ -178,6 +180,7 @@ async function createSaleReturn({ db, saleId, body = {}, actor, request, deps })
           referenceType: 'sale_return', referenceId: id, reason: `${restoreReason}: volta para conferência no Depósito.` });
         touched.add(unit.product_id);
         restored.set(unit.product_id, (restored.get(unit.product_id) || 0) + 1);
+        serializedProducts.add(unit.product_id);
       } else if (c.row.productId) {
         limits.set(c.row.productId, (limits.get(c.row.productId) || 0) + c.qty);
       }
@@ -216,7 +219,7 @@ async function createSaleReturn({ db, saleId, body = {}, actor, request, deps })
       await db.query('UPDATE sale_return_refunds SET gateway_status = ?, gateway_refund_id = ? WHERE id = ?', [r.gateway_status, r.gateway_refund_id, r.id]);
     }
     return {
-      id, code, sale_id: saleId, warnings, restored: [...restored].map(([product_id, quantity]) => ({ product_id, quantity })), status: 'pendente', reason, total_cents: amount, refund_mode: mode, full: fullyReturned,
+      id, code, sale_id: saleId, warnings, restored: [...restored].map(([product_id, quantity]) => ({ product_id, quantity, serialized: serializedProducts.has(product_id) })), status: 'pendente', reason, total_cents: amount, refund_mode: mode, full: fullyReturned,
       cash_cents: cashCents, cash_words: cashWords, operator_name: actor?.name || null, created_at: new Date().toISOString(),
       items: chosen.map(c => ({ sale_item_id: c.row.saleItemId, name: c.row.name, sku: c.row.sku, quantity: c.qty, value_cents: c.stored, imei: c.row.imei, serialized_unit_id: c.row.serializedUnitId })),
       refunds: plan.map(r => ({ id: r.id, method: r.method, goods_cents: r.goods_cents, refund_cents: r.refund_cents, gateway_refund_id: r.gateway_refund_id, payment_index: r.payment_index })),

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.938-celular-bling-simulacao",
+  "version": "v1.2.939-baixa-celular-mdv",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.938-celular-bling-simulacao",
-  "release_vps": "/var/www/mdv-site/releases/20261202-123216-v1-2-937-pdv-venda-duplicada",
+  "tag": "v1.2.939-baixa-celular-mdv",
+  "release_vps": "/var/www/mdv-site/releases/20261202-124308-v1-2-939-baixa-celular-mdv",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Celulares: o MdV passa a ser a fonte do saldo no Bling (balanço automático pelos aparelhos, fila com novas tentativas e conferência a cada hora) e o webhook do Bling não mexe mais no estoque de celular do MdV. Publicado em simulação; liga com MDV_PHONE_BLING_SYNC=live.",
+  "summary": "Baixa administrativa de celular grava só no MdV (status written_off, com quem fez e o motivo no histórico do aparelho), sem exigir bling_id e sem mandar nada ao Bling; a sincronização de celulares espelha o saldo. Produto comum continua indo primeiro ao Bling. A devolução de itens também não manda mais entrada de celular ao Bling.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -33,21 +33,35 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/phoneBlingStockSync.cjs",
-    "scripts/deploy-phone-bling-sync.cjs",
-    "tmp-tests/phone-bling-stock-sync.test.cjs",
-    "vps_server.js",
-    "vps_server.cjs",
-    "docs/versoes/2026-12-02-v1.2.938-celular-bling-simulacao.md"
+    "services/stockWriteOffs.cjs",
+    "services/unitStatusSchema.cjs",
+    "services/unitLocation.cjs",
+    "services/unitTimeline.cjs",
+    "services/saleReturnServer.cjs",
+    "scripts/deploy-stock-write-offs-v2.cjs",
+    "deploy-vps-server-only.cjs",
+    "services/saleReturnService.ts",
+    "pages/admin/inventory/StockWriteOffsPage.tsx",
+    "pages/admin/inventory/UnitHistoryPage.tsx",
+    "pages/admin/inventory/SerializedUnitsPage.tsx",
+    "pages/admin/products/ModelProductAggregatorPage.tsx",
+    "components/inventory/UnitJournalModal.tsx",
+    "tmp-tests/stock-write-offs.test.cjs",
+    "tmp-tests/sale-return-quantity.test.mjs",
+    "docs/versoes/2026-12-02-v1.2.939-baixa-celular-mdv.md"
   ],
   "validations": [
-    "tmp-tests/phone-bling-stock-sync.test.cjs 9/9",
-    "produção: /api/phone-bling-sync/status e /preview 200, mode dry-run, sem token 401; /status 200"
+    "stock-write-offs 18/18",
+    "sale-return-quantity 4/4",
+    "sale-return-routes 31/31",
+    "unit-* e stock-entry-lock ok",
+    "deploy-unit-visibility 4/4",
+    "produção: /stock-write-offs/kinds 200, enum units.status com written_off, contagens preservadas"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261202-123216-v1-2-937-pdv-venda-duplicada",
-    "previous": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca"
+    "release": "/var/www/mdv-site/releases/20261202-124308-v1-2-939-baixa-celular-mdv",
+    "previous": "/var/www/mdv-site/releases/20261202-123216-v1-2-937-pdv-venda-duplicada"
   },
   "nginx_release": {
     "status": "publicada",
@@ -102,7 +116,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.937-pdv-venda-duplicada publicada (API + site).",
+  "pending_previous": "v1.2.938-celular-bling-simulacao publicada (API, simulação).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -144,7 +158,8 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "phone-bling-sync-v1 em simulação (MDV_PHONE_BLING_SYNC ausente = dry-run); trava de eco do webhook ativa; pm2 online, /status 200",
-    "backup": "/var/www/mdv-api/backups/phone-bling-sync-1796225869682"
+    "note": "stock-write-off-v2: módulos + migração do enum units.status (written_off) + aviso à sincronização de celulares; pm2 online, /status 200",
+    "backup": "/var/www/mdv-api/backups/stock-write-offs-v2-1796226120668",
+    "db_backup": "/var/www/mdv-api/backups/stock-write-offs-v2-db-1796226072677"
   }
 }

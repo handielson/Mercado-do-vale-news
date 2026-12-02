@@ -18,7 +18,7 @@ export interface SaleReturnRefund {
 }
 export interface SaleReturnFile { id: string; kind: 'proof' | 'signed'; refund_id: string | null; file_name: string; mime: string; created_at: string }
 export interface SaleReturnRecord {
-    replay?: boolean; warnings?: string[]; restored?: Array<{ product_id: string; quantity: number }>;
+    replay?: boolean; warnings?: string[]; restored?: Array<{ product_id: string; quantity: number; serialized?: boolean }>;
     id: string; code: string; sale_id: string; status: 'pendente' | 'finalizada'; reason: string; total_cents: number;
     refund_mode: 'same' | 'other'; created_at: string; operator_name?: string | null;
     cash_cents: number; cash_words: string | null;
@@ -59,8 +59,9 @@ export async function createSaleReturn(saleId: string, body: SaleReturnRequest, 
     if (created.replay) return created;
     const notes = `Devolução #${created.code} da venda #${saleId.slice(0, 8).toUpperCase()}`;
     // Só o que de fato voltou ao estoque local entra no Bling.
+    // phone-bling-mirror: celular (aparelho com IMEI) volta só no MdV; a sincronização MdV -> Bling espelha o saldo.
     for (const row of created.restored || []) {
-        if (row.quantity > 0) {
+        if (row.quantity > 0 && !row.serialized) {
             await syncStockToBling(row.product_id, row.quantity, notes, { operation: 'E', comboSelections: comboSelectionsByProduct.get(row.product_id) || undefined })
                 .catch(error => console.error('[devolução] Bling', error));
         }

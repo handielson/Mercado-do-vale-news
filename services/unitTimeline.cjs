@@ -166,6 +166,9 @@ function buildUnitTimeline(input = {}) {
       add(`ue:${e.id}`, { ...base, type: 'location_set', title: 'Local definido', detail: withReason(to, e.reason) }, 0);
     } else if (e.event_type === 'returned_to_incoming') {
       add(`ue:${e.id}`, { ...base, type: 'returned_to_incoming', title: 'Foi para conferência', detail: withReason(to, e.reason) }, 0);
+    } else if (e.event_type === 'written_off') {
+      // stock-write-off-v2: baixa administrativa (avaria, perda, brinde, uso na loja), com quem fez e o motivo.
+      add(`ue:${e.id}`, { ...base, type: 'scrapped', title: 'Baixa administrativa', detail: e.reason || null }, 0);
     }
   }
 

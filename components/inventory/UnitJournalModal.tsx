@@ -21,6 +21,7 @@ const labels: Record<string, string> = {
     internal_notes: 'Observações internas', notes: 'Observações', quantity: 'Quantidade', stock_quantity: 'Saldo do produto',
     reserved_quantity: 'Quantidade reservada', deposit_id: 'Depósito', location_id: 'Local',
     available: 'Disponível', sold: 'Vendida', reserved: 'Reservada', hidden: 'Oculta', rma: 'RMA', scrapped: 'Descartada',
+    written_off: 'Baixada (baixa administrativa)',
 };
 function date(value: string) {
     return new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });

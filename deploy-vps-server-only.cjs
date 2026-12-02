@@ -886,6 +886,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // stock-write-off-v2: baixa de celular só no MdV (enum written_off com backup) e devolução sem entrada de celular no Bling
+  if (process.argv.includes('--stock-write-offs-v2-only') || process.argv.includes('--stock-write-offs-v2-check')) {
+    await require('./scripts/deploy-stock-write-offs-v2.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--stock-write-offs-v2-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--stock-write-offs-only') || process.argv.includes('--stock-write-offs-check')) {
     await require('./scripts/deploy-stock-write-offs.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--stock-write-offs-check'),

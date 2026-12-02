@@ -8,7 +8,7 @@ const crypto = require('crypto');
 
 const UNIT_EVENTS_TABLE = 'unit_events';
 const MOVABLE = new Set(['available', 'reserved']);
-const STATUS_WORDS = { sold: 'vendido', hidden: 'oculto', rma: 'em RMA', scrapped: 'descartado' };
+const STATUS_WORDS = { sold: 'vendido', hidden: 'oculto', rma: 'em RMA', scrapped: 'descartado', written_off: 'baixado (baixa administrativa)' };
 const MAX_IDENTIFIERS = 100;
 
 const fail = (statusCode, message) => { throw Object.assign(new Error(message), { statusCode }); };

@@ -18,10 +18,12 @@ const when = (value: string | null) =>
 
 const STATUS_LABEL: Record<string, string> = {
     available: 'Disponível', reserved: 'Reservado', sold: 'Vendido', rma: 'RMA', hidden: 'Oculto', scrapped: 'Descartado',
+    written_off: 'Baixado (baixa administrativa)',
 };
 const STATUS_STYLE: Record<string, string> = {
     available: 'bg-emerald-100 text-emerald-800', reserved: 'bg-amber-100 text-amber-800', sold: 'bg-blue-100 text-blue-800',
     rma: 'bg-orange-100 text-orange-800', hidden: 'bg-slate-200 text-slate-700', scrapped: 'bg-red-100 text-red-800',
+    written_off: 'bg-red-100 text-red-800',
 };
 const EVENT_ICON: Record<UnitTimelineEventType, ReactNode> = {
     entry: <ArrowDownToLine className="h-4 w-4" />, legacy_entry: <History className="h-4 w-4" />, legacy_sale: <ShoppingBag className="h-4 w-4" />,

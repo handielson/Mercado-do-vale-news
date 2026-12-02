@@ -55,6 +55,7 @@ const STATUS_LABEL: Record<string, string> = {
     scrapped: 'Descartada',
     rma: 'RMA',
     hidden: 'Oculto / não localizado',
+    written_off: 'Baixado (baixa administrativa)',
 };
 
 const STATUS_COLOR: Record<string, string> = {
@@ -64,6 +65,7 @@ const STATUS_COLOR: Record<string, string> = {
     scrapped: 'bg-red-100 text-red-800',
     rma: 'bg-orange-100 text-orange-800',
     hidden: 'bg-slate-100 text-slate-700',
+    written_off: 'bg-red-100 text-red-800',
 };
 
 const STATUS_ICON: Record<string, JSX.Element> = {
