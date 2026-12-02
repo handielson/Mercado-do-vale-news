@@ -27115,7 +27115,27 @@ async function syncProductStockFromLocations(productId, db = pool) {
   return quantity;
 }
 
+// phone-bling-sync-v1: o MdV é a fonte do estoque de celular; o Bling só espelha (services/phoneBlingStockSync.cjs).
+// Gancho para outros módulos: getPhoneBlingStockSyncVps().enqueue([productId], 'motivo') depois de mudar o status de um aparelho.
+var phoneBlingStockSyncVps = null;
+function getPhoneBlingStockSyncVps() {
+  if (!phoneBlingStockSyncVps) {
+    phoneBlingStockSyncVps = require('./services/phoneBlingStockSync.cjs').createPhoneBlingStockSync({
+      pool,
+      getBlingAuthHeader: () => getBlingProductDetailAuthHeaderVps({ headers: {} }),
+      notify: (text) => marketplaceSalesGroupVps.notice(text),
+    });
+  }
+  return phoneBlingStockSyncVps;
+}
+async function phoneBlingStockSyncGuardVps(productId, reason) {
+  return getPhoneBlingStockSyncVps().guardExternalStock(productId, { reason, syncProductStock });
+}
+
 async function resetProductStockLocationsToIncoming(productId, targetQuantity, reason = 'external_stock_reentry', notes = null) {
+  // phone-bling-sync-v1: celular/tablet tem o saldo pelos aparelhos (units); total vindo de fora não mexe no MdV.
+  const phoneStockGuard = await phoneBlingStockSyncGuardVps(productId, reason);
+  if (phoneStockGuard) return phoneStockGuard;
   return require('./services/externalStockReconciliation.cjs').reconcileExternalStock(pool, {
     productId, targetQuantity, reason, notes, resetToIncoming: true,
     getIncoming: ensureIncomingStockLocation, getDefaultCompanyId: getDefaultStockCompanyId,
@@ -27123,6 +27143,9 @@ async function resetProductStockLocationsToIncoming(productId, targetQuantity, r
 }
 
 async function reconcileProductStockLocationsToTotal(productId, targetQuantity, reason = 'external_stock_sync', notes = null) {
+  // phone-bling-sync-v1: celular/tablet tem o saldo pelos aparelhos (units); total vindo de fora não mexe no MdV.
+  const phoneStockGuard = await phoneBlingStockSyncGuardVps(productId, reason);
+  if (phoneStockGuard) return phoneStockGuard;
   return require('./services/externalStockReconciliation.cjs').reconcileExternalStock(pool, {
     productId, targetQuantity, reason, notes,
     getIncoming: ensureIncomingStockLocation, getDefaultCompanyId: getDefaultStockCompanyId,
@@ -27549,6 +27572,10 @@ fastify.post('/stock-locations/entries', { preHandler: requireSyncKey }, async (
   await syncMarketplaceStockAfterLocalMutationVps([input.product_id], 'manual_stock_entry');
   return result;
 });
+
+// phone-bling-sync-v1: rotas /api/phone-bling-sync/* (status, preview, reconcile, requeue, log) e worker.
+getPhoneBlingStockSyncVps().register(fastify, { preHandler: requireSyncKeyOrAdmin });
+getPhoneBlingStockSyncVps().start().catch((error) => console.error('[phone-bling-sync] não iniciou:', error.message));
 
 fastify.post('/stock-locations/adjustments', { preHandler: requireSyncKey }, async (req) => {
   const input = req.body || {};

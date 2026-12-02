@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.937-pdv-venda-duplicada",
+  "version": "v1.2.938-celular-bling-simulacao",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.937-pdv-venda-duplicada",
+  "tag": "v1.2.938-celular-bling-simulacao",
   "release_vps": "/var/www/mdv-site/releases/20261202-123216-v1-2-937-pdv-venda-duplicada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "PDV sem venda duplicada: trava do botão e chave de idempotência por carrinho; a API devolve a venda já criada; o mesmo aparelho não entra em duas vendas pagas; aviso de venda parecida recente (POST /sales/similar-recent); envio ao Bling item a item (finalization_log.bling_stock_sync); celular não vai mais ao Bling pelo PDV nem no cancelamento.",
+  "summary": "Celulares: o MdV passa a ser a fonte do saldo no Bling (balanço automático pelos aparelhos, fila com novas tentativas e conferência a cada hora) e o webhook do Bling não mexe mais no estoque de celular do MdV. Publicado em simulação; liga com MDV_PHONE_BLING_SYNC=live.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -28,29 +28,21 @@
     "store_coordinates": "Cadastrar company_settings.address_lat/address_lng da loja para o robô mandar o pino nativo na retirada (hoje sai o link do Maps).",
     "ncm_bling": "412 de 3.129 produtos ativos do Bling com NCM vazio/inválido/extinto (150 com estoque). Lista na Sheet https://claude.ai/artifact/6NDwmUX2uZtJuG89TrUGZo; corrigir no cadastro do Bling, começando pelos com estoque.",
     "debit_fee": "Taxa do débito está 0% no cadastro de taxas: digitar a taxa real da maquininha.",
-    "server_js_fora_do_git": "server.js de produção tem bot-focus-product-v1, marketplace-sales-group-v1, bling-stock-inbox-v2, shopee-g-stock-v1, marketplace-auto-link-v1 que não estão no vps_server.js do git"
+    "server_js_fora_do_git": "server.js de produção tem bot-focus-product-v1, marketplace-sales-group-v1, bling-stock-inbox-v2, shopee-g-stock-v1, marketplace-auto-link-v1 que não estão no vps_server.js do git",
+    "phone_bling_sync_live": "Ligar MDV_PHONE_BLING_SYNC=live no .env da API quando o dono terminar a contagem dos celulares."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/saleDuplicateGuard.cjs",
-    "scripts/deploy-sale-duplicate-guard.cjs",
-    "services/serializedSaleFinalization.cjs",
-    "services/saleService.ts",
-    "pages/pdv/PDVPage.tsx",
-    "types/sale.ts",
+    "services/phoneBlingStockSync.cjs",
+    "scripts/deploy-phone-bling-sync.cjs",
+    "tmp-tests/phone-bling-stock-sync.test.cjs",
     "vps_server.js",
     "vps_server.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/sale-duplicate-guard.test.cjs",
-    "tmp-tests/serialized-sale-transaction.test.cjs",
-    "docs/versoes/2026-12-02-v1.2.937-pdv-venda-duplicada.md"
+    "docs/versoes/2026-12-02-v1.2.938-celular-bling-simulacao.md"
   ],
   "validations": [
-    "tmp-tests/sale-duplicate-guard.test.cjs 9/9",
-    "tmp-tests/serialized-sale-transaction.test.cjs 15/15",
-    "pdv-sales-repair-plan-static ok",
-    "sale-service-vps-table-data-static ok",
-    "produção: /sales/similar-recent 200; reenvio de id existente devolve a mesma venda (idempotent_replay), 750 → 750 vendas"
+    "tmp-tests/phone-bling-stock-sync.test.cjs 9/9",
+    "produção: /api/phone-bling-sync/status e /preview 200, mode dry-run, sem token 401; /status 200"
   ],
   "site_release": {
     "status": "publicada",
@@ -110,7 +102,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.936-bot-lista-memoria-todas-marcas publicada.",
+  "pending_previous": "v1.2.937-pdv-venda-duplicada publicada (API + site).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -152,7 +144,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "sale-duplicate-guard-v1: services/saleDuplicateGuard.cjs + serializedSaleFinalization.cjs; âncoras em server.js/vps_server.js/vps_server.cjs (scripts/deploy-sale-duplicate-guard.cjs, modo --sale-duplicate-guard-only); pm2 online, /status 200, /sales/similar-recent sem token 401",
-    "backup": "/var/www/mdv-api/backups/sale-duplicate-guard-1796224988110"
+    "note": "phone-bling-sync-v1 em simulação (MDV_PHONE_BLING_SYNC ausente = dry-run); trava de eco do webhook ativa; pm2 online, /status 200",
+    "backup": "/var/www/mdv-api/backups/phone-bling-sync-1796225869682"
   }
 }

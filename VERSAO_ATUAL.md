@@ -1,3 +1,10 @@
+# v1.2.938-celular-bling-simulacao
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~12h38; em simulação).
+Celulares: o MdV passa a ser a fonte do saldo no Bling (balanço pelos aparelhos, fila com novas tentativas, conferência a cada hora); o webhook do Bling não mexe mais no estoque de celular do MdV. Em simulação; liga com MDV_PHONE_BLING_SYNC=live. Registro: `docs/versoes/2026-12-02-v1.2.938-celular-bling-simulacao.md`.
+
+---
+
 # v1.2.937-pdv-venda-duplicada
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API + site, 02/12 ~12h30).
