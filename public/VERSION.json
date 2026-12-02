@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.948-bot-familia-revenda-uma-conversa",
+  "version": "v1.2.949-bot-termina-envio-e-responde",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.948-bot-familia-revenda-uma-conversa",
+  "tag": "v1.2.949-bot-termina-envio-e-responde",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: pedido de linha/família (redmi note, redimi, poco, realme…) lista toda a linha em estoque com preço à vista; 'todos os modelos' continua na família pedida; pedido genérico de modelos + valores manda a lista em vez de chamar atendente. 'Vou vender um agora' (revendedor) não recebe mais 'não compramos usados', que só sai quando o cliente oferece o aparelho dele. Uma conversa por vez: pergunta no meio da lista espera a lista acabar e não se mistura com indicação, fotos ou vídeo. Aplicado no n8n em 02/12 (~16h25 e ~17h06 locais). Gate 181/181. Observação: o source_node de 'Controle Bot - Registrar Saida' agora pode ter o sufixo ' [resto N lista L]'.",
+  "summary": "Robô: envio de lista ou indicação em andamento termina inteiro, com o vídeo da indicação; a pergunta que chegou no meio espera e é respondida em seguida. Modelo que não temos, pedido de novo logo depois da lista 'não encontrei', recebe resposta curta sem repetir a lista (antes a resposta repetida era descartada e a pergunta ficava sem resposta). Aplicado no n8n em 02/12 ~17h50 locais, fluxo a38e47d3…, gate 182/182.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,22 +32,20 @@
     "phone_bling_sync_live": "Ligar MDV_PHONE_BLING_SYNC=live no .env da API quando o dono terminar a contagem dos celulares.",
     "stock_audit_group": "Criar o grupo do WhatsApp da Estela (POST /admin/stock-audit/group/create) quando o dono decidir grupos e participantes.",
     "miguel_notify": "Avisos do Miguel no grupo desligados (notify=0). O dono liga com POST /admin/marketplace-stock-check/config {\"notify\":true}.",
-    "clara_modo": "Clara dos Comandos em modo ensaio (CLARA_MODO=ensaio no .env da API). Ligar de verdade só quando o dono decidir. Desfazer a entrada dos grupos: node scripts/configure-evolution-groups-clara.cjs --revert."
+    "clara_modo": "Clara dos Comandos em modo ensaio (CLARA_MODO=ensaio no .env da API). Ligar de verdade só quando o dono decidir. Desfazer a entrada dos grupos: node scripts/configure-evolution-groups-clara.cjs --revert.",
+    "deploy_n8n_patch_timeout": "deploy-n8n-patch não cabe em timeout 170 (2 de 3 aplicações de 02/12 cortadas na subida do runner); dividir em duas fases ou aumentar o limite."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-family-line-resale.cjs",
-    "scripts/n8n-one-conversation-at-a-time.cjs",
-    "tmp-tests/n8n-family-line-resale.test.cjs",
-    "tmp-tests/n8n-one-conversation-at-a-time.test.cjs",
+    "scripts/n8n-finish-then-answer.cjs",
+    "tmp-tests/n8n-finish-then-answer.test.cjs",
     "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "tmp-tests/fixtures/n8n-real-cases.json",
-    "docs/versoes/2026-12-02-v1.2.948-bot-familia-revenda-uma-conversa.md"
+    "docs/versoes/2026-12-02-v1.2.949-bot-termina-envio-e-responde.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 181/181, validated, sha256 d396358c46425953da80f4e70df9ed2a32284b2b36ece7b28075ccf9cefc557d (20 arquivos de teste)",
-    "patchWorkflow dos 2 scripts sobre o fluxo ativo: sem mudança (já aplicado, idempotente); marcas family-line-list-v1, used-offer-guard-v1 e one-conversation-at-a-time-v1 presentes",
-    "n8n-family-line-resale.test.cjs e n8n-one-conversation-at-a-time.test.cjs: 8 testes pulados aqui (exigem snapshot de antes e execuções reais, que só o agente do robô tem)"
+    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 182/182, validated, sha256 a38e47d3be1d7783f66504447f56a6b138f78afbd16c92bc863016de00129abf (20 arquivos de teste)",
+    "patchWorkflow de n8n-finish-then-answer sobre o fluxo ativo: sem mudança (já aplicado); marca finish-then-answer-v1 presente",
+    "tmp-tests/n8n-finish-then-answer.test.cjs: 3 testes pulados aqui (exigem snapshot de antes e execuções reais)"
   ],
   "site_release": {
     "status": "publicada",
@@ -107,7 +105,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.947-clara-comandos publicada (API + Evolution).",
+  "pending_previous": "v1.2.948-bot-familia-revenda-uma-conversa registrada (n8n).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -117,13 +115,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "d396358c46425953da80f4e70df9ed2a32284b2b36ece7b28075ccf9cefc557d",
-    "previous_fingerprint": "24abb0078b212479f64a10b8b5b8511ba4726ec1abded80f831df6296764e0d9",
-    "backups": [
-      "/root/n8n-backups/meta-attendance-2026-12-02T19-25-18-585Z-8ae57aa5.aes256gcm.json",
-      "/root/n8n-backups/meta-attendance-2026-12-02T20-04-55-634Z-264b67cc.aes256gcm.json"
-    ],
-    "note": "family-line-list-v1 + used-offer-guard-v1 (~16h25) e one-conversation-at-a-time-v1 (~17h06), aplicados pelo agente do robô; esta versão só registra. source_node de 'Controle Bot - Registrar Saida' pode ter o sufixo ' [resto N lista L]'."
+    "fingerprint": "a38e47d3be1d7783f66504447f56a6b138f78afbd16c92bc863016de00129abf",
+    "previous_fingerprint": "d396358c46425953da80f4e70df9ed2a32284b2b36ece7b28075ccf9cefc557d",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-02T20-49-21-752Z-256ec974.aes256gcm.json",
+    "note": "finish-then-answer-v1 (~17h50), aplicado pelo agente do robô; esta versão só registra."
   },
   "db_release": {
     "status": "publicada",

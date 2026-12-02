@@ -447,11 +447,10 @@ const ocRows = (newText, { lastSource = 'Controle Bot - Registrar Saida', lastAg
   { direction: 'outbound', wa_message_id: null, message_text: oc.plan[3][1], source_node: lastSource, created_at: new Date(Date.now() - lastAgoS * 1000).toISOString() },
 ];
 
-test('v1.2.945 (79177): pergunta nova no meio da lista → a lista termina, mas indicação, foto e vídeo não saem por cima da resposta', { skip }, () => {
+test('v1.2.945 (79177 + finish-then-answer-v1/79183): pergunta nova no meio da lista → o envio em andamento termina inteiro (lista, indicação, foto e vídeo); "cancela" interrompe', { skip }, () => {
   const sent = (newText) => ocPlan().slice(4).filter((item) => aplicarAtual(item, ocRows(newText)).length).map((item) => item.message.slice(0, 12));
-  assert.deepEqual(sent(oc.question), [oc.plan[4][1].slice(0, 12)], 'só a última parte da lista');
-  // não quebrar (catalog-finish-send-v1): "?", "por favor", "cadê" e continuação da compra deixam tudo sair
-  for (const t of ['?', 'Por favor', 'cadê', 'e as fotos?']) assert.equal(sent(t).length, 4, t);
+  for (const t of [oc.question, 'É o iPhone só me interessa, o de 256 gigas, tá por quanto?', '?', 'Por favor', 'cadê', 'e as fotos?']) assert.equal(sent(t).length, 4, t);
+  assert.deepEqual(sent('cancela, não quero mais'), []);
 });
 
 test('v1.2.945 (79178): a resposta da pergunta espera o envio da lista acabar (marcador do Registrar Saida); sem envio em andamento responde na hora', { skip }, () => {
@@ -462,7 +461,8 @@ test('v1.2.945 (79178): a resposta da pergunta espera o envio da lista acabar (m
   try {
     const held = aplicarAtual(mine, ocRows(oc.question, { lastSource: 'Controle Bot - Registrar Saida [resto 4 lista 1]' }), plan);
     assert.ok(held && typeof held.then === 'function', 'espera');
-    assert.ok(waited > 8000 && waited <= 11000, 'espera ' + waited);
+    // a outra execução termina tudo o que falta (4 peças): 4 × 14 s + 4 s − 8 s
+    assert.ok(waited > 50000 && waited <= 53000, 'espera ' + waited);
     waited = 0;
     assert.ok(Array.isArray(aplicarAtual(mine, ocRows(oc.question), plan)), 'saída sem marcador: não espera');
     assert.ok(Array.isArray(aplicarAtual(mine, ocRows(oc.question, { lastSource: 'Controle Bot - Registrar Saida [resto 4 lista 1]', lastAgoS: 60 }), plan)), 'envio parado: não espera');
@@ -481,4 +481,17 @@ test('v1.2.945: Registrar Saida grava quanto falta do envio ("[resto N lista L]"
   assert.equal(run({ messageIndex: 8 }), 'Controle Bot - Registrar Saida');
   assert.equal(run({}, false), 'Controle Bot - Registrar Saida');
   assert.doesNotMatch(run({ messageIndex: 2 }), /handoff|admin|manual|atendente|human/i, 'não vira "equipe" no monitor');
+});
+
+// ---------- v1.2.945: modelo que não temos pedido de novo → "não temos", sem a lista de novo (finish-then-answer-v1, 79184) ----------
+test('v1.2.945 (79184): "É o iPhone só me interessa, o de 256 gigas" logo depois da lista "não encontrei" → resposta curta, sem lista', { skip }, () => {
+  const ask = 'É o iPhone só me interessa, o de 256 gigas, tá por quanto?';
+  const first = buscaContexto('Boa tarde, é iPhone 15 normal, lacrado. Você tem? Tá por quanto? O 256 gigas.', { salesSearchQuery: 'iphone 15 256gb' });
+  assert.match(first.out, /^Nao encontrei esse modelo no estoque atual/, '1ª vez: não temos + lista');
+  const recentMessages = [{ direction: 'outbound', text: 'Nao encontrei esse modelo no estoque atual. Vou te encaminhar o que temos hoje em estoque:', created_at: minsAgo(3) },
+    { direction: 'inbound', text: ask, created_at: minsAgo(0.3) }];
+  const again = buscaContexto(ask, { salesSearchQuery: 'iphone 15 256gb', recentMessages });
+  assert.equal(again.out, 'No momento não temos o iPhone 15 256GB em estoque 😕[[BR]]Os celulares disponíveis hoje são os da lista que te mandei acima. Quer que eu te indique algum deles? 😊');
+  const old = buscaContexto(ask, { salesSearchQuery: 'iphone 15 256gb', recentMessages: recentMessages.map((r) => ({ ...r, created_at: minsAgo(45) })) });
+  assert.match(old.out, /^Nao encontrei esse modelo/, 'lista de 45 min atrás: manda de novo');
 });

@@ -1,3 +1,10 @@
+# v1.2.949-bot-termina-envio-e-responde
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (n8n, 02/12 ~17h50; registro ~17h58).
+Robô: envio de lista ou indicação em andamento termina inteiro, com o vídeo da indicação; a pergunta que chegou no meio espera e é respondida em seguida. Modelo que não temos, pedido de novo logo depois da lista 'não encontrei', recebe resposta curta sem repetir a lista (antes a resposta repetida era descartada e a pergunta ficava sem resposta). Aplicado no n8n em 02/12 ~17h50 locais, fluxo a38e47d3…, gate 182/182. Registro: `docs/versoes/2026-12-02-v1.2.949-bot-termina-envio-e-responde.md`.
+
+---
+
 # v1.2.948-bot-familia-revenda-uma-conversa
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (n8n, 02/12 ~16h25 e ~17h06; registro ~17h20).
