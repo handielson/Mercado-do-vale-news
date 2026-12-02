@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.935-bot-print-com-legenda",
-  "date": "2026-12-01",
+  "version": "v1.2.936-bot-lista-memoria-todas-marcas",
+  "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.935-bot-print-com-legenda",
+  "tag": "v1.2.936-bot-lista-memoria-todas-marcas",
   "release_vps": "/var/www/mdv-site/releases/20261129-151834-v1-2-922-shopee-pular-marca",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô do WhatsApp: print da PayJoy COM legenda numa rajada também chega ao leitor do print; o histórico marca imagens como imageMessage.",
+  "summary": "Robô do WhatsApp: pedido de lista com memória e modelo citado traz também os celulares de outras marcas com a mesma memória (ex.: Realme 14 5G 12/512).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,16 +32,17 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-burst-image-caption.cjs",
-    "scripts/deploy-n8n-patch.cjs",
-    "tmp-tests/n8n-burst-image-caption.test.cjs",
+    "scripts/n8n-memory-list-all-brands.cjs",
+    "tmp-tests/n8n-memory-list-all-brands.test.cjs",
+    "tmp-tests/n8n-run-node.cjs",
     "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "docs/versoes/2026-12-01-v1.2.935-bot-print-com-legenda.md"
+    "tmp-tests/fixtures/n8n-real-cases.json",
+    "docs/versoes/2026-12-02-v1.2.936-bot-lista-memoria-todas-marcas.md"
   ],
   "validations": [
-    "tmp-tests/n8n-burst-image-caption.test.cjs com execuções reais 78851/78852 (2/2)",
-    "n8n-sales-regression-gate (169/169, 3 casos permanentes novos)",
-    "fluxo ativo = candidato (019feece…)"
+    "tmp-tests/n8n-memory-list-all-brands.test.cjs com execução real 79112 (2/2)",
+    "n8n-sales-regression-gate (171/171, 2 casos permanentes novos)",
+    "fluxo ativo = candidato (24abb007…)"
   ],
   "site_release": {
     "status": "publicada",
@@ -101,7 +102,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.934-bot-memoria-boa publicada.",
+  "pending_previous": "v1.2.935-bot-print-com-legenda publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -111,10 +112,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "019feeceafc67208ba6c2fdf348e175199d4149c29ed9e65d0d5859741f576e7",
-    "previous_fingerprint": "61c88220e1194e33d7f48104f79b079934d05fd477474f48cca3d81c16ce856c",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-01T18-26-50-854Z-99197317.aes256gcm.json",
-    "note": "burst-image-caption-v1: imagem com legenda gravada como imageMessage e tratada como imagem na rajada."
+    "fingerprint": "24abb0078b212479f64a10b8b5b8511ba4726ec1abded80f831df6296764e0d9",
+    "previous_fingerprint": "019feeceafc67208ba6c2fdf348e175199d4149c29ed9e65d0d5859741f576e7",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-02T14-48-14-882Z-87f2ace5.aes256gcm.json",
+    "note": "memory-list-all-brands-v1: lista + memória + modelo citado → entram todos os celulares com a memória pedida."
   },
   "db_release": {
     "status": "publicada",

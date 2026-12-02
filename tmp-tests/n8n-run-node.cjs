@@ -8,14 +8,16 @@ function runNode(workflow, name, rd, opts = {}) {
   const $ = (n) => ({ first: () => (n in nodes ? { json: nodes[n] } : (out(rd, n)[0] || (() => { throw new Error('nó não executado: ' + n); })())),
     all: () => (n in nodes ? [{ json: nodes[n] }] : out(rd, n)), isExecuted: n in nodes || Boolean(rd[n]) });
   const src = rd[name]?.[0]?.source?.[0] || {};
-  const json = opts.json || rd[src.previousNode]?.[src.previousNodeRun || 0]?.data?.main?.[src.previousNodeOutput || 0]?.[0]?.json || {};
+  const prevItems = (rd[src.previousNode]?.[src.previousNodeRun || 0]?.data?.main?.[src.previousNodeOutput || 0] || []).map((item) => item.json);
+  const json = opts.json || prevItems[0] || {};
+  const allJson = opts.json ? [opts.json] : (prevItems.length ? prevItems : [json]);
   const store = opts.store || {};
   const realNow = Date.now;
   const t0 = opts.now || rd[name]?.[0]?.startTime;
   if (t0) { const started = realNow(); Date.now = () => t0 + (realNow() - started); }
   try {
     const fn = new Function('$', '$json', '$getWorkflowStaticData', '$execution', '$input', node.parameters.jsCode);
-    const res = fn($, json, () => store, { id: '1' }, { first: () => ({ json }), all: () => [{ json }], item: { json } });
+    const res = fn($, json, () => store, { id: '1' }, { first: () => ({ json }), all: () => allJson.map((item) => ({ json: item })), item: { json } });
     return (Array.isArray(res) ? res : []).map((i) => i.json);
   } finally { Date.now = realNow; }
 }

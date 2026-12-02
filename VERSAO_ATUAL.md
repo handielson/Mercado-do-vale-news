@@ -1,3 +1,10 @@
+# v1.2.936-bot-lista-memoria-todas-marcas
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (n8n, 02/12 ~11h48).
+Pedido de lista com memória e modelo traz também os outros celulares com a mesma memória (ex.: Realme 14 5G 12/512). Registro: `docs/versoes/2026-12-02-v1.2.936-bot-lista-memoria-todas-marcas.md`.
+
+---
+
 # v1.2.935-bot-print-com-legenda
 
 Data: 01/12/2026. Branch: `main`. Status: **publicada** (n8n, 01/12 ~15h27).

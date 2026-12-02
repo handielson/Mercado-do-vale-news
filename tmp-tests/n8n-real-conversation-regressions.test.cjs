@@ -292,3 +292,35 @@ test('v1.2.935 / não quebrar: imagem com legenda SEM PayJoy no histórico → r
   const [alone] = juntar(imgCap(pj.imageId), captionRows(pj.rows).slice(0, -1));
   assert.equal(alone.burstReasonV1, 'mensagem_unica');
 });
+
+// ---------- v1.2.936: lista + memória + modelo citado → entram todos com a memória pedida (memory-list-all-brands-v1) ----------
+const mlb = cases.memoryListAllBrands;
+function contextoCom(products, conversation, extra = {}) {
+  const items = products.map(([id, model, brand, ram, storage, price]) => ({ id, model_id: model, model_name: model, name: model + ' Preto', brand,
+    status: 'active', stock_quantity: 1, price_retail: price, specs: { ram, storage, color: 'Preto' }, slug: id, images: [] }));
+  const jid = '5500000000004@s.whatsapp.net';
+  const base = { conversation, productSearchOriginalText: conversation, productCategoryId: 'smartphones', productSearchKind: 'busca', productSearchTerm: 'smartphones', remoteJid: jid, ...extra };
+  const sources = { 'Vendas - Preparar Busca': base, 'Vendas - Buscar Produtos': JSON.parse(JSON.stringify(items)), 'switc Mensagens': base };
+  const lookup = (name) => { if (!(name in sources)) throw new Error('sem nó ' + name); const v = Array.isArray(sources[name]) ? sources[name] : [sources[name]];
+    return { first: () => ({ json: v[0] }), all: () => v.map((json) => ({ json })), item: { json: v[0] } }; };
+  const state = {}; const fees = [{ channel: 'presencial', installments: 12, applied_fee_pct: 11.9 }];
+  const r = new Function('$json', '$input', '$', '$getWorkflowStaticData', '$execution', '$runIndex', 'helpers', code('Vendas - Contexto Produtos'))(
+    {}, { all: () => fees.map((json) => ({ json })), first: () => ({ json: fees[0] }) }, lookup, () => state, { id: '900003' }, 0, priceCatalogFixture(state, items))[0].json;
+  return (String(r.deterministicCatalogOutput || r.output || '').match(/\d+\. [^\[]+\[\[BR\]\]\s*📱 \d+GB\/\d+GB/g) || []).map((s) => s.replace(/^\d+\. /, '').replace(/\[\[BR\]\]\s*📱 /, ' '));
+}
+const mlbExtra = { specificDeviceModelRequest: true, requestedDeviceModelQuery: mlb.modelQuery, requestedDeviceModelLabel: mlb.modelQuery, requestedDeviceBrand: 'xiaomi',
+  phoneMemoryFilterRequest: true, requestedRamGb: [12], requestedStorageGb: [512], memoryFilterLabel: '12GB de RAM e 512GB de armazenamento' };
+
+test('v1.2.936 ("o bot não enviou o realme com 512gb"): pediu a lista + 12/512 + Poco X8 Pro → entra também o Realme 14 5G 12/512', { skip }, () => {
+  const list = contextoCom(mlb.products, mlb.conversation, mlbExtra);
+  assert.ok(list.includes('14 5G 12GB/512GB'), 'o Realme 14 5G 12/512 tem de estar na lista: ' + list.join(' ; '));
+  assert.ok(list.includes('Poco X8 Pro 5G 12GB/512GB'));
+  assert.ok(list.indexOf('Poco X8 Pro 5G 12GB/512GB') < list.indexOf('14 5G 12GB/512GB'), 'o modelo citado vem antes');
+  assert.ok(!list.includes('Realme C73 8GB/256GB') && !list.includes('Redmi 15 8GB/256GB'), 'outras memórias de outros modelos não entram');
+});
+
+test('v1.2.936 / não quebrar: só o modelo + memória (sem pedir a lista) continua só o modelo', { skip }, () => {
+  const list = contextoCom(mlb.products, 'Poco X8 Pró 512, 12 ram', { ...mlbExtra, requestedDeviceModelQuery: 'poco x8 pro', requestedDeviceModelLabel: 'Poco X8 Pro' });
+  assert.ok(list.length > 0);
+  assert.ok(!list.includes('14 5G 12GB/512GB'), list.join(' ; '));
+});

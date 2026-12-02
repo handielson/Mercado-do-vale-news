@@ -209,5 +209,60 @@
         98000
       ]
     ]
+  },
+  "memoryListAllBrands": {
+    "_doc": "v1.2.936 (execução 79112, 02/12): rajada 'Quero receber a lista atualizada de celulares.' / 'Poco X8 Pró 512, 12 ram' / 'Qual valor e condições de parcelamento'. A lista 'Celulares com 12GB de RAM e 512GB' saiu só com a família Poco X8 e deixou de fora o Realme 14 5G 12/512. Dono: 'o bot não enviou o realme com 512gb'. Produtos com nomes do catálogo, ids e preços fictícios.",
+    "conversation": "Quero receber a lista atualizada de celulares.\nPoco X8 Pró 512, 12 ram\nQual valor e condições de parcelamento",
+    "modelQuery": "receber lista atualizada x8 pro e condicoes parcelamento",
+    "products": [
+      [
+        "fx-px8-12-256",
+        "Poco X8 5G",
+        "Xiaomi",
+        "12GB",
+        "256GB",
+        226400
+      ],
+      [
+        "fx-px8p-8-256",
+        "Poco X8 Pro 5G",
+        "Xiaomi",
+        "8GB",
+        "256GB",
+        266000
+      ],
+      [
+        "fx-px8p-12-512",
+        "Poco X8 Pro 5G",
+        "Xiaomi",
+        "12GB",
+        "512GB",
+        286000
+      ],
+      [
+        "fx-rm14-12-512",
+        "14 5G",
+        "Realme",
+        "12GB",
+        "512GB",
+        190000
+      ],
+      [
+        "fx-rmc73-8-256",
+        "Realme C73",
+        "Realme",
+        "8GB",
+        "256GB",
+        138900
+      ],
+      [
+        "fx-r15-8-256",
+        "Redmi 15",
+        "Xiaomi",
+        "8GB",
+        "256GB",
+        134900
+      ]
+    ]
   }
 }
