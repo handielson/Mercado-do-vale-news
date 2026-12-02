@@ -1,3 +1,10 @@
+# v1.2.950-clara-explica
+
+Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~18h48).
+Clara dos Comandos explica o porquê (clara-explica-v1): toda resposta diz o que ela entendeu (com as palavras do dono), de onde tirou o número ou o cliente, um resumo de 1 linha da proposta e o efeito da ação. O motivo da recusa só é registrado quando o dono escreve um. Mensagem solta do número do robô não vira mais contexto. Clara ligada (saiu do ensaio) em 02/12 às 18:21. Registro: `docs/versoes/2026-12-02-v1.2.950-clara-explica.md`.
+
+---
+
 # v1.2.949-bot-termina-envio-e-responde
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (n8n, 02/12 ~17h50; registro ~17h58).

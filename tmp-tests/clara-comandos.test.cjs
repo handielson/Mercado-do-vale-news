@@ -20,13 +20,14 @@ const C3 = { remote_jid: '5587966665382@s.whatsapp.net', phone: '5587966665382',
 const AVISO_RITA = '⏱️ *Rita da Resposta*\n• cliente Joana ...5382 espera há 60 min. Última: "E a garantia é de quantos meses"';
 const AVISO_QUITERIA = '🔔 *Alice dos Alertas* · Atendimento (1 aviso)\n\n• 📝 *Quitéria da Qualidade*: Nova proposta #138: Robô errou com Bruna · 7426: Deixou sem resposta a pergunta sobre a entrega do aparelho após a aprovação pela PayJoy.\n  ➜ Responda "agentes aprovar 138" ou "agentes recusar 138"';
 
-function montar({ recentes = [C1, C2], humanos = [], avisos = [], travado = false, ia = null } = {}) {
+function montar({ recentes = [C1, C2], humanos = [], avisos = [], travado = false, ia = null, modo = 'ligada' } = {}) {
   const log = new Map();
   const pedidos = [];
   const store = {
     groups: async () => new Map([[G_ATEND, 'atendimento']]),
     saveGroupMessage: async (m) => { avisos.push({ grupo: m.grupo, id: m.id, text: m.texto, at: m.at }); },
     findGroupMessage: async (g, id) => avisos.find((a) => a.grupo === g && a.id === id) || null,
+    findProposalNotice: async (n) => avisos.filter((a) => new RegExp(`#${n}(?!\\d)`).test(a.text)).sort((a, b) => b.at - a.at)[0] || null,
     lastNotice: async (g, since) => avisos.filter((a) => a.grupo === g && a.at >= since).sort((a, b) => b.at - a.at)[0] || null,
     claim: async (id) => (log.has(id) ? false : (log.set(id, { id }), true)),
     finish: async (id, f) => { log.set(id, { id, ...f, pendente_aberto: f.pendente ? 1 : 0 }); },
@@ -39,7 +40,7 @@ function montar({ recentes = [C1, C2], humanos = [], avisos = [], travado = fals
   };
   const out = { grupo: [], clientes: [], registros: [], bloqueios: [], comandos: [], log, pedidos };
   const clara = createClara({
-    store, now: () => (T0 + 120) * 1000, mode: () => 'ligada', logger: { warn() {}, error() {} },
+    store, now: () => (T0 + 120) * 1000, mode: () => modo, logger: { warn() {}, error() {} },
     ai: ia || { ligada: false, frase: async () => null, classificar: async () => null },
     findAdmin: async (jid) => (jid === ADMIN ? { phone: '5587900000001', label: 'dono' } : null),
     sendGroup: async (jid, text) => { out.grupo.push({ jid, text }); },
@@ -127,11 +128,14 @@ test('aprova a proposta citada pelo mesmo caminho do "agentes aprovar"', async (
   const { clara, out } = montar();
   await clara.handleWebhook(evento({ texto: 'pode corrigir', citado: { id: 'AV2', texto: AVISO_QUITERIA } }));
   assert.deepEqual(out.comandos, [{ action: 'aprovar', target: '138' }]);
-  assert.match(out.grupo[0].text, /Aprovei a proposta #138/);
+  assert.match(out.grupo[0].text, /Aprovei a #138\.\nPorque você escreveu 'pode corrigir' respondendo ao aviso da #138\./);
+  assert.match(out.grupo[0].text, /A proposta: #138 · Quitéria · Bruna ·7426: Deixou sem resposta/);
+  assert.match(out.grupo[0].text, /Aprovando, o servidor de casa aplica a correção no robô/);
   const b = montar();
   await b.clara.handleWebhook(evento({ texto: 'recusa 138, cliente pediu celular não capa' }));
   assert.equal(b.out.comandos[0].action, 'recusar');
-  assert.match(b.out.comandos[0].target, /^138 cliente pediu celular/);
+  assert.equal(b.out.comandos[0].target, '138 cliente pediu celular não capa');
+  assert.match(b.out.grupo[0].text, /Motivo registrado: 'cliente pediu celular não capa'/);
 });
 
 test('ignora quem não é admin, outros grupos e as mensagens do próprio robô', async () => {
@@ -231,4 +235,55 @@ test('rotas do painel: só com a chave do monitor; status do pedido só novo/and
   assert.equal((await routes['POST /agent/monitor/clara/pedidos/:id']({ headers: { 'x-agent-key': 'k' }, params: { id: '8' }, body: { status: 'feito' } }, reply())).c, 404);
   assert.ok(sql.some((q) => /CREATE TABLE IF NOT EXISTS clara_owner_requests/.test(q)));
   assert.ok(!sql.some((q) => /\b(DROP|TRUNCATE|ALTER)\b/i.test(q)), 'nada destrutivo');
+});
+
+// clara-explica-v1: caso real de 02/12 (clara_command_log id 1). O dono: "traga o porque recusaria".
+const AVISO_142 = '🔔 *Alice dos Alertas* · Atendimento (1 aviso)\n\n• 📝 *Quitéria da Qualidade*: Nova proposta #142: Robô errou com Elaine · 0169: Ofereceu o Poco X8 Pro Verde, que está sem estoque.\n  📦 Prova (sistema): estoque 0';
+
+test('caso real: "Reprovar 142" citando "reprovar #141" explica o porquê, o resumo e o efeito (ensaio)', async () => {
+  const { clara, out } = montar({ modo: 'ensaio', avisos: [{ grupo: G_ATEND, id: 'AV142', text: AVISO_142, at: T0 - 600 }] });
+  const r = await clara.handleWebhook(evento({ texto: 'Reprovar 142', citado: { id: 'X141', texto: 'reprovar #141' } }));
+  assert.equal(r.acao, 'recusar'); assert.equal(r.proposta, 142); assert.equal(r.resultado, 'ensaio'); assert.equal(r.motivo, '');
+  assert.equal(out.comandos.length, 0, 'ensaio não mexe na fila');
+  const t = out.grupo[0].text;
+  assert.ok(t.startsWith(`${PREFIX}\n🧪 (ensaio) Eu recusaria a #142.`), t);
+  assert.match(t, /Porque você escreveu 'Reprovar 142' \(a mensagem citada fala da #141; vale o número que você escreveu\)\./);
+  assert.match(t, /A proposta: #142 · Quitéria · Elaine ·0169: Ofereceu o Poco X8 Pro Verde, que está sem estoque\./);
+  assert.match(t, /Recusando, a proposta sai da fila e a correção não vai para o robô\./);
+  assert.match(t, /Você não deu motivo; registro sem motivo\./, 'sem motivo: não inventa');
+});
+
+test('reprovar/reprova = recusar, com motivo só quando o dono escreve um; sem aviso, diz que não achou', async () => {
+  const { motivoDaRecusa, resumoProposta } = require('../services/claraComandos.cjs');
+  for (const t of ['Reprovar 142', 'reprova 142', '142 reprovar', 'reprovado #142', 'agentes reprovar 142', 'recusa 142']) {
+    assert.deepEqual([interpretar(t).acao, interpretar(t).proposta], ['recusar', 142], t);
+    assert.equal(motivoDaRecusa(t), '', t);
+  }
+  assert.equal(motivoDaRecusa('reprova 142, o robô estava certo'), 'o robô estava certo');
+  assert.equal(motivoDaRecusa('142 reprovar, se o cliente pediu celular não vamos mostrar capas'), 'se o cliente pediu celular não vamos mostrar capas');
+  assert.equal(motivoDaRecusa('não aprova essa porque o preço mudou'), 'o preço mudou');
+  assert.equal(resumoProposta(AVISO_142, 14), '', 'não confunde #14 com #142');
+  const ligada = montar();
+  await ligada.clara.handleWebhook(evento({ texto: 'reprova 142, o robô estava certo' }));
+  assert.deepEqual(ligada.out.comandos, [{ action: 'recusar', target: '142 o robô estava certo' }]);
+  assert.match(ligada.out.grupo[0].text, /🚫 Recusei a #142\.\nPorque você escreveu 'reprova 142, o robô estava certo'\.\nNão achei o aviso da #142 aqui; confira no painel/);
+  assert.match(ligada.out.grupo[0].text, /Motivo registrado: 'o robô estava certo'/);
+});
+
+test('responder e pausar também dizem o porquê e o efeito', async () => {
+  const a = montar({ avisos: [{ grupo: G_ATEND, id: 'AV1', text: AVISO_RITA, at: T0 }] });
+  await a.clara.handleWebhook(evento({ texto: 'Responda ao cliente "Garantia de 90 dias"' }));
+  assert.match(a.out.grupo[0].text, /Porque você escreveu 'Responda ao cliente "Garantia de 90 dias"'; Joana \(\.\.\.5382\) saiu do último aviso do grupo; o texto entre aspas vai igual\./);
+  assert.match(a.out.grupo[0].text, /o robô fica 2 h sem falar com esse cliente/);
+  const b = montar({ avisos: [{ grupo: G_ATEND, id: 'AV1', text: AVISO_RITA, at: T0 }] });
+  await b.clara.handleWebhook(evento({ texto: 'pausa o robô pra ela' }));
+  assert.match(b.out.grupo[0].text, /Porque você escreveu 'pausa o robô pra ela'; Joana \(\.\.\.5382\) saiu do último aviso do grupo\.\nPausado, o robô não responde esse cliente até você mandar reativar\./);
+});
+
+test('mensagem solta do número do robô (sem assinatura de agente) não vira aviso', async () => {
+  const { clara, avisos } = montar();
+  await clara.handleWebhook(evento({ texto: 'reprovar #141', fromMe: true }));
+  assert.equal(avisos.length, 0);
+  await clara.handleWebhook(evento({ texto: AVISO_142, fromMe: true }));
+  assert.equal(avisos.length, 1);
 });

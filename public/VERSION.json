@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.949-bot-termina-envio-e-responde",
+  "version": "v1.2.950-clara-explica",
   "date": "2026-12-02",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.949-bot-termina-envio-e-responde",
+  "tag": "v1.2.950-clara-explica",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: envio de lista ou indicação em andamento termina inteiro, com o vídeo da indicação; a pergunta que chegou no meio espera e é respondida em seguida. Modelo que não temos, pedido de novo logo depois da lista 'não encontrei', recebe resposta curta sem repetir a lista (antes a resposta repetida era descartada e a pergunta ficava sem resposta). Aplicado no n8n em 02/12 ~17h50 locais, fluxo a38e47d3…, gate 182/182.",
+  "summary": "Clara dos Comandos explica o porquê (clara-explica-v1): toda resposta diz o que ela entendeu (com as palavras do dono), de onde tirou o número ou o cliente, um resumo de 1 linha da proposta e o efeito da ação. O motivo da recusa só é registrado quando o dono escreve um. Mensagem solta do número do robô não vira mais contexto. Clara ligada (saiu do ensaio) em 02/12 às 18:21.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,20 +32,19 @@
     "phone_bling_sync_live": "Ligar MDV_PHONE_BLING_SYNC=live no .env da API quando o dono terminar a contagem dos celulares.",
     "stock_audit_group": "Criar o grupo do WhatsApp da Estela (POST /admin/stock-audit/group/create) quando o dono decidir grupos e participantes.",
     "miguel_notify": "Avisos do Miguel no grupo desligados (notify=0). O dono liga com POST /admin/marketplace-stock-check/config {\"notify\":true}.",
-    "clara_modo": "Clara dos Comandos em modo ensaio (CLARA_MODO=ensaio no .env da API). Ligar de verdade só quando o dono decidir. Desfazer a entrada dos grupos: node scripts/configure-evolution-groups-clara.cjs --revert.",
     "deploy_n8n_patch_timeout": "deploy-n8n-patch não cabe em timeout 170 (2 de 3 aplicações de 02/12 cortadas na subida do runner); dividir em duas fases ou aumentar o limite."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-finish-then-answer.cjs",
-    "tmp-tests/n8n-finish-then-answer.test.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "docs/versoes/2026-12-02-v1.2.949-bot-termina-envio-e-responde.md"
+    "services/claraComandos.cjs",
+    "services/claraComandosServer.cjs",
+    "tmp-tests/clara-comandos.test.cjs",
+    "docs/versoes/2026-12-02-v1.2.950-clara-explica.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 182/182, validated, sha256 a38e47d3be1d7783f66504447f56a6b138f78afbd16c92bc863016de00129abf (20 arquivos de teste)",
-    "patchWorkflow de n8n-finish-then-answer sobre o fluxo ativo: sem mudança (já aplicado); marca finish-then-answer-v1 presente",
-    "tmp-tests/n8n-finish-then-answer.test.cjs: 3 testes pulados aqui (exigem snapshot de antes e execuções reais)"
+    "node --test tmp-tests/clara-comandos.test.cjs: 19/19",
+    "produção: server.js/vps_server.* já com clara-comandos-v1 (sem mudança); 2 módulos trocados (md5 igual ao local), pm2 online, /status 200",
+    "CLARA_MODO=ligada no .env depois do restart; /agent/monitor/clara/status: modo ligada, ia false, 4 grupos"
   ],
   "site_release": {
     "status": "publicada",
@@ -105,7 +104,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.948-bot-familia-revenda-uma-conversa registrada (n8n).",
+  "pending_previous": "v1.2.949-bot-termina-envio-e-responde registrada (n8n).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -147,7 +146,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "clara-comandos-v1: bloco depois de registerBotMonitorRoutes + relay da Evolution com onGroupEvent (grupos nunca vão ao n8n). CLARA_MODO=ensaio no .env; sem chave OpenAI.",
-    "backup": "/var/www/mdv-api/backups/clara-comandos-1796240395195"
+    "note": "clara-explica-v1: só módulos da Clara; Clara ligada (CLARA_MODO=ligada, mudado pelo coordenador às 18:21, backup do .env em backups/env-antes-clara-ligada-202612022121).",
+    "backup": "/var/www/mdv-api/backups/clara-explica-1796246872957"
   }
 }

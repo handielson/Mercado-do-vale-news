@@ -71,6 +71,16 @@ function createClaraStore(pool, { now = () => Date.now() } = {}) {
       const [r] = await pool.query('SELECT wa_message_id, text, at FROM clara_group_messages WHERE group_jid = ? AND at >= ? ORDER BY at DESC, id DESC LIMIT 1', [grupo, sinceSec]);
       return r?.[0] ? { text: r[0].text, at: num(r[0].at), id: r[0].wa_message_id } : null;
     },
+    // clara-explica-v1: o aviso mais recente que fala da proposta #n (para o resumo de 1 linha)
+    async findProposalNotice(n) {
+      await ensure();
+      const id = Number.parseInt(n, 10);
+      if (!Number.isFinite(id) || id < 1) return null;
+      const [r] = await pool.query(`SELECT text, at FROM clara_group_messages WHERE text LIKE ? AND created_at >= NOW() - INTERVAL 14 DAY
+        ORDER BY at DESC, id DESC LIMIT 20`, [`%#${id}%`]);
+      const hit = (r || []).find((x) => new RegExp(`#${id}(?!\\d)`).test(String(x.text)));
+      return hit ? { text: hit.text, at: num(hit.at) } : null;
+    },
     async claim(id, grupo) {
       await ensure();
       const [r] = await pool.query('INSERT IGNORE INTO clara_command_log (wa_message_id, group_jid) VALUES (?, ?)', [clean(id, 160), grupo]);
