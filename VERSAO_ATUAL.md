@@ -1,3 +1,10 @@
+# v1.2.955-bot-produto-em-foco
+
+Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~14h34; registro ~14h45).
+Robô: 'esse modelo', garantia, versão e Anatel usam o último produto enviado, sem pedir marca e modelo de novo. Versão Global vem do cadastro. Anatel: 'todos os nossos celulares são homologados'. 'O cel é esse' herda a memória do produto. Pergunta repetida não fica mais sem resposta. Sem saudação dupla. Aplicado no n8n em 03/12 ~14h34 locais, fluxo 08a95260…, gate 199/199. Registro: `docs/versoes/2026-12-03-v1.2.955-bot-produto-em-foco.md`.
+
+---
+
 # v1.2.954-texto-curto
 
 Data: 03/12/2026. Branch: `main`. Status: **publicada** (API, 03/12).

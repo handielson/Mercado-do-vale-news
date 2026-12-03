@@ -516,7 +516,8 @@ test('v1.2.949 (79229): saudação da 1ª peça já enviada pela outra execuçã
   const rows = [...ocRows('Tem iPhone 11'), { direction: 'outbound', wa_message_id: null, message_text: greet, source_node: 'Controle Bot - Registrar Saida', created_at: minsAgo(0.5) }];
   rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   const first = { messageType: 'text', message: greet, messageIndex: 1, totalMessages: 3, remoteJid: oc.remoteJid, inboundWaMessageId: oc.questionId };
-  const out = aplicarAtual(first, rows.map((r) => ({ ...r, source_node: 'Controle Bot - Registrar Saida' })), [first]);
+  // focus-context-v1: a saudação repetida só passa se ainda há peça para sair (a 2ª peça, a resposta, ainda não saiu)
+  const out = aplicarAtual(first, rows.map((r) => ({ ...r, source_node: 'Controle Bot - Registrar Saida' })), [first, { ...first, message: 'No momento não temos o iPhone 11 em estoque 😕', messageIndex: 2 }]);
   assert.equal((Array.isArray(out) ? out : []).length, 1);
   // texto longo repetido no meio continua sendo descartado (burst-dedupe-v1)
   const middle = { ...first, message: oc.plan[3][1], messageIndex: 2 };
@@ -659,4 +660,78 @@ test('v1.2.952 / não quebrar: orçamento, números, links, abreviações e saud
 test('v1.2.952: prompt do Agente Geral e do Especialista de Vendas pede uma ideia por linha com [[BR]]', { skip }, () => {
   for (const name of ['Agente Geral - Atendimento', 'Especialista - Vendas'])
     assert.match(wf().nodes.find((n) => n.name === name).parameters.options.systemMessage, /short-lines-v1.*Uma ideia por linha.*\[\[BR\]\]/s, name);
+});
+
+// ---------- v1.2.953: produto em foco, versão global/Anatel, pergunta repetida e saudação dupla (focus-context-v1, conversa 87 8838-5169) ----------
+const fcJid = '5500000000009@s.whatsapp.net';
+const fcRow = (extra = {}) => ({ id: 'fx-px8p-12-512', name: 'Poco X8 Pro 5G', brand: 'Xiaomi', status: 'active', stock_quantity: 1, warranty_type: 'brand',
+  category_id: 'cat-smart', specs: { ram: '12GB', storage: '512GB', version: 'Global' }, ...extra });
+const fcCatalog = (row) => [row, { ...row, id: 'fx-px8p-8-256', stock_quantity: 1, specs: { ...row.specs, ram: '8GB', storage: '256GB' } }];
+const fcHistory = () => [
+  { direction: 'outbound', text: '📱 Celulares com 12GB de RAM e 512GB de armazenamento\n📅 Data: 03/12/2026\n1. Poco X8 Pro 5G\n   📱 12GB/512GB\n      💰 R$ 2.860,00 à vista no PIX', created_at: minsAgo(6) },
+  { direction: 'outbound', text: 'Ficha técnica • Poco X8 Pro 5G', created_at: minsAgo(5.5) }];
+async function fcPos(conversation, { catalog = fcCatalog(fcRow()), recentMessages = fcHistory() } = {}) {
+  const parsed = { remoteJid: fcJid, conversation, intencao: 'vendas_produtos', salesFlowAction: 'pergunta_sobre_item', salesSearchQuery: '', salesRequestKind: 'busca',
+    recentMessages: [...recentMessages, { direction: 'inbound', text: conversation, created_at: minsAgo(0.2) }] };
+  const $ = () => ({ first: () => ({ json: parsed }), all: () => [{ json: parsed }], item: { json: parsed }, isExecuted: true });
+  const reply = (body, statusCode = 200) => ({ statusCode, body });
+  const helpers = { async httpRequest(o) {
+    const url = new URL(o.url); let body;
+    if (url.pathname === '/products' && url.searchParams.get('search') !== null) body = catalog.filter((r) => r.name.toLowerCase().includes(url.searchParams.get('search').toLowerCase()));
+    else if (url.pathname.startsWith('/products/')) { body = catalog.find((r) => r.id === decodeURIComponent(url.pathname.slice(10))); if (!body) return o.returnFullResponse ? reply(null, 404) : null; }
+    else if (url.pathname === '/brands') body = [{ id: 'b-xiaomi', name: 'Xiaomi', warranty_days: 90 }];
+    else if (url.pathname === '/categories') body = [];
+    else throw new Error('URL inesperada no teste: ' + o.url);
+    return o.returnFullResponse ? reply(body) : body; } };
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const out = await new AsyncFunction('$input', '$', '$json', '$getWorkflowStaticData', '$runIndex', 'helpers', '$items', '$node', '$workflow', 'fetch', code('Vendas - Verificar Pos Lista'))(
+    { all: () => [{ json: parsed }], first: () => ({ json: parsed }), item: { json: parsed } }, $, parsed, () => ({}), 0, helpers, () => [{ json: parsed }], {}, { id: 'x' }, undefined);
+  return String(out?.[0]?.json?.output || '').replace(/^(?:Bom dia|Boa tarde|Boa noite)[^\[]*\[\[MSG\]\]/, '');
+}
+
+test('v1.2.953 (79282/79283): "Esse modelo é versão global? / Tem um ano de garantia?" → versão pelo cadastro + garantia do produto em foco, sem pedir marca e modelo', { skip }, async () => {
+  const out = await fcPos('Esse modelo é versão global ou não ??\nTem um ano de garantia??');
+  assert.equal(out, 'Sim, o Poco X8 Pro 5G 12/512 é versão Global ✅[[BR]][[BR]]O Poco X8 Pro 5G tem 90 dias de garantia pela loja. 😊');
+  assert.match(await fcPos('O moldelo é esse, qual a garantia?'), /^O Poco X8 Pro 5G tem 90 dias de garantia pela loja/);
+  assert.doesNotMatch(out, /marca e o modelo/);
+});
+
+test('v1.2.953 (regra do dono 14:27): "é homologado pela Anatel?" → sim, todos os nossos celulares; versão sem cadastro → confirma com a equipe; sem produto → pergunta qual', { skip }, async () => {
+  assert.equal(await fcPos('É homologado pela Anatel?'), 'Sim, todos os nossos celulares são homologados pela Anatel ✅');
+  assert.equal(await fcPos('A versão desse celular é global??\nHomologados pela Anatel'), 'Sim, o Poco X8 Pro 5G 12/512 é versão Global ✅[[BR]]Sim, todos os nossos celulares são homologados pela Anatel ✅');
+  const noVersion = fcRow({ specs: { ram: '12GB', storage: '512GB' } });
+  assert.match(await fcPos('é versão global?', { catalog: fcCatalog(noVersion) }), /^Vou confirmar a versão do Poco X8 Pro 5G 12\/512 com a equipe/);
+  assert.match(await fcPos('é versão global?', { recentMessages: [] }), /^De qual aparelho você está falando\?/);
+});
+
+test('v1.2.953 (79284): "Amigo o cel é esse" sem memória → herda a memória do produto em foco (só a versão enviada)', { skip }, () => {
+  const recentMessages = [{ direction: 'outbound', text: '📱 Celulares com 8GB de RAM e 256GB de armazenamento\n1. Redmi Note 17\n   📱 8GB/256GB', created_at: minsAgo(6) },
+    { direction: 'outbound', text: 'Ficha técnica • Redmi Note 17', created_at: minsAgo(5) }];
+  assert.deepEqual(buscaContexto('Amigo o cel é esse a marca e o modelo', { salesSearchQuery: 'Redmi Note 17', recentMessages }).list, ['Redmi Note 17 8GB/256GB']);
+  assert.equal(buscaContexto('quanto ta o redmi note 17?', { salesSearchQuery: 'Redmi Note 17', recentMessages }).list.length, 3, 'sem "esse": todas as versões, como antes');
+});
+
+test('v1.2.953 (79292): pergunta repetida depois da nossa resposta igual → responde de novo; resposta igual que outra execução deu depois da pergunta → não repete', { skip }, () => {
+  const answer = 'O Poco X8 Pro 5G tem 90 dias de garantia pela loja. 😊';
+  const mine = { messageType: 'text', message: answer, messageIndex: 1, totalMessages: 1, remoteJid: oc.remoteJid, inboundWaMessageId: oc.questionId };
+  const row = (direction, text, m, id) => ({ direction, wa_message_id: id || null, message_text: text, source_node: 'Controle Bot - Registrar Saida', created_at: minsAgo(m) });
+  const again = [row('inbound', 'Quero saber quanto tempo de garantia', 3, 'FAKE-G-1'), row('outbound', answer, 2.5), row('inbound', 'Só isso que quero saber, por favor', 1, oc.questionId)];
+  assert.equal(aplicarAtual(mine, again, [mine]).length, 1);
+  const sameBurst = [row('inbound', 'Quero saber quanto tempo de garantia', 1, oc.questionId), row('outbound', answer, 0.5)];
+  assert.equal(aplicarAtual(mine, sameBurst, [mine]).length, 0);
+});
+
+test('v1.2.953 (79273): saudação repetida da 1ª peça com o resto já entregue → não sai (sem saudação dupla)', { skip }, () => {
+  const greet = 'Boa tarde, Fulana! Tudo bem? 😊';
+  const part = oc.plan[2][1];
+  const first = { messageType: 'text', message: greet, messageIndex: 1, totalMessages: 2, remoteJid: oc.remoteJid, inboundWaMessageId: oc.questionId };
+  const second = { ...first, message: part, messageIndex: 2 };
+  const row = (direction, text, m, id) => ({ direction, wa_message_id: id || null, message_text: text, source_node: 'Controle Bot - Registrar Saida', created_at: minsAgo(m) });
+  const rows = [row('inbound', 'A versão desse celular é global??', 2, oc.questionId), row('outbound', greet, 1.5), row('outbound', part.replace(/\[\[BR\]\]/g, '\n'), 1)];
+  assert.equal(aplicarAtual(first, rows, [first, second]).length, 0);
+});
+
+test('v1.2.953 (79275): "Tarde" / "Boa" logo depois da nossa saudação → não ganha outra saudação', { skip }, () => {
+  assert.equal(dividirUsado('Tarde\nBoa', 'Boa tarde, Ana! 😊 Como posso ajudar?'), '');
+  assert.equal(dividirUsado('boa tarde', 'Boa tarde, Ana! 😊 Como posso ajudar?'), '');
 });

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.954-texto-curto",
+  "version": "v1.2.955-bot-produto-em-foco",
   "date": "2026-12-03",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.954-texto-curto",
+  "tag": "v1.2.955-bot-produto-em-foco",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Clara mostra o sucesso na 1ª linha ('✅ Pronto: #N recusada/aprovada'), sem linhas que soam como erro; falha real começa com ⚠️ e diz o que fazer. Avisos ao grupo ficam guardados para o resumo da proposta. Avisos dos agentes (Clara, Estela, Miguel, Marta) e textos fixos ao cliente (lembrete de 10 min, handoff) com uma ideia por linha (texto-curto-v1).",
+  "summary": "Robô: 'esse modelo', garantia, versão e Anatel usam o último produto enviado, sem pedir marca e modelo de novo. Versão Global vem do cadastro. Anatel: 'todos os nossos celulares são homologados'. 'O cel é esse' herda a memória do produto. Pergunta repetida não fica mais sem resposta. Sem saudação dupla. Aplicado no n8n em 03/12 ~14h34 locais, fluxo 08a95260…, gate 199/199.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -35,34 +35,20 @@
     "deploy_n8n_patch_timeout": "deploy-n8n-patch não cabe em timeout 170 (2 de 3 aplicações de 02/12 cortadas na subida do runner); dividir em duas fases ou aumentar o limite.",
     "bot_lista_longa_intercala": "Lista com mais de 6 partes faltando ainda pode intercalar; garantia só com laço de nó Wait, que exige o deploy aceitar mudança de conexões.",
     "bot_rajada_repete_lista": "Rajada pode juntar de novo um pedido que outra execução já está respondendo e repetir a lista.",
-    "modelo_lembrete_parcela": "O modelo do lembrete de parcela que fica no banco (admin > Modelos de WhatsApp) ainda precisa ser quebrado em linhas pelo dono (o padrão do código já saiu em linhas curtas)."
+    "modelo_lembrete_parcela": "O modelo do lembrete de parcela que fica no banco (admin > Modelos de WhatsApp) ainda precisa ser quebrado em linhas pelo dono (o padrão do código já saiu em linhas curtas).",
+    "bot_janela_rajada": "Duas mensagens do cliente com mais de 10 s de intervalo ainda podem gerar duas execuções (janela da rajada)."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/agentText.cjs",
-    "services/claraComandos.cjs",
-    "services/claraComandosServer.cjs",
-    "services/botMonitorApi.cjs",
-    "services/marketplaceStockCheckCore.cjs",
-    "services/stockAuditCore.cjs",
-    "services/stockProposalsCore.cjs",
-    "services/blingStockWebhookQueue.cjs",
-    "services/phoneBlingStockSync.cjs",
-    "services/marketplaceSalesGroup.cjs",
-    "services/autoresponderCatalogPreferences.cjs",
-    "services/customerDebtReminderCore.cjs",
-    "scripts/deploy-texto-curto.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/texto-curto.test.cjs",
-    "tmp-tests/clara-comandos.test.cjs",
-    "tmp-tests/autoresponder-catalog-preferences-core.test.cjs",
-    "docs/versoes/2026-12-03-v1.2.954-texto-curto.md"
+    "scripts/n8n-focus-context.cjs",
+    "tmp-tests/n8n-focus-context.test.cjs",
+    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
+    "docs/versoes/2026-12-03-v1.2.955-bot-produto-em-foco.md"
   ],
   "validations": [
-    "node --test clara-comandos + texto-curto + agentes-identificados + stock-proposals + stock-auditor + marketplace-stock-check + marketplace-sales-group: 105/105",
-    "node tmp-tests/autoresponder-catalog-preferences-core.test.cjs: passou",
-    "falhas pré-existentes iguais no HEAD: bling-stock-webhook-queue (precisa de docker) e n8n-phone-catalog-followup-and-memory-static (vps_server.cjs ≠ vps_server.js)",
-    "produção: 12 módulos com md5 igual ao repo, server.js sem mudança (5 âncoras ok), pm2 online, /status 200, CLARA_MODO=ligada, clara/status 'ligada', stock-proposals 200"
+    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 199/199, validated, sha256 08a95260619c73aba140a3ae069bcb7afbfafcfffad7726ecfce9c71059bf48f (20 arquivos de teste)",
+    "patchWorkflow de n8n-focus-context sobre o fluxo ativo: sem mudança (já aplicado); marca focus-context-v1 presente",
+    "tmp-tests/n8n-focus-context.test.cjs: 7 testes pulados aqui (exigem snapshot de antes e execuções reais)"
   ],
   "site_release": {
     "status": "publicada",
@@ -122,7 +108,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.953-bot-esgotado-e-linhas-curtas registrada (n8n).",
+  "pending_previous": "v1.2.954-texto-curto publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -132,10 +118,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "b8cc7aad25e5b8e4b5ab5371d7cd06b7b50d9455cbe7d1e36d34f0b67da5c20f",
-    "previous_fingerprint": "df255cc82c444cac04c6bb1236b3c6592de0fd06703a02442daa55dd2ea34fdf",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-03T16-11-32-041Z-35e588bb.aes256gcm.json",
-    "note": "soldout-wording-v1 + short-lines-v1 (03/12 ~13h11), aplicados pelo agente do robô; esta versão só registra."
+    "fingerprint": "08a95260619c73aba140a3ae069bcb7afbfafcfffad7726ecfce9c71059bf48f",
+    "previous_fingerprint": "b8cc7aad25e5b8e4b5ab5371d7cd06b7b50d9455cbe7d1e36d34f0b67da5c20f",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-03T17-34-28-812Z-3fcebc27.aes256gcm.json",
+    "note": "focus-context-v1 (03/12 ~14h34), aplicado pelo agente do robô; esta versão só registra."
   },
   "db_release": {
     "status": "publicada",
