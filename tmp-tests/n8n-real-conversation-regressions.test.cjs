@@ -551,7 +551,7 @@ test('v1.2.945 (79184): "É o iPhone só me interessa, o de 256 gigas" logo depo
   const recentMessages = [{ direction: 'outbound', text: 'Nao encontrei esse modelo no estoque atual. Vou te encaminhar o que temos hoje em estoque:', created_at: minsAgo(3) },
     { direction: 'inbound', text: ask, created_at: minsAgo(0.3) }];
   const again = buscaContexto(ask, { salesSearchQuery: 'iphone 15 256gb', recentMessages });
-  assert.equal(again.out, 'No momento não temos o iPhone 15 256GB em estoque 😕[[BR]]Os celulares disponíveis hoje são os da lista que te mandei acima. Quer que eu te indique algum deles? 😊');
+  assert.equal(again.out, 'No momento não temos o iPhone 15 em estoque 😕[[BR]]Os celulares disponíveis hoje são os da lista que te mandei acima. Quer que eu te indique algum deles? 😊');
   const old = buscaContexto(ask, { salesSearchQuery: 'iphone 15 256gb', recentMessages: recentMessages.map((r) => ({ ...r, created_at: minsAgo(45) })) });
   assert.match(old.out, /^Nao encontrei esse modelo/, 'lista de 45 min atrás: manda de novo');
 });
@@ -561,6 +561,11 @@ const mv = cases.modelVariant;
 const mvItems = (stockOverride = {}) => mv.products.map(([id, model, brand, ram, storage, price, stock]) => ({ id, model_id: model, model_name: model, name: model + ' Roxo', brand,
   status: 'active', stock_quantity: id in stockOverride ? stockOverride[id] : stock, price_retail: price, specs: { ram, storage, color: 'Roxo' }, slug: id, images: [] }));
 const mvJid = '5500000000008@s.whatsapp.net';
+// API de produtos do teste: in_ids = reconferência de preço (fixture padrão); search = busca do catálogo (soldout-wording-v1)
+const mvHelpers = (store, items, catalog) => { const base = priceCatalogFixture(store, items); return { async httpRequest(o) {
+  const url = new URL(o.url); const q = url.searchParams.get('search');
+  if (q !== null) { if (!catalog) throw new Error('sem catálogo no teste'); return catalog.filter((r) => r.name.toLowerCase().includes(q.toLowerCase())); }
+  return base.httpRequest(o); } }; };
 function mvContexto(items, base, store = {}) {
   const sources = { 'Vendas - Preparar Busca': base, 'Vendas - Buscar Produtos': JSON.parse(JSON.stringify(items)), 'switc Mensagens': base };
   const lookup = (name) => { if (!(name in sources)) throw new Error('sem nó ' + name); const v = Array.isArray(sources[name]) ? sources[name] : [sources[name]];
@@ -569,7 +574,7 @@ function mvContexto(items, base, store = {}) {
   return new Function('$json', '$input', '$', '$getWorkflowStaticData', '$execution', '$runIndex', 'helpers', code('Vendas - Contexto Produtos'))(
     {}, { all: () => fees.map((json) => ({ json })), first: () => ({ json: fees[0] }) }, lookup, () => store, { id: '900008' }, 0, priceCatalogFixture(store, items))[0].json;
 }
-async function mvPergunta(conversation, salesSearchQuery) {
+async function mvPergunta(conversation, salesSearchQuery, { catalog = null } = {}) {
   const items = mvItems(); const store = {};
   mvContexto(items, { conversation: 'quero ver a lista de celulares', productSearchOriginalText: 'lista de celulares', productCategoryId: '8b7c4852-c195-4527-8fd7-c3cc2debda42',
     productSearchKind: 'categoria', productSearchTerm: 'smartphones', remoteJid: mvJid, conversationAction: 'listar_catalogo' }, store);
@@ -577,14 +582,14 @@ async function mvPergunta(conversation, salesSearchQuery) {
   const $ = () => ({ first: () => ({ json: parsed }), all: () => [{ json: parsed }], item: { json: parsed }, isExecuted: true });
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const out = await new AsyncFunction('$input', '$', '$json', '$getWorkflowStaticData', '$runIndex', 'helpers', '$items', '$node', '$workflow', code('Vendas - Verificar Pos Lista'))(
-    { all: () => [{ json: parsed }], first: () => ({ json: parsed }), item: { json: parsed } }, $, parsed, () => store, 0, priceCatalogFixture(store, items), () => [{ json: parsed }], {}, { id: 'x' });
+    { all: () => [{ json: parsed }], first: () => ({ json: parsed }), item: { json: parsed } }, $, parsed, () => store, 0, mvHelpers(store, items, catalog), () => [{ json: parsed }], {}, { id: 'x' });
   return String(out?.[0]?.json?.output || '');
 }
 
 test('v1.2.951 (79214): "C85 é o pro?" com só o C85 5G na lista → diz que não temos o C85 Pro e mostra o C85 5G, sem "Temos sim"', { skip }, async () => {
   const out = await mvPergunta(mv.question, mv.questionSearch);
   assert.doesNotMatch(out, /Temos sim/);
-  assert.match(out, /^No momento não temos o C85 Pro em estoque 😕\[\[BR\]\]O que temos é:/);
+  assert.match(out, /^No momento não temos o C85 Pro 😕\[\[BR\]\]O que temos é:/, 'sem catálogo para conferir: "não temos"');
   assert.match(out, /C85 5G — 8GB\/256GB\[\[BR\]\]💰 R\$\s1\.829,00 à vista no PIX/);
   // não quebrar: sem variante (ou "pro" = "para o") continua "Temos sim"
   for (const q of ['tem o C85?', 'C85 é bom pro jogo?']) assert.match(await mvPergunta(q, mv.questionSearch), /^Temos sim/, q);
@@ -603,4 +608,55 @@ test('v1.2.951 (79251): busca "Realme C85 Pro" (o "Sim" para a versão Pro) → 
   // sem variante pedida: igual antes, sem aviso
   const plain = String(mvContexto(mvItems(), { ...base, requestedDeviceModelQuery: 'realme c85', requestedDeviceModelLabel: 'realme c85' }).deterministicCatalogOutput);
   assert.doesNotMatch(plain, /esgotado|não temos/);
+});
+
+// ---------- v1.2.952: esgotado em todas as variações → só "está esgotado", sem cor/memória/preço dele (soldout-wording-v1) ----------
+const mvCatalog = (proStock) => [{ name: 'C85 5G', stock_quantity: 2 }, ...(proStock === null ? [] : [{ name: 'C85 Pró', stock_quantity: proStock }]),
+  { name: 'Capa de Silicone para Realme C85 Pró', stock_quantity: 3 }];
+test('v1.2.952 (79214 + regra 03/12 13:04): "C85 é o pro?" com o Pró só com estoque 0 → "O C85 Pro está esgotado no momento", sem preço/memória/cor dele', { skip }, async () => {
+  const out = await mvPergunta(mv.question, mv.questionSearch, { catalog: mvCatalog(0) });
+  assert.match(out, /^O C85 Pro está esgotado no momento 😕\[\[BR\]\]O que temos é:/);
+  assert.equal(out.split('[[BR]]')[0], 'O C85 Pro está esgotado no momento 😕', 'só o nome do esgotado, sem memória/cor/preço');
+  assert.doesNotMatch(out, /1\.999|Pr[oó] — /, 'nada do esgotado além do nome');
+  assert.match(await mvPergunta(mv.question, mv.questionSearch, { catalog: mvCatalog(null) }), /^No momento não temos o C85 Pro 😕/, 'nem existe: "não temos"');
+  assert.match(await mvPergunta(mv.question, mv.questionSearch, { catalog: mvCatalog(1) }), /^Na lista que te mandei não tem o C85 Pro\. O que tem nela é:/, 'tem estoque mas não estava na lista: não diz que acabou');
+});
+
+test('v1.2.952: modelo esgotado pedido de novo (resposta curta) → "O iPhone 15 está esgotado no momento", sem a memória; sem cadastro → "não temos o iPhone 15"', { skip }, () => {
+  const ask = 'É o iPhone só me interessa, o de 256 gigas, tá por quanto?';
+  const recentMessages = [{ direction: 'outbound', text: 'Nao encontrei esse modelo no estoque atual. Vou te encaminhar o que temos hoje em estoque:', created_at: minsAgo(3) }];
+  const base = { conversation: ask, productSearchOriginalText: ask, productCategoryId: '8b7c4852-c195-4527-8fd7-c3cc2debda42', productSearchKind: 'busca', productSearchTerm: 'smartphones',
+    remoteJid: mvJid, requestedDeviceBrand: 'iphone', specificDeviceModelRequest: true, requestedDeviceModelQuery: 'iphone 15 256gb', requestedDeviceModelLabel: 'iphone 15 256gb',
+    requestedStorageGb: [256], recentMessages };
+  const iphone = { id: 'fx-ip15-256', model_id: 'iPhone 15', model_name: 'iPhone 15', name: 'iPhone 15 Preto', brand: 'Apple', status: 'active', stock_quantity: 0, price_retail: 499900,
+    specs: { ram: '6GB', storage: '256GB', color: 'Preto' }, slug: 'fx-ip15-256', images: [] };
+  const sold = String(mvContexto([...mvItems(), iphone], base).deterministicCatalogOutput);
+  assert.equal(sold, 'O iPhone 15 está esgotado no momento 😕[[BR]]Os celulares disponíveis hoje são os da lista que te mandei acima. Quer que eu te indique algum deles? 😊');
+  assert.doesNotMatch(sold, /256|4\.999|Preto/);
+  assert.match(String(mvContexto(mvItems(), base).deterministicCatalogOutput), /^No momento não temos o iPhone 15 em estoque 😕/);
+});
+
+// ---------- v1.2.952: uma ideia por linha em toda resposta (short-lines-v1) ----------
+const twoSentencesInLine = (text) => String(text).split('\n').filter((line) => !/^\s*(?:📱|💰|💳|🎨|🏷️|⭐|📅|📲|✨|━|📍)/u.test(line))
+  .filter((line) => /[.!?…]["”)]?(?:\s*\p{Extended_Pictographic})*\s+\p{Lu}/u.test(line));
+test('v1.2.952 (79178): resposta em parágrafo (texto fixo da PayJoy ou da IA) sai com uma frase por linha', { skip }, () => {
+  const payjoy = 'Sim! Temos financiamento de celulares pela PayJoy, com parcelas pagas por boleto ou Pix. 😊 A aprovação e as condições dependem da análise de crédito da PayJoy. Você faz a análise diretamente com a PayJoy pelo link abaixo: 👇';
+  const out = dividirUsado('tem boleto?', payjoy);
+  assert.deepEqual(twoSentencesInLine(out), [], 'parágrafo com 2+ frases numa linha: ' + out);
+  assert.match(out, /A aprovação e as condições dependem da análise de crédito da PayJoy\.\nVocê faz a análise/);
+  // reprova de propósito: o mesmo texto sem o passo do Dividir tem frases emendadas
+  assert.ok(twoSentencesInLine(payjoy).length > 0);
+});
+
+test('v1.2.952 / não quebrar: orçamento, números, links, abreviações e saudação curta ficam iguais', { skip }, () => {
+  const quote = '📱 C85 5G — 8GB/256GB[[BR]]💰 R$ 1.829,00 à vista no PIX[[BR]]💳 Cartão: 12x de R$ 170,55 (R$ 2.046,65)[[BR]]🎨 Cores: Roxo e Verde';
+  assert.match(dividirUsado('quanto custa?', quote), /📱 C85 5G — 8GB\/256GB\n💰 R\$ 1\.829,00 à vista no PIX\n💳 Cartão: 12x de R\$ 170,55 \(R\$ 2\.046,65\)\n🎨 Cores: Roxo e Verde/);
+  const addr = 'Fica na Av. Brasil, 5, perto do Sr. João, com bateria de 6.000 mAh no estoque e acesso pelo site https://exemplo.com/a.b?c=D.';
+  assert.ok(dividirUsado('onde?', addr).includes(addr), 'abreviação, número e link não quebram');
+  assert.match(dividirUsado('pode ser no cartão?', 'Pode sim, Ana! Na maquininha. 😊'), /Pode sim, Ana! Na maquininha\. 😊/, 'linha curta não quebra');
+});
+
+test('v1.2.952: prompt do Agente Geral e do Especialista de Vendas pede uma ideia por linha com [[BR]]', { skip }, () => {
+  for (const name of ['Agente Geral - Atendimento', 'Especialista - Vendas'])
+    assert.match(wf().nodes.find((n) => n.name === name).parameters.options.systemMessage, /short-lines-v1.*Uma ideia por linha.*\[\[BR\]\]/s, name);
 });

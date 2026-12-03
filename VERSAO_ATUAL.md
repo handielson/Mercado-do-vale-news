@@ -1,3 +1,10 @@
+# v1.2.953-bot-esgotado-e-linhas-curtas
+
+Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~13h11; registro ~13h20).
+Robô: modelo esgotado em todas as variações aparece só como 'está esgotado' (ou 'não temos', se nem existe), sem memória, cor ou preço dele. 'C85 é o pro?' confere no catálogo se o Pro existe. Toda resposta sai com uma ideia por linha (o Dividir quebra parágrafos por frase sem mexer em orçamento, números e links; regra também nos prompts da IA). Aplicado no n8n em 03/12 ~13h11 locais, fluxo b8cc7aad…, gate 193/193. Registro: `docs/versoes/2026-12-03-v1.2.953-bot-esgotado-e-linhas-curtas.md`.
+
+---
+
 # v1.2.952-bot-variante-pro
 
 Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~12h47; registro ~13h).

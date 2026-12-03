@@ -94,7 +94,8 @@ test('1400 a 30% mantém entrada 420, lista a configuração elegível e separa 
   assert.match(r.composed.output, /Branco.*Preto|Preto.*Branco/);
   assert.ok(r.composed.output.endsWith(lastMessage));
   const messages = r.sent.map(x => x.json.message || x.json.text || '');
-  assert.equal(messages[messages.length - 1], lastMessage);
+  // short-lines-v1 (03/12): o Dividir põe uma frase por linha; o texto é o mesmo.
+  assert.equal(messages[messages.length - 1].replace(/\n/g, ' '), lastMessage);
   assert.equal(r.state.salesPostList[jid].step, 'awaiting_product_choice');
   assert.equal(r.state.salesPostList[jid].options.length, 1);
 });

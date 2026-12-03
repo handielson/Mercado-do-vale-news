@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.952-bot-variante-pro",
+  "version": "v1.2.953-bot-esgotado-e-linhas-curtas",
   "date": "2026-12-03",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.952-bot-variante-pro",
+  "tag": "v1.2.953-bot-esgotado-e-linhas-curtas",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: pergunta pela variante (Pro, Plus, Max…) não é mais respondida com o modelo comum. 'C85 é o pro?' com só o C85 5G em estoque responde que não temos o C85 Pro e mostra o C85 5G, sem 'Temos sim'. Busca pelo C85 Pro avisa que está esgotado antes do orçamento do C85 5G. Aplicado no n8n em 03/12 ~12h47 locais, fluxo df255cc8…, gate 188/188.",
+  "summary": "Robô: modelo esgotado em todas as variações aparece só como 'está esgotado' (ou 'não temos', se nem existe), sem memória, cor ou preço dele. 'C85 é o pro?' confere no catálogo se o Pro existe. Toda resposta sai com uma ideia por linha (o Dividir quebra parágrafos por frase sem mexer em orçamento, números e links; regra também nos prompts da IA). Aplicado no n8n em 03/12 ~13h11 locais, fluxo b8cc7aad…, gate 193/193.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -34,20 +34,24 @@
     "miguel_notify": "Avisos do Miguel no grupo desligados (notify=0). O dono liga com POST /admin/marketplace-stock-check/config {\"notify\":true}.",
     "deploy_n8n_patch_timeout": "deploy-n8n-patch não cabe em timeout 170 (2 de 3 aplicações de 02/12 cortadas na subida do runner); dividir em duas fases ou aumentar o limite.",
     "bot_lista_longa_intercala": "Lista com mais de 6 partes faltando ainda pode intercalar; garantia só com laço de nó Wait, que exige o deploy aceitar mudança de conexões.",
-    "bot_rajada_repete_lista": "Rajada pode juntar de novo um pedido que outra execução já está respondendo e repetir a lista."
+    "bot_rajada_repete_lista": "Rajada pode juntar de novo um pedido que outra execução já está respondendo e repetir a lista.",
+    "lembrete_10min_paragrafo": "Lembrete de 10 min da API (services/autoresponderCatalogPreferences.cjs) ainda sai em parágrafo; outro agente está preparando a versão em linhas curtas."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-model-variant.cjs",
-    "tmp-tests/n8n-model-variant.test.cjs",
+    "scripts/n8n-soldout-wording.cjs",
+    "scripts/n8n-short-lines.cjs",
+    "scripts/n8n-soldout-short-lines.cjs",
+    "tmp-tests/n8n-soldout-short-lines.test.cjs",
     "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "tmp-tests/fixtures/n8n-real-cases.json",
-    "docs/versoes/2026-12-03-v1.2.952-bot-variante-pro.md"
+    "tmp-tests/n8n-payjoy-approved-list.test.cjs",
+    "docs/versoes/2026-12-03-v1.2.953-bot-esgotado-e-linhas-curtas.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 188/188, validated, sha256 df255cc82c444cac04c6bb1236b3c6592de0fd06703a02442daa55dd2ea34fdf (20 arquivos de teste)",
-    "patchWorkflow de n8n-model-variant sobre o fluxo ativo: sem mudança (já aplicado); marca model-variant-v1 presente",
-    "tmp-tests/n8n-model-variant.test.cjs: 3 testes pulados aqui (exigem snapshot de antes e execuções reais)"
+    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 193/193, validated, sha256 b8cc7aad25e5b8e4b5ab5371d7cd06b7b50d9455cbe7d1e36d34f0b67da5c20f (20 arquivos de teste)",
+    "patchWorkflow de n8n-soldout-wording, n8n-short-lines e n8n-soldout-short-lines sobre o fluxo ativo: sem mudança (já aplicado); marcas soldout-wording-v1 e short-lines-v1 presentes",
+    "n8n-payjoy-approved-list.test.cjs com o fluxo ativo: 22/22",
+    "n8n-soldout-short-lines.test.cjs: 5 testes pulados aqui (exigem snapshot de antes e execuções reais)"
   ],
   "site_release": {
     "status": "publicada",
@@ -107,7 +111,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.951-bot-espera-em-fatias registrada (n8n).",
+  "pending_previous": "v1.2.952-bot-variante-pro registrada (n8n).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -117,10 +121,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "df255cc82c444cac04c6bb1236b3c6592de0fd06703a02442daa55dd2ea34fdf",
-    "previous_fingerprint": "b6c686b11725f766f6193d881e5da9d79572d48648584b6c2af79fde346f216e",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-03T15-46-22-145Z-c2444b72.aes256gcm.json",
-    "note": "model-variant-v1 (03/12 ~12h47), aplicado pelo agente do robô; esta versão só registra."
+    "fingerprint": "b8cc7aad25e5b8e4b5ab5371d7cd06b7b50d9455cbe7d1e36d34f0b67da5c20f",
+    "previous_fingerprint": "df255cc82c444cac04c6bb1236b3c6592de0fd06703a02442daa55dd2ea34fdf",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-03T16-11-32-041Z-35e588bb.aes256gcm.json",
+    "note": "soldout-wording-v1 + short-lines-v1 (03/12 ~13h11), aplicados pelo agente do robô; esta versão só registra."
   },
   "db_release": {
     "status": "publicada",
