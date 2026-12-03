@@ -1,3 +1,10 @@
+# v1.2.956-shopee-tokens
+
+Data: 03/12/2026. Branch: `main`. Status: **publicada** (API + site, 03/12 ~18h20).
+Shopee: tokens renovados sozinhos a cada ~3 h, com trava por loja (MV e Gláucia). Vencimentos (token, autorização da loja, Partner Key 17/03/2027) no admin e avisos da Marta no grupo 🛒 Marketplaces 30/7/1 dia antes e na hora se a renovação falhar. Chat da Shopee desligado (410), API fechada desde 2024. Registro: `docs/versoes/2026-12-03-v1.2.956-shopee-tokens.md`.
+
+---
+
 # v1.2.955-bot-produto-em-foco
 
 Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~14h34; registro ~14h45).

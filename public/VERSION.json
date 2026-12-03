@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.955-bot-produto-em-foco",
+  "version": "v1.2.956-shopee-tokens",
   "date": "2026-12-03",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.955-bot-produto-em-foco",
-  "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
+  "tag": "v1.2.956-shopee-tokens",
+  "release_vps": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: 'esse modelo', garantia, versão e Anatel usam o último produto enviado, sem pedir marca e modelo de novo. Versão Global vem do cadastro. Anatel: 'todos os nossos celulares são homologados'. 'O cel é esse' herda a memória do produto. Pergunta repetida não fica mais sem resposta. Sem saudação dupla. Aplicado no n8n em 03/12 ~14h34 locais, fluxo 08a95260…, gate 199/199.",
+  "summary": "Shopee: tokens renovados sozinhos a cada ~3 h, com trava por loja (MV e Gláucia). Vencimentos (token, autorização da loja, Partner Key 17/03/2027) no admin e avisos da Marta no grupo 🛒 Marketplaces 30/7/1 dia antes e na hora se a renovação falhar. Chat da Shopee desligado (410), API fechada desde 2024.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -36,24 +36,36 @@
     "bot_lista_longa_intercala": "Lista com mais de 6 partes faltando ainda pode intercalar; garantia só com laço de nó Wait, que exige o deploy aceitar mudança de conexões.",
     "bot_rajada_repete_lista": "Rajada pode juntar de novo um pedido que outra execução já está respondendo e repetir a lista.",
     "modelo_lembrete_parcela": "O modelo do lembrete de parcela que fica no banco (admin > Modelos de WhatsApp) ainda precisa ser quebrado em linhas pelo dono (o padrão do código já saiu em linhas curtas).",
-    "bot_janela_rajada": "Duas mensagens do cliente com mais de 10 s de intervalo ainda podem gerar duas execuções (janela da rajada)."
+    "bot_janela_rajada": "Duas mensagens do cliente com mais de 10 s de intervalo ainda podem gerar duas execuções (janela da rajada).",
+    "apk_admin_estoque_shopee": "Gerar APK novo do admin-estoque (chat da Shopee saiu do app); o app antigo só mostra o 410.",
+    "shopee_refresh_token_resposta": "A ação refresh_token de /api/shopee-catalog devolve o access_token na resposta; tirar depois.",
+    "shopee_card_visual": "Conferir com login no admin que Configurações > Shopee mostra o card de vencimentos (o bundle publicado tem o card; a tela não foi aberta logada)."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-focus-context.cjs",
-    "tmp-tests/n8n-focus-context.test.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "docs/versoes/2026-12-03-v1.2.955-bot-produto-em-foco.md"
+    "services/shopeeTokenKeeper.cjs",
+    "scripts/deploy-shopee-tokens.cjs",
+    "tmp-tests/shopee-token-keeper.test.cjs",
+    "pages/admin/settings/components/ShopeeTokenStatusCard.tsx",
+    "pages/admin/settings/ShopeePage.tsx",
+    "deploy-vps-server-only.cjs",
+    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/MainActivity.kt",
+    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/domain/ShopeeSupport.kt",
+    "tmp-tests/android-shopee-support-static.test.mjs",
+    "tmp-tests/texto-curto.test.cjs",
+    "docs/versoes/2026-12-03-v1.2.956-shopee-tokens.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 199/199, validated, sha256 08a95260619c73aba140a3ae069bcb7afbfafcfffad7726ecfce9c71059bf48f (20 arquivos de teste)",
-    "patchWorkflow de n8n-focus-context sobre o fluxo ativo: sem mudança (já aplicado); marca focus-context-v1 presente",
-    "tmp-tests/n8n-focus-context.test.cjs: 7 testes pulados aqui (exigem snapshot de antes e execuções reais)"
+    "node --test shopee-token-keeper + texto-curto + marketplace-sales-group + android-shopee-support-static: 26/26",
+    "node --check do módulo, do script e do deploy; tsc sem erro no card e na ShopeePage",
+    "API: patch nos 3 arquivos da VPS (-56 linhas: chat removido), pm2 online, /status 200, CLARA_MODO=ligada; /admin/shopee/token-status e /admin/shopee/chat/* 401 sem login",
+    "1ª verificação preventiva 21:14 UTC: Shopee MV e Gláucia renovadas (preventiva), shopee_token_status com datas (token 04/12 01:14, refresh 02/01/2027, autorização MV 01/07/2027, Gláucia 29/09/2027, Partner Key 17/03/2027)",
+    "site: release 20261203-211915-v1-2-956-shopee-tokens (495 arquivos), sem Supabase no bundle, ShopeePage com o card; site 200"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
-    "previous": "/var/www/mdv-site/releases/20261202-124520-v1-2-940-estela-do-estoque"
+    "release": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens",
+    "previous": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado"
   },
   "nginx_release": {
     "status": "publicada",
@@ -108,7 +120,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.954-texto-curto publicada (API).",
+  "pending_previous": "v1.2.955-bot-produto-em-foco registrada (n8n).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -150,7 +162,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "texto-curto-v1 + clara-sucesso-v1: só módulos (12, com services/agentText.cjs novo); server.js igual.",
-    "backup": "/var/www/mdv-api/backups/texto-curto-1796315131779"
+    "note": "shopee-token-keeper-v1: services/shopeeTokenKeeper.cjs + patch no server.js/vps_server.* (renovação com trava, rotas de status, chat 410).",
+    "backup": "/var/www/mdv-api/backups/shopee-tokens-1796332299666"
   }
 }

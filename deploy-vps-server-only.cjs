@@ -970,6 +970,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // shopee-token-keeper-v1: renovação preventiva com trava, vencimentos, avisos da Marta e chat da Shopee em 410
+  if (process.argv.includes('--shopee-tokens-only') || process.argv.includes('--shopee-tokens-check')) {
+    await require('./scripts/deploy-shopee-tokens.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--shopee-tokens-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // texto-curto-v1: avisos dos agentes com uma ideia por linha (só módulos; server.js igual)
   if (process.argv.includes('--texto-curto-only') || process.argv.includes('--texto-curto-check')) {
     await require('./scripts/deploy-texto-curto.cjs').deploy({appDir,apiProc,exec,root:__dirname,

@@ -55,8 +55,6 @@ import br.com.mercadodovale.adminestoque.domain.ProductLabelProduct
 import br.com.mercadodovale.adminestoque.domain.SaleSummary
 import br.com.mercadodovale.adminestoque.domain.SaleStatusGroup
 import br.com.mercadodovale.adminestoque.domain.SalesChannel
-import br.com.mercadodovale.adminestoque.domain.ShopeeChatMessage
-import br.com.mercadodovale.adminestoque.domain.ShopeeConversation
 import br.com.mercadodovale.adminestoque.domain.ShopeeProductReview
 import br.com.mercadodovale.adminestoque.domain.StockLocationBox
 import br.com.mercadodovale.adminestoque.domain.StockLocationContent
@@ -216,18 +214,8 @@ class MainActivity : Activity() {
                 SCREEN_SALES_LIST -> currentSalesChannel?.let(::showSalesList) ?: showSalesOverview()
                 SCREEN_SALES_SOUND -> showSalesSoundSettings()
                 SCREEN_SHOPEE_REVIEWS -> showShopeeProductReviews()
-                SCREEN_SHOPEE_CONVERSATION -> {
-                    if (currentShopeeConversationId.isNotBlank() && currentShopeeBuyerId.isNotBlank()) {
-                        showShopeeConversation(
-                            currentShopeeConversationId,
-                            currentShopeeBuyerId,
-                            currentShopeeBuyerName.ifBlank { "Comprador Shopee" },
-                        )
-                    } else {
-                        showShopeeConversations()
-                    }
-                }
-                SCREEN_SHOPEE_CONVERSATIONS -> showShopeeConversations()
+                // shopee-token-keeper-v1: chat da Shopee saiu do app; quem estava na conversa volta para o Atendimento Shopee.
+                SCREEN_SHOPEE_CONVERSATION, SCREEN_SHOPEE_CONVERSATIONS -> showShopeeSupport()
                 SCREEN_SHOPEE_SUPPORT -> showShopeeSupport()
                 SCREEN_MARKETING -> showMarketingCampaigns()
                 SCREEN_SALES -> showSalesOverview()
@@ -979,7 +967,7 @@ class MainActivity : Activity() {
         root.addView(
             card(
                 "Atendimento Shopee",
-                "Leia e responda avaliações de produtos e conversas com compradores.",
+                "Leia e responda avaliações de produtos.",
             ) { showShopeeSupport() },
         )
 
@@ -1022,9 +1010,9 @@ class MainActivity : Activity() {
         root.addView(back("Atendimento Shopee") { showSalesOverview() })
         root.addView(text("Atendimento Shopee", 28, Color.rgb(238, 77, 45)))
         root.addView(text("As respostas são enviadas pela integração oficial da loja.", 15, Color.DKGRAY))
-        root.addView(card("Perguntas e conversas", "Veja mensagens de compradores e responda sem sair do Gestão MDV.") {
-            showShopeeConversations()
-        })
+        // shopee-token-keeper-v1: a Shopee fechou a API de chat para apps de terceiros em 18/11/2024.
+        root.addView(text("Chat da Shopee indisponível pela API desde 2024.", 14, Color.DKGRAY))
+        root.addView(text("Responda os compradores pelo app ou Central do Vendedor da Shopee.", 14, Color.DKGRAY))
         root.addView(card("Avaliações dos produtos", "Confira estrelas e comentários e publique a resposta da loja.") {
             showShopeeProductReviews()
         })
@@ -1122,135 +1110,6 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply { bottomMargin = dp(12) }
-    }
-
-    private fun showShopeeConversations() {
-        currentScreen = SCREEN_SHOPEE_CONVERSATIONS
-        currentShopeeConversationId = ""
-        currentShopeeBuyerId = ""
-        currentShopeeBuyerName = ""
-        val root = screen()
-        root.addView(back("Conversas Shopee") { showShopeeSupport() })
-        root.addView(text("Perguntas e conversas", 27, Color.rgb(238, 77, 45)))
-        val status = text("Carregando conversas…", 15, Color.DKGRAY)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(button("Atualizar conversas") { showShopeeConversations() })
-        root.addView(status)
-        root.addView(list)
-        showContent(root)
-        runAsync {
-            val result = VpsApiClient(token.orEmpty()).get("/admin/shopee/chat/conversations?page_size=50")
-            runOnUiThread {
-                result.fold(
-                    onSuccess = { body ->
-                        runCatching { ShopeeConversation.parseList(body) }.fold(
-                            onSuccess = { conversations ->
-                                status.text = if (conversations.isEmpty()) "Nenhuma conversa retornada pela Shopee."
-                                else "${conversations.size} conversa(s) • ${conversations.sumOf { it.unreadCount }} não lida(s)"
-                                list.removeAllViews()
-                                conversations.forEach { conversation -> list.addView(shopeeConversationCard(conversation)) }
-                            },
-                            onFailure = { status.text = it.message ?: "Resposta de conversas inválida." },
-                        )
-                    },
-                    onFailure = { handleProtectedApiFailure(it, status, "Falha ao carregar conversas.") },
-                )
-            }
-        }
-    }
-
-    private fun shopeeConversationCard(conversation: ShopeeConversation) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        setBackgroundColor(Color.WHITE)
-        isClickable = true
-        isFocusable = true
-        setOnClickListener {
-            showShopeeConversation(conversation.conversationId, conversation.buyerId, conversation.buyerName)
-        }
-        addView(text(buildString {
-            append(conversation.buyerName)
-            if (conversation.unreadCount > 0) append("  •  ${conversation.unreadCount} nova(s)")
-        }, 18, if (conversation.unreadCount > 0) green else Color.rgb(15, 23, 42)))
-        addView(text(conversation.lastMessage.ifBlank { "Abrir conversa" }, 15, Color.DKGRAY))
-        addView(text("Abrir conversa  ›", 13, blue))
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { bottomMargin = dp(12) }
-    }
-
-    private fun showShopeeConversation(conversationId: String, buyerId: String, buyerName: String) {
-        currentScreen = SCREEN_SHOPEE_CONVERSATION
-        currentShopeeConversationId = conversationId
-        currentShopeeBuyerId = buyerId
-        currentShopeeBuyerName = buyerName
-        val root = screen()
-        root.addView(back("Conversa com $buyerName") { showShopeeConversations() })
-        root.addView(text(buyerName, 25, Color.rgb(238, 77, 45)))
-        val status = text("Carregando mensagens…", 14, Color.DKGRAY)
-        val messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val response = field("Digite sua resposta").apply {
-            minLines = 2
-            maxLines = 6
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        }
-        val send = button("Enviar resposta") {}
-        send.setOnClickListener {
-            val message = response.text.toString().trim()
-            if (message.isBlank()) {
-                response.error = "Digite a mensagem."
-                return@setOnClickListener
-            }
-            send.isEnabled = false
-            status.text = "Enviando mensagem…"
-            runAsync {
-                val result = VpsApiClient(token.orEmpty()).post(
-                    "/admin/shopee/chat/conversations/$conversationId/messages",
-                    JSONObject().put("buyer_id", buyerId).put("text", message),
-                )
-                runOnUiThread {
-                    result.fold(
-                        onSuccess = {
-                            Toast.makeText(this, "Mensagem enviada pela Shopee.", Toast.LENGTH_SHORT).show()
-                            showShopeeConversation(conversationId, buyerId, buyerName)
-                        },
-                        onFailure = {
-                            send.isEnabled = true
-                            handleProtectedApiFailure(it, status, "Falha ao enviar mensagem.")
-                        },
-                    )
-                }
-            }
-        }
-        root.addView(button("Atualizar mensagens") { showShopeeConversation(conversationId, buyerId, buyerName) })
-        root.addView(status)
-        root.addView(messages)
-        root.addView(response)
-        root.addView(send)
-        showContent(root)
-        runAsync {
-            val result = VpsApiClient(token.orEmpty()).get(
-                "/admin/shopee/chat/conversations/$conversationId/messages?page_size=50",
-            )
-            runOnUiThread {
-                result.fold(
-                    onSuccess = { body ->
-                        runCatching { ShopeeChatMessage.parseList(body) }.fold(
-                            onSuccess = { rows ->
-                                status.text = if (rows.isEmpty()) "Nenhuma mensagem retornada." else "${rows.size} mensagem(ns)"
-                                messages.removeAllViews()
-                                rows.forEach { message ->
-                                    messages.addView(saleDetailSection(if (message.fromBuyer) buyerName else "Mercado do Vale", message.text))
-                                }
-                            },
-                            onFailure = { status.text = it.message ?: "Resposta de mensagens inválida." },
-                        )
-                    },
-                    onFailure = { handleProtectedApiFailure(it, status, "Falha ao carregar mensagens.") },
-                )
-            }
-        }
     }
 
     private fun showSalesSoundSettings() {

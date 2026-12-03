@@ -22,6 +22,7 @@ import { Company } from '../../../types/company';
 import ShopeeOrdersTab from './components/ShopeeOrdersTab';
 import ShopeePrintersTab from './components/ShopeePrintersTab';
 import ShopeeFinanceTab from './components/ShopeeFinanceTab';
+import ShopeeTokenStatusCard from './components/ShopeeTokenStatusCard';
 import { NcmSearchWidget } from '../../../components/admin/NcmSearchWidget';
 import { InmetroWidget } from '../../../components/admin/InmetroWidget';
 import { fetchBlingProductDetail } from '../../../services/blingService';
@@ -2455,6 +2456,9 @@ export default function ShopeePage() {
                             )}
                         </div>
                     </div>
+
+                    {/* shopee-token-keeper-v1: vencimentos (tokens, autorização da loja e Partner Key) */}
+                    <ShopeeTokenStatusCard />
 
                     {/* OAuth card */}
                     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">

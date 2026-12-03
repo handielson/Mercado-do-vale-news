@@ -58,5 +58,7 @@ test('deploy: só módulos, agentText junto, e todo módulo que usa agentText es
   assert.ok(MODULES.includes('services/agentText.cjs'));
   const usam = fs.readdirSync(path.join(__dirname, '..', 'services')).filter((f) => f.endsWith('.cjs') && f !== 'agentText.cjs')
     .filter((f) => fs.readFileSync(path.join(__dirname, '..', 'services', f), 'utf8').includes("agentText.cjs')"));
-  for (const f of usam) assert.ok(MODULES.includes(`services/${f}`), `${f} usa agentText e precisa subir junto`);
+  // shopee-token-keeper-v1: módulo com deploy próprio que já sobe o agentText junto.
+  const proprios = [require('../scripts/deploy-shopee-tokens.cjs').MODULES].filter((m) => m.includes('services/agentText.cjs')).flat();
+  for (const f of usam) assert.ok(MODULES.includes(`services/${f}`) || proprios.includes(`services/${f}`), `${f} usa agentText e precisa subir junto`);
 });
