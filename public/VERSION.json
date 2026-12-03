@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.951-bot-espera-em-fatias",
+  "version": "v1.2.952-bot-variante-pro",
   "date": "2026-12-03",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.951-bot-espera-em-fatias",
+  "tag": "v1.2.952-bot-variante-pro",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: a espera para não intercalar respostas agora é feita em 2 fatias de até 40 s (o nó Code tem limite de 60 s, e a espera de até 200 s derrubava a resposta: 'Task execution timed out', 5 execuções em 03/12). Saudação repetida não derruba mais a resposta inteira. 'Não precisa' ou 'pode parar' param a lista em andamento. Aplicado no n8n em 03/12 ~11h28 locais, fluxo b6c686b1…, gate 186/186.",
+  "summary": "Robô: pergunta pela variante (Pro, Plus, Max…) não é mais respondida com o modelo comum. 'C85 é o pro?' com só o C85 5G em estoque responde que não temos o C85 Pro e mostra o C85 5G, sem 'Temos sim'. Busca pelo C85 Pro avisa que está esgotado antes do orçamento do C85 5G. Aplicado no n8n em 03/12 ~12h47 locais, fluxo df255cc8…, gate 188/188.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -38,15 +38,16 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-hold-in-slices.cjs",
-    "tmp-tests/n8n-hold-in-slices.test.cjs",
+    "scripts/n8n-model-variant.cjs",
+    "tmp-tests/n8n-model-variant.test.cjs",
     "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "docs/versoes/2026-12-03-v1.2.951-bot-espera-em-fatias.md"
+    "tmp-tests/fixtures/n8n-real-cases.json",
+    "docs/versoes/2026-12-03-v1.2.952-bot-variante-pro.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 186/186, validated, sha256 b6c686b11725f766f6193d881e5da9d79572d48648584b6c2af79fde346f216e (20 arquivos de teste)",
-    "patchWorkflow de n8n-hold-in-slices sobre o fluxo ativo: sem mudança (já aplicado); marca hold-in-slices-v1 presente",
-    "tmp-tests/n8n-hold-in-slices.test.cjs: 3 testes pulados aqui (exigem snapshot de antes e execuções reais)"
+    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 188/188, validated, sha256 df255cc82c444cac04c6bb1236b3c6592de0fd06703a02442daa55dd2ea34fdf (20 arquivos de teste)",
+    "patchWorkflow de n8n-model-variant sobre o fluxo ativo: sem mudança (já aplicado); marca model-variant-v1 presente",
+    "tmp-tests/n8n-model-variant.test.cjs: 3 testes pulados aqui (exigem snapshot de antes e execuções reais)"
   ],
   "site_release": {
     "status": "publicada",
@@ -106,7 +107,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.950-clara-explica publicada (API).",
+  "pending_previous": "v1.2.951-bot-espera-em-fatias registrada (n8n).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -116,10 +117,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "b6c686b11725f766f6193d881e5da9d79572d48648584b6c2af79fde346f216e",
-    "previous_fingerprint": "a38e47d3be1d7783f66504447f56a6b138f78afbd16c92bc863016de00129abf",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-03T14-28-12-087Z-7a1f36c1.aes256gcm.json",
-    "note": "hold-in-slices-v1 (03/12 ~11h28), aplicado pelo agente do robô; esta versão só registra."
+    "fingerprint": "df255cc82c444cac04c6bb1236b3c6592de0fd06703a02442daa55dd2ea34fdf",
+    "previous_fingerprint": "b6c686b11725f766f6193d881e5da9d79572d48648584b6c2af79fde346f216e",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-03T15-46-22-145Z-c2444b72.aes256gcm.json",
+    "note": "model-variant-v1 (03/12 ~12h47), aplicado pelo agente do robô; esta versão só registra."
   },
   "db_release": {
     "status": "publicada",

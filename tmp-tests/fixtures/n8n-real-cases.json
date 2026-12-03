@@ -399,5 +399,40 @@
         "video"
       ]
     ]
+  },
+  "modelVariant": {
+    "_doc": "Execuções 79214/79251 (02-03/12): com o C85 5G na lista, a cliente perguntou \"C85 é o pro?\" e o robô respondeu \"Temos sim\" com o C85 5G (o C85 Pró estava com estoque 0). Depois respondeu \"Sim\" a \"Você estava procurando a versão Pro?\" e recebeu de novo o orçamento do C85 5G. Ids e preços fictícios; [id, modelo, marca, ram, armazenamento, preço, estoque].",
+    "question": "C85 é o pro?",
+    "questionSearch": "C85",
+    "proSearch": "realme c85 pro",
+    "products": [
+      [
+        "fx-c85-8-256",
+        "C85 5G",
+        "Realme",
+        "8GB",
+        "256GB",
+        182900,
+        2
+      ],
+      [
+        "fx-c85p-8-256",
+        "C85 Pró",
+        "Realme",
+        "8GB",
+        "256GB",
+        199900,
+        0
+      ],
+      [
+        "fx-c73-8-256",
+        "Realme C73",
+        "Realme",
+        "8GB",
+        "256GB",
+        138900,
+        3
+      ]
+    ]
   }
 }

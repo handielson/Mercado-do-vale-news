@@ -1,3 +1,10 @@
+# v1.2.952-bot-variante-pro
+
+Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~12h47; registro ~13h).
+Robô: pergunta pela variante (Pro, Plus, Max…) não é mais respondida com o modelo comum. 'C85 é o pro?' com só o C85 5G em estoque responde que não temos o C85 Pro e mostra o C85 5G, sem 'Temos sim'. Busca pelo C85 Pro avisa que está esgotado antes do orçamento do C85 5G. Aplicado no n8n em 03/12 ~12h47 locais, fluxo df255cc8…, gate 188/188. Registro: `docs/versoes/2026-12-03-v1.2.952-bot-variante-pro.md`.
+
+---
+
 # v1.2.951-bot-espera-em-fatias
 
 Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~11h28; registro ~12h).

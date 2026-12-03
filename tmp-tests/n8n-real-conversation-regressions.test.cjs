@@ -555,3 +555,52 @@ test('v1.2.945 (79184): "É o iPhone só me interessa, o de 256 gigas" logo depo
   const old = buscaContexto(ask, { salesSearchQuery: 'iphone 15 256gb', recentMessages: recentMessages.map((r) => ({ ...r, created_at: minsAgo(45) })) });
   assert.match(old.out, /^Nao encontrei esse modelo/, 'lista de 45 min atrás: manda de novo');
 });
+
+// ---------- v1.2.951: variante pedida (Pro/Plus/Max…) não vira o modelo comum (model-variant-v1) ----------
+const mv = cases.modelVariant;
+const mvItems = (stockOverride = {}) => mv.products.map(([id, model, brand, ram, storage, price, stock]) => ({ id, model_id: model, model_name: model, name: model + ' Roxo', brand,
+  status: 'active', stock_quantity: id in stockOverride ? stockOverride[id] : stock, price_retail: price, specs: { ram, storage, color: 'Roxo' }, slug: id, images: [] }));
+const mvJid = '5500000000008@s.whatsapp.net';
+function mvContexto(items, base, store = {}) {
+  const sources = { 'Vendas - Preparar Busca': base, 'Vendas - Buscar Produtos': JSON.parse(JSON.stringify(items)), 'switc Mensagens': base };
+  const lookup = (name) => { if (!(name in sources)) throw new Error('sem nó ' + name); const v = Array.isArray(sources[name]) ? sources[name] : [sources[name]];
+    return { first: () => ({ json: v[0] }), all: () => v.map((json) => ({ json })), item: { json: v[0] } }; };
+  const fees = [{ channel: 'presencial', installments: 12, applied_fee_pct: 11.9 }];
+  return new Function('$json', '$input', '$', '$getWorkflowStaticData', '$execution', '$runIndex', 'helpers', code('Vendas - Contexto Produtos'))(
+    {}, { all: () => fees.map((json) => ({ json })), first: () => ({ json: fees[0] }) }, lookup, () => store, { id: '900008' }, 0, priceCatalogFixture(store, items))[0].json;
+}
+async function mvPergunta(conversation, salesSearchQuery) {
+  const items = mvItems(); const store = {};
+  mvContexto(items, { conversation: 'quero ver a lista de celulares', productSearchOriginalText: 'lista de celulares', productCategoryId: '8b7c4852-c195-4527-8fd7-c3cc2debda42',
+    productSearchKind: 'categoria', productSearchTerm: 'smartphones', remoteJid: mvJid, conversationAction: 'listar_catalogo' }, store);
+  const parsed = { remoteJid: mvJid, conversation, intencao: 'vendas_produtos', salesFlowAction: 'pergunta_sobre_item', salesSearchQuery, salesRequestKind: 'busca' };
+  const $ = () => ({ first: () => ({ json: parsed }), all: () => [{ json: parsed }], item: { json: parsed }, isExecuted: true });
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const out = await new AsyncFunction('$input', '$', '$json', '$getWorkflowStaticData', '$runIndex', 'helpers', '$items', '$node', '$workflow', code('Vendas - Verificar Pos Lista'))(
+    { all: () => [{ json: parsed }], first: () => ({ json: parsed }), item: { json: parsed } }, $, parsed, () => store, 0, priceCatalogFixture(store, items), () => [{ json: parsed }], {}, { id: 'x' });
+  return String(out?.[0]?.json?.output || '');
+}
+
+test('v1.2.951 (79214): "C85 é o pro?" com só o C85 5G na lista → diz que não temos o C85 Pro e mostra o C85 5G, sem "Temos sim"', { skip }, async () => {
+  const out = await mvPergunta(mv.question, mv.questionSearch);
+  assert.doesNotMatch(out, /Temos sim/);
+  assert.match(out, /^No momento não temos o C85 Pro em estoque 😕\[\[BR\]\]O que temos é:/);
+  assert.match(out, /C85 5G — 8GB\/256GB\[\[BR\]\]💰 R\$\s1\.829,00 à vista no PIX/);
+  // não quebrar: sem variante (ou "pro" = "para o") continua "Temos sim"
+  for (const q of ['tem o C85?', 'C85 é bom pro jogo?']) assert.match(await mvPergunta(q, mv.questionSearch), /^Temos sim/, q);
+});
+
+test('v1.2.951 (79251): busca "Realme C85 Pro" (o "Sim" para a versão Pro) → avisa que o Pro está esgotado antes do orçamento do C85 5G; com o Pro em estoque, só o Pro', { skip }, () => {
+  const base = { conversation: 'Sim', productSearchOriginalText: 'Sim', productCategoryId: '8b7c4852-c195-4527-8fd7-c3cc2debda42', productSearchKind: 'busca', productSearchTerm: 'smartphones',
+    remoteJid: mvJid, requestedDeviceBrand: 'realme', specificDeviceModelRequest: true, requestedDeviceModelQuery: mv.proSearch, requestedDeviceModelLabel: mv.proSearch };
+  const out = String(mvContexto(mvItems(), base).deterministicCatalogOutput);
+  assert.match(out, /^O Realme C85 Pro está esgotado no momento 😕 O que temos é o C85 5G:\[\[MSG\]\]/);
+  assert.match(out, /1\. C85 5G/);
+  const inStock = String(mvContexto(mvItems({ 'fx-c85p-8-256': 1 }), base).deterministicCatalogOutput);
+  assert.doesNotMatch(inStock, /esgotado|não temos/);
+  assert.match(inStock, /C85 Pr[oó]/);
+  assert.doesNotMatch(inStock, /C85 5G/);
+  // sem variante pedida: igual antes, sem aviso
+  const plain = String(mvContexto(mvItems(), { ...base, requestedDeviceModelQuery: 'realme c85', requestedDeviceModelLabel: 'realme c85' }).deterministicCatalogOutput);
+  assert.doesNotMatch(plain, /esgotado|não temos/);
+});
