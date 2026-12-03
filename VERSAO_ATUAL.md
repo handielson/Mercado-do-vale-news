@@ -1,3 +1,10 @@
+# v1.2.957-shopee-refresh-safe
+
+Data: 03/12/2026. Branch: `main`. Status: **publicada** (API, 03/12 ~19h15).
+Shopee: a ação de renovar token não devolve mais o access_token; responde só sucesso e as datas de vencimento. Registro: `docs/versoes/2026-12-03-v1.2.957-shopee-refresh-safe.md`.
+
+---
+
 # v1.2.956-shopee-tokens
 
 Data: 03/12/2026. Branch: `main`. Status: **publicada** (API + site, 03/12 ~18h20).

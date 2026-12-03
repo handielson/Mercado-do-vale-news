@@ -979,6 +979,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // shopee-refresh-safe-v1: refresh_token de /api/shopee-actions responde só sucesso + vencimentos (sem token no corpo)
+  if (process.argv.includes('--shopee-refresh-safe-only') || process.argv.includes('--shopee-refresh-safe-check')) {
+    await require('./scripts/deploy-shopee-refresh-safe.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--shopee-refresh-safe-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // texto-curto-v1: avisos dos agentes com uma ideia por linha (só módulos; server.js igual)
   if (process.argv.includes('--texto-curto-only') || process.argv.includes('--texto-curto-check')) {
     await require('./scripts/deploy-texto-curto.cjs').deploy({appDir,apiProc,exec,root:__dirname,

@@ -9547,8 +9547,18 @@ async function handleShopeeActionsVps(request, reply) {
 
     switch (action) {
       case 'refresh_token': {
-        const refreshedCreds = await refreshShopeeCatalogTokenVps(creds);
-        return reply.code(200).send({ success: true, access_token: refreshedCreds.accessToken });
+        // shopee-refresh-safe-v1: renova, mas responde só sucesso + vencimentos (shopee_token_status); o token nunca sai na resposta.
+        await refreshShopeeCatalogTokenVps(creds);
+        const shopKeyVps = String(creds?.connectionId || '').trim() || 'primary';
+        const tokenStatusVps = typeof shopeeTokenKeeperVps !== 'undefined' ? await shopeeTokenKeeperVps.publicStatus().catch(() => null) : null;
+        const shopStatusVps = (tokenStatusVps?.shops || []).find((s) => s.key === shopKeyVps) || {};
+        return reply.code(200).send({
+          success: true,
+          access_token_expires_at: shopStatusVps.access_token_expires_at || null,
+          refresh_token_expires_at: shopStatusVps.refresh_token_expires_at || null,
+          shop_expire_time: shopStatusVps.shop_expire_time || null,
+          partner_key_expires_at: tokenStatusVps?.partner_key?.shopee_partner_key_expires_at || null,
+        });
       }
 
       case 'get_shop_info':

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.956-shopee-tokens",
+  "version": "v1.2.957-shopee-refresh-safe",
   "date": "2026-12-03",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.956-shopee-tokens",
+  "tag": "v1.2.957-shopee-refresh-safe",
   "release_vps": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: tokens renovados sozinhos a cada ~3 h, com trava por loja (MV e Gláucia). Vencimentos (token, autorização da loja, Partner Key 17/03/2027) no admin e avisos da Marta no grupo 🛒 Marketplaces 30/7/1 dia antes e na hora se a renovação falhar. Chat da Shopee desligado (410), API fechada desde 2024.",
+  "summary": "Shopee: a ação de renovar token não devolve mais o access_token; responde só sucesso e as datas de vencimento.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -38,29 +38,24 @@
     "modelo_lembrete_parcela": "O modelo do lembrete de parcela que fica no banco (admin > Modelos de WhatsApp) ainda precisa ser quebrado em linhas pelo dono (o padrão do código já saiu em linhas curtas).",
     "bot_janela_rajada": "Duas mensagens do cliente com mais de 10 s de intervalo ainda podem gerar duas execuções (janela da rajada).",
     "apk_admin_estoque_shopee": "Gerar APK novo do admin-estoque (chat da Shopee saiu do app); o app antigo só mostra o 410.",
-    "shopee_refresh_token_resposta": "A ação refresh_token de /api/shopee-catalog devolve o access_token na resposta; tirar depois.",
-    "shopee_card_visual": "Conferir com login no admin que Configurações > Shopee mostra o card de vencimentos (o bundle publicado tem o card; a tela não foi aberta logada)."
+    "shopee_card_visual": "Conferir com login no admin que Configurações > Shopee mostra o card de vencimentos (o bundle publicado tem o card; a tela não foi aberta logada).",
+    "bling_api_sem_auth": "/api/bling sem autenticação (resource=webhook-logs exposto).",
+    "bling_exchange_tokens": "/api/bling resource=exchange devolve tokens do Bling ao navegador."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/shopeeTokenKeeper.cjs",
-    "scripts/deploy-shopee-tokens.cjs",
-    "tmp-tests/shopee-token-keeper.test.cjs",
-    "pages/admin/settings/components/ShopeeTokenStatusCard.tsx",
-    "pages/admin/settings/ShopeePage.tsx",
+    "scripts/deploy-shopee-refresh-safe.cjs",
+    "tmp-tests/shopee-refresh-safe.test.cjs",
     "deploy-vps-server-only.cjs",
-    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/MainActivity.kt",
-    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/domain/ShopeeSupport.kt",
-    "tmp-tests/android-shopee-support-static.test.mjs",
-    "tmp-tests/texto-curto.test.cjs",
-    "docs/versoes/2026-12-03-v1.2.956-shopee-tokens.md"
+    "vps_server.js",
+    "vps_server.cjs",
+    "tmp-tests/vps-shopee-actions-refresh-fastify-static.test.mjs",
+    "docs/versoes/2026-12-03-v1.2.957-shopee-refresh-safe.md"
   ],
   "validations": [
-    "node --test shopee-token-keeper + texto-curto + marketplace-sales-group + android-shopee-support-static: 26/26",
-    "node --check do módulo, do script e do deploy; tsc sem erro no card e na ShopeePage",
-    "API: patch nos 3 arquivos da VPS (-56 linhas: chat removido), pm2 online, /status 200, CLARA_MODO=ligada; /admin/shopee/token-status e /admin/shopee/chat/* 401 sem login",
-    "1ª verificação preventiva 21:14 UTC: Shopee MV e Gláucia renovadas (preventiva), shopee_token_status com datas (token 04/12 01:14, refresh 02/01/2027, autorização MV 01/07/2027, Gláucia 29/09/2027, Partner Key 17/03/2027)",
-    "site: release 20261203-211915-v1-2-956-shopee-tokens (495 arquivos), sem Supabase no bundle, ShopeePage com o card; site 200"
+    "node --test shopee-refresh-safe + 4 estáticos da shopee-actions: 11 passando, 1 pulado (patch no server.js de produção, conferido no staging da VPS)",
+    "node --check de vps_server.js/.cjs e do script; shopee-token-keeper 13/13",
+    "produção: patch nos 3 arquivos (+10 linhas cada, sem token na resposta), pm2 online, /status 200, CLARA_MODO=ligada, /api/shopee-actions?action=refresh_token sem login 401"
   ],
   "site_release": {
     "status": "publicada",
@@ -120,7 +115,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.955-bot-produto-em-foco registrada (n8n).",
+  "pending_previous": "v1.2.956-shopee-tokens publicada (API + site).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -162,7 +157,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "shopee-token-keeper-v1: services/shopeeTokenKeeper.cjs + patch no server.js/vps_server.* (renovação com trava, rotas de status, chat 410).",
-    "backup": "/var/www/mdv-api/backups/shopee-tokens-1796332299666"
+    "note": "shopee-refresh-safe-v1: ação refresh_token responde só sucesso + vencimentos (shopee_token_status).",
+    "backup": "/var/www/mdv-api/backups/shopee-refresh-safe-1796335526523"
   }
 }
