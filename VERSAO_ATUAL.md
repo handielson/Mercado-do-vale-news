@@ -1,3 +1,10 @@
+# v1.2.958-lembrete-gostou
+
+Data: 03/12/2026. Branch: `main`. Status: **publicada** (API, 03/12 ~20h40).
+Lembrete de 10 min ao cliente: 'Gostou de algum dos modelos? Está procurando algum em especial? Me diz que eu te ajudo a escolher.' Registro: `docs/versoes/2026-12-03-v1.2.958-lembrete-gostou.md`.
+
+---
+
 # v1.2.957-shopee-refresh-safe
 
 Data: 03/12/2026. Branch: `main`. Status: **publicada** (API, 03/12 ~19h15).

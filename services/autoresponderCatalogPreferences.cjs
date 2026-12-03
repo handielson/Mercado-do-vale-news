@@ -12,11 +12,10 @@ const CATALOG_PREFERENCE_HANDOFF_MESSAGE = [
 
 const PHONE_LIST_FOLLOWUP_MESSAGE = [
   'Oi 😊',
-  'Conseguiu dar uma olhadinha nas opções e na ficha técnica que te enviei?',
+  'Gostou de algum dos modelos?',
   '',
-  'Algum modelo fez sentido para você?',
-  'Me diz qual que eu confirmo a cor disponível e a condição de pagamento.',
-  'E já te ajudo a fechar a compra.',
+  'Está procurando algum em especial?',
+  'Me diz que eu te ajudo a escolher.',
 ].join('\n');
 
 function normalizeText(value) {

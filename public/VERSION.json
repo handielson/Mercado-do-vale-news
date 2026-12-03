@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.957-shopee-refresh-safe",
+  "version": "v1.2.958-lembrete-gostou",
   "date": "2026-12-03",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.957-shopee-refresh-safe",
+  "tag": "v1.2.958-lembrete-gostou",
   "release_vps": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: a ação de renovar token não devolve mais o access_token; responde só sucesso e as datas de vencimento.",
+  "summary": "Lembrete de 10 min ao cliente: 'Gostou de algum dos modelos? Está procurando algum em especial? Me diz que eu te ajudo a escolher.'",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -44,18 +44,13 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/deploy-shopee-refresh-safe.cjs",
-    "tmp-tests/shopee-refresh-safe.test.cjs",
-    "deploy-vps-server-only.cjs",
-    "vps_server.js",
-    "vps_server.cjs",
-    "tmp-tests/vps-shopee-actions-refresh-fastify-static.test.mjs",
-    "docs/versoes/2026-12-03-v1.2.957-shopee-refresh-safe.md"
+    "services/autoresponderCatalogPreferences.cjs",
+    "tmp-tests/autoresponder-catalog-preferences-core.test.cjs",
+    "docs/versoes/2026-12-03-v1.2.958-lembrete-gostou.md"
   ],
   "validations": [
-    "node --test shopee-refresh-safe + 4 estáticos da shopee-actions: 11 passando, 1 pulado (patch no server.js de produção, conferido no staging da VPS)",
-    "node --check de vps_server.js/.cjs e do script; shopee-token-keeper 13/13",
-    "produção: patch nos 3 arquivos (+10 linhas cada, sem token na resposta), pm2 online, /status 200, CLARA_MODO=ligada, /api/shopee-actions?action=refresh_token sem login 401"
+    "node tmp-tests/autoresponder-catalog-preferences-core.test.cjs: passou; node --check ok",
+    "produção antes = HEAD (md5); depois módulo = repo (md5), pm2 online, /status 200, CLARA_MODO=ligada"
   ],
   "site_release": {
     "status": "publicada",
@@ -115,7 +110,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.956-shopee-tokens publicada (API + site).",
+  "pending_previous": "v1.2.957-shopee-refresh-safe publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -157,7 +152,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "shopee-refresh-safe-v1: ação refresh_token responde só sucesso + vencimentos (shopee_token_status).",
-    "backup": "/var/www/mdv-api/backups/shopee-refresh-safe-1796335526523"
+    "note": "lembrete-gostou: PHONE_LIST_FOLLOWUP_MESSAGE novo (só o módulo autoresponderCatalogPreferences.cjs).",
+    "backup": "/var/www/mdv-api/backups/lembrete-gostou-1796341115558"
   }
 }
