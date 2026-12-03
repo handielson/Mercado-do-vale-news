@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.950-clara-explica",
-  "date": "2026-12-02",
+  "version": "v1.2.951-bot-espera-em-fatias",
+  "date": "2026-12-03",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.950-clara-explica",
+  "tag": "v1.2.951-bot-espera-em-fatias",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Clara dos Comandos explica o porquê (clara-explica-v1): toda resposta diz o que ela entendeu (com as palavras do dono), de onde tirou o número ou o cliente, um resumo de 1 linha da proposta e o efeito da ação. O motivo da recusa só é registrado quando o dono escreve um. Mensagem solta do número do robô não vira mais contexto. Clara ligada (saiu do ensaio) em 02/12 às 18:21.",
+  "summary": "Robô: a espera para não intercalar respostas agora é feita em 2 fatias de até 40 s (o nó Code tem limite de 60 s, e a espera de até 200 s derrubava a resposta: 'Task execution timed out', 5 execuções em 03/12). Saudação repetida não derruba mais a resposta inteira. 'Não precisa' ou 'pode parar' param a lista em andamento. Aplicado no n8n em 03/12 ~11h28 locais, fluxo b6c686b1…, gate 186/186.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -32,19 +32,21 @@
     "phone_bling_sync_live": "Ligar MDV_PHONE_BLING_SYNC=live no .env da API quando o dono terminar a contagem dos celulares.",
     "stock_audit_group": "Criar o grupo do WhatsApp da Estela (POST /admin/stock-audit/group/create) quando o dono decidir grupos e participantes.",
     "miguel_notify": "Avisos do Miguel no grupo desligados (notify=0). O dono liga com POST /admin/marketplace-stock-check/config {\"notify\":true}.",
-    "deploy_n8n_patch_timeout": "deploy-n8n-patch não cabe em timeout 170 (2 de 3 aplicações de 02/12 cortadas na subida do runner); dividir em duas fases ou aumentar o limite."
+    "deploy_n8n_patch_timeout": "deploy-n8n-patch não cabe em timeout 170 (2 de 3 aplicações de 02/12 cortadas na subida do runner); dividir em duas fases ou aumentar o limite.",
+    "bot_lista_longa_intercala": "Lista com mais de 6 partes faltando ainda pode intercalar; garantia só com laço de nó Wait, que exige o deploy aceitar mudança de conexões.",
+    "bot_rajada_repete_lista": "Rajada pode juntar de novo um pedido que outra execução já está respondendo e repetir a lista."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/claraComandos.cjs",
-    "services/claraComandosServer.cjs",
-    "tmp-tests/clara-comandos.test.cjs",
-    "docs/versoes/2026-12-02-v1.2.950-clara-explica.md"
+    "scripts/n8n-hold-in-slices.cjs",
+    "tmp-tests/n8n-hold-in-slices.test.cjs",
+    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
+    "docs/versoes/2026-12-03-v1.2.951-bot-espera-em-fatias.md"
   ],
   "validations": [
-    "node --test tmp-tests/clara-comandos.test.cjs: 19/19",
-    "produção: server.js/vps_server.* já com clara-comandos-v1 (sem mudança); 2 módulos trocados (md5 igual ao local), pm2 online, /status 200",
-    "CLARA_MODO=ligada no .env depois do restart; /agent/monitor/clara/status: modo ligada, ia false, 4 grupos"
+    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 186/186, validated, sha256 b6c686b11725f766f6193d881e5da9d79572d48648584b6c2af79fde346f216e (20 arquivos de teste)",
+    "patchWorkflow de n8n-hold-in-slices sobre o fluxo ativo: sem mudança (já aplicado); marca hold-in-slices-v1 presente",
+    "tmp-tests/n8n-hold-in-slices.test.cjs: 3 testes pulados aqui (exigem snapshot de antes e execuções reais)"
   ],
   "site_release": {
     "status": "publicada",
@@ -104,7 +106,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.949-bot-termina-envio-e-responde registrada (n8n).",
+  "pending_previous": "v1.2.950-clara-explica publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -114,10 +116,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "a38e47d3be1d7783f66504447f56a6b138f78afbd16c92bc863016de00129abf",
-    "previous_fingerprint": "d396358c46425953da80f4e70df9ed2a32284b2b36ece7b28075ccf9cefc557d",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-02T20-49-21-752Z-256ec974.aes256gcm.json",
-    "note": "finish-then-answer-v1 (~17h50), aplicado pelo agente do robô; esta versão só registra."
+    "fingerprint": "b6c686b11725f766f6193d881e5da9d79572d48648584b6c2af79fde346f216e",
+    "previous_fingerprint": "a38e47d3be1d7783f66504447f56a6b138f78afbd16c92bc863016de00129abf",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-03T14-28-12-087Z-7a1f36c1.aes256gcm.json",
+    "note": "hold-in-slices-v1 (03/12 ~11h28), aplicado pelo agente do robô; esta versão só registra."
   },
   "db_release": {
     "status": "publicada",

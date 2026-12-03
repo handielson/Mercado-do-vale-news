@@ -461,14 +461,74 @@ test('v1.2.945 (79178): a resposta da pergunta espera o envio da lista acabar (m
   try {
     const held = aplicarAtual(mine, ocRows(oc.question, { lastSource: 'Controle Bot - Registrar Saida [resto 4 lista 1]' }), plan);
     assert.ok(held && typeof held.then === 'function', 'espera');
-    // a outra execução termina tudo o que falta (4 peças): 4 × 14 s + 4 s − 8 s
-    assert.ok(waited > 50000 && waited <= 53000, 'espera ' + waited);
+    // a outra execução termina tudo o que falta (4 peças): 4 × 14 s + 4 s − 8 s ≈ 52 s, em 2 fatias (hold-in-slices-v1: até 40 s por nó Code)
+    assert.equal(waited, 40000, '1ª fatia');
+    let heldItems; held.then((v) => { heldItems = v; });
+    return Promise.resolve().then(() => {
+      assert.ok(heldItems[0].json.holdLeftMsV1 > 10000 && heldItems[0].json.holdLeftMsV1 <= 13000, 'sobra ' + heldItems[0].json.holdLeftMsV1);
+      waited = 0;
+      ocRest(heldItems);
+      assert.equal(waited, heldItems[0].json.holdLeftMsV1, '2ª fatia no Restaurar Saida');
+      ocAfterHold();
+    }).finally(() => { global.setTimeout = realSet; });
+    function ocAfterHold() {
+    waited = 0;
     waited = 0;
     assert.ok(Array.isArray(aplicarAtual(mine, ocRows(oc.question), plan)), 'saída sem marcador: não espera');
     assert.ok(Array.isArray(aplicarAtual(mine, ocRows(oc.question, { lastSource: 'Controle Bot - Registrar Saida [resto 4 lista 1]', lastAgoS: 60 }), plan)), 'envio parado: não espera');
     assert.ok(Array.isArray(aplicarAtual({ ...mine, messageIndex: 2 }, ocRows(oc.question, { lastSource: 'Controle Bot - Registrar Saida [resto 4 lista 1]' }), plan)), 'só a 1ª mensagem espera');
     assert.equal(waited, 0);
-  } finally { global.setTimeout = realSet; }
+    }
+  } catch (error) { global.setTimeout = realSet; throw error; }
+});
+
+// ---------- v1.2.949: espera em fatias < 60 s do task runner; saudação repetida não derruba a resposta; "não precisa" para a lista (hold-in-slices-v1) ----------
+function ocRest(items) {
+  const nodes = { 'Loop - Enviar mensagens em ordem': items.map((i) => i.json), 'Controle Bot - Aplicar mensagem atual': items.map((i) => i.json) };
+  const $ = (name) => ({ first: () => ({ json: nodes[name][0] }), all: () => nodes[name].map((json) => ({ json })) });
+  return new Function('$', '$json', code('Controle Bot - Restaurar Saida'))($, {});
+}
+
+test('v1.2.949 (79229/79220): nenhuma espera passa de 40 s por nó Code (o task runner mata em 60 s), mesmo com muita coisa faltando', { skip }, () => {
+  const mine = { messageType: 'text', message: 'No momento não temos o iPhone 11.', messageIndex: 1, totalMessages: 2, remoteJid: oc.remoteJid, inboundWaMessageId: oc.questionId };
+  const realSet = global.setTimeout; const waits = [];
+  global.setTimeout = (fn, ms) => { waits.push(ms); fn(); return 0; };
+  try {
+    let items;
+    aplicarAtual(mine, ocRows('Tem iPhone 11', { lastSource: 'Controle Bot - Registrar Saida [resto 12 lista 9]', lastAgoS: 2 }), [mine, { ...mine, messageIndex: 2 }]).then((v) => { items = v; });
+    return Promise.resolve().then(() => {
+      ocRest(items);
+      assert.deepEqual(waits, [40000, 40000], 'duas fatias de 40 s (máximo 80 s), depois responde');
+      assert.ok(waits.every((ms) => ms < 60000));
+    }).finally(() => { global.setTimeout = realSet; });
+  } catch (error) { global.setTimeout = realSet; throw error; }
+});
+
+test('v1.2.949: Restaurar Saida sem espera pendente devolve na hora (caminho normal)', { skip }, () => {
+  const items = [{ json: { message: 'oi', messageIndex: 1 } }];
+  const out = ocRest(items);
+  assert.ok(Array.isArray(out));
+  assert.equal(out.length, 1);
+});
+
+test('v1.2.949 (79229): saudação da 1ª peça já enviada pela outra execução não derruba a resposta (o laço de envio pararia)', { skip }, () => {
+  const greet = 'Bom dia, Fulana! Tudo bem? 😊'; // 25+ letras: entra no recent-dup-v2
+  const rows = [...ocRows('Tem iPhone 11'), { direction: 'outbound', wa_message_id: null, message_text: greet, source_node: 'Controle Bot - Registrar Saida', created_at: minsAgo(0.5) }];
+  rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  const first = { messageType: 'text', message: greet, messageIndex: 1, totalMessages: 3, remoteJid: oc.remoteJid, inboundWaMessageId: oc.questionId };
+  const out = aplicarAtual(first, rows.map((r) => ({ ...r, source_node: 'Controle Bot - Registrar Saida' })), [first]);
+  assert.equal((Array.isArray(out) ? out : []).length, 1);
+  // texto longo repetido no meio continua sendo descartado (burst-dedupe-v1)
+  const middle = { ...first, message: oc.plan[3][1], messageIndex: 2 };
+  const rows2 = [...rows, { direction: 'outbound', wa_message_id: null, message_text: oc.plan[3][1].replace(/\[\[BR\]\]/g, '\n'), source_node: 'Controle Bot - Registrar Saida', created_at: minsAgo(0.2) }];
+  assert.deepEqual(aplicarAtual(middle, rows2, [first, middle]), []);
+});
+
+test('v1.2.949 (03/12 06:43): "Ah sim, não precisa, obrigada!" no meio da lista para o envio; "não precisa de entrada?" não para', { skip }, () => {
+  const sent = (newText) => ocPlan().slice(4).filter((item) => aplicarAtual(item, ocRows(newText)).length).length;
+  assert.equal(sent('Ah sim, não precisa, obrigada!'), 0);
+  assert.equal(sent('pode parar'), 0);
+  assert.equal(sent('não precisa de entrada?'), 4);
 });
 
 test('v1.2.945: Registrar Saida grava quanto falta do envio ("[resto N lista L]") sem mudar o começo do source_node', { skip }, () => {

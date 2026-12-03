@@ -1,3 +1,10 @@
+# v1.2.951-bot-espera-em-fatias
+
+Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~11h28; registro ~12h).
+Robô: a espera para não intercalar respostas agora é feita em 2 fatias de até 40 s (o nó Code tem limite de 60 s, e a espera de até 200 s derrubava a resposta: 'Task execution timed out', 5 execuções em 03/12). Saudação repetida não derruba mais a resposta inteira. 'Não precisa' ou 'pode parar' param a lista em andamento. Aplicado no n8n em 03/12 ~11h28 locais, fluxo b6c686b1…, gate 186/186. Registro: `docs/versoes/2026-12-03-v1.2.951-bot-espera-em-fatias.md`.
+
+---
+
 # v1.2.950-clara-explica
 
 Data: 02/12/2026. Branch: `main`. Status: **publicada** (API, 02/12 ~18h48).
