@@ -14,6 +14,7 @@
 // - Celulares e tablets (categorias abaixo ou produto com aparelho em `units`): o MdV é a fonte; o Bling só aparece.
 // - Shopee G: as vendas dela viram saída no Bling (shopee_g_stock_moves); saída parada aparece como fila parada.
 const { channelLabel, comDivisor, semMeioEmoji, comAgente } = require('./marketplaceSalesGroup.cjs');
+const { frases } = require('./agentText.cjs'); // texto-curto-v1
 
 const AGENT_NAME = 'Miguel do Mercado';
 const PAGE = 'https://www.mercadodovale.com.br/admin/estoque/auditoria?aba=anuncios';
@@ -202,9 +203,10 @@ function finish(text) { return comDivisor(semMeioEmoji(comAgente('miguel', text)
 
 /** Primeira rodada: um único resumo, sem despejar a lista. */
 function firstMessage(summary, { link = PAGE } = {}) {
-  const lines = [`🧭 *${AGENT_NAME}* começou a conferir o estoque dos anúncios`, 'Shopee MV, Shopee G, Mercado Livre e TikTok Shop. Só olho e proponho: não mudo estoque em lugar nenhum.', ''];
+  // texto-curto-v1: uma ideia por linha
+  const lines = [`🧭 *${AGENT_NAME}* começou a conferir o estoque dos anúncios`, '• Shopee MV, Shopee G, Mercado Livre e TikTok Shop.', '• Só olho e proponho.', '• Não mudo estoque em lugar nenhum.', ''];
   const c = conferidosLinha(summary.conferidos); if (c) lines.push(c);
-  lines.push(`📋 Problemas achados: *${nf(summary.total)}*`, ...tiposLinhas(summary.por_tipo), '', 'Daqui em diante aviso aqui só quando aparecer coisa nova, e mando um resumo por dia.', `🔗 ${link}`);
+  lines.push(`📋 Problemas achados: *${nf(summary.total)}*`, ...tiposLinhas(summary.por_tipo), '', 'Daqui em diante, aviso aqui só quando aparecer coisa nova.', 'E mando um resumo por dia.', `🔗 ${link}`);
   return finish(lines.join('\n'));
 }
 
@@ -215,7 +217,7 @@ function newsMessage(novos, { link = PAGE, max = 5 } = {}) {
   for (const f of sorted.slice(0, max)) {
     const emoji = f.type === 'anuncio_acima' || f.type === 'fila_parada' ? '🔴' : '🟡';
     const nums = f.prova && f.prova.publicado != null && f.prova.real != null ? ` · anúncio ${f.prova.publicado}, certo ${f.prova.real}` : '';
-    lines.push(`${emoji} ${f.diz}${nums}`);
+    lines.push(...frases(`${f.diz}${nums}`).map((t, i) => (i ? `   ${t}` : `${emoji} ${t}`)));
   }
   if (sorted.length > max) lines.push(`… e mais ${nf(sorted.length - max)} na tela.`);
   lines.push(`🔗 ${link}`);
@@ -226,9 +228,9 @@ function newsMessage(novos, { link = PAGE, max = 5 } = {}) {
 function dailyMessage(summary, { novos = 0, resolvidos = 0, link = PAGE } = {}) {
   const lines = [`🌙 *${AGENT_NAME}* · resumo do dia dos anúncios`];
   const c = conferidosLinha(summary.conferidos); if (c) lines.push(c);
-  lines.push(`🆕 Novos hoje: *${nf(novos)}* · ✅ Resolvidos hoje: *${nf(resolvidos)}*`, `📋 Abertos agora: *${nf(summary.total)}*`, ...tiposLinhas(summary.por_tipo));
+  lines.push(`🆕 Novos hoje: *${nf(novos)}*`, `✅ Resolvidos hoje: *${nf(resolvidos)}*`, `📋 Abertos agora: *${nf(summary.total)}*`, ...tiposLinhas(summary.por_tipo));
   const canais = Object.entries(summary.por_canal || {}).map(([k, v]) => `${k} ${nf(v)}`);
-  if (canais.length) lines.push(`📦 Por canal: ${canais.join(' · ')}`);
+  if (canais.length) lines.push('', '📦 Por canal:', ...canais.map((c) => `• ${c}`));
   lines.push('', `🔗 ${link}`);
   return finish(lines.join('\n'));
 }

@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { comAgente } = require('./marketplaceSalesGroup.cjs'); // agentes-identificados-v1
+const { linhas } = require('./agentText.cjs'); // texto-curto-v1
 
 // webhook_logs is an audit trail, not a retry queue: its inserts are best effort.
 // This inbox must commit before acknowledging delivery to Bling.
@@ -99,7 +100,7 @@ function createBlingStockWebhookQueue({ pool, processEvent, logger = console, in
       byProduct.set(key, entry);
     }
     const lines = ['⚠️ *Estoque do Bling não repassado*', `${rows.length} aviso(s) pararam depois de ${maxAttempts} tentativas.`, ''];
-    for (const [blingId, { count, error }] of [...byProduct].slice(0, 25)) lines.push(`• Bling ${blingId} (${count}x): ${error.slice(0, 220)}`);
+    for (const [blingId, { count, error }] of [...byProduct].slice(0, 25)) lines.push(...linhas(`• Bling ${blingId} (${count}x): `, error.slice(0, 220)));
     if (byProduct.size > 25) lines.push(`… e mais ${byProduct.size - 25} produto(s).`);
     lines.push('', 'Depois de corrigir, dá para mandar de novo para a fila.');
     await notify(comAgente('marta', lines.join('\n'))); // agentes-identificados-v1

@@ -1,3 +1,10 @@
+# v1.2.954-texto-curto
+
+Data: 03/12/2026. Branch: `main`. Status: **publicada** (API, 03/12).
+Clara mostra o sucesso na 1ª linha ('✅ Pronto: #N recusada/aprovada'), sem linhas que soam como erro; falha real começa com ⚠️ e diz o que fazer. Avisos ao grupo ficam guardados para o resumo da proposta. Avisos dos agentes (Clara, Estela, Miguel, Marta) e textos fixos ao cliente (lembrete de 10 min, handoff) com uma ideia por linha (texto-curto-v1). Registro: `docs/versoes/2026-12-03-v1.2.954-texto-curto.md`.
+
+---
+
 # v1.2.953-bot-esgotado-e-linhas-curtas
 
 Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~13h11; registro ~13h20).

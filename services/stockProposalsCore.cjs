@@ -3,6 +3,7 @@
 // e a LISTA FECHADA de ações que podem ser aplicadas depois da aprovação do dono no painel do servidor de casa.
 // Funções puras (sem banco). Formato e regras: docs/propostas-estoque.md.
 const crypto = require('node:crypto');
+const { linhas } = require('./agentText.cjs'); // texto-curto-v1
 
 const FORMATO = 1;
 const AGENTES = { estela: 'Estela do Estoque', miguel: 'Miguel do Mercado' };
@@ -202,10 +203,10 @@ function mensagemResultado(p, { ok, resultado, erro, aprovacao, repetida = false
   const quem = AGENTES[p.agente] || p.agente;
   const hora = new Date(aprovacao?.aprovado_em || Date.now()).toLocaleString('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   // Identificação primeiro (pedido do dono: todo agente se identifica no grupo).
-  const lines = [`${EMOJI[p.agente] || '🤖'} *${quem}*`, ok ? '✅ Correção aplicada' : '❌ Correção falhou', `📝 ${p.resumo}`, `🛠️ ${p.acao?.texto || p.acao?.tipo || '—'}`,
+  const lines = [`${EMOJI[p.agente] || '🤖'} *${quem}*`, ok ? '✅ Correção aplicada' : '❌ Correção falhou', ...linhas('📝 ', p.resumo), ...linhas('🛠️ ', p.acao?.texto || p.acao?.tipo || '—'),
     `👤 Aprovada por ${aprovacao?.admin?.nome || '?'} (${hora})`];
-  if (ok) lines.push(`📦 Resultado: ${clean(resultado, 400) || 'feito'}${repetida ? ' (já estava aplicada)' : ''}`);
-  else lines.push(`⚠️ Motivo: ${clean(erro, 400)}`, 'Nada foi repetido. Veja no painel do servidor (aba Aprovar).');
+  if (ok) lines.push(...linhas('📦 Resultado: ', `${clean(resultado, 400) || 'feito'}${repetida ? ' (já estava aplicada)' : ''}`));
+  else lines.push(...linhas('⚠️ Motivo: ', clean(erro, 400)), '', 'Nada foi repetido.', 'Veja no painel do servidor (aba Aprovar).');
   return lines.join('\n');
 }
 

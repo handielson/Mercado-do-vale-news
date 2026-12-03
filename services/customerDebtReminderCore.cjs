@@ -27,7 +27,8 @@ Histórico desta compra:
 Você também pode conferir seus pagamentos em:
 {portal_link}
 
-Se você acabou de pagar, pode desconsiderar esta mensagem. Qualquer dúvida, estamos por aqui.`,
+Se você acabou de pagar, pode desconsiderar esta mensagem.
+Qualquer dúvida, estamos por aqui.`, // texto-curto-v1: uma ideia por linha
   enabled: true,
   variables_json: JSON.stringify([
     { key: 'nome', label: 'Nome do Cliente', example: 'Maria Silva' },

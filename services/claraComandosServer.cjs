@@ -168,6 +168,15 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
     isLocked: async () => Boolean((await monitor.trava.estado())?.travado),
   });
 
+  // clara-sucesso-v1: avisos que a API manda aos grupos (Alice, Quitéria…) viram contexto da Clara na hora do envio.
+  if (monitor && typeof monitor === 'object') {
+    monitor.onGroupSent = async ({ jid, text, id }) => {
+      const grupos = await store.groups();
+      if (!grupos.has(jid) || !/\*[^*\n]{2,60}\*/.test(String(text || ''))) return;
+      await store.saveGroupMessage({ grupo: jid, id, texto: String(text), at: Math.floor(now() / 1000) });
+    };
+  }
+
   async function status() {
     await store.ensure();
     const grupos = await store.groups();

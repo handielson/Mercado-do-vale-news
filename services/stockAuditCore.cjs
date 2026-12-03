@@ -510,6 +510,7 @@ function checkSaleStock(venda, ctx) {
 }
 
 const CANAL_LABEL = { pdv: 'PDV', site: 'Site' };
+const { linhas } = require('./agentText.cjs'); // texto-curto-v1: uma frase por linha
 function saleCheckMessage(venda, result, { link = '' } = {}) {
   const when = new Date(ms(venda.quando)).toLocaleString('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const label = venda.label || CANAL_LABEL[venda.canal] || venda.canal;
@@ -517,8 +518,9 @@ function saleCheckMessage(venda, result, { link = '' } = {}) {
   const lines = [head, `🧾 ${venda.canal === 'marketplace' ? 'Pedido' : 'Venda'} ${venda.ref_label || venda.ref} · ${when}`, ...result.linhas];
   if (result.status !== 'ok') {
     lines.push('');
-    for (const t of result.problemas.slice(0, 5)) lines.push(`❗ ${t}`);
-    for (const t of result.propostas.slice(0, 4)) lines.push(`🛠️ ${t}`);
+    for (const t of result.problemas.slice(0, 5)) lines.push(...linhas('❗ ', t));
+    if (result.propostas.length) lines.push('');
+    for (const t of result.propostas.slice(0, 4)) lines.push(...linhas('🛠️ ', t));
     if (link) lines.push(`🔗 ${link}`);
   }
   return lines.join('\n');

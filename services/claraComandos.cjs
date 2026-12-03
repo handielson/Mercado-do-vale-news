@@ -304,37 +304,43 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
     return `${nome ? `${nome} ` : ''}(...${last4(c.phone || c.remote_jid)})`;
   }
 
+  // texto-curto-v1 (03/12): uma ideia por linha; blocos separados por linha em branco.
+  const junta = (...partes) => partes.flat(Infinity).filter((p) => p !== null && p !== undefined && p !== false).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const deOndeCliente = (achado, ctx) => (achado.doDono ? 'do que você escreveu' : ctx.origem === 'citado' ? 'do aviso que você respondeu'
+    : ctx.origem === 'pergunta' ? 'da sua resposta à minha pergunta' : 'do último aviso do grupo');
+
   async function executarResponder({ ev, interp, ctx, setor, admin }) {
     const recentes = await store.recentClients(nowSec() - 72 * 3600);
     const achado = acharCliente({ textoAdmin: ev.texto, nomeAdmin: interp.nome, contexto: ctx.texto, recentes });
     if (!achado.ok) {
-      const lista = achado.candidatos?.length ? ` Achei: ${achado.candidatos.map(nomeCurto).join(', ')}.`
-        : achado.finais?.length > 1 ? ` O aviso fala de mais de um: ${achado.finais.map((f) => `...${f}`).join(', ')}.` : '';
+      const lista = achado.candidatos?.length ? `• Achei: ${achado.candidatos.map(nomeCurto).join(', ')}`
+        : achado.finais?.length > 1 ? `• O aviso fala de mais de um: ${achado.finais.map((f) => `...${f}`).join(', ')}` : null;
       return { acao: 'perguntar', pendente: { acao: 'responder', texto: interp.texto, exato: interp.exato },
-        resposta: `❓ De qual cliente você está falando?${lista} Responda com o final do número (ex.: "5382") e eu mando.` };
+        resposta: junta('❓ De qual cliente você está falando?', lista, '', 'Responda com o final do número (ex.: "5382").', 'Aí eu mando.') };
     }
     const cliente = achado.cliente;
-    const deOnde = achado.doDono ? 'pelo número/nome que você escreveu' : ctx.origem === 'citado' ? 'do aviso que você respondeu' : ctx.origem === 'pergunta' ? 'da sua resposta à minha pergunta' : 'do último aviso do grupo';
-    const porque = `Porque você escreveu ${citar(ev.texto)}; ${nomeCurto(cliente)} saiu ${deOnde}${interp.exato ? '; o texto entre aspas vai igual' : ''}.`;
-    if (!interp.texto) return { acao: 'perguntar', resposta: `❓ O que você quer que eu diga a ${nomeCurto(cliente)}? Escreva entre aspas.` };
+    const porque = [`Porque você escreveu ${citar(ev.texto)}.`, `• Cliente: ${deOndeCliente(achado, ctx)}.`, interp.exato ? '• Texto entre aspas: vai igual.' : null];
+    if (!interp.texto) return { acao: 'perguntar', resposta: junta(`❓ O que você quer que eu diga a ${nomeCurto(cliente)}?`, 'Escreva entre aspas.') };
     // já houve resposta humana depois do aviso? então não manda
     const ref = ctx.at || (await store.lastInboundAt(cliente.remote_jid)) || nowSec() - 3600;
     const humano = await store.lastHumanReplyAfter(cliente.remote_jid, ref);
     if (humano) return { acao: 'responder', resultado: 'ja_respondido', cliente: cliente.remote_jid,
-      resposta: `⏭️ Não mandei: ${nomeCurto(cliente)} já foi respondido às ${hhmm(humano.at)}, depois do aviso.\n${porque}` };
+      resposta: junta(`⏭️ Não mandei para ${nomeCurto(cliente)}.`, `Já foi respondido às ${hhmm(humano.at)}, depois do aviso.`, '', porque) };
     let texto = interp.texto;
     if (!interp.exato) texto = (await ai.frase(interp.texto)) || fraseEducada(interp.texto);
-    if (await isLocked()) return { acao: 'responder', resultado: 'travado', resposta: '🔒 A trava de emergência dos agentes está ligada: não mandei nada ao cliente.' };
+    if (await isLocked()) return { acao: 'responder', resultado: 'travado', resposta: junta('🔒 A trava de emergência dos agentes está ligada.', 'Não mandei nada ao cliente.') };
     const agora = now();
     while (envios.length && agora - envios[0] > 3600e3) envios.shift();
-    if (envios.length >= 30) return { acao: 'responder', resultado: 'limite', resposta: '⚠️ Já mandei 30 mensagens a clientes nesta hora. Responda direto pelo WhatsApp da loja.' };
-    const efeitoResp = 'Respondendo, a mensagem sai pelo número do robô, conta como resposta da equipe e o robô fica 2 h sem falar com esse cliente.';
-    if (mode() === 'ensaio') return { acao: 'responder', resultado: 'ensaio', cliente: cliente.remote_jid, texto, resposta: `🧪 (ensaio) Eu responderia a ${nomeCurto(cliente)}: "${texto}"\n${porque}\n${efeitoResp}` };
+    if (envios.length >= 30) return { acao: 'responder', resultado: 'limite', resposta: junta('⚠️ Já mandei 30 mensagens a clientes nesta hora.', 'Responda direto pelo WhatsApp da loja.') };
+    const efeito = ['🔧 Efeito:', '• Sai pelo número do robô e conta como resposta da equipe.', '• O robô fica 2 h sem falar com esse cliente.'];
+    if (mode() === 'ensaio') return { acao: 'responder', resultado: 'ensaio', cliente: cliente.remote_jid, texto,
+      resposta: junta(`🧪 (ensaio) Eu responderia a ${nomeCurto(cliente)}:`, `"${texto}"`, '', porque, '', efeito) };
     const envio = await sendCustomer(cliente, texto);
-    if (!envio?.ok) return { acao: 'responder', resultado: 'falhou', cliente: cliente.remote_jid, resposta: `❌ Não consegui mandar a ${nomeCurto(cliente)}. Responda pelo WhatsApp da loja.` };
+    if (!envio?.ok) return { acao: 'responder', resultado: 'falhou', cliente: cliente.remote_jid, resposta: junta(`⚠️ Não consegui mandar a ${nomeCurto(cliente)}.`, 'O WhatsApp do robô não aceitou o envio.', '➡️ Responda pelo WhatsApp da loja.') };
     envios.push(agora);
     await recordTeamReply(cliente, texto, envio.waMessageId, admin).catch((e) => logger.warn?.('[clara] registro:', e?.message || e));
-    return { acao: 'responder', resultado: 'enviado', cliente: cliente.remote_jid, texto, resposta: `✅ Respondi a ${nomeCurto(cliente)}: "${texto}"\n${porque}\n${efeitoResp}` };
+    return { acao: 'responder', resultado: 'enviado', cliente: cliente.remote_jid, texto,
+      resposta: junta(`✅ Respondi a ${nomeCurto(cliente)}:`, `"${texto}"`, '', porque, '', efeito) };
   }
 
   async function executar(ev, interp, ctx, setor, admin) {
@@ -343,49 +349,65 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
       case 'aprovar':
       case 'recusar': {
         const n = interp.proposta || propostaDoContexto(ctx.texto);
-        if (!n) return { acao: 'perguntar', pendente: { acao: interp.acao }, resposta: `❓ Qual proposta você quer ${interp.acao}? Mande o número (ex.: "${interp.acao} 138").` };
-        const verbo = interp.acao === 'aprovar' ? 'aprovaria' : 'recusaria';
+        if (!n) return { acao: 'perguntar', pendente: { acao: interp.acao }, resposta: junta(`❓ Qual proposta você quer ${interp.acao}?`, `Mande o número (ex.: "${interp.acao} 138").`) };
+        // clara-sucesso-v1 (03/12): o dono achava que "retorna sem sucesso". Sucesso claro na 1ª linha; nada de linha que
+        // soe como erro ("não achei", "sem motivo"); falha de verdade começa com ⚠️ + motivo + o que fazer.
+        const feita = interp.acao === 'aprovar' ? 'aprovada' : 'recusada';
         const outroNum = propostaDoContexto(ctx.texto);
-        const deOnde = interp.proposta
-          ? `você escreveu ${citar(ev.texto)}${outroNum && outroNum !== n ? ` (a mensagem citada fala da #${outroNum}; vale o número que você escreveu)` : ''}`
-          : `você escreveu ${citar(ev.texto)} ${ctx.origem === 'citado' ? 'respondendo ao aviso' : 'logo depois do aviso'} da #${n}`;
         const aviso = ctx.texto && new RegExp(`#${n}(?!\\d)`).test(ctx.texto) ? ctx.texto : (await store.findProposalNotice?.(n))?.text || '';
         const resumo = resumoProposta(aviso, n);
-        const sobre = resumo ? `A proposta: ${resumo}` : `Não achei o aviso da #${n} aqui; confira no painel o que ela muda.`;
         const motivo = interp.acao === 'recusar' ? motivoDaRecusa(interp.motivo || ev.texto) : '';
-        const efeito = interp.acao === 'aprovar'
-          ? 'Aprovando, o servidor de casa aplica a correção no robô (em até 1 minuto) e avisa aqui.'
-          : 'Recusando, a proposta sai da fila e a correção não vai para o robô.';
-        const motivoTxt = interp.acao === 'recusar' ? (motivo ? `Motivo registrado: ${citar(motivo)}.` : 'Você não deu motivo; registro sem motivo.') : '';
-        const corpo = [`Porque ${deOnde}.`, sobre, efeito, motivoTxt].filter(Boolean).join('\n');
-        if (await isLocked()) return { acao: interp.acao, resultado: 'travado', proposta: n, resposta: `🔒 A trava de emergência dos agentes está ligada: não mexi na #${n}.\n${corpo}` };
-        if (mode() === 'ensaio') return { acao: interp.acao, resultado: 'ensaio', proposta: n, motivo, resposta: `🧪 (ensaio) Eu ${verbo} a #${n}.\n${corpo}` };
-        await enqueueAgentCommand({ action: interp.acao, target: clean(`${n}${motivo ? ` ${motivo}` : ''}`, 300) }, admin);
-        return { acao: interp.acao, resultado: 'na_fila', proposta: n, motivo,
-          resposta: `${interp.acao === 'aprovar' ? '✅ Aprovei' : '🚫 Recusei'} a #${n}.\n${corpo}` };
+        const corpo = [
+          `📝 Você escreveu: "${clean(String(ev.texto).replace(/\s+/g, ' '), 90)}"`,
+          interp.proposta && outroNum && outroNum !== n ? `📎 A mensagem citada era da #${outroNum}; valeu a #${n} que você escreveu.` : null,
+          !interp.proposta ? `📎 O número veio ${ctx.origem === 'citado' ? 'do aviso que você respondeu' : 'do último aviso do grupo'}.` : null,
+          resumo ? `📌 ${resumo}` : null,
+          motivo ? `💬 Motivo: "${motivo}"` : null,
+          interp.acao === 'aprovar'
+            ? ['➡️ O servidor de casa aplica a correção no robô em até 1 minuto.', '➡️ Ele avisa aqui quando terminar.']
+            : '➡️ A correção não vai para o robô.',
+        ];
+        const falha = (porque, fazer) => junta(`⚠️ Não consegui ${interp.acao} a #${n}.`, porque, `➡️ ${fazer}`);
+        if (await isLocked()) return { acao: interp.acao, resultado: 'travado', proposta: n,
+          resposta: falha('A trava de emergência dos agentes está ligada.', 'Destrave no painel e mande de novo.') };
+        if (mode() === 'ensaio') return { acao: interp.acao, resultado: 'ensaio', proposta: n, motivo, resposta: junta(`🧪 (ensaio) A #${n} seria ${feita}.`, '', corpo) };
+        try {
+          await enqueueAgentCommand({ action: interp.acao, target: clean(`${n}${motivo ? ` ${motivo}` : ''}`, 300) }, admin);
+        } catch (error) {
+          return { acao: interp.acao, resultado: 'falhou', proposta: n,
+            resposta: falha(`Motivo: ${clean(error?.message || error, 160)}`, 'Mande de novo daqui a pouco ou use o painel (aba Aprovar).') };
+        }
+        return { acao: interp.acao, resultado: 'na_fila', proposta: n, motivo, resposta: junta(`✅ Pronto: #${n} ${feita}.`, '', corpo) };
       }
       case 'pausar':
       case 'reativar': {
         const recentes = await store.recentClients(nowSec() - 72 * 3600);
         const achado = acharCliente({ textoAdmin: ev.texto, contexto: ctx.texto, recentes });
-        if (!achado.ok) return { acao: 'perguntar', pendente: { acao: interp.acao }, resposta: `❓ Para qual cliente eu ${interp.acao === 'pausar' ? 'pauso' : 'reativo'} o robô? Mande o final do número.` };
-        const porqueP = `Porque você escreveu ${citar(ev.texto)}; ${nomeCurto(achado.cliente)} saiu ${achado.doDono ? 'do que você escreveu' : ctx.origem === 'citado' ? 'do aviso que você respondeu' : 'do último aviso do grupo'}.`;
-        const efeitoP = interp.acao === 'pausar' ? 'Pausado, o robô não responde esse cliente até você mandar reativar.' : 'Reativado, o robô volta a responder esse cliente.';
-        if (mode() === 'ensaio') return { acao: interp.acao, resultado: 'ensaio', cliente: achado.cliente.remote_jid, resposta: `🧪 (ensaio) Eu ${interp.acao === 'pausar' ? 'pausaria' : 'reativaria'} o robô para ${nomeCurto(achado.cliente)}.\n${porqueP}\n${efeitoP}` };
+        if (!achado.ok) return { acao: 'perguntar', pendente: { acao: interp.acao }, resposta: junta(`❓ Para qual cliente eu ${interp.acao === 'pausar' ? 'pauso' : 'reativo'} o robô?`, 'Mande o final do número.') };
+        const porque = [`Porque você escreveu ${citar(ev.texto)}.`, `• Cliente: ${deOndeCliente(achado, ctx)}.`];
+        const efeito = interp.acao === 'pausar' ? ['🔧 Pausado:', '• o robô não responde esse cliente;', '• volta quando você mandar reativar.'] : ['🔧 Reativado:', '• o robô volta a responder esse cliente.'];
+        if (mode() === 'ensaio') return { acao: interp.acao, resultado: 'ensaio', cliente: achado.cliente.remote_jid,
+          resposta: junta(`🧪 (ensaio) Eu ${interp.acao === 'pausar' ? 'pausaria' : 'reativaria'} o robô para ${nomeCurto(achado.cliente)}.`, porque, '', efeito) };
         const ok = await setClientBlocked(achado.cliente, interp.acao === 'pausar', admin);
-        if (!ok) return { acao: interp.acao, resultado: 'falhou', resposta: '❌ Não consegui mudar o robô para esse cliente. Tente pelo painel.' };
+        if (!ok) return { acao: interp.acao, resultado: 'falhou', resposta: junta(`⚠️ Não consegui ${interp.acao} o robô para ${nomeCurto(achado.cliente)}.`, 'A rota de controle do robô não respondeu.', '➡️ Tente pelo painel.') };
         return { acao: interp.acao, resultado: 'feito', cliente: achado.cliente.remote_jid,
-          resposta: `${interp.acao === 'pausar' ? '⏸️ Pausei' : '▶️ Reativei'} o robô para ${nomeCurto(achado.cliente)}.\n${porqueP}\n${efeitoP}` };
+          resposta: junta(`${interp.acao === 'pausar' ? '⏸️ Pausei' : '▶️ Reativei'} o robô para ${nomeCurto(achado.cliente)}.`, porque, '', efeito) };
       }
       case 'pedido': {
         const paraAntonio = setor === 'atendimento' || /\b(robo|bot)\b/.test(norm(`${ev.texto} ${ctx.texto}`));
         const sensivel = RE_SENSIVEL.test(norm(ev.texto));
         const id = await store.createRequest({ setor, texto: ev.texto, contexto: ctx.texto, grupo: ev.grupo, admin: admin?.phone, paraAntonio, sensivel, waMessageId: ev.id });
         return { acao: 'pedido', resultado: 'registrado', pedido: id,
-          resposta: `📝 Anotei o pedido #${id} porque você escreveu ${citar(ev.texto)}${ctx.texto ? ' sobre o aviso ' + (ctx.origem === 'citado' ? 'que você respondeu' : 'anterior') : ''} (${SETORES[setor] || setor}) na fila "Pedidos do dono" do painel, status *novo*.${paraAntonio ? ' Também vai como proposta para o Antônio Aplicador.' : ''} Quem faz é o coordenador com os agentes de desenvolvimento; eu não mexo em código.${sensivel ? ' (Mexe em dinheiro/estoque/senha/publicação: só com você aprovando no painel.)' : ''}` };
+          resposta: junta(`📝 Anotei o pedido #${id}.`, `Porque você escreveu ${citar(ev.texto)}.`,
+            ctx.texto ? `• Sobre: ${ctx.origem === 'citado' ? 'o aviso que você respondeu' : 'o último aviso do grupo'}.` : null,
+            `• Setor: ${SETORES[setor] || setor}.`, '• Fila: "Pedidos do dono" no painel, status *novo*.',
+            paraAntonio ? '• Também vai como proposta para o Antônio Aplicador.' : null,
+            '', '🔧 Quem faz: o coordenador e os agentes de desenvolvimento.', '• Eu não mexo em código.',
+            sensivel ? ['', '⚠️ Mexe em dinheiro, estoque, senha ou publicação.', '• Só com você aprovando no painel.'] : null) };
       }
       default:
-        return { acao: 'perguntar', resposta: '❓ Não entendi o que fazer. Posso: responder ao cliente (escreva o texto entre aspas), aprovar/recusar a proposta, pausar/reativar o robô para um cliente ou anotar um pedido de correção. Qual?' };
+        return { acao: 'perguntar', resposta: junta('❓ Não entendi o que fazer.', 'Posso:', '• responder ao cliente (texto entre aspas);',
+          '• aprovar ou recusar a proposta;', '• pausar ou reativar o robô para um cliente;', '• anotar um pedido de correção.', 'Qual?') };
     }
   }
 
@@ -396,7 +418,7 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
     if (!(await store.claim(ev.id, ev.grupo))) return { ignorado: 'repetido' };
     if (ev.audio && !ev.texto) {
       await store.finish(ev.id, { admin: admin.phone, original: '[áudio]', interpretacao: { acao: 'audio' }, acao: 'perguntar', resultado: 'audio', resposta: 'áudio' });
-      await responderGrupo(ev.grupo, '🎧 Ainda não ouço áudio. Me mande o pedido em texto, por favor.');
+      await responderGrupo(ev.grupo, '🎧 Ainda não ouço áudio.\nMe mande o pedido em texto, por favor.');
       return { acao: 'audio' };
     }
     const ctx = await contextoDe(ev);

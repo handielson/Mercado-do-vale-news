@@ -28,6 +28,7 @@
 // Não é obrigatório (o vigia de units pega a mudança em até ~15 s), mas deixa o motivo mais claro no Bling.
 
 const { comAgente } = require('./marketplaceSalesGroup.cjs'); // agentes-identificados-v1
+const { linhas } = require('./agentText.cjs'); // texto-curto-v1
 const BLING_API = 'https://api.bling.com.br/Api/v3';
 const SMARTPHONES_CATEGORY_ID = '8b7c4852-c195-4527-8fd7-c3cc2debda42';
 const TABLETS_CATEGORY_ID = 'fd2b4b01-e8d7-4085-848e-18176aa58a66';
@@ -382,7 +383,7 @@ function createPhoneBlingStockSync({ pool, getBlingAuthHeader, fetchImpl = globa
           await db.retry(row, error.message, delay, giveUp);
           logger.warn?.(`[phone-bling-sync] ${giveUp ? 'desistiu' : 'nova tentativa depois'}`, { product_id: row.product_id, attempt, error: clean(error.message, 300) });
           if (giveUp && typeof notify === 'function') {
-            await Promise.resolve(notify(comAgente('celulares', `⚠️ *Estoque de celular não foi para o Bling*\nProduto ${row.product_id} parou depois de ${attempt} tentativas.\nMotivo: ${clean(error.message, 300)}`))).catch(() => {}); // agentes-identificados-v1
+            await Promise.resolve(notify(comAgente('celulares', [`⚠️ *Estoque de celular não foi para o Bling*`, `Produto ${row.product_id} parou depois de ${attempt} tentativas.`, ...linhas('Motivo: ', clean(error.message, 300))].join('\n')))).catch(() => {}); // agentes-identificados-v1
           }
           return { product_id: row.product_id, state: giveUp ? 'failed' : 'retry', error: error.message };
         }

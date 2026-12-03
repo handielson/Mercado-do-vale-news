@@ -1,12 +1,22 @@
 const { effectivePriceCents } = require('./promoPricingCore.cjs');
+// texto-curto-v1 (03/12/2026): regra do dono "evite redações, use quebras de linhas" — uma ideia por linha.
+// Só o texto mudou; quando e para quem envia continua igual.
 const CATALOG_PREFERENCE_HANDOFF_MESSAGE = [
-  'Obrigado pelas informações 😊 Não consegui identificar com segurança, de forma automática, qual opção combina melhor com todas as suas preferências.',
-  'Vou chamar um de nossos atendentes para te orientar e encontrar a alternativa mais adequada para você. Só um momento, por favor.',
-].join('\n\n');
+  'Obrigado pelas informações 😊',
+  'Não consegui identificar com segurança, de forma automática, qual opção combina melhor com todas as suas preferências.',
+  '',
+  'Vou chamar um de nossos atendentes para te orientar.',
+  'Ele encontra a alternativa mais adequada para você.',
+  'Só um momento, por favor.',
+].join('\n');
 
 const PHONE_LIST_FOLLOWUP_MESSAGE = [
-  'Oi 😊 Conseguiu dar uma olhadinha nas opções e na ficha técnica que te enviei?',
-  'Algum modelo fez sentido para você? Se me disser qual, eu confirmo a cor disponível, a condição de pagamento e já te ajudo a fechar a compra.',
+  'Oi 😊',
+  'Conseguiu dar uma olhadinha nas opções e na ficha técnica que te enviei?',
+  '',
+  'Algum modelo fez sentido para você?',
+  'Me diz qual que eu confirmo a cor disponível e a condição de pagamento.',
+  'E já te ajudo a fechar a compra.',
 ].join('\n');
 
 function normalizeText(value) {

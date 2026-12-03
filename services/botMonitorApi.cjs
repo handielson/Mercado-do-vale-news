@@ -298,6 +298,13 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
             body: JSON.stringify({ number: jid, text: comDivisor(text) }), signal: AbortSignal.timeout(15000),
           });
           noGrupo = !!res.ok;
+          // clara-sucesso-v1: o aviso que foi ao grupo fica guardado para a Clara (resumo da proposta "#N" quando o dono responde).
+          // A Evolution não devolve pelo webhook o que a própria API mandou; por isso o registro é aqui, no envio.
+          if (noGrupo && typeof api.onGroupSent === 'function') {
+            const out = await res.json().catch(() => ({}));
+            Promise.resolve().then(() => api.onGroupSent({ jid, text, id: clean(out?.key?.id, 160) || `alerta-${now()}-${crypto.randomBytes(4).toString('hex')}` }))
+              .catch((e) => console.warn('[bot-monitor] aviso para a Clara:', e?.message || e));
+          }
         }
       } catch {}
     }
@@ -439,7 +446,9 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     return alert({ text: aviso });
   }
 
-  return { authorize, snapshot, evolutionState, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog };
+  // clara-sucesso-v1: api.onGroupSent é ligado pela Clara (claraComandosServer); sem ela, nada muda.
+  const api = { authorize, snapshot, evolutionState, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog, onGroupSent: null };
+  return api;
 }
 
 function registerBotMonitorRoutes(fastify, { pool, ...options } = {}) {

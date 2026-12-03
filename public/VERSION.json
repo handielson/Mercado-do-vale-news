@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.953-bot-esgotado-e-linhas-curtas",
+  "version": "v1.2.954-texto-curto",
   "date": "2026-12-03",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.953-bot-esgotado-e-linhas-curtas",
+  "tag": "v1.2.954-texto-curto",
   "release_vps": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: modelo esgotado em todas as variações aparece só como 'está esgotado' (ou 'não temos', se nem existe), sem memória, cor ou preço dele. 'C85 é o pro?' confere no catálogo se o Pro existe. Toda resposta sai com uma ideia por linha (o Dividir quebra parágrafos por frase sem mexer em orçamento, números e links; regra também nos prompts da IA). Aplicado no n8n em 03/12 ~13h11 locais, fluxo b8cc7aad…, gate 193/193.",
+  "summary": "Clara mostra o sucesso na 1ª linha ('✅ Pronto: #N recusada/aprovada'), sem linhas que soam como erro; falha real começa com ⚠️ e diz o que fazer. Avisos ao grupo ficam guardados para o resumo da proposta. Avisos dos agentes (Clara, Estela, Miguel, Marta) e textos fixos ao cliente (lembrete de 10 min, handoff) com uma ideia por linha (texto-curto-v1).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -35,23 +35,34 @@
     "deploy_n8n_patch_timeout": "deploy-n8n-patch não cabe em timeout 170 (2 de 3 aplicações de 02/12 cortadas na subida do runner); dividir em duas fases ou aumentar o limite.",
     "bot_lista_longa_intercala": "Lista com mais de 6 partes faltando ainda pode intercalar; garantia só com laço de nó Wait, que exige o deploy aceitar mudança de conexões.",
     "bot_rajada_repete_lista": "Rajada pode juntar de novo um pedido que outra execução já está respondendo e repetir a lista.",
-    "lembrete_10min_paragrafo": "Lembrete de 10 min da API (services/autoresponderCatalogPreferences.cjs) ainda sai em parágrafo; outro agente está preparando a versão em linhas curtas."
+    "modelo_lembrete_parcela": "O modelo do lembrete de parcela que fica no banco (admin > Modelos de WhatsApp) ainda precisa ser quebrado em linhas pelo dono (o padrão do código já saiu em linhas curtas)."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-soldout-wording.cjs",
-    "scripts/n8n-short-lines.cjs",
-    "scripts/n8n-soldout-short-lines.cjs",
-    "tmp-tests/n8n-soldout-short-lines.test.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "tmp-tests/n8n-payjoy-approved-list.test.cjs",
-    "docs/versoes/2026-12-03-v1.2.953-bot-esgotado-e-linhas-curtas.md"
+    "services/agentText.cjs",
+    "services/claraComandos.cjs",
+    "services/claraComandosServer.cjs",
+    "services/botMonitorApi.cjs",
+    "services/marketplaceStockCheckCore.cjs",
+    "services/stockAuditCore.cjs",
+    "services/stockProposalsCore.cjs",
+    "services/blingStockWebhookQueue.cjs",
+    "services/phoneBlingStockSync.cjs",
+    "services/marketplaceSalesGroup.cjs",
+    "services/autoresponderCatalogPreferences.cjs",
+    "services/customerDebtReminderCore.cjs",
+    "scripts/deploy-texto-curto.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/texto-curto.test.cjs",
+    "tmp-tests/clara-comandos.test.cjs",
+    "tmp-tests/autoresponder-catalog-preferences-core.test.cjs",
+    "docs/versoes/2026-12-03-v1.2.954-texto-curto.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 193/193, validated, sha256 b8cc7aad25e5b8e4b5ab5371d7cd06b7b50d9455cbe7d1e36d34f0b67da5c20f (20 arquivos de teste)",
-    "patchWorkflow de n8n-soldout-wording, n8n-short-lines e n8n-soldout-short-lines sobre o fluxo ativo: sem mudança (já aplicado); marcas soldout-wording-v1 e short-lines-v1 presentes",
-    "n8n-payjoy-approved-list.test.cjs com o fluxo ativo: 22/22",
-    "n8n-soldout-short-lines.test.cjs: 5 testes pulados aqui (exigem snapshot de antes e execuções reais)"
+    "node --test clara-comandos + texto-curto + agentes-identificados + stock-proposals + stock-auditor + marketplace-stock-check + marketplace-sales-group: 105/105",
+    "node tmp-tests/autoresponder-catalog-preferences-core.test.cjs: passou",
+    "falhas pré-existentes iguais no HEAD: bling-stock-webhook-queue (precisa de docker) e n8n-phone-catalog-followup-and-memory-static (vps_server.cjs ≠ vps_server.js)",
+    "produção: 12 módulos com md5 igual ao repo, server.js sem mudança (5 âncoras ok), pm2 online, /status 200, CLARA_MODO=ligada, clara/status 'ligada', stock-proposals 200"
   ],
   "site_release": {
     "status": "publicada",
@@ -111,7 +122,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.952-bot-variante-pro registrada (n8n).",
+  "pending_previous": "v1.2.953-bot-esgotado-e-linhas-curtas registrada (n8n).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -153,7 +164,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "clara-explica-v1: só módulos da Clara; Clara ligada (CLARA_MODO=ligada, mudado pelo coordenador às 18:21, backup do .env em backups/env-antes-clara-ligada-202612022121).",
-    "backup": "/var/www/mdv-api/backups/clara-explica-1796246872957"
+    "note": "texto-curto-v1 + clara-sucesso-v1: só módulos (12, com services/agentText.cjs novo); server.js igual.",
+    "backup": "/var/www/mdv-api/backups/texto-curto-1796315131779"
   }
 }

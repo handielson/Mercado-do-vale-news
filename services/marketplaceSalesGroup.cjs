@@ -92,11 +92,13 @@ function shortSummary(sale) {
   return items.join('\n');
 }
 
+// texto-curto-v1: motivo e instrução vêm de fora (API da Shopee/ML); uma frase por linha.
+const quebra = (prefixo, texto) => require('./agentText.cjs').linhas(prefixo, texto).join('\n');
 function printMessage({ ok, label, order, tracking, stage, reason, instructions, summary = '' }) {
   const extra = summary ? `\n\n${summary}` : '';
   if (ok) return [`🖨️✅ *Etiqueta impressa* · ${label}`, `🧾 Pedido: ${order}`, tracking ? `🚚 Rastreio: ${tracking}` : ''].filter(Boolean).join('\n') + extra;
   return [`⚠️❌ *Etiqueta NÃO impressa* · ${label}`, `🧾 Pedido: ${order}`, tracking ? `🚚 Rastreio: ${tracking}` : '', stage ? `📍 Etapa: ${stage}` : '',
-    `❓ Motivo: ${String(reason || 'não informado').slice(0, 600)}`, instructions ? `🛠️ O que fazer: ${String(instructions).slice(0, 500)}` : ''].filter(Boolean).join('\n') + extra;
+    quebra('❓ Motivo: ', String(reason || 'não informado').slice(0, 600)), instructions ? quebra('🛠️ O que fazer: ', String(instructions).slice(0, 500)) : ''].filter(Boolean).join('\n') + extra;
 }
 
 function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now(), logger = console, delayMs = 1500 }) {

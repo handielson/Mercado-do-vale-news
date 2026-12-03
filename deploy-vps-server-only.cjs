@@ -970,6 +970,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // texto-curto-v1: avisos dos agentes com uma ideia por linha (só módulos; server.js igual)
+  if (process.argv.includes('--texto-curto-only') || process.argv.includes('--texto-curto-check')) {
+    await require('./scripts/deploy-texto-curto.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--texto-curto-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // clara-comandos-v1: 🗂️ Clara dos Comandos + desvio dos grupos no relay da Evolution (sem n8n)
   if (process.argv.includes('--clara-only') || process.argv.includes('--clara-check')) {
     await require('./scripts/deploy-clara-comandos.cjs').deploy({appDir,apiProc,exec,root:__dirname,

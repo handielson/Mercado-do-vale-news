@@ -47,7 +47,16 @@ assert.match(CATALOG_PREFERENCE_HANDOFF_MESSAGE, /Não consegui identificar com 
 assert.doesNotMatch(CATALOG_PREFERENCE_HANDOFF_MESSAGE, /nao (?:tem|existe)|ruim|camera boa.*nao/i);
 // Texto do follow-up mudou em 21/09 (v1.2.423): pergunta pelo modelo e oferece fechar a compra.
 assert.match(PHONE_LIST_FOLLOWUP_MESSAGE, /opções e na ficha técnica/i);
-assert.match(PHONE_LIST_FOLLOWUP_MESSAGE, /cor disponível, a condição de pagamento/i);
+assert.match(PHONE_LIST_FOLLOWUP_MESSAGE, /cor disponível e a condição de pagamento/i);
+// texto-curto-v1: o lembrete de 10 min e o handoff saem com uma ideia por linha (nada de parágrafo)
+{
+  const { emendadas } = require('../services/agentText.cjs');
+  assert.deepEqual(emendadas(PHONE_LIST_FOLLOWUP_MESSAGE), []);
+  assert.deepEqual(emendadas(CATALOG_PREFERENCE_HANDOFF_MESSAGE), []);
+  assert.ok(PHONE_LIST_FOLLOWUP_MESSAGE.startsWith('Oi 😊\nConseguiu dar uma olhadinha'));
+  const { WHATSAPP_AUTOMATION_TEMPLATE_CUSTOMER_DEBT_DUE_REMINDER_DEFAULT: lembrete } = require('../services/customerDebtReminderCore.cjs');
+  assert.deepEqual(emendadas(lembrete.content), [], 'lembrete de parcela (modelo padrão)');
+}
 
 const technical = extractCatalogPreferences('Samsung com NFC, 8 GB RAM, 256 GB de armazenamento e tela AMOLED 120 Hz', {}, ['Samsung', 'Motorola']);
 assert.equal(technical.state.constraints.brand, 'Samsung');
