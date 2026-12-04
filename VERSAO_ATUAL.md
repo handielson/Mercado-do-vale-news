@@ -1,3 +1,10 @@
+# v1.2.966-zj-ordem-pedacos
+
+Data: 04/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 04/12).
+ZJ-9200: com DIRECTION 1 (impressão girada), os pedaços de uma via longa passam a ser enviados do último para o primeiro, para a via sair na ordem certa no papel (na v1.2.963 a via do PDV 6193AFCD saiu invertida). Teste prova a ordem física nas duas direções. Registro: `docs/versoes/2026-12-04-v1.2.966-zj-ordem-pedacos.md`.
+
+---
+
 # v1.2.965-payjoy-sem-outra-loja
 
 Data: 04/12/2026. Branch: `main`. Status: **publicada** (n8n, 04/12 ~17h14; registro ~17h25).

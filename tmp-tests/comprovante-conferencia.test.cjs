@@ -153,13 +153,15 @@ function bitmapsTspl(bytes) { // TSPL → [{ largura, altura, preto(x, y) }]
         const [x, y, wb, h] = bytes.slice(b + 7, c).toString('latin1').split(',').map(Number);
         const dados = c + 1;
         const cab = bytes.toString('latin1', i, b);
-        paginas.push({ largura: Math.round(lMm * 8), altura: Math.round(aMm * 8), x, y, wb, h, dados, bytes, tear: /SET TEAR ON/.test(cab) });
+        paginas.push({ largura: Math.round(lMm * 8), altura: Math.round(aMm * 8), x, y, wb, h, dados, bytes, tear: /SET TEAR ON/.test(cab), dir: Number((/DIRECTION (\d)/.exec(cab) || [])[1]) });
         i = dados + wb * h;
     }
     return paginas;
 }
 // tspl-pedacos-v1: na bobina contínua os pedaços saem emendados; junta tudo numa imagem só, como sai no papel.
-function emendar(paginas) {
+// tspl-ordem-v1: com DIRECTION 1 o pedaço que sai depois fica EM CIMA na leitura (cada um sai girado 180°).
+function emendar(lista) {
+    const paginas = lista[0].dir === 1 ? [...lista].reverse() : lista;
     const largura = paginas[0].largura;
     const altura = paginas.reduce((soma, p) => soma + p.altura, 0);
     const data = new Uint8ClampedArray(largura * altura * 4).fill(255);
@@ -206,6 +208,7 @@ for (const [papelId, qrMinMm] of [['bobina-58', 40], ['bobina-80', 45], ['etique
             for (const p of paginas) assert.ok(p.wb * p.h <= MAX_BITMAP_HARD_BYTES, `pedaço de ${p.wb * p.h} bytes`);
             assert.ok(paginas.length > 1, 'via longa sai em pedaços');
             assert.deepEqual(paginas.map((p) => p.tear), paginas.map((_, k) => k === paginas.length - 1), 'só o último avança para destacar');
+            assert.equal(paginas[0].altura - Number(papel.margemFim || 0) * 8, Math.ceil(paginas[0].h / 8) * 8, 'margem do fim no 1º a sair (o fim da via, DIRECTION 1)');
             // emendados, os pedaços têm a altura da via (+ margem do fim), sem espaço a mais entre eles
             const alturaVia = Math.round(pdf.getPage(0).getHeight() / DOT);
             const soma = paginas.reduce((t, p) => t + p.altura, 0) - Number(papel.margemFim || 0) * 8;

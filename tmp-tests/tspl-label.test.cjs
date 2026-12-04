@@ -60,10 +60,13 @@ test('bobina contínua: via longa em pedaços (<= 20 KB), corte em linha branca,
   for (const p of pedacos) assert.ok(p.wb * p.h <= MAX_BITMAP_BYTES, `${p.wb * p.h} bytes`);
   assert.equal(pedacos.reduce((t, p) => t + p.h, 0), 1928, 'todas as linhas, nenhuma repetida');
   assert.deepEqual(pedacos.map((p) => p.tear), pedacos.map((_, i) => (i === pedacos.length - 1 ? 'ON' : 'OFF')));
-  // cada corte cai numa linha branca (y % 100 >= 60)
+  // tspl-ordem-v1: DIRECTION 1 → os pedaços vão do fim da via para o começo; cada corte cai numa linha branca
+  assert.match(txt, /DIRECTION 1,0/);
+  const naOrdemDaVia = [...pedacos].reverse();
   let y = 0;
-  for (const p of pedacos.slice(0, -1)) { y += p.h; assert.ok(y % 100 >= 60, `corte na linha ${y}`); }
-  assert.equal(pedacos.at(-1).mm, Math.ceil(pedacos.at(-1).h / 8) + 12, 'margem do fim só no último');
+  for (const p of naOrdemDaVia.slice(0, -1)) { y += p.h; assert.ok(y % 100 >= 60, `corte na linha ${y}`); }
+  assert.equal(pedacos[0].mm, Math.ceil(pedacos[0].h / 8) + 12, 'margem do fim no pedaço com o fim da via (o 1º a sair)');
+  assert.ok(pedacos.slice(1).every((p) => p.mm === Math.ceil(p.h / 8)), 'os outros sem margem');
   // via de até ~36 KB (as do PDV/site/caixa de sempre, que a ZJ imprime bem) continua num BITMAP só, igual a antes
   assert.equal((encodePage(pagina(384, 400, [[0, 0]]), PAPEIS_PADRAO['bobina-58']).toString('latin1').match(/BITMAP/g) || []).length, 1);
   assert.equal((encodePage(pagina(384, 700, [[0, 0]]), PAPEIS_PADRAO['bobina-58']).toString('latin1').match(/BITMAP/g) || []).length, 1, '700 linhas = 33,6 KB');
@@ -90,3 +93,52 @@ test('dividirTrabalhos: agrupa pedaços em trabalhos de até 24 KB, com altura e
   const um = dividirTrabalhos(curta);
   assert.equal(um.length, 1); assert.equal(um[0].bytes, curta);
 });
+
+// tspl-ordem-v1 (regressão da v1.2.963, venda 6193AFCD): prova a ORDEM NO PAPEL. Modelo da bobina contínua: cada PRINT
+// sai depois do anterior; com DIRECTION 1 o pedaço sai girado 180° (o começo dele por último, perto da impressora),
+// então na leitura o que saiu depois fica EM CIMA. Com DIRECTION 0 o que saiu depois fica embaixo.
+function viaNoPapel(tspl) {
+  const txt = tspl.toString('latin1');
+  const etiquetas = [];
+  for (const m of txt.matchAll(/SIZE [\d.]+ mm,(\d+) mm\r\n[\s\S]*?DIRECTION (\d),0[\s\S]*?BITMAP (\d+),(\d+),(\d+),(\d+),0,/g)) {
+    const [, mm, dir, , y, wb, h] = m.map(Number);
+    const ini = m.index + m[0].length;
+    const linhas = [];
+    for (let r = 0; r < mm * 8; r += 1) {
+      const dentro = r >= y && r < y + h;
+      linhas.push(dentro ? Buffer.from(tspl.subarray(ini + (r - y) * wb, ini + (r - y + 1) * wb)) : Buffer.alloc(wb, 0xff));
+    }
+    etiquetas.push({ dir, linhas }); // cada etiqueta lida em pé = o bitmap como foi desenhado
+  }
+  const ordem = etiquetas[0].dir === 1 ? [...etiquetas].reverse() : etiquetas;
+  return ordem.flatMap((e) => e.linhas);
+}
+// faixa k (de cima para baixo) tem k+1 bytes pretos no começo da linha: dá para ler a ordem no papel
+function faixas(linhas) {
+  const lidas = [];
+  let antes = 0;
+  for (const l of linhas) {
+    let pretos = 0; while (pretos < l.length && l[pretos] === 0x00) pretos += 1;
+    if (pretos && pretos !== antes) lidas.push(pretos);
+    antes = pretos;
+  }
+  return lidas;
+}
+for (const girar of [false, true]) {
+  test(`tspl-ordem-v1: via longa sai na ordem certa no papel (DIRECTION ${girar ? 0 : 1})`, () => {
+    const largura = 384; const rowBytes = 48; const altura = 1928; const data = Buffer.alloc(rowBytes * altura);
+    const n = Math.floor(altura / 100);
+    for (let y = 0; y < altura; y += 1) {
+      const k = Math.floor(y / 100);
+      if (y % 100 < 60 && k < n) data.fill(0xff, y * rowBytes, y * rowBytes + k + 1); // PBM: 1 = preto
+    }
+    const papel = { ...PAPEIS_PADRAO['bobina-58'], girar };
+    const tspl = encodePage({ width: largura, height: altura, rowBytes, data }, papel);
+    assert.ok((tspl.toString('latin1').match(/BITMAP/g) || []).length > 1, 'via dividida');
+    assert.deepEqual(faixas(viaNoPapel(tspl)), Array.from({ length: n }, (_, k) => k + 1), 'de cima para baixo: começo da via ... fim');
+    // e o driver manda os trabalhos na ordem do arquivo (dividirTrabalhos não reordena)
+    assert.deepEqual(Buffer.concat(dividirTrabalhos(tspl, 20000).map((t) => t.bytes)), tspl);
+    const tear = [...tspl.toString('latin1').matchAll(/SET TEAR (ON|OFF)/g)].map((m) => m[1]);
+    assert.deepEqual(tear, tear.map((_, i) => (i === tear.length - 1 ? 'ON' : 'OFF')), 'só o último a sair avança para destacar');
+  });
+}

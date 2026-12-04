@@ -103,20 +103,31 @@ function cortes(bits, wb, h, maxLinhas, maxLinhasDuro = maxLinhas) {
     return pedacos;
 }
 
+// tspl-ordem-v1 (04/12/2026, regressão da v1.2.963): com DIRECTION 1 (o padrão; papel.girar = falso) cada PRINT sai
+// girado 180°: o fim do pedaço sai primeiro e o começo por último, perto da impressora. Na bobina contínua, então,
+// o que foi impresso ANTES fica EMBAIXO na leitura. Mandando os pedaços do 1º para o último, a via saiu invertida
+// (venda 6193AFCD, 17:10: o fim em cima, o começo embaixo). Por isso, com DIRECTION 1 os pedaços vão do ÚLTIMO para o
+// PRIMEIRO; com DIRECTION 0 (girar = verdadeiro) vão na ordem normal.
+// A margem do fim vai no pedaço com o fim da via e o avanço até a barra de destaque (SET TEAR ON) no último a sair.
 function encodeEmPedacos({ bits, wb, h, papel, larguraDots, w, maxBytes, margemFim, copias }) {
     const maxLinhas = Math.max(DOTS_MM, Math.floor(maxBytes / wb / DOTS_MM) * DOTS_MM);
     const x = Math.max(0, Math.round(num(papel.offsetX, 0) * DOTS_MM) + Math.floor((larguraDots - w) / 2));
     const offsetY = Math.max(0, Math.round(num(papel.offsetY, 0) * DOTS_MM));
     const lista = cortes(bits, wb, h, maxLinhas, Math.max(maxLinhas, Math.floor(MAX_BITMAP_HARD_BYTES / wb)));
+    const girado180 = !papel.girar; // DIRECTION 1 (ver header)
+    const ordem = lista.map((_, i) => i);
+    if (girado180) ordem.reverse();
     const partes = [];
-    lista.forEach(([ini, fim], i) => {
-        const ultimo = i === lista.length - 1;
+    ordem.forEach((i, k) => {
+        const [ini, fim] = lista[i];
+        const fimDaVia = i === lista.length - 1;
+        const ultimoASair = k === ordem.length - 1;
         const y = i === 0 ? offsetY : 0;
         const linhas = fim - ini;
         // altura do pedaço em mm inteiro: o que sobra (< 1 mm) é branco, porque o corte caiu numa linha branca
-        const alturaMm = Math.ceil((linhas + y) / DOTS_MM) + (ultimo ? margemFim : 0);
+        const alturaMm = Math.ceil((linhas + y) / DOTS_MM) + (fimDaVia ? margemFim : 0);
         partes.push(
-            Buffer.from(header(papel, alturaMm, { tear: ultimo }) + `BITMAP ${x},${y},${wb},${linhas},0,`, 'latin1'),
+            Buffer.from(header(papel, alturaMm, { tear: ultimoASair }) + `BITMAP ${x},${y},${wb},${linhas},0,`, 'latin1'),
             bits.subarray(ini * wb, fim * wb),
             Buffer.from(`\r\nPRINT 1,1\r\n`, 'latin1'),
         );

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.965-payjoy-sem-outra-loja",
+  "version": "v1.2.966-zj-ordem-pedacos",
   "date": "2026-12-04",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.965-payjoy-sem-outra-loja",
+  "tag": "v1.2.966-zj-ordem-pedacos",
   "release_vps": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Texto do link da PayJoy sem 'Se a página mostrar outra loja, fale comigo antes de prosseguir.' (com o link novo a página não mostra a loja). Pedido do print e cálculo da entrada em linhas separadas. Aplicado no n8n em 04/12 ~17h14 locais, fluxo 27afc412….",
+  "summary": "ZJ-9200: com DIRECTION 1 (impressão girada), os pedaços de uma via longa passam a ser enviados do último para o primeiro, para a via sair na ordem certa no papel (na v1.2.963 a via do PDV 6193AFCD saiu invertida). Teste prova a ordem física nas duas direções.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -50,16 +50,15 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-payjoy-no-other-store.cjs",
-    "tmp-tests/n8n-payjoy-no-other-store.test.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "scripts/n8n-selected-item-questions.cjs",
-    "docs/versoes/2026-12-04-v1.2.965-payjoy-sem-outra-loja.md"
+    "scripts/tspl-label.cjs",
+    "tmp-tests/tspl-label.test.cjs",
+    "tmp-tests/comprovante-conferencia.test.cjs",
+    "docs/versoes/2026-12-04-v1.2.966-zj-ordem-pedacos.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 211/211, validated, sha256 27afc4124451d705869e9019bee88584d7e3d569378a01d7c152fa96dea86b4a (20 arquivos de teste)",
-    "patchWorkflow de n8n-payjoy-no-other-store sobre o fluxo ativo: sem mudança (já aplicado); marca payjoy-no-other-store-v1 presente; frase 'Se a página mostrar outra loja' ausente",
-    "tmp-tests/n8n-payjoy-no-other-store.test.cjs: 1 teste pulado aqui (exige snapshot de antes)"
+    "no PC: tspl-label 9/9, printer-driver 11/11, zj-comprovantes 7/7, comprovante-conferencia 4 (+4 pulados sem ghostscript)",
+    "no CCE (ghostscript, TMPDIR): comprovante-conferencia 8/8, tspl-label 9/9, printer-driver 11/11, zj-comprovantes 7/7",
+    "CCE: impressao-mdv e zj-comprovantes atualizados e reiniciados com a fila ZJ9200 vazia"
   ],
   "site_release": {
     "status": "publicada",
@@ -119,12 +118,12 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.964-bot-imagens registrada (n8n).",
+  "pending_previous": "v1.2.965-payjoy-sem-outra-loja registrada (n8n).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
     "service": "impressao-mdv + zj-comprovantes (systemd --user)",
-    "note": "comprovante-conferencia: Comprovante contínua 80 mm (página 100 mm, conteúdo 17–83 mm), QR ~46 mm, 'Embalado por'; via de marketplace da ZJ no mesmo modelo em trabalhos ≤ 24 KB; fila ~/impressoras/zj-pendente."
+    "note": "zj-ordem-pedacos: com DIRECTION 1 os pedaços da via longa vão do último para o primeiro (corrige a via invertida da v1.2.963)."
   },
   "n8n_release": {
     "status": "publicada",
