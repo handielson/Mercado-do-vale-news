@@ -819,6 +819,26 @@ test('v1.2.963: link da PayJoy → sem "outra loja"; pedido do print e o cálcul
   assert.ok(lines.includes('Com essas informações, calculo quanto você precisa ter de entrada sobre o valor aprovado pela PayJoy.'), lines.join(' / '));
 });
 
+// ---------- v1.2.964: link da PayJoy numa mensagem só dele (pedido do dono 04/12 17:39, caso 87 8809-7315, payjoy-link-own-message-v1) ----------
+test('v1.2.964: "Ss" depois da oferta do link → 1ª mensagem "Claro! 😊 / ...pelo link abaixo: 👇", 2ª mensagem só o link inteiro', { skip }, () => {
+  const out = pagamento('quero fazer pela payjoy, me manda o link', rep.recent.filter((r) => !/Imagem|PayJoy/.test(r.text))).output;
+  const msgs = dividirUsado('quero fazer pela payjoy, me manda o link', out).split(' | ').map((m) => m.trim());
+  const at = msgs.indexOf(PAYJOY_LINK_20261204);
+  assert.ok(at > 0, 'o link sozinho numa mensagem: ' + msgs.join(' ## '));
+  assert.match(msgs[at - 1], /\nVocê faz a análise diretamente com a PayJoy e preenche seus dados no site deles, pelo link abaixo: 👇$/);
+  assert.equal(msgs.filter((m) => m.includes('payjoy.com')).length, 1, 'o link sai uma vez só');
+  // caso real: "Ss" confirmando o envio do link (pedido explícito do link)
+  const src = { conversation: 'Ss', remoteJid: rep.remoteJid, recentMessages: [], payjoyLinkReply: { decision: 'request', confidence: 0.99 }, payjoyLinkContext: { referenciaDisponivel: true } };
+  const $ = (name) => ({ first: () => ({ json: name === 'Resolver Acao de Conversacao' || name === 'Controle Bot - Aplicar Controle' ? src : {} }) });
+  const claro = new Function('$', '$json', '$getWorkflowStaticData', code('Pagamento - Politica'))($, { ...rep.config }, () => ({}))[0].json.output;
+  const cm = dividirUsado('Ss', claro).split(' | ').map((m) => m.trim());
+  assert.equal(cm[0], 'Claro! 😊\nVocê faz a análise diretamente com a PayJoy e preenche seus dados no site deles, pelo link abaixo: 👇', cm.join(' ## '));
+  assert.equal(cm[1], PAYJOY_LINK_20261204, cm.join(' ## '));
+  // os 3 caminhos do nó (pedido do link, aceite depois da lista, cartão) mandam o link depois de "|||"
+  assert.equal((code('Pagamento - Politica').match(/officialLink \+ '\|\|\|/g) || []).length, 3);
+  assert.doesNotMatch(code('Pagamento - Politica'), /👇\|\|' \+ officialLink/);
+});
+
 // ---------- v1.2.962: o robô analisa TODAS as imagens (pedido do dono 04/12 15:05, image-vision-v1) ----------
 // Antes: imagem sem contexto da PayJoy → sempre "Recebi sua imagem 😊 Ela é o resultado da análise da PayJoy?..." (79407, 79372, 78969, 78843).
 const iv = cases.imageVision;

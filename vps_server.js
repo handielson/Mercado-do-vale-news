@@ -21302,8 +21302,9 @@ registerProductDeadlineRequestRoutes(fastify, {
 
 const PAYJOY_DEFAULT_ANALYSIS_URL = 'https://www.payjoy.com/br/pfsh-valueprop?utm_source=admin_br&utm_medium=admin_link&utm_campaign=admin_br_admin_link&utm_content=27813';
 const PAYJOY_FOLLOWUP_MESSAGES = Object.freeze({
-  analysis_check: 'Oi! Conseguiu fazer a análise da PayJoy? Se já apareceu o resultado, me conte por aqui que ajudo você a dar sequência à compra no Mercado do Vale. 😊',
-  retry_check: 'Oi! Passando para saber se você gostaria de verificar se já é possível fazer uma nova análise pela PayJoy. Que tal tentar novamente? Quem sabe dessa vez dá certo! 🤞📱',
+  // v1.2.964 (regra do dono: uma ideia por linha): lembretes da PayJoy em linhas curtas.
+  analysis_check: 'Oi! 😊\nConseguiu fazer a análise da PayJoy?\nSe já apareceu o resultado, me conta por aqui.\nTe ajudo a seguir com a compra.',
+  retry_check: 'Oi! 😊\nPassando para saber se já dá para fazer uma nova análise pela PayJoy.\nQue tal tentar novamente?\nQuem sabe dessa vez dá certo! 🤞📱',
 });
 
 function normalizePayJoyAnalysisUrl(value) {

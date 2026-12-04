@@ -109,7 +109,7 @@ function patchPosLista(code) {
   return once(code, POS_ANCHOR, POS_ANCHOR + POS_BLOCK, 'texto do pós-lista');
 }
 
-const LINK_TEXT = "'Claro! 😊 Você faz a análise diretamente com a PayJoy e preenche seus dados no site deles, pelo link abaixo: 👇||' + officialLink + '|||Quando sua análise for aprovada, a PayJoy mostra o valor aprovado e o percentual de entrada. 😊|||Envie um print desse resultado ou me informe o valor aprovado e o percentual de entrada.||Com essas informações, calculo quanto você precisa ter de entrada sobre o valor aprovado pela PayJoy.'";
+const LINK_TEXT = "'Claro! 😊 Você faz a análise diretamente com a PayJoy e preenche seus dados no site deles, pelo link abaixo: 👇|||' + officialLink + '|||Quando sua análise for aprovada, a PayJoy mostra o valor aprovado e o percentual de entrada. 😊|||Envie um print desse resultado ou me informe o valor aprovado e o percentual de entrada.||Com essas informações, calculo quanto você precisa ter de entrada sobre o valor aprovado pela PayJoy.'";
 const CARD_BLOCK = `// ${MARK_CARD}: resposta da equipe — à vista com desconto, cartão sem desconto.
 if (String(source.conversationIntent || '') === 'juros_cartao') {
   output = 'No cartão o valor é sem desconto. 💳||O preço à vista (Pix ou dinheiro) já vem com desconto e, no cartão de crédito, vale o valor sem o desconto, em até 12x. O pagamento no cartão é presencial.';

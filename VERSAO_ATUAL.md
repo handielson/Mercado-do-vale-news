@@ -1,3 +1,10 @@
+# v1.2.967-payjoy-link-separado
+
+Data: 04/12/2026. Branch: `main`. Status: **publicada** (n8n ~17h47 + API ~18h, 04/12).
+Link da PayJoy numa mensagem só dele, logo depois do 'Claro! 😊 / …pelo link abaixo: 👇', nos 3 caminhos (n8n, ~17h47 de 04/12). Lembretes da PayJoy (conferir a análise e nova análise em 15 dias) em linhas curtas (API). Registro: `docs/versoes/2026-12-04-v1.2.967-payjoy-link-separado.md`.
+
+---
+
 # v1.2.966-zj-ordem-pedacos
 
 Data: 04/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 04/12).
