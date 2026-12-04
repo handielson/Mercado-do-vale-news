@@ -1,3 +1,10 @@
+# v1.2.965-payjoy-sem-outra-loja
+
+Data: 04/12/2026. Branch: `main`. Status: **publicada** (n8n, 04/12 ~17h14; registro ~17h25).
+Texto do link da PayJoy sem 'Se a página mostrar outra loja, fale comigo antes de prosseguir.' (com o link novo a página não mostra a loja). Pedido do print e cálculo da entrada em linhas separadas. Aplicado no n8n em 04/12 ~17h14 locais, fluxo 27afc412…. Registro: `docs/versoes/2026-12-04-v1.2.965-payjoy-sem-outra-loja.md`.
+
+---
+
 # v1.2.964-bot-imagens
 
 Data: 04/12/2026. Branch: `main`. Status: **publicada** (n8n, 04/12 ~15h48; registro ~16h).

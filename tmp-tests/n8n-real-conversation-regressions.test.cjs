@@ -809,6 +809,16 @@ test('v1.2.961: pedido do link da PayJoy → o texto sai com o link novo complet
   assert.ok(sent.split(/\n| \| /).some((line) => line.trim() === PAYJOY_LINK_20261204), 'o link inteiro numa linha: ' + sent);
 });
 
+// ---------- v1.2.963: texto da PayJoy sem "Se a página mostrar outra loja..." (pedido do dono 04/12 17:08, payjoy-no-other-store-v1) ----------
+test('v1.2.963: link da PayJoy → sem "outra loja"; pedido do print e o cálculo em linhas separadas', { skip }, () => {
+  assert.doesNotMatch(code('Pagamento - Politica'), /outra loja|fale comigo antes de prosseguir/i, 'a frase não pode sobrar em nenhum caminho do nó');
+  const out = pagamento('quero fazer pela payjoy, me manda o link', rep.recent.filter((r) => !/Imagem|PayJoy/.test(r.text))).output;
+  assert.doesNotMatch(out, /outra loja/i, out);
+  const lines = dividirUsado('quero fazer pela payjoy, me manda o link', out).split(/\n| \| /).map((l) => l.trim());
+  assert.ok(lines.includes('Envie um print desse resultado ou me informe o valor aprovado e o percentual de entrada.'), lines.join(' / '));
+  assert.ok(lines.includes('Com essas informações, calculo quanto você precisa ter de entrada sobre o valor aprovado pela PayJoy.'), lines.join(' / '));
+});
+
 // ---------- v1.2.962: o robô analisa TODAS as imagens (pedido do dono 04/12 15:05, image-vision-v1) ----------
 // Antes: imagem sem contexto da PayJoy → sempre "Recebi sua imagem 😊 Ela é o resultado da análise da PayJoy?..." (79407, 79372, 78969, 78843).
 const iv = cases.imageVision;
