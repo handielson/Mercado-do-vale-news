@@ -434,5 +434,142 @@
         3
       ]
     ]
+  },
+  "imageVision": {
+    "_origem": "image-vision-v1 (04/12/2026, pedido do dono 15:05): respostas reais do gpt-6-luna nas imagens das execuções 79407, 79372, 78969 e da varredura das últimas 60 imagens (nomes trocados).",
+    "remoteJid": "5587900000077@s.whatsapp.net",
+    "comprovante": {
+      "exec": "79407",
+      "conversation": "[Imagem recebida]",
+      "caption": "",
+      "vision": {
+        "tipo": "comprovante",
+        "confianca": 0.99,
+        "texto": "",
+        "marca": "",
+        "modelo": "",
+        "memoria": "",
+        "produto": "",
+        "valor": "R$ 167,33",
+        "data": "4 de dezembro de 2026 às 14:12",
+        "destinatario": "PAYJOY FUNDO DE INVESTIMENTO",
+        "pagador": "Cliente Teste",
+        "resumo": "Comprovante de Pix de R$ 167,33."
+      }
+    },
+    "produtoLegenda": {
+      "exec": "79372",
+      "conversation": "Vocês vendem esse conversor",
+      "caption": "Vocês vendem esse conversor",
+      "vision": {
+        "tipo": "produto",
+        "confianca": 0.99,
+        "texto": "",
+        "marca": "",
+        "modelo": "AV2HDMI Mini",
+        "memoria": "",
+        "produto": "Conversor AV para HDMI",
+        "valor": "",
+        "data": "",
+        "destinatario": "",
+        "pagador": "",
+        "resumo": "A imagem mostra um conversor AV para HDMI Mini."
+      }
+    },
+    "produtoSemLegenda": {
+      "exec": "78969",
+      "conversation": "Bom dia\n[Imagem recebida]",
+      "caption": "",
+      "vision": {
+        "tipo": "produto",
+        "confianca": 0.91,
+        "texto": "",
+        "marca": "Satlink",
+        "modelo": "WS-6933",
+        "memoria": "",
+        "produto": "Localizador de satélite",
+        "valor": "",
+        "data": "",
+        "destinatario": "",
+        "pagador": "",
+        "resumo": "Aparelho localizador de satélite Satlink WS-6933 na embalagem."
+      }
+    },
+    "celularAnuncio": {
+      "exec": "varredura",
+      "conversation": "[Imagem recebida]",
+      "caption": "",
+      "vision": {
+        "tipo": "celular",
+        "confianca": 0.99,
+        "texto": "",
+        "marca": "",
+        "modelo": "Redmi 15C",
+        "memoria": "8GB/256GB",
+        "produto": "",
+        "valor": "",
+        "data": "",
+        "destinatario": "",
+        "pagador": "",
+        "resumo": "Anúncio de celular Redmi 15C com 8GB de RAM e 256GB de armazenamento."
+      }
+    },
+    "cobrancaPix": {
+      "exec": "varredura",
+      "conversation": "[Imagem recebida]",
+      "caption": "",
+      "vision": {
+        "tipo": "outro",
+        "confianca": 0.99,
+        "texto": "",
+        "marca": "",
+        "modelo": "",
+        "memoria": "",
+        "produto": "",
+        "valor": "",
+        "data": "",
+        "destinatario": "",
+        "pagador": "",
+        "resumo": "Imagem com QR Code e chave Pix para pagamento; não indica pagamento concluído."
+      }
+    },
+    "defeito": {
+      "exec": "varredura",
+      "conversation": "[Imagem recebida]",
+      "caption": "",
+      "vision": {
+        "tipo": "defeito",
+        "confianca": 0.91,
+        "texto": "",
+        "marca": "",
+        "modelo": "",
+        "memoria": "",
+        "produto": "",
+        "valor": "",
+        "data": "",
+        "destinatario": "",
+        "pagador": "",
+        "resumo": "A imagem destaca uma peça quebrada na articulação de um suporte."
+      }
+    },
+    "propaganda": {
+      "exec": "78843",
+      "conversation": "Boa tarde\n[Imagem recebida]",
+      "caption": "",
+      "vision": {
+        "tipo": "outro",
+        "confianca": 0.99,
+        "texto": "",
+        "marca": "",
+        "modelo": "",
+        "memoria": "",
+        "produto": "",
+        "valor": "",
+        "data": "",
+        "destinatario": "",
+        "pagador": "",
+        "resumo": "Tela promocional de financiamento PayJoy com informações de entrada e parcelas."
+      }
+    }
   }
 }

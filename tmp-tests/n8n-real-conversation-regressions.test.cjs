@@ -808,3 +808,97 @@ test('v1.2.961: pedido do link da PayJoy → o texto sai com o link novo complet
   const sent = dividirUsado('quero fazer pela payjoy, me manda o link', out);
   assert.ok(sent.split(/\n| \| /).some((line) => line.trim() === PAYJOY_LINK_20261204), 'o link inteiro numa linha: ' + sent);
 });
+
+// ---------- v1.2.962: o robô analisa TODAS as imagens (pedido do dono 04/12 15:05, image-vision-v1) ----------
+// Antes: imagem sem contexto da PayJoy → sempre "Recebi sua imagem 😊 Ela é o resultado da análise da PayJoy?..." (79407, 79372, 78969, 78843).
+const iv = cases.imageVision;
+const IV_LEGACY = /^Recebi sua imagem 😊 Ela é o resultado da análise da PayJoy\?/;
+const IV_ENV = { OPENAI_API_KEY: 'sk-test', EVOLUTION_SERVER_URL: 'https://evo.test', EVOLUTION_API_KEY: 'evo-test' };
+const ivInput = (c, extra = {}) => ({ remoteJid: iv.remoteJid, pushName: 'Cliente', messageId: 'IMG-' + c.exec, fromMe: false, whatsappImageReceived: true,
+  conversation: c.conversation, whatsappOriginalCaption: c.caption, payjoyPrint: false, payjoyImageBase64: 'QUJDRA==', payjoyImageMimeType: 'image/jpeg',
+  n8nBotBlocked: false, n8nBotResetApplied: false, humanHandoffPaused: false, recentMessages: [], ...extra });
+async function ivPrep(input, { vision, openaiError, store = {}, rows, media, noHelpers } = {}) {
+  const calls = [];
+  const helpers = { httpRequest: async (o) => { calls.push(o);
+    if (/openai\.com/.test(o.url)) { if (openaiError) throw new Error(openaiError); return { choices: [{ message: { content: JSON.stringify(vision) } }], usage: { prompt_tokens: 499, completion_tokens: 100 } }; }
+    if (/getBase64FromMediaMessage/.test(o.url)) return media || {};
+    if (/sendText/.test(o.url)) return { key: { id: 'g' } };
+    throw new Error('url inesperada ' + o.url); } };
+  const $ = (n) => ({ first: () => { if (n === 'Rajada - Buscar mensagens' && rows) return { json: { rows } }; throw new Error('nó ' + n); } });
+  const res = await new Function('$', '$json', '$getWorkflowStaticData', 'helpers', '$env', code('WhatsApp - Preparar print PayJoy'))($, input, () => store,
+    noHelpers ? undefined : helpers, noHelpers ? undefined : IV_ENV);
+  return { out: res[0] && res[0].json, calls };
+}
+function ivRetomar(source, adminNotification) {
+  const $ = (n) => ({ first: () => ({ json: n === 'Atendente - Horario' ? source : {} }) });
+  return new Function('$', '$json', code('Handoff - Retomar resposta solicitada'))($, { adminNotification })[0].json;
+}
+
+test('v1.2.962 (79407): comprovante de Pix → "Recebi seu comprovante ✅" em linhas curtas, atendente e aviso no grupo; nunca confirma o pagamento', { skip }, async () => {
+  const { out, calls } = await ivPrep(ivInput(iv.comprovante), { vision: iv.comprovante.vision });
+  assert.equal(out.output, 'Recebi seu comprovante ✅[[BR]]Nossa equipe vai conferir o pagamento e te responde por aqui.');
+  assert.doesNotMatch(out.output, /confirmad|aprovad|pagamento (?:foi )?recebido|já está pago/i);
+  assert.equal(out.salesOrderNeedsHandoff, true);
+  assert.match(out.salesOrderSummary, /NÃO confirmou[\s\S]*R\$ 167,33/);
+  const group = calls.filter((c) => /sendText/.test(c.url));
+  assert.equal(group.length, 1);
+  assert.match(group[0].body.number, /@g\.us$/);
+  assert.match(group[0].body.text, /Cliente: Cliente \(5587900000077\)[\s\S]*Valor: R\$ 167,33[\s\S]*Data: 4 de dezembro[\s\S]*Pagador: Cliente Teste/);
+  for (const notified of [{ notified: true }, {}]) assert.equal(ivRetomar(out, notified).output, out.output, 'Retomar mantém a frase do comprovante');
+  assert.equal(ivRetomar(out, {}).humanHandoffPaused, true);
+});
+
+test('v1.2.962 (79372/78969): legenda + foto e "Bom dia" + foto → produto identificado segue a busca normal', { skip }, async () => {
+  const a = (await ivPrep(ivInput(iv.produtoLegenda), { vision: iv.produtoLegenda.vision })).out;
+  assert.equal(a.whatsappImageNeedsContext, false); assert.equal(a.output, undefined);
+  assert.equal(a.conversation, 'Vocês vendem esse conversor\n(foto enviada: Conversor AV para HDMI AV2HDMI Mini)');
+  const b = (await ivPrep(ivInput(iv.produtoSemLegenda), { vision: iv.produtoSemLegenda.vision })).out;
+  assert.equal(b.conversation, 'Bom dia\nVocês têm este produto: Localizador de satélite Satlink WS-6933?');
+  const c = (await ivPrep(ivInput(iv.celularAnuncio), { vision: iv.celularAnuncio.vision })).out;
+  assert.equal(c.conversation, 'Vocês têm o Redmi 15C 8GB/256GB?'); assert.equal(c.whatsappImageNeedsContext, false);
+});
+
+test('v1.2.962: defeito → atendente com frase curta; cobrança Pix/propaganda → resposta curta, sem atendente e sem inventar', { skip }, async () => {
+  const d = (await ivPrep(ivInput(iv.defeito), { vision: iv.defeito.vision })).out;
+  assert.equal(d.salesOrderNeedsHandoff, true); assert.equal(d.imageVisionHandoffV1, 'defeito');
+  assert.match(d.output, /^Sinto muito pelo problema 😕\[\[BR\]\]Vou passar para um atendente/);
+  assert.equal(ivRetomar(d, {}).output, d.output);
+  for (const c of [iv.cobrancaPix, iv.propaganda]) {
+    const { out, calls } = await ivPrep(ivInput(c), { vision: c.vision });
+    assert.equal(out.output, 'Recebi sua imagem 😊[[BR]]Como posso te ajudar?'); assert.notEqual(out.salesOrderNeedsHandoff, true);
+    assert.equal(calls.filter((x) => /sendText/.test(x.url)).length, 0);
+  }
+  const unsure = (await ivPrep(ivInput(iv.cobrancaPix), { vision: { tipo: 'incerto', confianca: 0.3 } })).out;
+  assert.equal(unsure.output, 'Recebi sua imagem 😊[[BR]]Me conta o que você precisa com ela?');
+  const lowComprovante = (await ivPrep(ivInput(iv.comprovante), { vision: { ...iv.comprovante.vision, confianca: 0.5 } })).out;
+  assert.notEqual(lowComprovante.salesOrderNeedsHandoff, true, 'comprovante incerto não vira aviso');
+});
+
+test('v1.2.962: imagem que entrou na rajada do texto (a execução da imagem parou) também é lida, pela mensagem dela', { skip }, async () => {
+  const base = '2026-12-04T15:00:00.000Z';
+  const rows = [
+    { direction: 'outbound', message_text: 'Como posso ajudar?', created_at: at(base, -60) },
+    { direction: 'inbound', message_text: '[Imagem recebida]', message_type: 'imageMessage', wa_message_id: 'IMG1', created_at: at(base, 0) },
+    { direction: 'inbound', message_text: 'Quanto custa esse?', wa_message_id: 'T1', created_at: at(base, 4) },
+  ];
+  const source = { remoteJid: iv.remoteJid, messageId: 'T1', conversation: '[Imagem recebida]\nQuanto custa esse?', burstCountV1: 2, fromMe: false };
+  const { out, calls } = await ivPrep(source, { vision: iv.celularAnuncio.vision, rows, media: { base64: 'QUJDRA==', mimetype: 'image/jpeg' } });
+  assert.equal(calls[0].body.message.key.id, 'IMG1');
+  assert.equal(out.conversation, '(foto enviada: Redmi 15C 8GB/256GB)\nQuanto custa esse?');
+  assert.equal(out.whatsappImageNeedsContext, false);
+  const plain = await ivPrep({ ...source, conversation: 'Quanto custa?', burstCountV1: 1 }, { vision: iv.celularAnuncio.vision, rows });
+  assert.equal(plain.calls.length, 0); assert.equal(plain.out.conversation, 'Quanto custa?');
+});
+
+test('v1.2.962 / não quebrar: print da PayJoy com contexto vai para o leitor sem visão; erro ou sem chave → pergunta antiga; pausa continua parando', { skip }, async () => {
+  const store = { payjoyByJid: { [iv.remoteJid]: { status: 'awaiting_result', updatedAt: Date.now() - 60000 } } };
+  const pj = await ivPrep(ivInput(iv.comprovante), { vision: iv.comprovante.vision, store });
+  assert.equal(pj.out.payjoyPrint, true); assert.equal(pj.calls.length, 0); assert.equal(pj.out.payjoyImageBase64, 'QUJDRA==');
+  const cap = await ivPrep(ivInput({ ...iv.comprovante, caption: 'resultado da payjoy' }), { vision: iv.comprovante.vision });
+  assert.equal(cap.out.payjoyPrint, true); assert.equal(cap.calls.length, 0);
+  assert.match((await ivPrep(ivInput(iv.comprovante), { openaiError: 'timeout' })).out.output, IV_LEGACY);
+  assert.match((await ivPrep(ivInput(iv.comprovante), { noHelpers: true })).out.output, IV_LEGACY);
+  assert.equal((await ivPrep(ivInput(iv.comprovante, { humanHandoffPaused: true }), { vision: iv.comprovante.vision })).out, undefined);
+  const res = await ivPrep(ivInput(iv.comprovante, { vision: undefined }), { vision: { tipo: 'payjoy_resultado', confianca: 0.99 } });
+  assert.equal(res.out.payjoyPrint, true); assert.equal(res.out.whatsappImageNeedsContext, false); assert.equal(res.out.output, undefined);
+});

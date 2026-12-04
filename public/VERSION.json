@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.963-comprovante-conferencia",
+  "version": "v1.2.964-bot-imagens",
   "date": "2026-12-04",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.963-comprovante-conferencia",
+  "tag": "v1.2.964-bot-imagens",
   "release_vps": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Comprovante de conferência dos marketplaces: letras maiores, QR de ~46 mm embaixo (lido a 203 dpi), 'Embalado por' + data/hora; contínuo na bobina de 80 mm da Comprovante, sem redução; mesmo modelo na via de marketplace da ZJ-9200 (QR ~42 mm), enviada em trabalhos pequenos um de cada vez porque a ZJ trava com trabalho grande. Testado nas duas em 04/12.",
+  "summary": "O robô passa a analisar todas as imagens dos clientes (gpt-6-luna). Foto ou anúncio de celular ou produto vira busca normal (orçamento, equivalente, esgotado). Comprovante de pagamento recebe resposta curta, vai para atendente e gera aviso no grupo 💬 Atendimento com valor, data e nome, sem nunca confirmar o pagamento. Foto de defeito vai para atendente. Figurinha ou imagem sem relação recebe resposta curta. O print da PayJoy segue o fluxo atual. Se a visão falhar, volta a pergunta antiga. Custo ~US$ 0,0001 por imagem. Aplicado no n8n em 04/12 ~15h48 locais, fluxo 2e560c15…, gate 210/0.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -50,30 +50,16 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/comprovante-conferencia.cjs",
-    "scripts/shopee-separation-summary.cjs",
-    "scripts/mercado-livre-print-core.cjs",
-    "scripts/mercado-livre-print-agent.cjs",
-    "scripts/tiktok-shop-print-agent.cjs",
-    "scripts/shopee-auto-print.cjs",
-    "scripts/zj-comprovantes.cjs",
-    "scripts/tspl-label.cjs",
-    "scripts/printer-driver.cjs",
-    "tmp-tests/comprovante-conferencia.test.cjs",
-    "tmp-tests/receipt-stock-location.test.cjs",
-    "tmp-tests/tiktok-auto-print.test.cjs",
-    "tmp-tests/shopee-dual-thermal-print-flow-static.test.mjs",
-    "tmp-tests/shopee-separation-summary.test.cjs",
-    "tmp-tests/mercado-livre-print-agent.test.cjs",
-    "tmp-tests/tspl-label.test.cjs",
-    "tmp-tests/printer-driver.test.cjs",
-    "docs/versoes/2026-12-04-v1.2.963-comprovante-conferencia.md"
+    "scripts/n8n-image-vision.cjs",
+    "tmp-tests/n8n-image-vision.test.cjs",
+    "tmp-tests/fixtures/n8n-real-cases.json",
+    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
+    "docs/versoes/2026-12-04-v1.2.964-bot-imagens.md"
   ],
   "validations": [
-    "no PC (TMPDIR definido): comprovante-conferencia 4 + 4 pulados (sem ghostscript), receipt-stock-location 6, tiktok-auto-print 1, shopee-dual-thermal 1, shopee-separation-summary 1, mercado-livre-print-agent 12, tspl-label 7, printer-driver 11",
-    "no CCE (ghostscript): comprovante-conferencia 8/8 (inclui os 4 da ZJ com QR lido no bitmap TSPL), tspl-label 7/7, printer-driver 11/11",
-    "testes reais do dono: Comprovante 11:55 (laterais inteiras), ZJ 12:26 em 6 trabalhos sem erro",
-    "CCE: impressao-mdv e zj-comprovantes atualizados (git pull --ff-only) e reiniciados"
+    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 210/210, validated, sha256 2e560c15bd52d917067da7d57db8f17b30968cfbdae7d9790a820687bee4b4a7 (20 arquivos de teste)",
+    "patchWorkflow de n8n-image-vision sobre o fluxo ativo: sem mudança (já aplicado); marca image-vision-v1 presente",
+    "tmp-tests/n8n-image-vision.test.cjs: 6 testes pulados aqui (exigem snapshot de antes e execuções reais)"
   ],
   "site_release": {
     "status": "publicada",
@@ -133,7 +119,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.962-payjoy-link-novo publicada (API + site).",
+  "pending_previous": "v1.2.963-comprovante-conferencia publicada (agente de impressão).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -143,10 +129,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "e1c881b40318a373a63bdc8e5e146a62c72c5bfdd430da684826a3360cfbcc5e",
-    "previous_fingerprint": "18adf392d4d51fcbe8033bce243c82ecbd635684113ae2166bc242a93d1b4f1a",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-04T14-03-56-527Z-bf2a4a93.aes256gcm.json",
-    "note": "model-alias-v1 (04/12 ~11h04), aplicado pelo agente do robô; esta versão só registra."
+    "fingerprint": "2e560c15bd52d917067da7d57db8f17b30968cfbdae7d9790a820687bee4b4a7",
+    "previous_fingerprint": "e1c881b40318a373a63bdc8e5e146a62c72c5bfdd430da684826a3360cfbcc5e",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-04T18-48-29-063Z-9b996b59.aes256gcm.json",
+    "note": "image-vision-v1 (04/12 ~15h48), aplicado pelo agente do robô; esta versão só registra."
   },
   "db_release": {
     "status": "publicada",

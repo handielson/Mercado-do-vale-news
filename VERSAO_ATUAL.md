@@ -1,3 +1,10 @@
+# v1.2.964-bot-imagens
+
+Data: 04/12/2026. Branch: `main`. Status: **publicada** (n8n, 04/12 ~15h48; registro ~16h).
+O robô passa a analisar todas as imagens dos clientes (gpt-6-luna). Foto ou anúncio de celular ou produto vira busca normal (orçamento, equivalente, esgotado). Comprovante de pagamento recebe resposta curta, vai para atendente e gera aviso no grupo 💬 Atendimento com valor, data e nome, sem nunca confirmar o pagamento. Foto de defeito vai para atendente. Figurinha ou imagem sem relação recebe resposta curta. O print da PayJoy segue o fluxo atual. Se a visão falhar, volta a pergunta antiga. Custo ~US$ 0,0001 por imagem. Aplicado no n8n em 04/12 ~15h48 locais, fluxo 2e560c15…, gate 210/0. Registro: `docs/versoes/2026-12-04-v1.2.964-bot-imagens.md`.
+
+---
+
 # v1.2.963-comprovante-conferencia
 
 Data: 04/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 04/12).
