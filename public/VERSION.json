@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.960-bot-modelo-equivalente",
+  "version": "v1.2.961-estoque-anuncios-todas-lojas",
   "date": "2026-12-04",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.960-bot-modelo-equivalente",
+  "tag": "v1.2.961-estoque-anuncios-todas-lojas",
   "release_vps": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: quem pede 'A17 Pro Max' (Hotwav) recebe o aviso de que não trabalhamos com ele e o orçamento do equivalente, o Oukitel C17 Plus; se esgotado, diz só que está esgotado e mostra o que temos. Tabela 'modelo pedido → modelo nosso' no topo do nó Vendas - Preparar Busca (MODEL_ALIASES_V1). Corrigido: 'tem o C17 Plus?' não achava o aparelho (Oukitel fora da lista de marcas). Aplicado no n8n em 04/12 ~11h04 locais, fluxo e1c881b4…, gate 204/204.",
+  "summary": "Estoque dos anúncios: o Miguel confere todas as lojas conectadas (novas entram sozinhas) e a correção automática reenvia o estoque dos anúncios ligados e baixa até o Bling os anúncios Shopee sem vínculo, a cada rodada (6 h), com travas. Corrigido o KA-1097 na Shopee da Gláucia (8→0).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -40,19 +40,29 @@
     "apk_admin_estoque_shopee": "Gerar APK novo do admin-estoque (chat da Shopee saiu do app); o app antigo só mostra o 410.",
     "shopee_card_visual": "Conferir com login no admin que Configurações > Shopee mostra o card de vencimentos (o bundle publicado tem o card; a tela não foi aberta logada).",
     "bling_api_sem_auth": "/api/bling sem autenticação (resource=webhook-logs exposto).",
-    "bling_exchange_tokens": "/api/bling resource=exchange devolve tokens do Bling ao navegador."
+    "bling_exchange_tokens": "/api/bling resource=exchange devolve tokens do Bling ao navegador.",
+    "ka1097_cadastro": "KA-1097 sem cadastro no MdV: cadastrar e ligar ao anúncio da Shopee da Gláucia.",
+    "pedidos_sem_produto": "2 pedidos vendidos sem produto: 26120419W716HY, 261120REX3WCHB.",
+    "shopee_mv_sem_variacao": "15 vínculos sem variação na Shopee MV (ficam como proposta do Miguel).",
+    "tiktok_fila_estoque": "Fila de estoque do TikTok parada (retentativas no log); investigar.",
+    "miguel_erros_1a_rodada": "Shopee item 23999107036/model 139836549022 'is not mpsku'; Mercado Livre MLB4313691175 não existe mais (tirar o vínculo)."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-model-alias.cjs",
-    "tmp-tests/n8n-model-alias.test.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "docs/versoes/2026-12-04-v1.2.960-bot-modelo-equivalente.md"
+    "services/marketplaceStockAutoFix.cjs",
+    "services/marketplaceStockCheckCore.cjs",
+    "services/marketplaceStockCheckServer.cjs",
+    "services/agentsDailyReport.cjs",
+    "scripts/deploy-marketplace-stock-autofix.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/marketplace-stock-autofix.test.cjs",
+    "tmp-tests/texto-curto.test.cjs",
+    "docs/versoes/2026-12-04-v1.2.961-estoque-anuncios-todas-lojas.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 204/204, validated, sha256 e1c881b40318a373a63bdc8e5e146a62c72c5bfdd430da684826a3360cfbcc5e (20 arquivos de teste)",
-    "patchWorkflow de n8n-model-alias sobre o fluxo ativo: sem mudança (já aplicado); marcas model-alias-v1 e MODEL_ALIASES_V1 presentes",
-    "tmp-tests/n8n-model-alias.test.cjs: 4 testes pulados aqui (exigem snapshot de antes e execuções reais)"
+    "node --test marketplace-stock-autofix + marketplace-stock-check: 30/30; com texto-curto, agents-daily-report, agentes-identificados e marketplace-sales-group: 57/57",
+    "produção: patch nos 3 arquivos (+62 linhas), 4 módulos, pm2 online, /status 200, CLARA_MODO=ligada",
+    "1ª rodada (14:39→15:16 UTC): 54 produtos reenviados, 10 anúncios Shopee sem ligação baixados (MV 6, Gláucia 4), 2 erros (Shopee 'is not mpsku'; ML MLB4313691175 404), 111 propostas"
   ],
   "site_release": {
     "status": "publicada",
@@ -112,7 +122,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.959-bot-faixa-de-preco registrada (n8n).",
+  "pending_previous": "v1.2.960-bot-modelo-equivalente registrada (n8n).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -154,7 +164,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "lembrete-gostou: PHONE_LIST_FOLLOWUP_MESSAGE novo (só o módulo autoresponderCatalogPreferences.cjs).",
-    "backup": "/var/www/mdv-api/backups/lembrete-gostou-1796341115558"
+    "note": "marketplace-stock-autofix-v1: Miguel em todas as lojas + correção automática ligada (auto_fix sem '0').",
+    "backup": "/var/www/mdv-api/backups/miguel-stock-autofix-1796394566662"
   }
 }

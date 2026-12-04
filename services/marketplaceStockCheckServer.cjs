@@ -10,6 +10,11 @@
 // - Avisos no grupo dos marketplaces (o mesmo da Marta, pela infraestrutura do marketplaceSalesGroup.cjs):
 //   primeira rodada = um único resumo; depois, mensagem curta só com novidade; e um resumo por dia.
 // - Grava só nas tabelas próprias: marketplace_stock_check_config/_findings/_runs.
+// marketplace-stock-autofix-v1 (04/12/2026):
+// - As lojas Shopee saem do banco (shopee_shop_connections conectadas + a MV): loja nova entra sozinha, com o nome cadastrado.
+// - Anúncio sem ligação com SKU: procura o SKU no MdV (só para a proposta) e o saldo no Bling (leitura, setBlingSkuReader).
+// - Depois de cada rodada chama os ouvintes de onRunDone com os achados confirmados. A correção em si fica no
+//   marketplaceStockAutoFix.cjs (este arquivo continua sem nenhuma escrita em marketplace, MdV ou Bling).
 const crypto = require('node:crypto');
 const core = require('./marketplaceStockCheckCore.cjs');
 
@@ -21,7 +26,7 @@ const up = (s) => String(s || '').trim().toUpperCase();
 const isoDay = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'America/Recife' });
 const recifeHour = (t) => Number(new Date(t).toLocaleString('en-US', { timeZone: 'America/Recife', hour: '2-digit', hour12: false })) % 24;
 const isRateLimit = (m) => /too many requests|rate limit|error_too_many|429/i.test(String(m || ''));
-const LISTING_TYPES = ['anuncio_acima', 'anuncio_abaixo', 'anuncio_produto_inativo', 'anuncio_sem_cadastro'];
+const LISTING_TYPES = ['anuncio_acima', 'anuncio_abaixo', 'anuncio_produto_inativo', 'anuncio_sem_cadastro', 'anuncio_sem_ligacao_acima'];
 
 function sumShopeeStock(si) {
   if (!si || typeof si !== 'object') return { publicado: null, full: false };
@@ -43,6 +48,9 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
   let queueRunning = false;
   let last = null;
   let blingCache = { at: 0, map: null, error: null };
+  let blingSkuReader = null; // (skus[]) => Map(SKU MAIÚSCULO → saldo) — só leitura no Bling
+  let skuCache = new Map();
+  const runDone = [];
 
   function ensure() {
     if (!ready) ready = (async () => {
@@ -162,7 +170,8 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
     const ml = await qSafe(`SELECT product_id, item_id, variation_id, last_error FROM mercado_livre_products`);
     const tiktok = await qSafe(`SELECT product_id, tiktok_product_id, tiktok_sku_id, status, last_error FROM tiktok_shop_products
       WHERE tiktok_product_id IS NOT NULL AND COALESCE(status, '') NOT IN ('DELETED', 'FREEZE')`);
-    const conns = await qSafe(`SELECT id, display_name FROM shopee_shop_connections WHERE active = 1`);
+    const conns = await qSafe(`SELECT id, display_name FROM shopee_shop_connections
+      WHERE active = 1 AND authorization_status = 'connected' AND shopee_shop_id IS NOT NULL ORDER BY created_at`);
     return { shopee, extra, ml, tiktok, conns };
   }
   function attachShopee(listings, links) {
@@ -229,8 +238,31 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
     return blingCache.map;
   }
 
+  // Nome de cada loja = o cadastrado na conexão (o mesmo que a Marta usa). Nada fixo no código.
   async function shopeeNames(links) {
-    return Object.fromEntries(links.conns.map((c) => [String(c.id), 'Shopee G']));
+    return Object.fromEntries(links.conns.map((c) => [String(c.id), String(c.display_name || '').trim() || `Shopee ${String(c.id).slice(0, 8)}`]));
+  }
+
+  // Anúncio sem ligação: SKU no MdV (para a proposta de ligar) e saldo no Bling (para baixar o anúncio se estiver acima).
+  async function annotateUnlinked(listings, products) {
+    const bySku = new Map();
+    for (const p of products.values()) { const k = up(p.sku); if (!k) continue; bySku.set(k, bySku.has(k) ? null : String(p.id)); }
+    const sem = listings.filter((l) => !l.product_id && l.ativo && up(l.sku) && Number(l.publicado) > 0);
+    const falta = new Map(); // chave MAIÚSCULA → SKU como está no anúncio (o Bling procura pelo código exato)
+    for (const l of sem) { const k = up(l.sku); if (!bySku.get(k) && !skuCache.has(k) && !falta.has(k)) falta.set(k, String(l.sku).trim()); }
+    if (falta.size && typeof blingSkuReader === 'function') {
+      try {
+        const map = await blingSkuReader([...falta.values()]);
+        for (const k of falta.keys()) skuCache.set(k, map instanceof Map && map.has(k) ? map.get(k) : undefined);
+      } catch (e) { logger.warn?.(`[miguel] SKU no Bling: ${e.message}`); }
+    }
+    return listings.map((l) => {
+      if (l.product_id || !up(l.sku)) return l;
+      const k = up(l.sku);
+      const noMdv = bySku.get(k) || null;
+      const saldo = noMdv ? undefined : skuCache.get(k);
+      return { ...l, ...(noMdv ? { sku_no_mdv: noMdv } : {}), ...(saldo != null ? { bling_saldo: saldo } : {}) };
+    });
   }
 
   // ── Uma rodada completa ──
@@ -238,7 +270,7 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
     const links = await loadLinks();
     const names = await shopeeNames(links);
     const erros = {}; const lidos = new Set(); let listings = [];
-    const conns = ['primary', ...links.conns.map((c) => String(c.id))];
+    const conns = ['primary', ...links.conns.map((c) => String(c.id))]; // todas as lojas Shopee conectadas no banco
     const want = (c) => !only || only === c;
     if (want('shopee') && readers.shopee) {
       for (const conn of conns) {
@@ -251,10 +283,12 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
       catch (e) { erros['mercado_livre:'] = String(e.message || e).slice(0, 200); }
     }
     const { products, serialIds } = await loadProducts();
+    skuCache = new Map(); // saldo do Bling por SKU vale só para esta rodada
     if (want('tiktok') && readers.tiktok) {
       try { listings.push(...attachTiktok(await readTiktok(links.tiktok.map((l) => l.tiktok_product_id)), links, products)); lidos.add('tiktok:'); }
       catch (e) { erros['tiktok:'] = String(e.message || e).slice(0, 200); }
     }
+    listings = await annotateUnlinked(listings, products);
     const ids = listings.map((l) => l.product_id).filter(Boolean);
     const targets = await targetsFor(ids);
     const blingBalances = await blingFor(products, ids, serialIds, { force: forceBling });
@@ -266,9 +300,10 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
 
   // Relê os anúncios com número diferente (uma vez, depois de uma pausa) e só mantém o que continua diferente.
   async function confirm(findings, links, names) {
-    const numeric = findings.filter((f) => f.type === 'anuncio_acima' || f.type === 'anuncio_abaixo');
+    const NUM = new Set(['anuncio_acima', 'anuncio_abaixo', 'anuncio_sem_ligacao_acima']);
+    const numeric = findings.filter((f) => NUM.has(f.type));
     if (!numeric.length) return findings;
-    const ordered = [...numeric].sort((a, b) => (a.type === 'anuncio_acima' ? 0 : 1) - (b.type === 'anuncio_acima' ? 0 : 1));
+    const ordered = [...numeric].sort((a, b) => (a.type === 'anuncio_abaixo' ? 1 : 0) - (b.type === 'anuncio_abaixo' ? 1 : 0));
     const toCheck = ordered.slice(0, confirmMax);
     const unchecked = new Set(ordered.slice(confirmMax).map((f) => f.key));
     await sleep(confirmDelayMs);
@@ -282,10 +317,11 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
       const { products, serialIds } = await loadProducts();
       const tkIds = [...new Set(toCheck.filter((x) => x.canal === 'tiktok').map((x) => x.item_id))];
       if (tkIds.length) reread.push(...attachTiktok(await readTiktok(tkIds), links, products));
-      const targets = await targetsFor(reread.map((l) => l.product_id).filter(Boolean));
-      const again = core.auditListings(reread, { products, targets, blingBalances: blingCache.map, serialIds, shopeeNames: names }).findings;
+      const annotated = await annotateUnlinked(reread, products);
+      const targets = await targetsFor(annotated.map((l) => l.product_id).filter(Boolean));
+      const again = core.auditListings(annotated, { products, targets, blingBalances: blingCache.map, serialIds, shopeeNames: names }).findings;
       const still = new Map(again.map((f) => [f.key, f]));
-      const out = findings.filter((f) => !(f.type === 'anuncio_acima' || f.type === 'anuncio_abaixo'));
+      const out = findings.filter((f) => !NUM.has(f.type));
       for (const f of numeric) {
         if (unchecked.has(f.key)) out.push({ ...f, confirmado: false });
         else if (still.has(f.key)) out.push({ ...still.get(f.key), confirmado: true });
@@ -293,7 +329,7 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
       return out;
     } catch (e) {
       logger.warn?.(`[miguel] releitura falhou: ${e.message}`);
-      return findings.map((f) => (f.type === 'anuncio_acima' || f.type === 'anuncio_abaixo' ? { ...f, confirmado: false } : f));
+      return findings.map((f) => (NUM.has(f.type) ? { ...f, confirmado: false } : f));
     }
   }
 
@@ -326,7 +362,7 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
   // O que merece mensagem própria: o grave já confirmado; o "zerado com estoque" só depois de duas rodadas seguidas.
   function worthNotice(row, data) {
     if (Number(row.confirmado) !== 1) return false;
-    if (row.type === 'anuncio_acima' || row.type === 'fila_parada') return true;
+    if (row.type === 'anuncio_acima' || row.type === 'anuncio_sem_ligacao_acima' || row.type === 'fila_parada') return true;
     if (row.type === 'anuncio_abaixo') return Number(data?.prova?.publicado) === 0 && Number(row.runs_seen) >= 2;
     return row.severidade === 'erro';
   }
@@ -362,6 +398,10 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
       await pool.query('UPDATE marketplace_stock_check_runs SET finished_at = FROM_UNIXTIME(?), conferidos = ?, resumo = ?, erros = ? WHERE id = ?',
         [Math.floor(now() / 1000), res.conferidos.total, JSON.stringify(summary), JSON.stringify(res.erros), ins.insertId]);
       await setConfig('last_run', JSON.stringify(last));
+      // Ouvintes (correção automática): recebem só o que foi lido nesta rodada; erro de um ouvinte não derruba a rodada.
+      for (const fn of runDone) {
+        try { last.autofix = await fn(res.findings, { lidos: res.lidos }); } catch (e) { logger.warn?.(`[miguel] depois da rodada: ${e.message}`); }
+      }
       if (cfg.baseline_done !== '1') {
         if (cfg.notify !== '0') await notify(core.firstMessage(summary)).catch((e) => logger.warn?.(`[miguel] envio: ${e.message}`));
         await pool.query('UPDATE marketplace_stock_check_findings SET notified_at = CURRENT_TIMESTAMP WHERE resolved_at IS NULL AND notified_at IS NULL');
@@ -492,7 +532,10 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
     }));
   }
 
-  return { run, sweep, propostas, queueTick, tickDaily, dailyNumbers, list, start, register, config, setConfig, readShopee, readMl, readTiktok, attachShopee, attachMl, attachTiktok, isRunning: () => running };
+  function onRunDone(fn) { if (typeof fn === 'function') runDone.push(fn); }
+  function setBlingSkuReader(fn) { blingSkuReader = typeof fn === 'function' ? fn : null; }
+
+  return { onRunDone, setBlingSkuReader, run, sweep, propostas, queueTick, tickDaily, dailyNumbers, list, start, register, config, setConfig, readShopee, readMl, readTiktok, attachShopee, attachMl, attachTiktok, isRunning: () => running };
 }
 
 module.exports = { createMarketplaceStockChecker, sumShopeeStock, mlSku };

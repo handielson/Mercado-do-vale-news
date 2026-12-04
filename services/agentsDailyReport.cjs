@@ -138,7 +138,7 @@ function deEstela(n, { hoje = true } = {}) {
 }
 
 const TIPOS_MIGUEL = { anuncio_acima: 'acima do real', anuncio_abaixo: 'abaixo/zerado', anuncio_produto_inativo: 'de produto inativo',
-  anuncio_sem_cadastro: 'sem cadastro', fila_parada: 'fila parada' };
+  anuncio_sem_cadastro: 'sem cadastro', anuncio_sem_ligacao_acima: 'sem ligação acima do Bling', fila_parada: 'fila parada' }; // marketplace-stock-autofix-v1
 /** Números do Miguel (dailyNumbers do conferente dos anúncios) → formato do painel. */
 function deMiguel(n) {
   if (!n || typeof n !== 'object') return null;

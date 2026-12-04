@@ -23,7 +23,8 @@ test('Miguel do Mercado: primeira mensagem, novidades e resumo do dia sem frase 
   for (const msg of [core.firstMessage(summary), core.newsMessage(novos), core.dailyMessage(summary, { novos: 1, resolvidos: 2 })]) {
     assert.deepEqual(emendadas(msg), [], msg);
   }
-  assert.match(core.firstMessage(summary), /• Só olho e proponho\.\n• Não mudo estoque em lugar nenhum\./);
+  // marketplace-stock-autofix-v1: com a correção automática ligada, o Miguel acerta o que tem número certo e propõe o resto.
+  assert.match(core.firstMessage(summary), /• Acerto sozinho o que tem número certo\.\n• O resto eu proponho\./);
   assert.match(core.dailyMessage(summary, { novos: 1, resolvidos: 2 }), /🆕 Novos hoje: \*1\*\n✅ Resolvidos hoje: \*2\*/);
 });
 

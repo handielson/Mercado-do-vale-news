@@ -1,3 +1,10 @@
+# v1.2.961-estoque-anuncios-todas-lojas
+
+Data: 04/12/2026. Branch: `main`. Status: **publicada** (API, 04/12 ~11h30; 1ª rodada com correção 11h39→12h16).
+Estoque dos anúncios: o Miguel confere todas as lojas conectadas (novas entram sozinhas) e a correção automática reenvia o estoque dos anúncios ligados e baixa até o Bling os anúncios Shopee sem vínculo, a cada rodada (6 h), com travas. Corrigido o KA-1097 na Shopee da Gláucia (8→0). Registro: `docs/versoes/2026-12-04-v1.2.961-estoque-anuncios-todas-lojas.md`.
+
+---
+
 # v1.2.960-bot-modelo-equivalente
 
 Data: 04/12/2026. Branch: `main`. Status: **publicada** (n8n, 04/12 ~11h04; registro ~11h20).

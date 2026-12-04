@@ -13,6 +13,11 @@
 //   stock_quantity do MdV, o "real" é o certo corrigido por essa diferença (o Bling manda).
 // - Celulares e tablets (categorias abaixo ou produto com aparelho em `units`): o MdV é a fonte; o Bling só aparece.
 // - Shopee G: as vendas dela viram saída no Bling (shopee_g_stock_moves); saída parada aparece como fila parada.
+// marketplace-stock-autofix-v1 (04/12/2026): as lojas vêm do banco (qualquer loja Shopee conectada entra sozinha, com o nome
+// cadastrado) e o plano de correção automática (autoFixPlan) diz o que pode ser acertado sem ninguém aprovar:
+// - anúncio ligado acima/abaixo, com MdV igual ao Bling (ou aparelho/kit pela conta do sistema) = reenviar pelo caminho normal;
+// - anúncio SEM ligação cujo SKU existe no Bling e está publicado acima do saldo do Bling = baixar o anúncio até o saldo
+//   (só Shopee, só para BAIXO). O resto continua só proposta.
 const { channelLabel, comDivisor, semMeioEmoji, comAgente } = require('./marketplaceSalesGroup.cjs');
 const { frases } = require('./agentText.cjs'); // texto-curto-v1
 
@@ -26,6 +31,7 @@ const TYPES = {
   anuncio_abaixo: { titulo: 'Anúncio zerado ou abaixo do estoque (venda perdida)', severidade: 'atencao', ordem: 2 },
   anuncio_produto_inativo: { titulo: 'Anúncio ativo de produto inativo', severidade: 'atencao', ordem: 3 },
   anuncio_sem_cadastro: { titulo: 'Anúncio ativo sem cadastro no MdV', severidade: 'atencao', ordem: 4 },
+  anuncio_sem_ligacao_acima: { titulo: 'Anúncio SEM ligação com estoque MAIOR que o saldo do Bling', severidade: 'erro', ordem: 1 },
   fila_parada: { titulo: 'Fila de envio de estoque parada', severidade: 'erro', ordem: 5 },
 };
 const CANAIS = ['shopee', 'mercado_livre', 'tiktok'];
@@ -79,6 +85,9 @@ function proposta(type, l, n, extra = {}) {
   if (type === 'anuncio_produto_inativo') {
     return { acao: 'pausar_anuncio_ou_reativar_produto', texto: `O produto${pid} está inativo no MdV. Pausar ou encerrar o anúncio no marketplace; se o produto ainda é vendido, reativar o cadastro e reenviar o estoque.` };
   }
+  if (type === 'anuncio_sem_ligacao_acima') {
+    return { acao: 'baixar_anuncio_sem_ligacao', texto: `O SKU ${l.sku} existe no Bling com saldo ${extra.saldo} mas não tem produto ligado no MdV: o estoque desse anúncio nunca é atualizado. Baixar o anúncio para ${extra.saldo} (automático na Shopee) e cadastrar/ligar o produto no MdV para não voltar a acontecer.` };
+  }
   if (type === 'anuncio_sem_cadastro') {
     return extra.motivo === 'sem_ligacao'
       ? { acao: 'ligar_anuncio', texto: 'Anúncio sem ligação com produto do MdV: o estoque dele nunca é atualizado. Ligar ao produto certo pelo SKU (o Ligar anúncios automático liga quando o SKU bate com um produto só) ou pausar o anúncio.' }
@@ -108,7 +117,15 @@ function auditListings(listings, ctx) {
       diz: `${label} · ${listingText(l)}${l.sku ? ` · SKU ${l.sku}` : ''}: ${TYPES[type].titulo.toLowerCase()}` });
 
     if (!l.product_id) {
-      if (publicado > 0) push('anuncio_sem_cadastro', { publicado, motivo: 'sem ligação com produto do MdV' }, proposta('anuncio_sem_cadastro', l, null, { motivo: 'sem_ligacao' }));
+      const saldo = l.bling_saldo == null ? null : Math.max(0, int(l.bling_saldo) || 0);
+      if (publicado > 0 && saldo != null && publicado > saldo && !l.full) {
+        push('anuncio_sem_ligacao_acima', { publicado, real: saldo, saldo_bling: saldo, fonte: 'Bling (SKU sem produto ligado no MdV)', diferenca: publicado - saldo,
+          motivo: 'sem ligação com produto do MdV', sku_no_mdv: l.sku_no_mdv || null },
+        proposta('anuncio_sem_ligacao_acima', l, null, { saldo }));
+      } else if (publicado > 0) {
+        push('anuncio_sem_cadastro', { publicado, motivo: 'sem ligação com produto do MdV', ...(saldo != null ? { saldo_bling: saldo } : {}), ...(l.sku_no_mdv ? { sku_no_mdv: l.sku_no_mdv } : {}) },
+          proposta('anuncio_sem_cadastro', l, null, { motivo: 'sem_ligacao' }));
+      }
       continue;
     }
     const product = ctx.products.get(String(l.product_id));
@@ -204,7 +221,9 @@ function finish(text) { return comDivisor(semMeioEmoji(comAgente('miguel', text)
 /** Primeira rodada: um único resumo, sem despejar a lista. */
 function firstMessage(summary, { link = PAGE } = {}) {
   // texto-curto-v1: uma ideia por linha
-  const lines = [`🧭 *${AGENT_NAME}* começou a conferir o estoque dos anúncios`, '• Shopee MV, Shopee G, Mercado Livre e TikTok Shop.', '• Só olho e proponho.', '• Não mudo estoque em lugar nenhum.', ''];
+  const lojas = Object.keys(summary?.conferidos?.por_canal || {});
+  const lines = [`🧭 *${AGENT_NAME}* começou a conferir o estoque dos anúncios`, `• ${lojas.length ? `${lojas.join(', ')}.` : 'Todas as lojas conectadas.'}`,
+    '• Acerto sozinho o que tem número certo.', '• O resto eu proponho.', ''];
   const c = conferidosLinha(summary.conferidos); if (c) lines.push(c);
   lines.push(`📋 Problemas achados: *${nf(summary.total)}*`, ...tiposLinhas(summary.por_tipo), '', 'Daqui em diante, aviso aqui só quando aparecer coisa nova.', 'E mando um resumo por dia.', `🔗 ${link}`);
   return finish(lines.join('\n'));
@@ -215,7 +234,7 @@ function newsMessage(novos, { link = PAGE, max = 5 } = {}) {
   const sorted = [...novos].sort((a, b) => (TYPES[a.type]?.ordem || 9) - (TYPES[b.type]?.ordem || 9));
   const lines = [`🧭 *${AGENT_NAME}* · ${nf(novos.length)} ${novos.length === 1 ? 'novidade' : 'novidades'} no estoque dos anúncios`];
   for (const f of sorted.slice(0, max)) {
-    const emoji = f.type === 'anuncio_acima' || f.type === 'fila_parada' ? '🔴' : '🟡';
+    const emoji = f.type === 'anuncio_acima' || f.type === 'anuncio_sem_ligacao_acima' || f.type === 'fila_parada' ? '🔴' : '🟡';
     const nums = f.prova && f.prova.publicado != null && f.prova.real != null ? ` · anúncio ${f.prova.publicado}, certo ${f.prova.real}` : '';
     lines.push(...frases(`${f.diz}${nums}`).map((t, i) => (i ? `   ${t}` : `${emoji} ${t}`)));
   }
@@ -267,8 +286,54 @@ function propostaDe(f) {
     desde: f.first_seen || null,
   };
 }
+// ── Correção automática (marketplace-stock-autofix-v1) ──
+/** Pode reenviar sozinho? Mesma regra do botão "reenviar" da aba Aprovar. */
+function podeReenviar(f) {
+  return (f.type === 'anuncio_acima' || f.type === 'anuncio_abaixo') && Boolean(f.product_id) && f.proposta?.acao === 'reenviar_estoque'
+    && !f.prova?.ligacao_sem_variacao && f.confirmado !== false;
+}
+/** Pode baixar o anúncio sem ligação? Só Shopee, só para baixo, número do Bling lido nesta rodada e confirmado na releitura. */
+function podeBaixarSemLigacao(f) {
+  const pub = int(f.prova?.publicado); const real = int(f.prova?.real);
+  return f.type === 'anuncio_sem_ligacao_acima' && f.canal === 'shopee' && !f.product_id && f.confirmado !== false
+    && pub != null && real != null && real >= 0 && real < pub && f.item_id != null;
+}
+/**
+ * O que a rodada pode acertar sozinha. Nada aqui chama API: quem executa é o marketplaceStockAutoFix.cjs.
+ * resync: product_ids para o envio normal (vale para TODAS as lojas/canais ligados ao produto de uma vez).
+ * baixar: anúncios Shopee sem ligação → estoque do Bling. propor: o resto (fica para o dono aprovar).
+ */
+function autoFixPlan(findings = [], { max = 150 } = {}) {
+  const resync = []; const baixar = []; const propor = []; const vistos = new Set();
+  const ordenados = [...(findings || [])].sort((a, b) => (TYPES[a.type]?.ordem || 9) - (TYPES[b.type]?.ordem || 9));
+  for (const f of ordenados) {
+    if (!f || f.resolved_at) continue;
+    if (podeReenviar(f)) {
+      const id = String(f.product_id);
+      if (vistos.has(id)) continue;
+      if (resync.length + baixar.length >= max) { propor.push(f); continue; }
+      vistos.add(id); resync.push(id);
+    } else if (podeBaixarSemLigacao(f)) {
+      if (resync.length + baixar.length >= max) { propor.push(f); continue; }
+      baixar.push({ canal: 'shopee', connection_id: f.connection_id || 'primary', canal_label: f.canal_label || null, item_id: String(f.item_id),
+        model_id: f.model_id && String(f.model_id) !== 'null' ? String(f.model_id) : '0', sku: f.sku || null, de: int(f.prova.publicado), para: int(f.prova.real) });
+    } else propor.push(f);
+  }
+  return { resync, baixar, propor };
+}
+/** Aviso curto do que foi acertado sozinho (uma ideia por linha). */
+function autoFixMessage({ reenviados = [], baixados = [], erros = [] } = {}, { link = PAGE, max = 5 } = {}) {
+  const lines = [`🛠️ *${AGENT_NAME}* acertou sozinho o estoque de anúncios`];
+  if (reenviados.length) lines.push(`🔁 Reenviados pelo caminho normal: *${nf(reenviados.length)}* produto(s)`);
+  for (const b of baixados.slice(0, max)) lines.push(`⬇️ ${b.canal_label || 'Shopee'} · SKU ${b.sku || b.item_id}: ${b.de} → ${b.para}`);
+  if (baixados.length > max) lines.push(`… e mais ${nf(baixados.length - max)} anúncio(s) sem ligação baixados.`);
+  if (erros.length) lines.push(`⚠️ Não consegui acertar: *${nf(erros.length)}* (ver na tela)`);
+  lines.push(`🔗 ${link}`);
+  return finish(lines.join('\n'));
+}
+
 /** Lista de achados (abertos) → propostas no formato único. */
 function propostas(findings = []) { return (findings || []).filter((f) => !f.resolved_at).map(propostaDe).filter(Boolean); }
 
-module.exports = { propostas, propostaDe, ACAO_REENVIAR, AGENT_NAME, PAGE, TYPES, CANAIS, SERIAL_CATEGORY_IDS, isSerial, stockNumbers, auditListings, auditQueues, summarize,
+module.exports = { autoFixPlan, autoFixMessage, podeReenviar, podeBaixarSemLigacao, propostas, propostaDe, ACAO_REENVIAR, AGENT_NAME, PAGE, TYPES, CANAIS, SERIAL_CATEGORY_IDS, isSerial, stockNumbers, auditListings, auditQueues, summarize,
   firstMessage, newsMessage, dailyMessage, listingRef, proposta, ms };
