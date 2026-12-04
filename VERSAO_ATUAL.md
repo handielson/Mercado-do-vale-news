@@ -1,3 +1,10 @@
+# v1.2.959-bot-faixa-de-preco
+
+Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~20h56; registro ~21h10).
+Robô: pedido por faixa de preço ('até 750') sem nada disponível na faixa não chama mais atendente; avisa que nessa faixa não tem no momento e mostra os 3 celulares mais em conta em estoque, com Pix e cartão. Com celular na faixa, lista só os da faixa. Aplicado no n8n em 03/12 ~20h56 locais, fluxo 18adf392…, gate 201/201. Registro: `docs/versoes/2026-12-03-v1.2.959-bot-faixa-de-preco.md`.
+
+---
+
 # v1.2.958-lembrete-gostou
 
 Data: 03/12/2026. Branch: `main`. Status: **publicada** (API, 03/12 ~20h40).

@@ -735,3 +735,35 @@ test('v1.2.953 (79275): "Tarde" / "Boa" logo depois da nossa saudação → não
   assert.equal(dividirUsado('Tarde\nBoa', 'Boa tarde, Ana! 😊 Como posso ajudar?'), '');
   assert.equal(dividirUsado('boa tarde', 'Boa tarde, Ana! 😊 Como posso ajudar?'), '');
 });
+
+// ---------- v1.2.954: teto de preço sem nada disponível na faixa → os mais em conta, nunca atendente (budget-cheapest-v1, 79341) ----------
+const bcItem = (id, model, price, stock) => ({ id, model_id: model, model_name: model, name: model + ' Preto', brand: /poco|redmi/i.test(model) ? 'Xiaomi' : 'Realme',
+  status: 'active', stock_quantity: stock, price_retail: price, specs: { ram: '4GB', storage: '128GB', color: 'Preto' }, slug: id, images: [] });
+const bcBase = (maxPriceCents) => ({ conversation: 'Quero receber a lista atualizada de celulares.\nBoa noite\nTem célula até 750 reais', productSearchOriginalText: 'Tem célula até 750 reais',
+  productCategoryId: '8b7c4852-c195-4527-8fd7-c3cc2debda42', productSearchKind: 'categoria', productSearchTerm: 'smartphones', remoteJid: mvJid, maxPriceCents,
+  salesFilters: { maxPriceCents } });
+const bcList = (out) => (String(out).match(/\d+\. [^\[]+\[\[BR\]\]\s*📱 \d+GB\/\d+GB\[\[BR\]\]\s*💰 R\$\s[\d.,]+/g) || []).map((s) => s.replace(/\[\[BR\]\]\s*/g, ' '));
+
+test('v1.2.954 (79341): "Tem célula até 750 reais" com cadastros até R$ 750 só sem estoque → avisa e mostra os 3 mais em conta, sem atendente', { skip }, () => {
+  const items = [bcItem('fx-old-700', 'Celular Antigo', 70000, 0), bcItem('fx-c71', 'Poco C71', 90100, 2), bcItem('fx-a4', 'Redmi A4 5G', 101400, 1),
+    bcItem('fx-c81', 'Poco C81 Pro', 96000, 1), bcItem('fx-c73', 'Realme C73', 138900, 3)];
+  const r = mvContexto(items, bcBase(75000));
+  assert.equal(r.requiresSpecialistHandoff, false);
+  assert.notEqual(r.salesAvailabilityStatus, 'search_inconclusive');
+  const out = String(r.deterministicCatalogOutput);
+  assert.match(out, /^Até R\$ 750 não temos celular disponível no momento 😕\[\[BR\]\]As opções mais em conta que temos são:\[\[MSG\]\]/);
+  const list = bcList(out);
+  assert.equal(list.length, 3, list.join(' ; '));
+  assert.match(list[0], /Poco C71 .*R\$\s901,00/);
+  assert.match(list[1], /Poco C81 Pro .*R\$\s960,00/);
+  assert.match(list[2], /Redmi A4 5G .*R\$\s1\.014,00/);
+  assert.doesNotMatch(out, /Celular Antigo|Realme C73/);
+  assert.match(out, /💳 Cartão: 12x/);
+});
+
+test('v1.2.954 / não quebrar: com celular disponível na faixa, lista só os da faixa e sem aviso', { skip }, () => {
+  const items = [bcItem('fx-old-700', 'Celular Antigo', 70000, 1), bcItem('fx-c71', 'Poco C71', 90100, 2), bcItem('fx-c73', 'Realme C73', 138900, 3)];
+  const out = String(mvContexto(items, bcBase(75000)).deterministicCatalogOutput);
+  assert.doesNotMatch(out, /não temos celular disponível/);
+  assert.deepEqual(bcList(out).map((s) => s.replace(/^\d+\. /, '').split(' ')[0] + ' ' + s.replace(/^\d+\. /, '').split(' ')[1]), ['Celular Antigo']);
+});
