@@ -38,12 +38,21 @@ function lpArgs(file, options = {}) {
     return args;
 }
 
+/** true se o error_log do CUPS tem erro de escrita para o trabalho (o CUPS marca "concluído" mesmo assim). */
+function lerErrosCupsPadrao(numero) {
+    try {
+        const txt = fs.readFileSync('/var/log/cups/error_log', 'utf8');
+        return new RegExp(`\\[Job ${numero}\\] (Unable to write print data|.*Input/output error)`).test(txt);
+    } catch { return false; }
+}
+
 function parseLpstat(stdout) {
     return String(stdout || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
         .map((name) => ({ deviceId: name, name }));
 }
 
-function createPrinterDriver({ platform = process.platform, exec = promisify(execFile), windowsDriver = () => require('pdf-to-printer'), env = process.env, encodeMarklife = null, encodeTspl = null, loadConfig = null } = {}) {
+function createPrinterDriver({ platform = process.platform, exec = promisify(execFile), windowsDriver = () => require('pdf-to-printer'), env = process.env, encodeMarklife = null, encodeTspl = null, loadConfig = null,
+    sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), lerErrosCups = lerErrosCupsPadrao } = {}) {
     if (platform === 'win32') {
         return {
             print: (...args) => windowsDriver().print(...args),
@@ -131,10 +140,16 @@ function createPrinterDriver({ platform = process.platform, exec = promisify(exe
         if (propria && propria.driver === 'tspl') {
             const papel = require('./impressao-config.cjs').papelDe(cfg, options.printer, options.papel);
             const bytes = await (encodeTspl || require('./tspl-label.cjs').encodePdf)(file, { ...papel, copias: Number(options.copies) || papel.copias });
-            const raw = `${file}.tspl.bin`;
-            fs.writeFileSync(raw, bytes);
-            try { await exec('lp', ['-d', propria.fila, '-o', 'raw', '-t', `${path.basename(String(file))} [${papel.id}]`, '--', raw], { timeout: 60000 }); }
-            finally { fs.rmSync(raw, { force: true }); }
+            const trabalhos = require('./tspl-label.cjs').dividirTrabalhos(bytes, Number(env.MDV_TSPL_MAX_TRABALHO) || undefined);
+            const titulo = `${path.basename(String(file))} [${papel.id}]`;
+            if (trabalhos.length === 1) {
+                const raw = `${file}.tspl.bin`;
+                fs.writeFileSync(raw, bytes);
+                try { await exec('lp', ['-d', propria.fila, '-o', 'raw', '-t', titulo, '--', raw], { timeout: 60000 }); }
+                finally { fs.rmSync(raw, { force: true }); }
+                return;
+            }
+            await imprimirTsplEmTrabalhos(propria.fila, file, titulo, trabalhos);
             return;
         }
         const alvo = map()[options.printer];
@@ -148,6 +163,33 @@ function createPrinterDriver({ platform = process.platform, exec = promisify(exe
             return;
         }
         await exec('lp', lpArgs(file, opts), { timeout: 60000 });
+    };
+    // tspl-trabalhos-v1 (04/12/2026): via longa da ZJ em vários trabalhos do CUPS (<= ~24 KB cada; ver dividirTrabalhos).
+    // Manda um, espera o CUPS terminar de entregar, confere que não deu erro de escrita (o CUPS marca "concluído" mesmo
+    // com "Unable to write print data"), espera a ZJ imprimir aquela altura (+1,5 s) e só então manda o próximo.
+    // Se um pedaço falhar, para e lança erro: o zj-comprovantes não marca a via e tenta de novo depois.
+    const imprimirTsplEmTrabalhos = async (fila, file, titulo, trabalhos) => {
+        for (let i = 0; i < trabalhos.length; i += 1) {
+            const t = trabalhos[i];
+            const raw = `${file}.${i + 1}.tspl.bin`;
+            fs.writeFileSync(raw, t.bytes);
+            let id = '';
+            try {
+                const { stdout } = await exec('lp', ['-d', fila, '-o', 'raw', '-t', `${titulo} (${i + 1}/${trabalhos.length})`, '--', raw], { timeout: 60000 });
+                id = (String(stdout || '').match(new RegExp(`\\b(${fila.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+)\\b`)) || [])[1] || '';
+            } finally { fs.rmSync(raw, { force: true }); }
+            if (!id) throw new Error(`ZJ: o CUPS não devolveu o número do trabalho ${i + 1}/${trabalhos.length}`);
+            const numero = id.split('-').pop();
+            const limite = Date.now() + 120000;
+            for (;;) {
+                const { stdout } = await exec('lpstat', ['-o', fila], { timeout: 15000 }).catch(() => ({ stdout: '' }));
+                if (!new RegExp(`^${id}\\s`, 'm').test(String(stdout || ''))) break;
+                if (Date.now() > limite) throw new Error(`ZJ: trabalho ${id} (${i + 1}/${trabalhos.length}) parado na fila`);
+                await sleep(500);
+            }
+            if (lerErrosCups(numero)) throw new Error(`ZJ: ${id} (${i + 1}/${trabalhos.length}) não foi escrito na impressora (Input/output error)`);
+            if (i < trabalhos.length - 1) await sleep(Math.ceil((t.alturaMm / ((t.velocidade || 4) * 25.4)) * 1000) + 1500);
+        }
     };
     return {
         pendingDir,

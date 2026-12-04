@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.962-payjoy-link-novo",
+  "version": "v1.2.963-comprovante-conferencia",
   "date": "2026-12-04",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.962-payjoy-link-novo",
+  "tag": "v1.2.963-comprovante-conferencia",
   "release_vps": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "PayJoy: link de análise trocado para o novo (www.payjoy.com/br/pfsh-valueprop…), no banco (configuração do robô, valendo desde 04/12 ~11h33) e no padrão da API e do admin. Regressão garante o link inteiro numa linha. Gate 205/205.",
+  "summary": "Comprovante de conferência dos marketplaces: letras maiores, QR de ~46 mm embaixo (lido a 203 dpi), 'Embalado por' + data/hora; contínuo na bobina de 80 mm da Comprovante, sem redução; mesmo modelo na via de marketplace da ZJ-9200 (QR ~42 mm), enviada em trabalhos pequenos um de cada vez porque a ZJ trava com trabalho grande. Testado nas duas em 04/12.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -45,22 +45,35 @@
     "pedidos_sem_produto": "2 pedidos vendidos sem produto: 26120419W716HY, 261120REX3WCHB.",
     "shopee_mv_sem_variacao": "15 vínculos sem variação na Shopee MV (ficam como proposta do Miguel).",
     "tiktok_fila_estoque": "Fila de estoque do TikTok parada (retentativas no log); investigar.",
-    "miguel_erros_1a_rodada": "Shopee item 23999107036/model 139836549022 'is not mpsku'; Mercado Livre MLB4313691175 não existe mais (tirar o vínculo)."
+    "miguel_erros_1a_rodada": "Shopee item 23999107036/model 139836549022 'is not mpsku'; Mercado Livre MLB4313691175 não existe mais (tirar o vínculo).",
+    "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar)."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "vps_server.js",
-    "vps_server.cjs",
-    "components/whatsapp/WhatsAppBotSettingsPanel.tsx",
-    "tmp-tests/fixtures/n8n-real-cases.json",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "docs/versoes/2026-12-04-v1.2.962-payjoy-link-novo.md"
+    "scripts/comprovante-conferencia.cjs",
+    "scripts/shopee-separation-summary.cjs",
+    "scripts/mercado-livre-print-core.cjs",
+    "scripts/mercado-livre-print-agent.cjs",
+    "scripts/tiktok-shop-print-agent.cjs",
+    "scripts/shopee-auto-print.cjs",
+    "scripts/zj-comprovantes.cjs",
+    "scripts/tspl-label.cjs",
+    "scripts/printer-driver.cjs",
+    "tmp-tests/comprovante-conferencia.test.cjs",
+    "tmp-tests/receipt-stock-location.test.cjs",
+    "tmp-tests/tiktok-auto-print.test.cjs",
+    "tmp-tests/shopee-dual-thermal-print-flow-static.test.mjs",
+    "tmp-tests/shopee-separation-summary.test.cjs",
+    "tmp-tests/mercado-livre-print-agent.test.cjs",
+    "tmp-tests/tspl-label.test.cjs",
+    "tmp-tests/printer-driver.test.cjs",
+    "docs/versoes/2026-12-04-v1.2.963-comprovante-conferencia.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo e1c881b4…: 205/205",
-    "API: só a linha PAYJOY_DEFAULT_ANALYSIS_URL trocada nos 3 arquivos de produção (âncora = linha inteira); link antigo app.payjoy.com/br/d2c = 0; pm2 online, /status 200, CLARA_MODO=ligada",
-    "GET /n8n-bot/payjoy/config (com x-sync-key): link novo, sem o antigo; sem chave 401",
-    "site: release 20261204-152400-v1-2-962-payjoy-link-novo (495 arquivos), sem Supabase, link antigo = 0 no site publicado; site 200"
+    "no PC (TMPDIR definido): comprovante-conferencia 4 + 4 pulados (sem ghostscript), receipt-stock-location 6, tiktok-auto-print 1, shopee-dual-thermal 1, shopee-separation-summary 1, mercado-livre-print-agent 12, tspl-label 7, printer-driver 11",
+    "no CCE (ghostscript): comprovante-conferencia 8/8 (inclui os 4 da ZJ com QR lido no bitmap TSPL), tspl-label 7/7, printer-driver 11/11",
+    "testes reais do dono: Comprovante 11:55 (laterais inteiras), ZJ 12:26 em 6 trabalhos sem erro",
+    "CCE: impressao-mdv e zj-comprovantes atualizados (git pull --ff-only) e reiniciados"
   ],
   "site_release": {
     "status": "publicada",
@@ -120,12 +133,12 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.961-estoque-anuncios-todas-lojas publicada (API).",
+  "pending_previous": "v1.2.962-payjoy-link-novo publicada (API + site).",
   "print_agent_release": {
     "status": "publicada",
-    "host": "CCE cotacao-servidor (192.168.1.131)",
+    "host": "CCE cotacao-servidor",
     "service": "impressao-mdv + zj-comprovantes (systemd --user)",
-    "note": "zj-comprovantes imprime a via extra na ZJ-9200 (itens venda-pdv, venda-site, venda-marketplace, caixa em ~/impressoras/config.json); estado em ~/impressoras/zj-comprovantes.json. Comprovante do Lenovo, Zebra e P50 sem mudança."
+    "note": "comprovante-conferencia: Comprovante contínua 80 mm (página 100 mm, conteúdo 17–83 mm), QR ~46 mm, 'Embalado por'; via de marketplace da ZJ no mesmo modelo em trabalhos ≤ 24 KB; fila ~/impressoras/zj-pendente."
   },
   "n8n_release": {
     "status": "publicada",

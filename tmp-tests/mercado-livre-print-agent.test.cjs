@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const { PDFDocument } = require('pdf-lib');
 const { executeMercadoLivreJob, keepFirstPdfPages } = require('../scripts/mercado-livre-print-agent.cjs');
-const { createMercadoLivreSummaryPdf, ML_SUMMARY_WIDTH_MM, ML_SUMMARY_HEIGHT_MM,
+const { createMercadoLivreSummaryPdf, summaryPaperMm, ML_SUMMARY_WIDTH_MM, ML_SUMMARY_HEIGHT_MM,
     ML_SUMMARY_HORIZONTAL_MARGIN_MM } = require('../scripts/mercado-livre-print-core.cjs');
 const { presentPrintJob, classifyShipment, registerMercadoLivreRoutes } = require('../services/mercadoLivreServer.cjs');
 
@@ -60,15 +60,20 @@ test('recorte conserva no maximo as duas primeiras paginas do PDF logistico', as
     assert.deepEqual(result.getPages().map(page => page.getSize()), [{ width: 100, height: 200 }, { width: 110, height: 210 }]);
 });
 
-test('comprovante Mercado Livre usa pagina compacta 90x100 para a LABEL-9X10', async () => {
+// comprovante-conferencia-v2: a Comprovante é bobina contínua (sem corte) de 100 mm: uma página, altura do conteúdo.
+test('comprovante Mercado Livre: uma pagina na bobina continua de 100 mm', async () => {
     const buffer = await createMercadoLivreSummaryPdf({
         orderId: 'TESTE-90X100', trackingNumber: 'BR123456789',
         payload: { order: { buyer: { nickname: 'TESTE' }, order_items: [{ quantity: 1, item: { title: 'Produto teste', seller_sku: 'SKU-1' } }] } },
     });
     const pdf = await PDFDocument.load(buffer);
+    assert.equal(pdf.getPageCount(), 1);
     const page = pdf.getPage(0).getSize();
+    assert.equal(ML_SUMMARY_WIDTH_MM, 100);
     assert.ok(Math.abs(page.width - (ML_SUMMARY_WIDTH_MM * 72 / 25.4)) < 0.01);
-    assert.ok(Math.abs(page.height - (ML_SUMMARY_HEIGHT_MM * 72 / 25.4)) < 0.01);
+    const alturaMm = page.height * 25.4 / 72;
+    assert.ok(Math.abs(alturaMm - Math.round(alturaMm)) < 0.001 && alturaMm > 60, `altura em mm inteiro (${alturaMm})`);
+    assert.deepEqual(await summaryPaperMm(buffer), [100, Math.round(alturaMm)]);
     assert.equal(ML_SUMMARY_HORIZONTAL_MARGIN_MM, 10, 'conteudo deve recuar 10 mm de cada lateral');
 });
 

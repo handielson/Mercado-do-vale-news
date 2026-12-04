@@ -1,3 +1,10 @@
+# v1.2.963-comprovante-conferencia
+
+Data: 04/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 04/12).
+Comprovante de conferência dos marketplaces: letras maiores, QR de ~46 mm embaixo (lido a 203 dpi), 'Embalado por' + data/hora; contínuo na bobina de 80 mm da Comprovante, sem redução; mesmo modelo na via de marketplace da ZJ-9200 (QR ~42 mm), enviada em trabalhos pequenos um de cada vez porque a ZJ trava com trabalho grande. Testado nas duas em 04/12. Registro: `docs/versoes/2026-12-04-v1.2.963-comprovante-conferencia.md`.
+
+---
+
 # v1.2.962-payjoy-link-novo
 
 Data: 04/12/2026. Branch: `main`. Status: **publicada** (API + site, 04/12 ~12h25).

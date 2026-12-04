@@ -4,21 +4,18 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { PDFDocument, decodePDFRawStream } = require('pdf-lib');
-const { executeTikTokPrintJob, startTikTokPrintAgent, separationLocation, listWindowsPrinters, tiktokSummaryHeightMm } = require('../scripts/tiktok-shop-print-agent.cjs');
+const { executeTikTokPrintJob, startTikTokPrintAgent, separationLocation, listWindowsPrinters } = require('../scripts/tiktok-shop-print-agent.cjs');
 const { summaryFromOrder, isPrintableOrder } = require('../services/tiktokShopPrintServer.cjs');
 
 async function main() {
-  // receipt-stock-location-v1: quadro de local/estoque maior — cada altura subiu um degrau.
-  assert.equal(tiktokSummaryHeightMm([{}]), 80);
-  assert.equal(tiktokSummaryHeightMm([{}, {}]), 90);
-  assert.equal(tiktokSummaryHeightMm([{}, {}, {}]), 100);
-  assert.equal(tiktokSummaryHeightMm([{}, {}, {}, {}]), 100);
+  // comprovante-conferencia-v2: bobina contínua de 100 mm, uma página só com a altura do conteúdo.
   const branded = await require('../scripts/mercado-livre-print-core.cjs').createMercadoLivreSummaryPdf({
     marketplaceName: 'TIKTOK SHOP', orderSn: '586215533660637149', buyerName: 'Cliente TikTok',
     trackingNumber: 'BR123456789', items: [{ name: 'Produto TikTok', sku: 'TK-1', quantity: 1 }],
-  }, { pageHeightMm: 70 });
+  });
   const brandedPdf = await PDFDocument.load(branded);
-  assert.ok(Math.abs(brandedPdf.getPage(0).getHeight() - 70 * 72 / 25.4) < 0.01);
+  assert.equal(brandedPdf.getPageCount(), 1);
+  assert.ok(Math.abs(brandedPdf.getPage(0).getWidth() - 100 * 72 / 25.4) < 0.01);
   const pageContents = brandedPdf.context.lookup(brandedPdf.getPage(0).node.Contents());
   const brandedContent = Array.from({ length: pageContents.size() }, (_, index) =>
     Buffer.from(decodePDFRawStream(brandedPdf.context.lookup(pageContents.get(index))).decode()).toString()).join('');
@@ -82,10 +79,11 @@ async function main() {
     assert.deepEqual(steps, ['label', 'summary', 'label', 'summary']);
     assert.equal(calls.length, 2, 'ack retry must not print duplicate sheets');
     assert.equal(calls[0].options.printer, 'Zebra');
-    assert.deepEqual(calls[1].options, { printer: 'Comprovante', width: 90, height: 80, orientation: 'landscape' });
     const summaryPdf = await PDFDocument.load(fs.readFileSync(calls[1].file));
-    assert.equal(summaryPdf.getPageCount(), 1);
-    assert.ok(Math.abs(summaryPdf.getPage(0).getHeight() - 80 * 72 / 25.4) < 0.01);
+    assert.equal(summaryPdf.getPageCount(), 1, 'uma página só (bobina contínua)');
+    const alturaMm = Math.round(summaryPdf.getPage(0).getHeight() * 25.4 / 72);
+    assert.deepEqual(calls[1].options, { printer: 'Comprovante', width: 100, height: alturaMm }, 'papel exato da página, retrato');
+    assert.ok(Math.abs(summaryPdf.getPage(0).getHeight() - alturaMm * 72 / 25.4) < 0.01, 'altura em mm inteiro');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
   console.log('TikTok auto print: OK');
 }

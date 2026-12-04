@@ -140,3 +140,78 @@ test('printer-driver-v5: sem o arquivo de config nada muda (P50 continua indo pr
   await d.print('/tmp/q.pdf', { printer: 'P50 Printer' });
   assert.deepStrictEqual(calls[0].slice(0, 3), ['lp', '-d', 'P50']);
 });
+
+// tspl-trabalhos-v1 (04/12/2026): via longa da ZJ em vários trabalhos, um de cada vez, esperando imprimir.
+test('tspl-trabalhos-v1: ZJ recebe a via longa em trabalhos <= 24 KB, um por vez; para no 1º que falhar', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { createPrinterDriver } = require('../scripts/printer-driver.cjs');
+  const { encodePage } = require('../scripts/tspl-label.cjs');
+  const { PAPEIS_PADRAO } = require('../scripts/impressao-config.cjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zjtrab-'));
+  try {
+    const pdf = path.join(dir, 'via.pdf'); fs.writeFileSync(pdf, '%PDF-1.4 teste');
+    const cfgFile = path.join(dir, 'config.json');
+    fs.writeFileSync(cfgFile, JSON.stringify({ impressoras: { 'ZJ-9200': { fila: 'ZJ9200', driver: 'tspl', papelAtivo: 'bobina-58' } } }));
+    const rows = 1928; const rowBytes = 48; const data = Buffer.alloc(rowBytes * rows);
+    for (let y = 0; y < rows; y += 1) if (y % 100 < 60) data.fill(0x55, y * rowBytes, (y + 1) * rowBytes);
+    const via = encodePage({ width: 384, height: rows, rowBytes, data }, PAPEIS_PADRAO['bobina-58']);
+    const montar = (falharNo = 0) => {
+      const eventos = []; let proximo = 200; const naFila = new Map(); const enviados = [];
+      const exec = async (cmd, args) => {
+        if (cmd === 'lp') {
+          const id = `ZJ9200-${proximo++}`;
+          enviados.push({ id, bytes: fs.readFileSync(args[args.length - 1]), titulo: args[args.indexOf('-t') + 1] });
+          naFila.set(id, 2); // aparece na fila em 2 consultas
+          eventos.push(`lp ${id}`);
+          return { stdout: `id de requisição é ${id} (1 arquivo(s))` };
+        }
+        if (cmd === 'lpstat') {
+          const linhas = [...naFila.entries()].filter(([, n]) => n > 0).map(([id]) => `${id}   cotacao   20480   sex 04 dez 2026 12:00:00`);
+          for (const [id, n] of naFila) naFila.set(id, n - 1);
+          eventos.push('lpstat');
+          return { stdout: linhas.join('\n') };
+        }
+        return { stdout: '' };
+      };
+      const d = createPrinterDriver({ platform: 'linux', exec, env: { MDV_IMPRESSORAS_CONFIG: cfgFile, MDV_PRINT_PENDING_DIR: path.join(dir, 'pend') },
+        encodeTspl: async () => via,
+        sleep: async (ms) => { eventos.push(`espera ${ms}`); },
+        lerErrosCups: (numero) => Number(numero) === falharNo });
+      return { d, eventos, enviados };
+    };
+    const ok = montar();
+    await ok.d.print(pdf, { printer: 'ZJ-9200', semRota: true });
+    assert.ok(ok.enviados.length >= 4, `${ok.enviados.length} trabalhos`);
+    for (const e of ok.enviados) assert.ok(e.bytes.length <= 24000, `${e.bytes.length} bytes`);
+    assert.deepEqual(Buffer.concat(ok.enviados.map((e) => e.bytes)), via, 'a via inteira, na ordem');
+    assert.match(ok.enviados[0].titulo, /via\.pdf \[bobina-58\] \(1\/\d+\)/);
+    // o 2º só vai depois que o 1º saiu da fila e da espera de impressão (altura / 100 mm/s + 1,5 s)
+    const i1 = ok.eventos.indexOf(`lp ${ok.enviados[0].id}`); const i2 = ok.eventos.indexOf(`lp ${ok.enviados[1].id}`);
+    const entre = ok.eventos.slice(i1 + 1, i2);
+    assert.ok(entre.filter((e) => e === 'lpstat').length >= 3, 'esperou sair da fila');
+    assert.ok(entre.some((e) => /^espera (\d+)$/.test(e) && Number(e.split(' ')[1]) >= 1500), 'esperou imprimir');
+    assert.ok(!fs.readdirSync(dir).some((f) => f.endsWith('.bin')), 'não deixa arquivo .bin para trás');
+
+    const falha = montar(201); // o 2º trabalho dá "Input/output error"
+    await assert.rejects(falha.d.print(pdf, { printer: 'ZJ-9200', semRota: true }), /ZJ9200-201 \(2\/\d+\).*Input\/output error/);
+    assert.equal(falha.enviados.length, 2, 'não manda o resto depois de uma falha');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('tspl-trabalhos-v1: via curta da ZJ continua num lp só, igual a antes', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { createPrinterDriver } = require('../scripts/printer-driver.cjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zjcurta-'));
+  try {
+    const cfgFile = path.join(dir, 'config.json');
+    fs.writeFileSync(cfgFile, JSON.stringify({ impressoras: { 'ZJ-9200': { fila: 'ZJ9200', driver: 'tspl', papelAtivo: 'bobina-58' } } }));
+    const calls = [];
+    const d = createPrinterDriver({ platform: 'linux', env: { MDV_IMPRESSORAS_CONFIG: cfgFile, MDV_PRINT_PENDING_DIR: path.join(dir, 'p') },
+      exec: async (c, a) => { calls.push([c, ...a]); return { stdout: '' }; }, encodeTspl: async () => Buffer.from('SIZE 58 mm,40 mm\r\nCLS\r\nBITMAP 40,0,1,1,0,\xff\r\nPRINT 1,1\r\n', 'latin1'),
+      sleep: async () => { throw new Error('não deveria esperar'); } });
+    await d.print(path.join(dir, 'v.pdf'), { printer: 'ZJ-9200', semRota: true });
+    const lps = calls.filter((c) => c[0] === 'lp');
+    assert.equal(lps.length, 1);
+    assert.deepStrictEqual(lps[0].slice(1, 7), ['-d', 'ZJ9200', '-o', 'raw', '-t', 'v.pdf [bobina-58]']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

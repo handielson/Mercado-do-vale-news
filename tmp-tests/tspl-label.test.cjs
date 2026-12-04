@@ -1,7 +1,7 @@
 // tspl-label-v1 / impressao-config-v1
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { encodePage, header, areaDots, escala } = require('../scripts/tspl-label.cjs');
+const { encodePage, header, areaDots, escala, MAX_BITMAP_BYTES, dividirTrabalhos, MAX_TRABALHO_BYTES } = require('../scripts/tspl-label.cjs');
 const { carregar, resolver, papelDe, PAPEIS_PADRAO } = require('../scripts/impressao-config.cjs');
 
 const pagina = (width, height, pretos = []) => {
@@ -45,4 +45,48 @@ test('config: rota ligada só vale se a impressora existe; papel da rota > ativo
   assert.strictEqual(papelDe(cfg, 'ZJ-9200', '').id, 'etiqueta-50x30');
   assert.strictEqual(papelDe(cfg, 'ZJ-9200', 'bobina-80').id, 'bobina-80');
   assert.strictEqual(carregar({ MDV_IMPRESSORAS_CONFIG: '/nao/existe.json' }), null);
+});
+
+// tspl-pedacos-v1: via longa na bobina contínua sai em pedaços de no máximo MAX_BITMAP_BYTES, cortados em linha branca.
+test('bobina contínua: via longa em pedaços (<= 20 KB), corte em linha branca, só o último destaca', () => {
+  const pretos = [];
+  for (let y = 0; y < 1928; y += 1) if (y % 100 < 60) for (let x = 0; x < 384; x += 7) pretos.push([x, y]); // faixas de 60 linhas pretas e 40 brancas
+  const out = encodePage(pagina(384, 1928, pretos), PAPEIS_PADRAO['bobina-58']);
+  const txt = out.toString('latin1');
+  const pedacos = [...txt.matchAll(/SIZE 58 mm,(\d+) mm\r\n[\s\S]*?SET TEAR (ON|OFF)\r\nCLS\r\nBITMAP (\d+),(\d+),(\d+),(\d+),0,/g)]
+    .map((m) => ({ mm: Number(m[1]), tear: m[2], wb: Number(m[5]), h: Number(m[6]) }));
+  assert.ok(MAX_BITMAP_BYTES <= 20000);
+  assert.ok(pedacos.length >= 5, `${pedacos.length} pedaços`);
+  for (const p of pedacos) assert.ok(p.wb * p.h <= MAX_BITMAP_BYTES, `${p.wb * p.h} bytes`);
+  assert.equal(pedacos.reduce((t, p) => t + p.h, 0), 1928, 'todas as linhas, nenhuma repetida');
+  assert.deepEqual(pedacos.map((p) => p.tear), pedacos.map((_, i) => (i === pedacos.length - 1 ? 'ON' : 'OFF')));
+  // cada corte cai numa linha branca (y % 100 >= 60)
+  let y = 0;
+  for (const p of pedacos.slice(0, -1)) { y += p.h; assert.ok(y % 100 >= 60, `corte na linha ${y}`); }
+  assert.equal(pedacos.at(-1).mm, Math.ceil(pedacos.at(-1).h / 8) + 12, 'margem do fim só no último');
+  // via de até ~36 KB (as do PDV/site/caixa de sempre, que a ZJ imprime bem) continua num BITMAP só, igual a antes
+  assert.equal((encodePage(pagina(384, 400, [[0, 0]]), PAPEIS_PADRAO['bobina-58']).toString('latin1').match(/BITMAP/g) || []).length, 1);
+  assert.equal((encodePage(pagina(384, 700, [[0, 0]]), PAPEIS_PADRAO['bobina-58']).toString('latin1').match(/BITMAP/g) || []).length, 1, '700 linhas = 33,6 KB');
+  // etiqueta (altura fixa) não é dividida
+  assert.equal((encodePage(pagina(800, 800, [[0, 0]]), PAPEIS_PADRAO['etiqueta-100x100']).toString('latin1').match(/BITMAP/g) || []).length, 1);
+});
+
+// tspl-trabalhos-v1: a ZJ trava com TRABALHO grande (88 KB), mesmo em pedaços; o driver manda em trabalhos <= 24 KB.
+test('dividirTrabalhos: agrupa pedaços em trabalhos de até 24 KB, com altura e velocidade de cada um', () => {
+  const pretos = [];
+  for (let y = 0; y < 1928; y += 1) if (y % 100 < 60) for (let x = 0; x < 384; x += 7) pretos.push([x, y]);
+  const via = encodePage(pagina(384, 1928, pretos), PAPEIS_PADRAO['bobina-58']);
+  const trabalhos = dividirTrabalhos(via);
+  assert.equal(MAX_TRABALHO_BYTES, 24000);
+  assert.ok(trabalhos.length >= 4, `${trabalhos.length} trabalhos`);
+  for (const t of trabalhos) assert.ok(t.bytes.length <= MAX_TRABALHO_BYTES, `${t.bytes.length} bytes`);
+  assert.deepEqual(Buffer.concat(trabalhos.map((t) => t.bytes)), via, 'juntos são exatamente a via (nada perdido nem repetido)');
+  for (const t of trabalhos) assert.match(t.bytes.toString('latin1', 0, 5), /^SIZE /);
+  const alturaTotal = [...via.toString('latin1').matchAll(/SIZE 58 mm,(\d+) mm/g)].reduce((a, m) => a + Number(m[1]), 0);
+  assert.equal(trabalhos.reduce((a, t) => a + t.alturaMm, 0), alturaTotal);
+  assert.ok(trabalhos.every((t) => t.velocidade === 4));
+  // via de um pedaço só: um trabalho, os mesmos bytes
+  const curta = encodePage(pagina(384, 400, [[0, 0]]), PAPEIS_PADRAO['bobina-58']);
+  const um = dividirTrabalhos(curta);
+  assert.equal(um.length, 1); assert.equal(um[0].bytes, curta);
 });

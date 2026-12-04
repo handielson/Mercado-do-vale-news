@@ -5,7 +5,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { PDFDocument } = require('pdf-lib');
-const { createMercadoLivreSummaryPdf } = require('./mercado-livre-print-core.cjs');
+const { createMercadoLivreSummaryPdf, summaryPaperMm } = require('./mercado-livre-print-core.cjs');
 const { prepareMercadoLivreSummaryPrinter } = require('./mercado-livre-print-agent.cjs');
 
 async function listWindowsPrinters(run = promisify(execFile)) {
@@ -54,10 +54,8 @@ function separationLocation(value) {
     || locations[0] || 'Nao cadastrada';
 }
 
-// receipt-stock-location-v1: o quadro de local/estoque aumentou cada item; a página cresce um degrau.
-function tiktokSummaryHeightMm(items) {
-  return 70 + Math.min(Math.max((items || []).length, 1), 3) * 10;
-}
+// comprovante-conferencia-v2: o comprovante TikTok é o mesmo do Mercado Livre: uma página só na bobina contínua
+// de 100 mm, altura do conteúdo, retrato e sem escala (antes 90 x 80/90/100 em paisagem).
 
 async function executeTikTokPrintJob({ job, settings, request, print, getStockLocations,
   directory, journalDirectory, prepareSummaryPrinter = prepareMercadoLivreSummaryPrinter, logger = console }) {
@@ -95,7 +93,7 @@ async function executeTikTokPrintJob({ job, settings, request, print, getStockLo
               return { ...item, stockLocation: separationLocation(info.stockLocation), stockTotal: info.stockTotal ?? null, productUrl: info.productUrl || '' };
             });
           }
-          pdf = await createMercadoLivreSummaryPdf(summary, { pageHeightMm: tiktokSummaryHeightMm(summary.items) });
+          pdf = await createMercadoLivreSummaryPdf(summary);
         }
         if (!(await PDFDocument.load(pdf)).getPageCount()) throw new Error('PDF TikTok vazio');
         const filename = path.join(directory, `TIKTOK-${packageId}-${step.name}.pdf`);
@@ -105,7 +103,7 @@ async function executeTikTokPrintJob({ job, settings, request, print, getStockLo
         try {
           await print(filename, step.name === 'label'
             ? { printer: step.printer, paperSize: '4x6', scale: 'fit' }
-            : { ...await prepareSummaryPrinter(step.printer, 90, tiktokSummaryHeightMm(job.summary?.items)), orientation: 'landscape' });
+            : await prepareSummaryPrinter(step.printer, ...(await summaryPaperMm(pdf))));
         } catch {
           const error = new Error(`Conferir envio de ${step.name} do pacote ${packageId} ao Windows`);
           error.retryable = false;
@@ -159,4 +157,4 @@ function startTikTokPrintAgent({ apiUrl, syncKey, getSettings, getStockLocations
   return { tick, stop: () => clearInterval(timer) };
 }
 
-module.exports = { requestFactory, executeTikTokPrintJob, startTikTokPrintAgent, separationLocation, listWindowsPrinters, tiktokSummaryHeightMm };
+module.exports = { requestFactory, executeTikTokPrintJob, startTikTokPrintAgent, separationLocation, listWindowsPrinters };

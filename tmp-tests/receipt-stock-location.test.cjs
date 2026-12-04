@@ -31,12 +31,13 @@ test('os três agentes repassam o estoque total e os dois PDFs desenham o quadro
   assert.equal((auto.match(/stockTotal: info\.stockTotal, productUrl/g) || []).length, 2, 'Shopee (dois montadores)');
   assert.match(fs.readFileSync('scripts/mercado-livre-print-agent.cjs', 'utf8'), /stockTotal: info\.stockTotal \?\? null/);
   assert.match(fs.readFileSync('scripts/tiktok-shop-print-agent.cjs', 'utf8'), /stockTotal: info\.stockTotal \?\? null/);
-  const ml = fs.readFileSync('scripts/mercado-livre-print-core.cjs', 'utf8');
-  assert.match(ml, /`LOCAL: \$\{item\.stockLocation/);
-  assert.match(ml, /ESTOQUE TOTAL: \$\{/);
-  const shopee = fs.readFileSync('scripts/shopee-separation-summary.cjs', 'utf8');
-  assert.match(shopee, /`LOCAL: \$\{item\?\.stockLocation/);
-  assert.match(shopee, /`ESTOQUE TOTAL: \$\{/);
+  // comprovante-conferencia-v2: os dois geradores (80 mm e 90x100) usam o mesmo layout.
+  for (const file of ['scripts/mercado-livre-print-core.cjs', 'scripts/shopee-separation-summary.cjs']) {
+    assert.match(fs.readFileSync(file, 'utf8'), /createConferenciaPdf\(/, `${file}: usa o layout comum`);
+  }
+  const layout = fs.readFileSync('scripts/comprovante-conferencia.cjs', 'utf8');
+  assert.match(layout, /`LOCAL: \$\{item\?\.stockLocation/);
+  assert.match(layout, /`ESTOQUE TOTAL: \$\{/);
 });
 
 test('PDFs geram com o quadro (Shopee e ML/TikTok)', async () => {
@@ -59,17 +60,16 @@ test('QR: só link do próprio site, curto pelo ID, nos dois geradores e na API'
   for (const file of ['vps_server.js', 'vps_server.cjs']) {
     assert.match(fs.readFileSync(file, 'utf8'), /item\.product_url = `https:\/\/mercadodovale\.com\.br\/produto\/\$\{encodeURIComponent\(String\(row\.product_id\)\)\}`/, `${file}: link curto pelo ID`);
   }
-  assert.match(fs.readFileSync('scripts/shopee-separation-summary.cjs', 'utf8'), /bcid: 'qrcode', text: layout\.productUrl/);
+  assert.match(fs.readFileSync('scripts/comprovante-conferencia.cjs', 'utf8'), /qrMatrix\(url\)/, 'QR do link do produto no layout comum');
   for (const file of ['scripts/shopee-auto-print.cjs', 'scripts/mercado-livre-print-agent.cjs', 'scripts/tiktok-shop-print-agent.cjs']) {
     assert.match(fs.readFileSync(file, 'utf8'), /productUrl: info\.productUrl \|\| ''/, `${file}: repassa o link`);
   }
   const { createMercadoLivreSummaryPdf } = require('../scripts/mercado-livre-print-core.cjs');
   const withQr = await createMercadoLivreSummaryPdf({ marketplaceName: 'MERCADO LIVRE', orderSn: '1', items: [{ name: 'Item', sku: 'A', quantity: 1, stockLocation: 'L', stockTotal: 1, productUrl: ok.productUrl }] });
   const withoutQr = await createMercadoLivreSummaryPdf({ marketplaceName: 'MERCADO LIVRE', orderSn: '1', items: [{ name: 'Item', sku: 'A', quantity: 1, stockLocation: 'L', stockTotal: 1 }] });
-  assert.ok(withQr.length > withoutQr.length + 200, 'o PDF com link traz a imagem do QR');
+  assert.ok(withQr.length > withoutQr.length + 200, 'o PDF com link traz o QR');
 });
 
 test('última peça: estoque zerado aparece com o aviso nos dois comprovantes', () => {
-  assert.match(fs.readFileSync('scripts/mercado-livre-print-core.cjs', 'utf8'), /<= 0 \? ' - ULTIMA PECA' : ''/);
-  assert.match(fs.readFileSync('scripts/shopee-separation-summary.cjs', 'utf8'), /<= 0 \? ' - ULTIMA PECA' : ''/);
+  assert.match(fs.readFileSync('scripts/comprovante-conferencia.cjs', 'utf8'), /<= 0 \? ' - ULTIMA PECA' : ''/);
 });

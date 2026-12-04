@@ -149,6 +149,71 @@ function desenharPdf(linhas, larguraMm, arquivo, { PDFDocument = require('pdfkit
   });
 }
 
+/**
+ * comprovante-conferencia-v2 (dono, 04/12/2026): a via de VENDA DE MARKETPLACE sai no mesmo modelo de conferência
+ * da Comprovante (scripts/comprovante-conferencia.cjs): letras >= 10 pt, quadro LOCAL, QR grande do produto
+ * embaixo (módulos inteiros de 203 dpi) e "Embalado por" + data/hora. PDV, site e caixa continuam em linhasDe().
+ * Papel contínuo (bobina 58/80): um pedaço só, altura do conteúdo. Etiqueta (100x100, 100x150...): páginas do tamanho dela.
+ */
+const DPI_ZJ = 203;
+function formatoConferenciaZj(papel = {}) {
+  const largura = Number(papel.largura) || 58;
+  const util = Math.min(Number(papel.areaUtil) || largura, largura);
+  const continuo = (papel.tipo || 'continuo') === 'continuo' && !(Number(papel.altura) > 0);
+  // largura e altura em pontos inteiros da cabeça (o tspl-label não precisa reduzir nada: QR com o tamanho real)
+  const emPontos = (mm) => (Math.floor(mm * DPI_ZJ / 25.4) * 25.4) / DPI_ZJ;
+  return {
+    widthMm: emPontos(util),
+    heightMm: continuo ? 0 : emPontos(Number(papel.altura)),
+    marginXMm: continuo ? 1.5 : 4,
+    marginYMm: continuo ? 2 : 4,
+    heightRound: 'dot',
+    showTracking: false,
+    showShipping: false,
+    divisor: continuo, // na bobina separa uma via da outra; etiqueta já sai separada
+  };
+}
+
+function dadosConferenciaZj(e) {
+  const nomeCanal = e.canal === 'shopee' ? `SHOPEE ${e.conexao && e.conexao !== 'primary' ? 'G' : 'M'}`
+    : String(CANAL[e.canal] || e.canal || 'MARKETPLACE').toUpperCase();
+  return {
+    marketplaceName: nomeCanal,
+    orderSn: e.pedido,
+    buyerName: [e.cliente, e.cidade && `(${e.cidade})`].filter(Boolean).join(' '),
+    note: e.observacao || '',
+    items: (e.itens || []).map((i) => ({
+      name: i.nome || 'Produto',
+      sku: i.sku || '',
+      modelName: [i.variacao, i.cor].filter(Boolean).join(' / '),
+      quantity: i.qtd || 1,
+      stockLocation: i.local === undefined ? 'Nao consultado' : (i.local || 'Nao cadastrado'),
+      stockTotal: Number.isFinite(i.estoqueTotal) ? i.estoqueTotal : null,
+      productUrl: i.productUrl || '',
+    })),
+  };
+}
+
+function extrasConferenciaZj(e) {
+  return [
+    `Data: ${quando(e.criadoEm || e.at)}`,
+    `Total: ${brl(e.total)}`,
+    e.postarAte && `Postar ate: ${quando(e.postarAte)}`,
+  ].filter(Boolean);
+}
+
+/** Via da venda de marketplace na ZJ: PDF no modelo de conferência, na largura (e altura, se etiqueta) do papel. */
+async function desenharConferenciaZj(evento, papel, arquivo) {
+  const { createConferenciaPdf } = require('./comprovante-conferencia.cjs');
+  const buffer = await createConferenciaPdf(dadosConferenciaZj(evento), {
+    ...formatoConferenciaZj(papel),
+    extraLines: extrasConferenciaZj(evento),
+    footerLines: formatoConferenciaZj(papel).heightMm ? [] : ['Via de controle - nao e documento fiscal'],
+  });
+  fs.writeFileSync(arquivo, buffer);
+  return { arquivo, qr: buffer.qr, paper: buffer.paper };
+}
+
 /** zj-local-v1: acrescenta o local (com peças por local) e o estoque total em cada item de marketplace/site.
  * Mesma ação que a Comprovante usa: POST /api/shopee-actions get_stock_locations (só leitura). Falhou: "indisponível agora". */
 async function locaisDoEstoque(evento, { vpsUrl, chave, fetchImpl = globalThis.fetch, log = console }) {
@@ -166,7 +231,7 @@ async function locaisDoEstoque(evento, { vpsUrl, chave, fetchImpl = globalThis.f
   return { ...evento, itens: (evento.itens || []).map((i) => {
     if (!mapa) return { ...i, local: 'indisponível agora' };
     const info = mapa[String(i.sku || '').trim().toUpperCase()];
-    return { ...i, local: info?.stockLocation || '', estoqueTotal: info?.stockTotal ?? null };
+    return { ...i, local: info?.stockLocation || '', estoqueTotal: info?.stockTotal ?? null, productUrl: info?.productUrl || '' };
   }) };
 }
 
@@ -224,7 +289,11 @@ function criarServico({ env = process.env, fetchImpl = globalThis.fetch } = {}) 
   const api = String(env.MDV_PRINT_API_URL || '').replace(/\/+$/, '');
   const token = env.MDV_PRINT_DEVICE_TOKEN;
   if (!api || !token) throw new Error('faltou MDV_PRINT_API_URL / MDV_PRINT_DEVICE_TOKEN no .env.local');
-  const driver = require('./printer-driver.cjs').createPrinterDriver({ env });
+  // Fila de pendentes própria: este serviço não mexe na fila da Comprovante do Lenovo (impressao_pendente), que é do
+  // impressao-mdv (antes, a cada via, ele tentava mandar aqueles PDFs para um "Comprovante" do CUPS que não existe).
+  const driver = require('./printer-driver.cjs').createPrinterDriver({
+    env: { ...env, MDV_PRINT_PENDING_DIR: env.ZJ_PENDENTES || path.join(os.homedir(), 'impressoras', 'zj-pendente') },
+  });
   const buscar = async (since, feeds) => {
     const url = `${api}/print/receipt-feed?since=${encodeURIComponent(since)}&tipos=${encodeURIComponent(feeds.join(','))}`;
     const res = await fetchImpl(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
@@ -242,7 +311,9 @@ function criarServico({ env = process.env, fetchImpl = globalThis.fetch } = {}) 
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zj-'));
     try {
       const nome = `VIA-${evento.ref.replace(/[^\w.-]+/g, '_').slice(0, 80)}.pdf`;
-      const pdf = await desenharPdf(linhasDe(evento), Number(papel.areaUtil || papel.largura || 48), path.join(dir, nome));
+      const pdf = evento.tipo === 'marketplace'
+        ? (await desenharConferenciaZj(evento, papel, path.join(dir, nome))).arquivo
+        : await desenharPdf(linhasDe(evento), Number(papel.areaUtil || papel.largura || 48), path.join(dir, nome));
       await driver.print(pdf, { printer: copia.impressora, papel: papel.id, semRota: true });
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
@@ -262,4 +333,4 @@ if (require.main === module) {
   tick(); setInterval(tick, cada);
 }
 
-module.exports = { linhasDe, desenharPdf, rodada, locaisDoEstoque, lerEstado, gravarEstado, criarServico, DIVISOR, SOBREPOR_MS };
+module.exports = { linhasDe, desenharPdf, desenharConferenciaZj, formatoConferenciaZj, dadosConferenciaZj, rodada, locaisDoEstoque, lerEstado, gravarEstado, criarServico, DIVISOR, SOBREPOR_MS };

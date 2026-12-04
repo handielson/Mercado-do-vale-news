@@ -10,8 +10,13 @@ const {
 } = require('./shopee-separation-summary.cjs');
 const { receiptStockInfo, receiptStockMap } = require('./receipt-stock-location.cjs');
 const { expandShopeeLabelForThermalPaper } = require('./shopee-label-core.cjs');
-const { createMercadoLivreSummaryPdf } = require('./mercado-livre-print-core.cjs');
+const { createMercadoLivreSummaryPdf, summaryPaperMm } = require('./mercado-livre-print-core.cjs');
 const { prepareMercadoLivreSummaryPrinter, keepFirstPdfPages } = require('./mercado-livre-print-agent.cjs');
+// comprovante-conferencia-v2: o comprovante (Shopee M/G, ML, TikTok) é uma página só na bobina contínua de 100 mm,
+// com altura variável; vai no papel exato da página ("Custom.100xAmm"), sem escala, para o QR sair com o tamanho real.
+async function comprovantePrintOptions(printer, pdfBuffer) {
+    return prepareMercadoLivreSummaryPrinter(printer, ...(await summaryPaperMm(pdfBuffer)));
+}
 
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
@@ -547,7 +552,7 @@ async function runPrintFlowTest() {
         subtitle: 'Fluxo Shopee - teste local',
         lines: ['1. Nota fiscal: simulada', '2. Preparar envio: simulado', '3. Etiqueta 10x15: pronta', 'Impressora 1: OK'],
     }));
-    fs.writeFileSync(summaryPath, await createShopeeSeparationSummaryPdf({
+    const summaryBuffer = await createShopeeSeparationSummaryPdf({
         orderSn: 'TESTE-80MM',
         trackingNumber: 'TESTE123456BR',
         buyerName: 'Cliente de teste',
@@ -561,7 +566,8 @@ async function runPrintFlowTest() {
             quantity: 1,
             stockLocation: 'Loja Principal / Estoque Geral',
         }],
-    }));
+    });
+    fs.writeFileSync(summaryPath, summaryBuffer);
 
     const results = {};
     try {
@@ -573,7 +579,7 @@ async function runPrintFlowTest() {
     }
 
     try {
-        await ptp.print(summaryPath, { printer: summaryPrinter, scale: 'shrink' });
+        await ptp.print(summaryPath, await comprovantePrintOptions(summaryPrinter, summaryBuffer));
         results.summary_printed = true;
     } catch (e) {
         console.error(`[TEST FLOW] Falha ao imprimir comprovante na impressora ${summaryPrinter}:`, e.message);
@@ -855,9 +861,7 @@ function startLocalServer() {
                                 ? await createMercadoLivreSummaryPdf(summaryData)
                                 : await createShopeeSeparationSummaryPdf(summaryData);
                             fs.writeFileSync(tempPkgPath, summaryBuffer);
-                            await ptp.print(tempPkgPath, isIndividual
-                                ? await prepareMercadoLivreSummaryPrinter(targetSummaryPrinter)
-                                : { printer: targetSummaryPrinter, scale: 'shrink' });
+                            await ptp.print(tempPkgPath, await comprovantePrintOptions(targetSummaryPrinter, summaryBuffer));
                             console.log(`[MANUAL PRINT] ${isIndividual ? 'Comprovante PF' : 'Resumo'} com rastreio enviado!`);
                         } catch(e) { console.error("Erro manual Resumo:", e); }
                     }
@@ -1025,12 +1029,10 @@ async function legacyRunLoop() {
                             console.log(`Gerando resumo de separação com rastreio para ${order_sn}...`);
                             const summaryData = await getShopeeOrderSummaryData(settings, shopeeApiUrl, order_sn);
                             const tempPkgPath = path.join(shippingLabelsDir, `${order_sn}_resumo-separacao-80mm.pdf`);
-                            fs.writeFileSync(tempPkgPath, await createShopeeSeparationSummaryPdf(summaryData));
+                            const legacySummary = await createShopeeSeparationSummaryPdf(summaryData);
+                            fs.writeFileSync(tempPkgPath, legacySummary);
                             console.log(`Enviando Resumo para impressora: ${settings.shopee_printer_a4}`);
-                            await ptp.print(tempPkgPath, {
-                                printer: settings.shopee_printer_a4,
-                                scale: 'shrink'
-                            });
+                            await ptp.print(tempPkgPath, await comprovantePrintOptions(settings.shopee_printer_a4, legacySummary));
                             console.log(`Sucesso ao imprimir RESUMO ${order_sn}!`);
                         } catch (pkgErr) {
                             console.error(`Falha ao imprimir Resumo do pedido ${order_sn}:`, pkgErr);
@@ -1200,9 +1202,7 @@ async function processShopeePrintConnection(settings, connection, ptp) {
                     : await createShopeeSeparationSummaryPdf(summaryData);
                 if (!summaryBuffer?.length) throw new Error('Comprovante de separação vazio.');
                 fs.writeFileSync(summaryPath, summaryBuffer);
-                const printOptions = isIndividual
-                    ? await prepareMercadoLivreSummaryPrinter(settings.shopee_printer_a4)
-                    : { printer: settings.shopee_printer_a4, scale: 'shrink' };
+                const printOptions = await comprovantePrintOptions(settings.shopee_printer_a4, summaryBuffer);
                 await ptp.print(summaryPath, printOptions);
                 markPrintStep(markers.summary);
                 console.log(`[${connection.displayName}] ${isIndividual ? 'Comprovante' : 'Resumo'} ${orderSn} impresso e marcado.`);

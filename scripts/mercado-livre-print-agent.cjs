@@ -3,7 +3,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { PDFDocument } = require('pdf-lib');
-const { buildMercadoLivreSummaryData, createMercadoLivreSummaryPdf,
+const { buildMercadoLivreSummaryData, createMercadoLivreSummaryPdf, summaryPaperMm,
     ML_SUMMARY_WIDTH_MM, ML_SUMMARY_HEIGHT_MM } = require('./mercado-livre-print-core.cjs');
 const execFileAsync = promisify(execFile);
 
@@ -127,7 +127,8 @@ async function executeMercadoLivreJob({ job, settings, request, print, directory
                 writeJournal(journalFile, record);
                 try {
                     await print(pdfFile, step.name === 'summary'
-                        ? await prepareSummaryPrinter(summaryPrinter)
+                        // comprovante-conferencia-v2: papel exato da página (bobina 100 mm, altura do conteúdo)
+                        ? await prepareSummaryPrinter(summaryPrinter, ...(await summaryPaperMm(buffer)))
                         : { printer: labelPrinter, paperSize: '4x6', scale: 'fit' });
                 } catch {
                     const error = new Error(`Conferir impressao: falha ao enviar ${step.name} da remessa ${shipmentId} ao Windows.`);

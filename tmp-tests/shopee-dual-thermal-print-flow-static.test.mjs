@@ -5,6 +5,8 @@ const script = readFileSync('scripts/shopee-auto-print.cjs', 'utf8');
 const panel = readFileSync('pages/admin/settings/components/ShopeePrintersTab.tsx', 'utf8');
 const packageJson = readFileSync('package.json', 'utf8');
 const summary = readFileSync('scripts/shopee-separation-summary.cjs', 'utf8');
+// comprovante-conferencia-v2: o resumo usa o layout comum (letras maiores, QR grande embaixo, "Embalado por").
+const conferencia = readFileSync('scripts/comprovante-conferencia.cjs', 'utf8');
 const vpsServer = readFileSync('vps_server.cjs', 'utf8');
 const vpsServerMirror = readFileSync('vps_server.js', 'utf8');
 const mobilePush = readFileSync('services/mobileSalesPushService.cjs', 'utf8');
@@ -30,7 +32,10 @@ assert.match(labelCore, /SHOPEE_THERMAL_WIDTH_MM\s*=\s*101\.6[\s\S]*SHOPEE_THERM
 const labelPrints = script.match(/paperSize:\s*'4x6'[\s\S]{0,80}?scale:\s*'fit'/g) || [];
 assert.ok(labelPrints.length >= 4,
   'etiqueta de envio precisa usar papel 4x6 e escala fit');
-const summaryPrints = script.match(/printer:\s*(?:summaryPrinter|settings\.shopee_printer_a4|targetSummaryPrinter)[\s\S]{0,80}?scale:\s*'shrink'/g) || [];
+// comprovante-conferencia-v2: o comprovante vai no papel exato da página (bobina contínua de 100 mm, altura do
+// conteúdo), sem escala; só o comprovante de intervenção continua "shrink".
+const summaryPrints = script.match(/comprovantePrintOptions\((?:summaryPrinter|settings\.shopee_printer_a4|targetSummaryPrinter), \w+\)/g) || [];
+assert.match(script, /prepareMercadoLivreSummaryPrinter\(printer, \.\.\.\(await summaryPaperMm\(pdfBuffer\)\)\)/);
 assert.ok(summaryPrints.length >= 4,
   'comprovante/resumo precisa apenas reduzir quando exceder a area imprimivel, sem ampliar o PDF real');
 assert.match(summary, /RECEIPT_WIDTH_MM\s*=\s*80/,
@@ -92,9 +97,9 @@ assert.match(script, /'get_stock_locations'[\s\S]*?stockLocation/,
   'o resumo precisa consultar e associar a localização de estoque pelo SKU');
 assert.doesNotMatch(script, /NORMAL_PORT_RECEIPT_RETURN/,
   'o recibo portuário da Shopee não deve substituir o resumo de separação');
-assert.match(summary, /bcid:\s*'code128'/,
+assert.match(conferencia, /bcid:\s*'code128'/,
   'o rastreio precisa ser impresso como código de barras Code 128');
-assert.match(summary, /LOCAL: \$\{item\?\.stockLocation[\s\S]*?ESTOQUE TOTAL/,
+assert.match(conferencia, /ESTOQUE TOTAL[\s\S]*?LOCAL: \$\{item\?\.stockLocation/,
   'cada item precisa imprimir sua localização de depósito e o estoque total, em destaque');
 assert.match(summary, /INTERVENCAO NECESSARIA[\s\S]*?NAO DESPACHAR ATE CORRIGIR/,
   'o comprovante de erro precisa ter alerta claro para bloquear o despacho');

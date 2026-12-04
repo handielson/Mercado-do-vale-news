@@ -25,11 +25,11 @@ const {
     });
     assert.ok(Buffer.isBuffer(buffer) && buffer.length > 1_000, 'deve gerar um PDF com código de barras');
     const pdf = await PDFDocument.load(buffer);
-    // receipt-stock-location-v1: o quadro de local/estoque é maior; 5 itens longos ocupam 3 folhas (antes 2).
-    assert.equal(pdf.getPageCount(), 3, 'pedidos com muitos itens devem continuar em outra folha de comprovante 80 mm');
+    // comprovante-conferencia-v2: bobina contínua (sem corte) de 100 mm: uma página só, que cresce com os itens.
+    assert.equal(pdf.getPageCount(), 1, 'na bobina contínua o comprovante sai num pedaço só');
     const firstPageSize = pdf.getPage(0).getSize();
-    assert.ok(Math.abs(firstPageSize.width - (80 * 72 / 25.4)) < 0.01, 'o comprovante deve ter largura real de 80 mm');
-    assert.ok(Math.abs(firstPageSize.height - (152.4 * 72 / 25.4)) < 0.01, 'o comprovante deve manter altura de 152,4 mm');
+    assert.ok(Math.abs(firstPageSize.width - (100 * 72 / 25.4)) < 0.01, 'largura da bobina da Comprovante: 100 mm');
+    assert.ok(firstPageSize.height > 152.4 * 72 / 25.4, '5 itens longos: página mais comprida que a antiga folha');
     const source = require('node:fs').readFileSync(require.resolve('../scripts/shopee-separation-summary.cjs'), 'utf8');
     assert.match(source, /const RECEIPT_MARGIN_MM = 10;/, 'o comprovante real deve respeitar a zona segura de 10 mm do driver Lenovo');
     assert.equal(printableText('Código — “teste” ✅'), 'Código - "teste"', 'texto deve ficar compatível com fonte PDF');
