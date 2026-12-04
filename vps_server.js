@@ -21300,7 +21300,7 @@ registerProductDeadlineRequestRoutes(fastify, {
 });
 // Saída do 3D (v1.2.872): contas, checkout, pagamentos, produção e worker da loja 3D saíram (agora na G-CODE 3D).
 
-const PAYJOY_DEFAULT_ANALYSIS_URL = 'https://app.payjoy.com/br/d2c?utm_source=payjoysite&utm_medium=website&utm_campaign=payjoywebsitetraffic&utm_term=traffic&utm_content=payjoywebsitetraffic&click_source=payjoysite';
+const PAYJOY_DEFAULT_ANALYSIS_URL = 'https://www.payjoy.com/br/pfsh-valueprop?utm_source=admin_br&utm_medium=admin_link&utm_campaign=admin_br_admin_link&utm_content=27813';
 const PAYJOY_FOLLOWUP_MESSAGES = Object.freeze({
   analysis_check: 'Oi! Conseguiu fazer a análise da PayJoy? Se já apareceu o resultado, me conte por aqui que ajudo você a dar sequência à compra no Mercado do Vale. 😊',
   retry_check: 'Oi! Passando para saber se você gostaria de verificar se já é possível fazer uma nova análise pela PayJoy. Que tal tentar novamente? Quem sabe dessa vez dá certo! 🤞📱',

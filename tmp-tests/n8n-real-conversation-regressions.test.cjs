@@ -797,3 +797,14 @@ test('v1.2.960 / não quebrar: "Galaxy A17", "Redmi A7 Pró", "Redmi A5" não vi
     assert.doesNotMatch(out, /Hotwav/, t);
   }
 });
+
+// ---------- v1.2.961: link novo da PayJoy (pedido do dono 04/12 11:26) — vem da configuração e sai inteiro, numa linha só ----------
+const PAYJOY_LINK_20261204 = 'https://www.payjoy.com/br/pfsh-valueprop?utm_source=admin_br&utm_medium=admin_link&utm_campaign=admin_br_admin_link&utm_content=27813';
+test('v1.2.961: pedido do link da PayJoy → o texto sai com o link novo completo, sem quebrar a URL (linhas curtas)', { skip }, () => {
+  assert.equal(rep.config.payjoy_analysis_url, PAYJOY_LINK_20261204, 'fixture com o link atual');
+  const out = pagamento('quero fazer pela payjoy, me manda o link', rep.recent.filter((r) => !/Imagem|PayJoy/.test(r.text))).output;
+  assert.ok(out.includes(PAYJOY_LINK_20261204), out);
+  assert.doesNotMatch(out, /app\.payjoy\.com\/br\/d2c/);
+  const sent = dividirUsado('quero fazer pela payjoy, me manda o link', out);
+  assert.ok(sent.split(/\n| \| /).some((line) => line.trim() === PAYJOY_LINK_20261204), 'o link inteiro numa linha: ' + sent);
+});

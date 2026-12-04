@@ -6,7 +6,7 @@ import type { AutoResponderSettings } from '../../types/autoResponder';
 
 type ResponseToneMode = NonNullable<AutoResponderSettings['response_tone_mode']>;
 
-const DEFAULT_PAYJOY_ANALYSIS_URL = 'https://app.payjoy.com/br/d2c?utm_source=payjoysite&utm_medium=website&utm_campaign=payjoywebsitetraffic&utm_term=traffic&utm_content=payjoywebsitetraffic&click_source=payjoysite';
+const DEFAULT_PAYJOY_ANALYSIS_URL = 'https://www.payjoy.com/br/pfsh-valueprop?utm_source=admin_br&utm_medium=admin_link&utm_campaign=admin_br_admin_link&utm_content=27813';
 
 const toneOptions: Array<{ value: ResponseToneMode; label: string; description: string }> = [
   { value: 'auto_abc', label: 'Auto A/B/C', description: 'Distribui um tom fixo por conversa para comparar resultados.' },
@@ -246,7 +246,7 @@ export function WhatsAppBotSettingsPanel() {
             onChange={(event) => setPayjoyAnalysisUrl(event.target.value)}
             disabled={loading || saving}
             spellCheck={false}
-            placeholder="https://app.payjoy.com/br/d2c"
+            placeholder="https://www.payjoy.com/br/pfsh-valueprop"
             className="mt-2 block h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal normal-case text-slate-700 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 disabled:opacity-60"
           />
           <span className="mt-2 block text-xs font-medium normal-case leading-5 text-slate-500">

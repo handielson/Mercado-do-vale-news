@@ -1,3 +1,10 @@
+# v1.2.962-payjoy-link-novo
+
+Data: 04/12/2026. Branch: `main`. Status: **publicada** (API + site, 04/12 ~12h25).
+PayJoy: link de análise trocado para o novo (www.payjoy.com/br/pfsh-valueprop…), no banco (configuração do robô, valendo desde 04/12 ~11h33) e no padrão da API e do admin. Regressão garante o link inteiro numa linha. Gate 205/205. Registro: `docs/versoes/2026-12-04-v1.2.962-payjoy-link-novo.md`.
+
+---
+
 # v1.2.961-estoque-anuncios-todas-lojas
 
 Data: 04/12/2026. Branch: `main`. Status: **publicada** (API, 04/12 ~11h30; 1ª rodada com correção 11h39→12h16).

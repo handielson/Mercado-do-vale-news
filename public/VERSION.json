@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.961-estoque-anuncios-todas-lojas",
+  "version": "v1.2.962-payjoy-link-novo",
   "date": "2026-12-04",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.961-estoque-anuncios-todas-lojas",
-  "release_vps": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens",
+  "tag": "v1.2.962-payjoy-link-novo",
+  "release_vps": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Estoque dos anúncios: o Miguel confere todas as lojas conectadas (novas entram sozinhas) e a correção automática reenvia o estoque dos anúncios ligados e baixa até o Bling os anúncios Shopee sem vínculo, a cada rodada (6 h), com travas. Corrigido o KA-1097 na Shopee da Gláucia (8→0).",
+  "summary": "PayJoy: link de análise trocado para o novo (www.payjoy.com/br/pfsh-valueprop…), no banco (configuração do robô, valendo desde 04/12 ~11h33) e no padrão da API e do admin. Regressão garante o link inteiro numa linha. Gate 205/205.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -49,25 +49,23 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/marketplaceStockAutoFix.cjs",
-    "services/marketplaceStockCheckCore.cjs",
-    "services/marketplaceStockCheckServer.cjs",
-    "services/agentsDailyReport.cjs",
-    "scripts/deploy-marketplace-stock-autofix.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/marketplace-stock-autofix.test.cjs",
-    "tmp-tests/texto-curto.test.cjs",
-    "docs/versoes/2026-12-04-v1.2.961-estoque-anuncios-todas-lojas.md"
+    "vps_server.js",
+    "vps_server.cjs",
+    "components/whatsapp/WhatsAppBotSettingsPanel.tsx",
+    "tmp-tests/fixtures/n8n-real-cases.json",
+    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
+    "docs/versoes/2026-12-04-v1.2.962-payjoy-link-novo.md"
   ],
   "validations": [
-    "node --test marketplace-stock-autofix + marketplace-stock-check: 30/30; com texto-curto, agents-daily-report, agentes-identificados e marketplace-sales-group: 57/57",
-    "produção: patch nos 3 arquivos (+62 linhas), 4 módulos, pm2 online, /status 200, CLARA_MODO=ligada",
-    "1ª rodada (14:39→15:16 UTC): 54 produtos reenviados, 10 anúncios Shopee sem ligação baixados (MV 6, Gláucia 4), 2 erros (Shopee 'is not mpsku'; ML MLB4313691175 404), 111 propostas"
+    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo e1c881b4…: 205/205",
+    "API: só a linha PAYJOY_DEFAULT_ANALYSIS_URL trocada nos 3 arquivos de produção (âncora = linha inteira); link antigo app.payjoy.com/br/d2c = 0; pm2 online, /status 200, CLARA_MODO=ligada",
+    "GET /n8n-bot/payjoy/config (com x-sync-key): link novo, sem o antigo; sem chave 401",
+    "site: release 20261204-152400-v1-2-962-payjoy-link-novo (495 arquivos), sem Supabase, link antigo = 0 no site publicado; site 200"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens",
-    "previous": "/var/www/mdv-site/releases/20261202-142846-v1-2-943-miguel-do-mercado"
+    "release": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
+    "previous": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens"
   },
   "nginx_release": {
     "status": "publicada",
@@ -122,7 +120,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.960-bot-modelo-equivalente registrada (n8n).",
+  "pending_previous": "v1.2.961-estoque-anuncios-todas-lojas publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -164,7 +162,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "marketplace-stock-autofix-v1: Miguel em todas as lojas + correção automática ligada (auto_fix sem '0').",
-    "backup": "/var/www/mdv-api/backups/miguel-stock-autofix-1796394566662"
+    "note": "payjoy-link-novo: só a linha do link padrão da PayJoy no server.js/vps_server.* de produção.",
+    "backup": "/var/www/mdv-api/backups/payjoy-link-novo-1796397699457"
   }
 }
