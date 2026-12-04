@@ -767,3 +767,33 @@ test('v1.2.954 / não quebrar: com celular disponível na faixa, lista só os da
   assert.doesNotMatch(out, /não temos celular disponível/);
   assert.deepEqual(bcList(out).map((s) => s.replace(/^\d+\. /, '').split(' ')[0] + ' ' + s.replace(/^\d+\. /, '').split(' ')[1]), ['Celular Antigo']);
 });
+
+// ---------- v1.2.960: "A17 Pro Max" (Hotwav) → o equivalente nosso, Oukitel C17 Plus (model-alias-v1, regra do dono 04/12) ----------
+function maBusca(conversation, salesSearchQuery, c17Stock = 2) {
+  const items = [['fx-c17p', 'C17 Plus', 'Oukitel', '6GB', '256GB', 130000, c17Stock], ['fx-a5', 'Redmi A5', 'Xiaomi', '4GB', '128GB', 116000, 2], ['fx-c73', 'Realme C73', 'Realme', '8GB', '256GB', 138900, 3]]
+    .map(([id, model, brand, ram, storage, price, stock]) => ({ id, model_id: model, model_name: model, name: model, brand, category_id: '8b7c4852-c195-4527-8fd7-c3cc2debda42',
+      status: 'active', stock_quantity: stock, price_retail: price, specs: { ram, storage, color: 'Preto' }, slug: id, images: [] }));
+  const input = { conversation, classificacaoMensagem: conversation, remoteJid: mvJid, intencao: 'vendas_produtos', salesSearchQuery, salesRequestKind: 'busca', salesConversationState: { ativo: false } };
+  const prepared = new Function('$', '$json', '$getWorkflowStaticData', '$execution', '$input', code('Vendas - Preparar Busca'))(
+    () => ({ first: () => ({ json: {} }) }), input, () => ({}), { id: '1' }, { first: () => ({ json: input }), all: () => [{ json: input }] })[0].json;
+  return { prepared, out: String(mvContexto(items, prepared).deterministicCatalogOutput) };
+}
+test('v1.2.960: "Tem o A17 Pró Max?", "a17 promax", "hotwav", "a 17 pm" → aviso em linhas curtas + orçamento do C17 Plus', { skip }, () => {
+  for (const [t, q] of [['Tem o A17 Pró Max?', 'A17 Pro Max'], ['quanto ta o a17 promax', 'a17 promax'], ['vcs tem hotwav a17?', 'hotwav a17'], ['tem o a 17 pm?', '']]) {
+    const { out } = maBusca(t, q);
+    assert.match(out, /^O A17 Pro Max da Hotwav nós não trabalhamos 😊\[\[BR\]\]O equivalente que temos é o Oukitel C17 Plus:\[\[MSG\]\]/, t);
+    assert.match(out, /1\. C17 Plus/, t);
+  }
+});
+test('v1.2.960: C17 Plus esgotado → "o equivalente seria o Oukitel C17 Plus, que está esgotado" + o que temos, sem preço dele', { skip }, () => {
+  const { out } = maBusca('Tem o A17 Pró Max?', 'A17 Pro Max', 0);
+  assert.match(out, /^O A17 Pro Max da Hotwav nós não trabalhamos 😊\[\[BR\]\]O equivalente seria o Oukitel C17 Plus, que está esgotado no momento 😕/);
+  assert.doesNotMatch(out, /1\.300,00/);
+});
+test('v1.2.960 / não quebrar: "Galaxy A17", "Redmi A7 Pró", "Redmi A5" não viram C17 Plus', { skip }, () => {
+  for (const [t, q] of [['tem galaxy a17?', 'galaxy a17'], ['tem redmi a7 pró?', 'redmi a7 pro'], ['quero o redmi a5', 'redmi a5']]) {
+    const { prepared, out } = maBusca(t, q);
+    assert.equal(prepared.modelAliasNoticeV1, undefined, t);
+    assert.doesNotMatch(out, /Hotwav/, t);
+  }
+});

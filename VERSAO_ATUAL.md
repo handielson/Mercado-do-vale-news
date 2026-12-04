@@ -1,3 +1,10 @@
+# v1.2.960-bot-modelo-equivalente
+
+Data: 04/12/2026. Branch: `main`. Status: **publicada** (n8n, 04/12 ~11h04; registro ~11h20).
+Robô: quem pede 'A17 Pro Max' (Hotwav) recebe o aviso de que não trabalhamos com ele e o orçamento do equivalente, o Oukitel C17 Plus; se esgotado, diz só que está esgotado e mostra o que temos. Tabela 'modelo pedido → modelo nosso' no topo do nó Vendas - Preparar Busca (MODEL_ALIASES_V1). Corrigido: 'tem o C17 Plus?' não achava o aparelho (Oukitel fora da lista de marcas). Aplicado no n8n em 04/12 ~11h04 locais, fluxo e1c881b4…, gate 204/204. Registro: `docs/versoes/2026-12-04-v1.2.960-bot-modelo-equivalente.md`.
+
+---
+
 # v1.2.959-bot-faixa-de-preco
 
 Data: 03/12/2026. Branch: `main`. Status: **publicada** (n8n, 03/12 ~20h56; registro ~21h10).

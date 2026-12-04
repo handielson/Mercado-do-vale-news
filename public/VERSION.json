@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.959-bot-faixa-de-preco",
-  "date": "2026-12-03",
+  "version": "v1.2.960-bot-modelo-equivalente",
+  "date": "2026-12-04",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.959-bot-faixa-de-preco",
+  "tag": "v1.2.960-bot-modelo-equivalente",
   "release_vps": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: pedido por faixa de preço ('até 750') sem nada disponível na faixa não chama mais atendente; avisa que nessa faixa não tem no momento e mostra os 3 celulares mais em conta em estoque, com Pix e cartão. Com celular na faixa, lista só os da faixa. Aplicado no n8n em 03/12 ~20h56 locais, fluxo 18adf392…, gate 201/201.",
+  "summary": "Robô: quem pede 'A17 Pro Max' (Hotwav) recebe o aviso de que não trabalhamos com ele e o orçamento do equivalente, o Oukitel C17 Plus; se esgotado, diz só que está esgotado e mostra o que temos. Tabela 'modelo pedido → modelo nosso' no topo do nó Vendas - Preparar Busca (MODEL_ALIASES_V1). Corrigido: 'tem o C17 Plus?' não achava o aparelho (Oukitel fora da lista de marcas). Aplicado no n8n em 04/12 ~11h04 locais, fluxo e1c881b4…, gate 204/204.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -44,15 +44,15 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-budget-cheapest.cjs",
-    "tmp-tests/n8n-budget-cheapest.test.cjs",
+    "scripts/n8n-model-alias.cjs",
+    "tmp-tests/n8n-model-alias.test.cjs",
     "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "docs/versoes/2026-12-03-v1.2.959-bot-faixa-de-preco.md"
+    "docs/versoes/2026-12-04-v1.2.960-bot-modelo-equivalente.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 201/201, validated, sha256 18adf392d4d51fcbe8033bce243c82ecbd635684113ae2166bc242a93d1b4f1a (20 arquivos de teste)",
-    "patchWorkflow de n8n-budget-cheapest sobre o fluxo ativo: sem mudança (já aplicado); marca budget-cheapest-v1 presente",
-    "tmp-tests/n8n-budget-cheapest.test.cjs: 2 testes pulados aqui (exigem snapshot de antes e execuções reais)"
+    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo exportado do n8n: 204/204, validated, sha256 e1c881b40318a373a63bdc8e5e146a62c72c5bfdd430da684826a3360cfbcc5e (20 arquivos de teste)",
+    "patchWorkflow de n8n-model-alias sobre o fluxo ativo: sem mudança (já aplicado); marcas model-alias-v1 e MODEL_ALIASES_V1 presentes",
+    "tmp-tests/n8n-model-alias.test.cjs: 4 testes pulados aqui (exigem snapshot de antes e execuções reais)"
   ],
   "site_release": {
     "status": "publicada",
@@ -112,7 +112,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.958-lembrete-gostou publicada (API).",
+  "pending_previous": "v1.2.959-bot-faixa-de-preco registrada (n8n).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor (192.168.1.131)",
@@ -122,10 +122,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "18adf392d4d51fcbe8033bce243c82ecbd635684113ae2166bc242a93d1b4f1a",
-    "previous_fingerprint": "08a95260619c73aba140a3ae069bcb7afbfafcfffad7726ecfce9c71059bf48f",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-03T23-56-15-913Z-357f4df6.aes256gcm.json",
-    "note": "budget-cheapest-v1 (03/12 ~20h56), aplicado pelo agente do robô; esta versão só registra."
+    "fingerprint": "e1c881b40318a373a63bdc8e5e146a62c72c5bfdd430da684826a3360cfbcc5e",
+    "previous_fingerprint": "18adf392d4d51fcbe8033bce243c82ecbd635684113ae2166bc242a93d1b4f1a",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-04T14-03-56-527Z-bf2a4a93.aes256gcm.json",
+    "note": "model-alias-v1 (04/12 ~11h04), aplicado pelo agente do robô; esta versão só registra."
   },
   "db_release": {
     "status": "publicada",
