@@ -997,6 +997,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // avisos-organizados-v1: layout aprovado dos avisos dos agentes nos grupos (só módulos; server.js igual)
+  if (process.argv.includes('--avisos-organizados-only') || process.argv.includes('--avisos-organizados-check')) {
+    await require('./scripts/deploy-avisos-organizados.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--avisos-organizados-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // texto-curto-v1: avisos dos agentes com uma ideia por linha (só módulos; server.js igual)
   if (process.argv.includes('--texto-curto-only') || process.argv.includes('--texto-curto-check')) {
     await require('./scripts/deploy-texto-curto.cjs').deploy({appDir,apiProc,exec,root:__dirname,

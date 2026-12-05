@@ -35,9 +35,12 @@ function createMarketplaceCancelStock({ pool, getAuthHeader, fetchImpl = globalT
   }
   const record = (channel, id, action, pedido = null) => pool.query('INSERT IGNORE INTO marketplace_cancel_moves (channel, external_id, action, bling_pedido) VALUES (?, ?, ?, ?)', [channel, id, action, pedido]);
 
+  // avisos-organizados-v1 (05/12/2026): título · loja / pedido; itens (um bloco por item); o que foi feito — com linha em branco entre os blocos.
   function itemsText(sale) {
-    return (sale.details?.items || []).map((i) => `*${Number(i.quantity || 1)}x* ${i.name || 'Produto'}${i.sku ? ` · SKU ${i.sku}` : ''}`).join('\n');
+    return require('./marketplaceSalesGroup.cjs').itensLinhas(sale.details?.items).join('\n');
   }
+  const cancelMessage = (titulo, label, externalId, sale, feito) => [`${titulo} · ${label}*`, `🧾 Pedido: ${externalId}`, '', itemsText(sale), '', feito]
+    .join('\n').replace(/\n{3,}/g, '\n\n');
 
   async function tick() {
     if (running) return { skipped: 'rodando' };
@@ -67,7 +70,7 @@ function createMarketplaceCancelStock({ pool, getAuthHeader, fetchImpl = globalT
           if (Number(pedido.situacao?.id) === 12) {
             await record(r.channel, r.external_id, 'ja_cancelado', pedido.numero);
             out.ja_cancelado++;
-            await notify(`↩️ *Venda cancelada* · ${label}\n🧾 Pedido: ${r.external_id}\n${itemsText(sale)}\n📦 O Bling já cancelou o pedido ${pedido.numero} e devolveu o estoque.`).catch(() => {});
+            await notify(cancelMessage('↩️ *Venda cancelada', label, r.external_id, sale, `📦 O Bling já cancelou o pedido ${pedido.numero} e devolveu o estoque.`)).catch(() => {});
             continue;
           }
           if (r.channel === 'mercado_livre') {
@@ -75,14 +78,14 @@ function createMarketplaceCancelStock({ pool, getAuthHeader, fetchImpl = globalT
             if (job && /^(shipped|delivered)$/i.test(String(job.shipment_status || ''))) {
               await record(r.channel, r.external_id, 'enviado', pedido.numero);
               out.enviado++;
-              await notify(`↩️⚠️ *Venda cancelada depois de enviada* · ${label}\n🧾 Pedido: ${r.external_id}\n${itemsText(sale)}\n📦 Não mexi no estoque: quando o produto voltar, cancele o pedido ${pedido.numero} no Bling (ou lance a entrada).`).catch(() => {});
+              await notify(cancelMessage('↩️⚠️ *Venda cancelada depois de enviada', label, r.external_id, sale, `📦 Não mexi no estoque: quando o produto voltar, cancele o pedido ${pedido.numero} no Bling (ou lance a entrada).`)).catch(() => {});
               continue;
             }
           }
           await bling(`/pedidos/vendas/${pedido.id}/situacoes/12`, { method: 'PATCH' });
           await record(r.channel, r.external_id, 'cancelado', pedido.numero);
           out.cancelado++;
-          await notify(`↩️✅ *Venda cancelada* · ${label}\n🧾 Pedido: ${r.external_id}\n${itemsText(sale)}\n📦 Cancelei o pedido ${pedido.numero} no Bling: estoque devolvido.`).catch(() => {});
+          await notify(cancelMessage('↩️✅ *Venda cancelada', label, r.external_id, sale, `📦 Cancelei o pedido ${pedido.numero} no Bling: estoque devolvido.`)).catch(() => {});
         } catch (e) {
           out.erro++;
           logger.warn?.(`[cancel-stock] ${r.channel} ${r.external_id}: ${e.message}`);

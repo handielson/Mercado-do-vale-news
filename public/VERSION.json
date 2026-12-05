@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.967-payjoy-link-separado",
-  "date": "2026-12-04",
+  "version": "v1.2.968-avisos-organizados",
+  "date": "2026-12-05",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.967-payjoy-link-separado",
+  "tag": "v1.2.968-avisos-organizados",
   "release_vps": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Link da PayJoy numa mensagem só dele, logo depois do 'Claro! 😊 / …pelo link abaixo: 👇', nos 3 caminhos (n8n, ~17h47 de 04/12). Lembretes da PayJoy (conferir a análise e nova análise em 15 dias) em linhas curtas (API).",
+  "summary": "Avisos dos agentes nos grupos no layout aprovado: cabeçalho e linha em branco, um dado por linha, linha em branco entre blocos e itens; link do produto só na venda nova (a etiqueta não repete o link); prévia do link mantida.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -50,20 +50,26 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/n8n-payjoy-link-own-message.cjs",
-    "tmp-tests/n8n-payjoy-link-own-message.test.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "scripts/n8n-selected-item-questions.cjs",
-    "vps_server.js",
-    "vps_server.cjs",
-    "tmp-tests/payjoy-server-static.test.cjs",
-    "docs/versoes/2026-12-04-v1.2.967-payjoy-link-separado.md"
+    "services/marketplaceSalesGroup.cjs",
+    "services/marketplaceCancelStock.cjs",
+    "services/shopeeIndividualStock.cjs",
+    "services/marketplaceAutoLink.cjs",
+    "services/stockAuditCore.cjs",
+    "services/stockAuditServer.cjs",
+    "services/stockProposalsCore.cjs",
+    "services/marketplaceStockCheckCore.cjs",
+    "scripts/deploy-avisos-organizados.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/avisos-organizados.test.cjs",
+    "tmp-tests/marketplace-sales-group.test.cjs",
+    "tmp-tests/agentes-identificados.test.cjs",
+    "tmp-tests/stock-auditor.test.cjs",
+    "docs/versoes/2026-12-05-v1.2.968-avisos-organizados.md"
   ],
   "validations": [
-    "gate scripts/n8n-sales-regression-gate.cjs (só leitura) no fluxo ativo: 212/212, validated, sha256 090b76e395f9606a7cebeb72f76820fd4632797c93e4f8820c4105ec8ad74fd0",
-    "patchWorkflow de n8n-payjoy-link-own-message sobre o fluxo ativo: sem mudança (já aplicado); marca payjoy-link-own-message-v1 presente",
-    "payjoy-server-static: passou",
-    "API: só os textos de PAYJOY_FOLLOWUP_MESSAGES trocados nos 3 arquivos de produção (âncora exata), texto novo presente e antigo ausente; pm2 online, /status 200, CLARA_MODO=ligada"
+    "node --test dos 12 arquivos dos módulos tocados (com texto-curto e shopee-g-stock): 115/115; shopee-token-keeper 13/13",
+    "falha pré-existente igual no HEAD: vps-server-deploy-sharp-static (deploy sem conferência do sharp); mercado-livre-print-agent passou (12/12, com TMPDIR)",
+    "produção: 8 módulos antes = HEAD, depois = repo (md5); server.js sem mudança (6 âncoras ok); pm2 online, /status 200, CLARA_MODO=ligada"
   ],
   "site_release": {
     "status": "publicada",
@@ -123,7 +129,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.966-zj-ordem-pedacos publicada (agente de impressão).",
+  "pending_previous": "v1.2.967-payjoy-link-separado publicada (n8n + API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -165,7 +171,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "payjoy-link-separado: textos de PAYJOY_FOLLOWUP_MESSAGES em linhas curtas (só esse trecho no server.js/vps_server.* de produção).",
-    "backup": "/var/www/mdv-api/backups/payjoy-link-separado-1796417488584"
+    "note": "avisos-organizados-v1 + etiqueta-sem-link-v1: só os 8 módulos dos avisos; server.js igual.",
+    "backup": "/var/www/mdv-api/backups/avisos-organizados-1796475703903"
   }
 }

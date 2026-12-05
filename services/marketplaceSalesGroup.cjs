@@ -27,12 +27,13 @@ const AGENTES = Object.freeze({
 });
 const AGENTE_PADRAO = 'marta'; // dona do grupo "Vendas Marketplaces MdV": aviso sem agente sai como dela
 const temAgente = (t) => Object.values(AGENTES).some((h) => String(t).startsWith(`${h}\n`) || String(t) === h);
+// avisos-organizados-v1 (05/12/2026): cabeçalho do agente + linha em branco antes do aviso (padrão aprovado pelo dono).
 function comAgente(agente, text) {
   const s = String(text ?? '');
   if (temAgente(s)) return s;
   const head = AGENTES[agente];
   if (!head) throw new Error(`Agente desconhecido: ${agente}`);
-  return `${head}\n${s}`;
+  return `${head}\n\n${s.replace(/^\n+/, '')}`;
 }
 const semMeioEmoji = (t) => String(t).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
 const brl = (cents) => (Number(cents || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -46,59 +47,73 @@ function channelLabel(channel, connectionId, shopeeNames = {}) {
   return String(channel);
 }
 
-function saleMessage(sale, { label, links = {} }) {
-  const d = sale.details || {};
+// avisos-organizados-v1 (05/12/2026): layout aprovado pelo dono para os avisos do grupo.
+// - um dado por linha (nada emendado com " · " na mesma linha; o " · " só fica no título em negrito);
+// - linha em branco entre os blocos e entre um item e outro;
+// - o link do produto só vai na mensagem da venda nova (etiqueta-sem-link-v1).
+const itemTitulo = (item) => `*${Number(item.quantity || 1)}x* ${item.name || 'Produto'}${item.variation ? ` (${item.variation})` : ''}`;
+function clienteLinhas(sale) {
+  const d = sale?.details || {};
   const addr = d.shipping_address || {};
   const city = [addr.city, addr.state].filter(Boolean).join('/');
-  const lines = [`🛒 *Venda nova · ${label}*`, `🧾 Pedido: ${sale.external_id}`];
-  const who = [sale.customer_name || addr.name, city].filter(Boolean).join(' · ');
-  if (who) lines.push(`👤 ${who}`);
-  lines.push('', '📦 *Itens:*');
-  for (const item of d.items || []) {
-    lines.push(`*${Number(item.quantity || 1)}x* ${item.name || 'Produto'}${item.variation ? ` (${item.variation})` : ''}`);
-    const extra = [item.sku ? `SKU: ${item.sku}` : '', item.total_cents || item.unit_price_cents ? brl(item.total_cents || item.unit_price_cents) : ''].filter(Boolean).join(' · ');
-    if (extra) lines.push(`   ${extra}`);
-    const link = links[String(item.sku || '').toUpperCase()];
-    lines.push(link ? `   🔗 ${link}` : '   🔗 sem produto com esse SKU no site');
+  const name = sale?.customer_name || addr.name;
+  return [name ? `👤 ${name}` : '', city ? `📍 ${city}` : ''].filter(Boolean);
+}
+/** Itens em blocos separados por linha em branco. comPreco/links só na venda nova. */
+function itensLinhas(items, { comPreco = false, links = null } = {}) {
+  const out = [];
+  for (const item of items || []) {
+    if (out.length) out.push('');
+    out.push(itemTitulo(item));
+    if (item.sku) out.push(`SKU: ${item.sku}`);
+    if (comPreco && (item.total_cents || item.unit_price_cents)) out.push(brl(item.total_cents || item.unit_price_cents));
+    if (links) {
+      const link = links[String(item.sku || '').toUpperCase()];
+      out.push(link ? `🔗 ${link}` : '🔗 sem produto com esse SKU no site');
+    }
   }
-  lines.push('', `💰 Total: *${brl(sale.total_cents)}*${d.payment ? ` · ${d.payment}` : ''}`);
+  return out;
+}
+
+function saleMessage(sale, { label, links = {} }) {
+  const d = sale.details || {};
+  const lines = [`🛒 *Venda nova · ${label}*`, `🧾 Pedido: ${sale.external_id}`, ...clienteLinhas(sale)];
+  lines.push('', '📦 *Itens:*', '', ...itensLinhas(d.items, { comPreco: true, links }));
+  lines.push('', `💰 Total: *${brl(sale.total_cents)}*`);
+  if (d.payment) lines.push(`💳 ${d.payment}`);
   const shipBy = Number(d.ship_by_date || 0);
   if (shipBy > 0) lines.push(`⏰ Postar até: ${when(shipBy < 1e12 ? shipBy * 1000 : shipBy)}`);
   return lines.join('\n');
 }
 
-// marketplace-sales-group-v3: resumo do pedido (cliente, itens, SKU, link) também no aviso de etiqueta.
-function orderSummary(sale, links = {}) {
+// marketplace-sales-group-v3: resumo do pedido (cliente, itens, SKU) também no aviso de etiqueta (sem link: etiqueta-sem-link-v1).
+function orderSummary(sale, links = null) {
   if (!sale) return '';
   const d = sale.details || {};
-  const addr = d.shipping_address || {};
   const lines = [];
-  const who = [sale.customer_name || addr.name, [addr.city, addr.state].filter(Boolean).join('/')].filter(Boolean).join(' · ');
-  if (who) lines.push(`👤 ${who}`);
-  lines.push('📦 *Itens:*');
-  for (const item of d.items || []) {
-    lines.push(`*${Number(item.quantity || 1)}x* ${item.name || 'Produto'}${item.variation ? ` (${item.variation})` : ''}`);
-    if (item.sku) lines.push(`   SKU: ${item.sku}`);
-    const link = links[String(item.sku || '').toUpperCase()];
-    if (link) lines.push(`   🔗 ${link}`);
-  }
-  if (sale.total_cents) lines.push(`💰 Total: *${brl(sale.total_cents)}*`);
+  const cliente = clienteLinhas(sale);
+  if (cliente.length) lines.push(...cliente, '');
+  lines.push('📦 *Itens:*', '', ...itensLinhas(d.items, { links: links && Object.keys(links).length ? links : null }));
+  if (sale.total_cents) lines.push('', `💰 Total: *${brl(sale.total_cents)}*`);
   return lines.join('\n');
 }
 
 // marketplace-sales-group-v5: se a venda já foi avisada no grupo, a etiqueta traz só os itens (sem repetir cliente, link e total).
 function shortSummary(sale) {
-  const items = (sale?.details?.items || []).map((item) => `📦 ${Number(item.quantity || 1)}x ${item.name || 'Produto'}${item.variation ? ` (${item.variation})` : ''}${item.sku ? ` · ${item.sku}` : ''}`);
-  return items.join('\n');
+  return itensLinhas(sale?.details?.items).join('\n');
 }
 
 // texto-curto-v1: motivo e instrução vêm de fora (API da Shopee/ML); uma frase por linha.
 const quebra = (prefixo, texto) => require('./agentText.cjs').linhas(prefixo, texto).join('\n');
 function printMessage({ ok, label, order, tracking, stage, reason, instructions, summary = '' }) {
-  const extra = summary ? `\n\n${summary}` : '';
-  if (ok) return [`🖨️✅ *Etiqueta impressa* · ${label}`, `🧾 Pedido: ${order}`, tracking ? `🚚 Rastreio: ${tracking}` : ''].filter(Boolean).join('\n') + extra;
-  return [`⚠️❌ *Etiqueta NÃO impressa* · ${label}`, `🧾 Pedido: ${order}`, tracking ? `🚚 Rastreio: ${tracking}` : '', stage ? `📍 Etapa: ${stage}` : '',
-    quebra('❓ Motivo: ', String(reason || 'não informado').slice(0, 600)), instructions ? quebra('🛠️ O que fazer: ', String(instructions).slice(0, 500)) : ''].filter(Boolean).join('\n') + extra;
+  // avisos-organizados-v1: dados do pedido / etapa e motivo / o que fazer / itens, cada um no seu bloco.
+  const blocos = [[`${ok ? '🖨️✅ *Etiqueta impressa' : '⚠️❌ *Etiqueta NÃO impressa'} · ${label}*`, `🧾 Pedido: ${order}`, tracking ? `🚚 Rastreio: ${tracking}` : '']];
+  if (!ok) {
+    blocos.push([stage ? `📍 Etapa: ${stage}` : '', quebra('❓ Motivo: ', String(reason || 'não informado').slice(0, 600))]);
+    if (instructions) blocos.push([quebra('🛠️ O que fazer: ', String(instructions).slice(0, 500))]);
+  }
+  if (summary) blocos.push([summary]);
+  return blocos.map((b) => b.filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
 }
 
 function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now(), logger = console, delayMs = 1500 }) {
@@ -159,7 +174,8 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
       if (!rows?.length) return '';
       const sale = json(rows[0].sale_json);
       if (await wasAnnounced(`sale:${channel}:${rows[0].connection_id}:${rows[0].external_id}`)) return shortSummary(sale);
-      return orderSummary(sale, await productLinks((sale.details?.items || []).map((i) => i.sku)));
+      // etiqueta-sem-link-v1: o link do produto vai só na mensagem da venda; a da etiqueta nunca repete o link.
+      return orderSummary(sale);
     } catch { return ''; }
   }
 
@@ -279,4 +295,4 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
 }
 
 // stock-auditor-v1: o auditor de estoque usa o mesmo divisor e a mesma limpeza de emoji no grupo dele.
-module.exports = { AGENTES, comAgente, temAgente, shortSummary, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji };
+module.exports = { AGENTES, comAgente, temAgente, shortSummary, itensLinhas, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji };

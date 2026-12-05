@@ -203,8 +203,9 @@ function mensagemResultado(p, { ok, resultado, erro, aprovacao, repetida = false
   const quem = AGENTES[p.agente] || p.agente;
   const hora = new Date(aprovacao?.aprovado_em || Date.now()).toLocaleString('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   // Identificação primeiro (pedido do dono: todo agente se identifica no grupo).
-  const lines = [`${EMOJI[p.agente] || '🤖'} *${quem}*`, ok ? '✅ Correção aplicada' : '❌ Correção falhou', ...linhas('📝 ', p.resumo), ...linhas('🛠️ ', p.acao?.texto || p.acao?.tipo || '—'),
-    `👤 Aprovada por ${aprovacao?.admin?.nome || '?'} (${hora})`];
+  // avisos-organizados-v1 (05/12/2026): cabeçalho; linha em branco; o que era / o que foi feito; quem aprovou e o resultado.
+  const lines = [`${EMOJI[p.agente] || '🤖'} *${quem}*`, '', ok ? '✅ Correção aplicada' : '❌ Correção falhou', ...linhas('📝 ', p.resumo), ...linhas('🛠️ ', p.acao?.texto || p.acao?.tipo || '—'),
+    '', `👤 Aprovada por ${aprovacao?.admin?.nome || '?'} (${hora})`];
   if (ok) lines.push(...linhas('📦 Resultado: ', `${clean(resultado, 400) || 'feito'}${repetida ? ' (já estava aplicada)' : ''}`));
   else lines.push(...linhas('⚠️ Motivo: ', clean(erro, 400)), '', 'Nada foi repetido.', 'Veja no painel do servidor (aba Aprovar).');
   return lines.join('\n');

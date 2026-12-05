@@ -101,7 +101,8 @@ function createShopeeIndividualStock({ pool, getAuthHeader, fetchImpl = globalTh
       await pool.query("UPDATE shopee_g_stock_moves SET status='error', error=?, attempts=attempts+1 WHERE connection_id=? AND order_sn=? AND sku=? AND op=?", [msg, ...where]);
       const [[row]] = await pool.query('SELECT attempts FROM shopee_g_stock_moves WHERE connection_id=? AND order_sn=? AND sku=? AND op=?', where);
       if (!backfill && (row?.attempts === 1 || row?.attempts === 5)) {
-        await notify(`📦⚠️ *Estoque NÃO ${op === 'S' ? 'baixado' : 'devolvido'}* · ${shopName || 'Shopee PF'}\n🧾 Pedido: ${orderSn}\n🏷️ SKU: ${sku} · ${quantity} un.\n❓ Motivo: ${msg}${row.attempts === 5 ? '\n🛠️ Parei de tentar: lance no Bling na mão.' : '\n🔁 Tento de novo sozinho.'}`).catch(() => {});
+        await notify([`📦⚠️ *Estoque NÃO ${op === 'S' ? 'baixado' : 'devolvido'} · ${shopName || 'Shopee PF'}*`, `🧾 Pedido: ${orderSn}`, `🏷️ SKU: ${sku}`, `🔢 ${quantity} un.`, '', // avisos-organizados-v1
+          `❓ Motivo: ${msg}`, '', row.attempts === 5 ? '🛠️ Parei de tentar: lance no Bling na mão.' : '🔁 Tento de novo sozinho.'].join('\n')).catch(() => {});
       }
       logger.warn?.(`[shopee-g-stock] ${orderSn} ${sku} ${op}: ${msg}`);
       return 'erro';

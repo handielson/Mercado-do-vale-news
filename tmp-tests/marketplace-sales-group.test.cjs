@@ -48,10 +48,10 @@ test('etiqueta ML impressa e com erro', async () => {
   const sent = [];
   const g = createMarketplaceSalesGroup({ pool: fakePool(state), delayMs: 0, evolution: { url: 'https://e', key: 'k', instance: 'i' }, fetchImpl: async (u, o) => { sent.push(JSON.parse(o.body).text); return { ok: true }; } });
   await g.tick();
-  assert.match(sent[0], /Etiqueta NÃO impressa\* · Mercado Livre/); assert.match(sent[0], /Motivo: NCM inválido/);
+  assert.match(sent[0], /Etiqueta NÃO impressa · Mercado Livre\*/); assert.match(sent[0], /Motivo: NCM inválido/);
   state.ml[0] = { ...state.ml[0], status: 'printed', last_error: null, tracking_number: 'BR123' };
   await g.tick();
-  assert.match(sent[1], /🖨️✅ \*Etiqueta impressa\* · Mercado Livre/); assert.match(sent[1], /BR123/);
+  assert.match(sent[1], /🖨️✅ \*Etiqueta impressa · Mercado Livre\*/); assert.match(sent[1], /BR123/);
 });
 
 test('evento da Shopee (Lenovo): sem repetir', async () => {
@@ -68,10 +68,10 @@ test('rastreio da Shopee no aviso de etiqueta impressa', async () => {
   const sent = [];
   const g = createMarketplaceSalesGroup({ pool: fakePool(state), delayMs: 0, evolution: { url: 'https://e', key: 'k', instance: 'i' }, fetchImpl: async (u, o) => { sent.push(JSON.parse(o.body).text); return { ok: true }; } });
   await g.printEvent({ order: '2611X', ok: true, connection: 'primary', tracking: ' BR2611X9 ' });
-  assert.match(sent[0], /Etiqueta impressa\* · Shopee MV/); assert.match(sent[0], /🚚 Rastreio: BR2611X9$/m);
+  assert.match(sent[0], /Etiqueta impressa · Shopee MV\*/); assert.match(sent[0], /🚚 Rastreio: BR2611X9$/m);
 });
 
-test('aviso de etiqueta traz o resumo do pedido (cliente, itens, SKU, link)', async () => {
+test('aviso de etiqueta traz o resumo do pedido (cliente, itens, SKU) SEM link (etiqueta-sem-link-v1)', async () => {
   const state = { cfg: { group_jid: '1203@g.us', baseline_done: '1' }, sent: new Set(), sales: [],
     ml: [{ shipment_id: 'S9', order_id: 'O9', pack_id: null, status: 'printed', last_error: null, tracking_number: 'BR9' }] };
   state.sales.push({ ...sale('O9', 'paid'), channel: 'mercado_livre', occurred_at: new Date(Date.now() - 5 * 86400e3) });
@@ -79,8 +79,8 @@ test('aviso de etiqueta traz o resumo do pedido (cliente, itens, SKU, link)', as
   const g = createMarketplaceSalesGroup({ pool: fakePool(state), delayMs: 0, evolution: { url: 'https://e', key: 'k', instance: 'i' }, fetchImpl: async (u, o) => { sent.push(JSON.parse(o.body).text); return { ok: true }; } });
   await g.tick();
   const msg = sent.find((x) => /Etiqueta impressa/.test(x));
-  assert.match(msg, /👤 Maria · Petrolina\/PE/); assert.match(msg, /\*1x\* Capa A03 \(Rosa\)/); assert.match(msg, /SKU: CCSAGA03ROS/);
-  assert.match(msg, /mercadodovale\.com\.br\/produto\/capa-a03/); assert.match(msg, /Total: \*R\$\s?29,90\*/);
+  assert.match(msg, /👤 Maria\n📍 Petrolina\/PE/); assert.match(msg, /\*1x\* Capa A03 \(Rosa\)\nSKU: CCSAGA03ROS/);
+  assert.doesNotMatch(msg, /🔗|mercadodovale\.com\.br\/produto/); assert.match(msg, /Total: \*R\$\s?29,90\*/);
 });
 
 test('v5: venda já avisada no grupo → etiqueta só com os itens, sem repetir cliente/link/total', async () => {
@@ -91,7 +91,7 @@ test('v5: venda já avisada no grupo → etiqueta só com os itens, sem repetir 
   assert.match(sent[0], /Venda nova/);
   await g.printEvent({ order: '2611A', ok: true, connection: 'primary', tracking: 'AP1BR' });
   const msg = sent[1];
-  assert.match(msg, /Etiqueta impressa/); assert.match(msg, /🚚 Rastreio: AP1BR/); assert.match(msg, /📦 1x Capa A03 \(Rosa\) · CCSAGA03ROS/);
+  assert.match(msg, /Etiqueta impressa/); assert.match(msg, /🚚 Rastreio: AP1BR/); assert.match(msg, /🚚 Rastreio: AP1BR\n\n\*1x\* Capa A03 \(Rosa\)\nSKU: CCSAGA03ROS/);
   assert.doesNotMatch(msg, /Maria|🔗|Total/);
 });
 
@@ -105,6 +105,6 @@ test('toda mensagem do grupo termina com o divisor ----------------------------'
   await g.notice('🔗 *Anúncios ligados ao estoque*\n• *Shopee*: 2 ligados');
   await g.notice('Aviso que já termina com divisor\n----------------------------');
   // agentes-identificados-v1: aviso sem agente sai como da Marta (dona do grupo).
-  assert.equal(sent[0], '🛒 *Marta dos Marketplaces*\n🔗 *Anúncios ligados ao estoque*\n• *Shopee*: 2 ligados\n----------------------------');
+  assert.equal(sent[0], '🛒 *Marta dos Marketplaces*\n\n🔗 *Anúncios ligados ao estoque*\n• *Shopee*: 2 ligados\n----------------------------');
   assert.equal(sent[1].match(/-{28}/g).length, 1, 'não duplica o divisor');
 });

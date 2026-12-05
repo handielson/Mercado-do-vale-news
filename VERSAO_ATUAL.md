@@ -1,3 +1,10 @@
+# v1.2.968-avisos-organizados
+
+Data: 05/12/2026. Branch: `main`. Status: **publicada** (API, 05/12 ~10h05).
+Avisos dos agentes nos grupos no layout aprovado: cabeçalho e linha em branco, um dado por linha, linha em branco entre blocos e itens; link do produto só na venda nova (a etiqueta não repete o link); prévia do link mantida. Registro: `docs/versoes/2026-12-05-v1.2.968-avisos-organizados.md`.
+
+---
+
 # v1.2.967-payjoy-link-separado
 
 Data: 04/12/2026. Branch: `main`. Status: **publicada** (n8n ~17h47 + API ~18h, 04/12).

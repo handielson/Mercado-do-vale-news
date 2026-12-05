@@ -19,7 +19,8 @@ const isoDay = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Ameri
 const recifeHour = (t) => Number(new Date(t).toLocaleString('en-US', { timeZone: 'America/Recife', hour: '2-digit', hour12: false })) % 24;
 
 function summaryMessage({ summary, novos = null, titulo, link = PAGE }) {
-  const lines = [titulo || `🔎 *${AGENT_NAME}* · resumo do estoque`];
+  // avisos-organizados-v1 (05/12/2026): título; números; tipos; link — com linha em branco entre os blocos.
+  const lines = [titulo || `🔎 *${AGENT_NAME} · resumo do estoque*`, ''];
   if (novos != null) lines.push(`🆕 Novidades desde o último resumo: *${novos}*`);
   lines.push(`📋 Divergências abertas: *${summary.total}*`, '');
   const order = Object.keys(core.TYPES);
@@ -218,7 +219,7 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
       if (cfg.baseline_done !== '1') {
         for (const v of novas) await pool.query('INSERT IGNORE INTO stock_audit_sale_checks (ref, canal, occurred_at, status, sent) VALUES (?, ?, ?, ?, 0)', [v.ref, v.canal, v.quando, 'baseline']);
         const summary = last?.summary || (await run()).summary;
-        await send(summaryMessage({ summary, titulo: `🔎 *${AGENT_NAME}* começou a conferir o estoque\nDaqui em diante, cada venda nova (PDV, site e marketplaces) é conferida aqui.` }));
+        await send(summaryMessage({ summary, titulo: `🔎 *${AGENT_NAME} começou a conferir o estoque*\nDaqui em diante, cada venda nova (PDV, site e marketplaces) é conferida aqui.` }));
         await setConfig('baseline_done', '1');
         await setConfig('last_daily_count', String(summary.total));
         return { baseline: true, marcadas: novas.length };
@@ -261,7 +262,7 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
     await setConfig('last_daily_day', today);
     await setConfig('last_daily_at', new Date(now()).toISOString().slice(0, 19).replace('T', ' '));
     if (!Number(n)) return { sent: 0, novos: 0 };
-    await send(summaryMessage({ summary: res.summary || last.summary, novos: Number(n), titulo: `🌙 *${AGENT_NAME}* · resumo do dia` }));
+    await send(summaryMessage({ summary: res.summary || last.summary, novos: Number(n), titulo: `🌙 *${AGENT_NAME} · resumo do dia*` }));
     return { sent: 1, novos: Number(n) };
   }
 

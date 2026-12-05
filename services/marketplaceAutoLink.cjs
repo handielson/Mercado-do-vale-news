@@ -172,7 +172,7 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
       out.minutos = Math.round((Date.now() - started) / 6000) / 10;
       const lines = Object.entries(out).filter(([, r]) => r && typeof r === 'object' && (r.ligado || r.variacao_corrigida || r.anuncio_extra || r.erro))
         .map(([loja, r]) => `• *${loja}*: ${[r.ligado && `${r.ligado} ligados`, r.variacao_corrigida && `${r.variacao_corrigida} variações corrigidas`, r.anuncio_extra && `${r.anuncio_extra} duplicados ligados`, r.erro && `erro: ${r.erro}`].filter(Boolean).join(', ')}`);
-      if (lines.length) await notify(`🔗 *Anúncios ligados ao estoque*\n${lines.join('\n')}\n📦 Estoque reenviado para ${ids.length} produtos.`).catch(() => {});
+      if (lines.length) await notify(`🔗 *Anúncios ligados ao estoque*\n\n${lines.join('\n')}\n\n📦 Estoque reenviado para ${ids.length} produtos.`) /* avisos-organizados-v1 */.catch(() => {});
       logger.log?.('[auto-link]', JSON.stringify(out));
       return out;
     } finally { running = false; }

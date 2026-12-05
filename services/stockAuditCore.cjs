@@ -463,7 +463,7 @@ function checkSaleStock(venda, ctx) {
       const unit = item.serialized_unit_id ? ctx.unitsById?.get(item.serialized_unit_id) : null;
       const okUnit = unit && unit.status === 'sold';
       const im = unit ? (unit.imei_1 || unit.imei || unit.imei_2 || unit.serial || '') : (item.imei || '');
-      if (okUnit) linhas.push(`• ${nome}`, `   📱 IMEI ✅ final ${imeiTail(im)} · Bling: celular (o MdV manda)`);
+      if (okUnit) linhas.push(`• ${nome}`, `   📱 IMEI ✅ final ${imeiTail(im)}`, '   Bling: celular (o MdV manda)'); // avisos-organizados-v1: um dado por linha
       else if (unit) {
         linhas.push(`• ${nome}`, `   📱 IMEI final ${imeiTail(im)} ❌ aparelho ficou "${unit.status}"`);
         problemas.push(`Aparelho IMEI final ${imeiTail(im)} não ficou vendido.`);
@@ -498,7 +498,7 @@ function checkSaleStock(venda, ctx) {
         propostas.push(`Lançar no Bling a saída de ${qty - got}x ${p.sku || p.name} (o local segue sozinho).`);
       }
     }
-    linhas.push(`• ${nome}`, `   ${local} · ${bling}`);
+    linhas.push(`• ${nome}`, `   ${local}`, `   ${bling}`); // avisos-organizados-v1: um dado por linha
   }
   if (problemas.some((t) => /baixa local/.test(t)) && !propostas.some((t) => /Bling/.test(t))) propostas.push('Conferir no Bling; se a saída existe, fechar pela conferência Bling (não refazer a baixa local).');
   if (venda.duplicada_de) {
@@ -514,14 +514,17 @@ const { linhas } = require('./agentText.cjs'); // texto-curto-v1: uma frase por 
 function saleCheckMessage(venda, result, { link = '' } = {}) {
   const when = new Date(ms(venda.quando)).toLocaleString('pt-BR', { timeZone: 'America/Recife', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const label = venda.label || CANAL_LABEL[venda.canal] || venda.canal;
-  const head = result.status === 'ok' ? `✅ *Venda conferida* · ${label}` : `⚠️ *Venda com problema no estoque* · ${label}`;
-  const lines = [head, `🧾 ${venda.canal === 'marketplace' ? 'Pedido' : 'Venda'} ${venda.ref_label || venda.ref} · ${when}`, ...result.linhas];
+  // avisos-organizados-v1 (05/12/2026): título · canal / venda / hora; itens (linha em branco entre um e outro); problemas; propostas; link.
+  const head = result.status === 'ok' ? `✅ *Venda conferida · ${label}*` : `⚠️ *Venda com problema no estoque · ${label}*`;
+  const lines = [head, `🧾 ${venda.canal === 'marketplace' ? 'Pedido' : 'Venda'}: ${venda.ref_label || venda.ref}`, `🕒 ${when}`];
+  if (result.linhas.length) lines.push('');
+  result.linhas.forEach((l, i) => { if (i && /^• /.test(l)) lines.push(''); lines.push(l); });
   if (result.status !== 'ok') {
-    lines.push('');
+    if (result.problemas.length) lines.push('');
     for (const t of result.problemas.slice(0, 5)) lines.push(...linhas('❗ ', t));
     if (result.propostas.length) lines.push('');
     for (const t of result.propostas.slice(0, 4)) lines.push(...linhas('🛠️ ', t));
-    if (link) lines.push(`🔗 ${link}`);
+    if (link) lines.push('', `🔗 ${link}`);
   }
   return lines.join('\n');
 }

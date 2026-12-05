@@ -212,8 +212,9 @@ function tiposLinhas(por_tipo) {
 }
 function conferidosLinha(conferidos) {
   if (!conferidos || !conferidos.total) return null;
-  const partes = Object.entries(conferidos.por_canal || {}).map(([c, n]) => `${c} ${nf(n)}`);
-  return `🔎 Anúncios conferidos: *${nf(conferidos.total)}*${partes.length ? ` (${partes.join(' · ')})` : ''}`;
+  // avisos-organizados-v1: uma loja por linha (nada emendado com " · ").
+  const partes = Object.entries(conferidos.por_canal || {}).map(([c, n]) => `• ${c}: ${nf(n)}`);
+  return [`🔎 Anúncios conferidos: *${nf(conferidos.total)}*`, ...partes].join('\n');
 }
 // agentes-identificados-v1: toda mensagem do Miguel já sai assinada (o grupo é o da Marta; sem isso sairia como dela).
 function finish(text) { return comDivisor(semMeioEmoji(comAgente('miguel', text))); }
@@ -222,31 +223,34 @@ function finish(text) { return comDivisor(semMeioEmoji(comAgente('miguel', text)
 function firstMessage(summary, { link = PAGE } = {}) {
   // texto-curto-v1: uma ideia por linha
   const lojas = Object.keys(summary?.conferidos?.por_canal || {});
-  const lines = [`🧭 *${AGENT_NAME}* começou a conferir o estoque dos anúncios`, `• ${lojas.length ? `${lojas.join(', ')}.` : 'Todas as lojas conectadas.'}`,
+  // avisos-organizados-v1 (05/12/2026): título; o que eu faço; conferidos; problemas; próximos passos; link — blocos separados.
+  const lines = [`🧭 *${AGENT_NAME} começou a conferir o estoque dos anúncios*`, '', `• ${lojas.length ? `${lojas.join(', ')}.` : 'Todas as lojas conectadas.'}`,
     '• Acerto sozinho o que tem número certo.', '• O resto eu proponho.', ''];
-  const c = conferidosLinha(summary.conferidos); if (c) lines.push(c);
-  lines.push(`📋 Problemas achados: *${nf(summary.total)}*`, ...tiposLinhas(summary.por_tipo), '', 'Daqui em diante, aviso aqui só quando aparecer coisa nova.', 'E mando um resumo por dia.', `🔗 ${link}`);
+  const c = conferidosLinha(summary.conferidos); if (c) lines.push(c, '');
+  lines.push(`📋 Problemas achados: *${nf(summary.total)}*`, ...tiposLinhas(summary.por_tipo), '', 'Daqui em diante, aviso aqui só quando aparecer coisa nova.', 'E mando um resumo por dia.', '', `🔗 ${link}`);
   return finish(lines.join('\n'));
 }
 
 /** Novidade: mensagem curta com até 5 casos. */
 function newsMessage(novos, { link = PAGE, max = 5 } = {}) {
   const sorted = [...novos].sort((a, b) => (TYPES[a.type]?.ordem || 9) - (TYPES[b.type]?.ordem || 9));
-  const lines = [`🧭 *${AGENT_NAME}* · ${nf(novos.length)} ${novos.length === 1 ? 'novidade' : 'novidades'} no estoque dos anúncios`];
+  // avisos-organizados-v1 (05/12/2026): título; um bloco por caso (números na linha de baixo); link.
+  const lines = [`🧭 *${AGENT_NAME} · ${nf(novos.length)} ${novos.length === 1 ? 'novidade' : 'novidades'} no estoque dos anúncios*`];
   for (const f of sorted.slice(0, max)) {
     const emoji = f.type === 'anuncio_acima' || f.type === 'anuncio_sem_ligacao_acima' || f.type === 'fila_parada' ? '🔴' : '🟡';
-    const nums = f.prova && f.prova.publicado != null && f.prova.real != null ? ` · anúncio ${f.prova.publicado}, certo ${f.prova.real}` : '';
-    lines.push(...frases(`${f.diz}${nums}`).map((t, i) => (i ? `   ${t}` : `${emoji} ${t}`)));
+    lines.push('', ...frases(f.diz).map((t, i) => (i ? `   ${t}` : `${emoji} ${t}`)));
+    if (f.prova && f.prova.publicado != null && f.prova.real != null) lines.push(`   Anúncio ${f.prova.publicado}, certo ${f.prova.real}`);
   }
-  if (sorted.length > max) lines.push(`… e mais ${nf(sorted.length - max)} na tela.`);
-  lines.push(`🔗 ${link}`);
+  if (sorted.length > max) lines.push('', `… e mais ${nf(sorted.length - max)} na tela.`);
+  lines.push('', `🔗 ${link}`);
   return finish(lines.join('\n'));
 }
 
 /** Resumo do dia. */
 function dailyMessage(summary, { novos = 0, resolvidos = 0, link = PAGE } = {}) {
-  const lines = [`🌙 *${AGENT_NAME}* · resumo do dia dos anúncios`];
-  const c = conferidosLinha(summary.conferidos); if (c) lines.push(c);
+  // avisos-organizados-v1 (05/12/2026): título; conferidos; números do dia; por canal; link — blocos separados.
+  const lines = [`🌙 *${AGENT_NAME} · resumo do dia dos anúncios*`, ''];
+  const c = conferidosLinha(summary.conferidos); if (c) lines.push(c, '');
   lines.push(`🆕 Novos hoje: *${nf(novos)}*`, `✅ Resolvidos hoje: *${nf(resolvidos)}*`, `📋 Abertos agora: *${nf(summary.total)}*`, ...tiposLinhas(summary.por_tipo));
   const canais = Object.entries(summary.por_canal || {}).map(([k, v]) => `${k} ${nf(v)}`);
   if (canais.length) lines.push('', '📦 Por canal:', ...canais.map((c) => `• ${c}`));
@@ -323,12 +327,13 @@ function autoFixPlan(findings = [], { max = 150 } = {}) {
 }
 /** Aviso curto do que foi acertado sozinho (uma ideia por linha). */
 function autoFixMessage({ reenviados = [], baixados = [], erros = [] } = {}, { link = PAGE, max = 5 } = {}) {
-  const lines = [`🛠️ *${AGENT_NAME}* acertou sozinho o estoque de anúncios`];
-  if (reenviados.length) lines.push(`🔁 Reenviados pelo caminho normal: *${nf(reenviados.length)}* produto(s)`);
-  for (const b of baixados.slice(0, max)) lines.push(`⬇️ ${b.canal_label || 'Shopee'} · SKU ${b.sku || b.item_id}: ${b.de} → ${b.para}`);
-  if (baixados.length > max) lines.push(`… e mais ${nf(baixados.length - max)} anúncio(s) sem ligação baixados.`);
-  if (erros.length) lines.push(`⚠️ Não consegui acertar: *${nf(erros.length)}* (ver na tela)`);
-  lines.push(`🔗 ${link}`);
+  // avisos-organizados-v1 (05/12/2026): título; reenviados; um bloco por anúncio baixado; erros; link.
+  const lines = [`🛠️ *${AGENT_NAME} acertou sozinho o estoque de anúncios*`];
+  if (reenviados.length) lines.push('', `🔁 Reenviados pelo caminho normal: *${nf(reenviados.length)}* produto(s)`);
+  for (const b of baixados.slice(0, max)) lines.push('', `⬇️ ${b.canal_label || 'Shopee'}`, `   SKU ${b.sku || b.item_id}: ${b.de} → ${b.para}`);
+  if (baixados.length > max) lines.push('', `… e mais ${nf(baixados.length - max)} anúncio(s) sem ligação baixados.`);
+  if (erros.length) lines.push('', `⚠️ Não consegui acertar: *${nf(erros.length)}* (ver na tela)`);
+  lines.push('', `🔗 ${link}`);
   return finish(lines.join('\n'));
 }
 

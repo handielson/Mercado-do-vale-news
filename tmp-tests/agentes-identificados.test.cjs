@@ -10,10 +10,11 @@ const { createStockAuditor } = require('../services/stockAuditServer.cjs');
 const { createBlingStockWebhookQueue } = require('../services/blingStockWebhookQueue.cjs');
 const miguel = require('../services/marketplaceStockCheckCore.cjs');
 
-const MARTA = '🛒 *Marta dos Marketplaces*\n';
-const ESTELA = '📦 *Estela do Estoque*\n';
-const MIGUEL = '🔎 *Miguel do Mercado*\n';
-const CELULARES = '📱 *Sincronização de celulares*\n';
+// avisos-organizados-v1 (05/12/2026): cabeçalho do agente + linha em branco antes do aviso.
+const MARTA = '🛒 *Marta dos Marketplaces*\n\n';
+const ESTELA = '📦 *Estela do Estoque*\n\n';
+const MIGUEL = '🔎 *Miguel do Mercado*\n\n';
+const CELULARES = '📱 *Sincronização de celulares*\n\n';
 const JID = '120363412156936763@g.us';
 const evolution = { url: 'https://e', key: 'k', instance: 'i' };
 const umaVez = (t, head) => assert.equal(t.split(head.trim()).length - 1, 1, `cabeçalho repetido: ${t}`);
@@ -53,7 +54,7 @@ test('Marta: venda nova, etiqueta impressa e etiqueta NÃO impressa saem com "�
   await g.printEvent({ order: 'SH9', ok: false, reason: 'impressora offline', stage: 'Imprimir' });
   assert.equal(sent.length, 4);
   for (const t of sent) { assert.ok(t.startsWith(MARTA), t); umaVez(t, MARTA); terminaComDivisor(t); }
-  assert.match(sent[0], /^🛒 \*Marta dos Marketplaces\*\n🛒 \*Venda nova · Shopee MV\*/);
+  assert.match(sent[0], /^🛒 \*Marta dos Marketplaces\*\n\n🛒 \*Venda nova · Shopee MV\*/);
   assert.match(sent[1], /Etiqueta impressa/);
   assert.match(sent[2], /Etiqueta NÃO impressa/);
   assert.match(sent[3], /Etiqueta NÃO impressa/);

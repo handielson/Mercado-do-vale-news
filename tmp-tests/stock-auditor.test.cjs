@@ -195,7 +195,8 @@ test('venda do PDV tudo certo: local ✅, Bling ✅ e IMEI ✅', () => {
     events: [{ bling_id: a.bling_id, qty: 1, at: '2026-12-02 13:14:12' }] }), localMoves: [{ product_id: a.id, quantity: 1 }] });
   assert.equal(r.status, 'ok');
   const msg = core.saleCheckMessage(venda, r, { link: 'L' });
-  assert.match(msg, /✅ \*Venda conferida\* · PDV/);
+  assert.match(msg, /^✅ \*Venda conferida · PDV\*\n🧾 Venda: #AAAA0001\n🕒 /); // avisos-organizados-v1
+  assert.match(msg, /\n\n• .*\n   📱 IMEI ✅ final 999999\n   Bling: celular/, 'linha em branco entre os itens e um dado por linha');
   assert.match(msg, /IMEI ✅ final 999999/);
   assert.doesNotMatch(msg, /🔗/);
 });
@@ -208,7 +209,8 @@ test('venda do PDV sem saída no Bling: espera 30 min; depois manda ⚠️ com a
   const r = core.checkSaleStock(venda, { ...ctx, now: NOW + 40 * 60e3 });
   assert.equal(r.status, 'problema');
   const msg = core.saleCheckMessage(venda, r, { link: 'https://x/admin/estoque/auditoria' });
-  assert.match(msg, /⚠️ \*Venda com problema no estoque\*/);
+  assert.match(msg, /⚠️ \*Venda com problema no estoque · PDV\*/);
+  assert.match(msg, /\n\n🔗 https:/, 'link no bloco dele');
   assert.match(msg, /Lançar no Bling a saída/);
   assert.match(msg, /🔗 https:\/\/x\/admin\/estoque\/auditoria/);
 });
@@ -220,7 +222,7 @@ test('marketplace: SKU sem produto e celular sem IMEI viram ⚠️; local segue 
   const r = core.checkSaleStock(venda, { ...ctxFor({ products: [a, p], events: [{ bling_id: a.bling_id, qty: 1, at: '2026-12-02 08:20:00' }] }) });
   assert.equal(r.status, 'problema');
   const msg = core.saleCheckMessage(venda, r);
-  assert.match(msg, /local segue o Bling · Bling ✅/);
+  assert.match(msg, /   local segue o Bling\n   Bling ✅/); // avisos-organizados-v1: um dado por linha
   assert.match(msg, /SKU sem produto/);
   assert.match(msg, /sem aparelho \(IMEI\) ligado/);
 });
