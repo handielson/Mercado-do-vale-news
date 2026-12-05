@@ -1,3 +1,10 @@
+# v1.2.970-codigo-separacao
+
+Data: 05/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 05/12).
+Código curto de separação por canal (SM/SG/ML/TK), grande no topo do comprovante de conferência e da via da ZJ, e carimbado na etiqueta de envio (30×9 ou 25×8 mm, só em espaço branco, fora da zona do destinatário). Registro em `scripts/codigos-separacao.json` (fora do git). Registro: `docs/versoes/2026-12-05-v1.2.970-codigo-separacao.md`.
+
+---
+
 # v1.2.969-divisor-separado
 
 Data: 05/12/2026. Branch: `main`. Status: **publicada** (API, 05/12 ~10h50).

@@ -177,8 +177,18 @@ function formatoConferenciaZj(papel = {}) {
 function dadosConferenciaZj(e) {
   const nomeCanal = e.canal === 'shopee' ? `SHOPEE ${e.conexao && e.conexao !== 'primary' ? 'G' : 'M'}`
     : String(CANAL[e.canal] || e.canal || 'MARKETPLACE').toUpperCase();
+  // codigo-separacao-v1: o mesmo código da etiqueta e da Comprovante. Shopee: sai do próprio pedido (já dá para
+  // calcular); ML e TikTok: só depois que a etiqueta for impressa (o código vem do envio/rastreio) — antes disso fica sem.
+  const canalCodigo = e.canal === 'shopee' ? (e.conexao && e.conexao !== 'primary' ? 'shopee-g' : 'shopee-m')
+    : e.canal === 'mercado_livre' ? 'mercado-livre' : e.canal === 'tiktok' ? 'tiktok' : '';
+  let separationCode = '';
+  try {
+    separationCode = canalCodigo ? require('./codigo-separacao.cjs').codigoSeparacao({ canal: canalCodigo, pedido: e.pedido,
+      base: canalCodigo.startsWith('shopee') ? e.pedido : '' }) : '';
+  } catch { separationCode = ''; }
   return {
     marketplaceName: nomeCanal,
+    separationCode,
     orderSn: e.pedido,
     buyerName: [e.cliente, e.cidade && `(${e.cidade})`].filter(Boolean).join(' '),
     note: e.observacao || '',

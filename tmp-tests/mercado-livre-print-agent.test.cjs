@@ -1,3 +1,6 @@
+// codigo-separacao-v1: o registro de códigos dos testes vai para uma pasta temporária (não suja scripts/)
+{ const _p = require('node:path').join(require('node:os').tmpdir(), `codigos-teste-${process.pid}.json`);
+  if (!process.env.MDV_CODIGOS_SEPARACAO) { process.env.MDV_CODIGOS_SEPARACAO = _p; process.on('exit', () => require('node:fs').rmSync(_p, { force: true })); } }
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

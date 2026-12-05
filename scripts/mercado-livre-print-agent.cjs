@@ -6,6 +6,14 @@ const { PDFDocument } = require('pdf-lib');
 const { buildMercadoLivreSummaryData, createMercadoLivreSummaryPdf, summaryPaperMm,
     ML_SUMMARY_WIDTH_MM, ML_SUMMARY_HEIGHT_MM } = require('./mercado-livre-print-core.cjs');
 const execFileAsync = promisify(execFile);
+const { codigoSeparacao, carimbarEtiqueta } = require('./codigo-separacao.cjs');
+
+// codigo-separacao-v1: Mercado Livre = "ML" + os 5 últimos dígitos do nº do envio, que o próprio ML destaca em negrito
+// na etiqueta ("Envio: 487361 69808"). O nº do pedido não aparece na etiqueta.
+function codigoMercadoLivre(job = {}) {
+    const pedido = buildMercadoLivreSummaryData(job).orderSn || job.shipmentId;
+    return codigoSeparacao({ canal: 'mercado-livre', pedido, base: job.shipmentId });
+}
 
 const STEPS = [
     { name: 'label', field: 'labelPrintedAt', suffix: 'etiqueta-10x15' },
@@ -103,6 +111,9 @@ async function executeMercadoLivreJob({ job, settings, request, print, directory
                 let buffer;
                 if (step.name === 'summary') {
                     const summary = buildMercadoLivreSummaryData(job);
+                    // codigo-separacao-v1: código curto (o mesmo carimbado na etiqueta) + o nº do envio, que é o que a etiqueta mostra
+                    summary.separationCode = codigoMercadoLivre(job);
+                    summary.labelIds = [`Envio ML: ${shipmentId}`];
                     if (getStockLocations) {
                         try {
                             const locations = await getStockLocations(summary.items.map(item => item.sku).filter(Boolean));
@@ -116,7 +127,10 @@ async function executeMercadoLivreJob({ job, settings, request, print, directory
                     buffer = await createMercadoLivreSummaryPdf(summary);
                 } else {
                     buffer = await request(`${prefix}/${step.name}`, { pdf: true });
-                    if (step.name === 'label') buffer = await keepFirstPdfPages(buffer, 2);
+                    if (step.name === 'label') {
+                        buffer = await keepFirstPdfPages(buffer, 2);
+                        buffer = (await carimbarEtiqueta(buffer, codigoMercadoLivre(job), { canal: 'mercado-livre', log: logger })).buffer;
+                    }
                 }
                 const pdf = await PDFDocument.load(buffer);
                 if (!pdf.getPageCount()) throw new Error('Documento PDF vazio.');

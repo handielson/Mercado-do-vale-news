@@ -120,6 +120,24 @@ async function createConferenciaPdf(data, format) {
         })),
     });
 
+    // codigo-separacao-v1: o código curto de separação, grande, no topo (é o mesmo carimbado na etiqueta de envio).
+    const codigo = printableText(data?.separationCode);
+    if (codigo) {
+        const legenda = 'SEPARACAO - igual na etiqueta';
+        const [legendaLinha] = wrapText(legenda, bold, SIZES.small, cw, 1);
+        const tam = fitSize(codigo, bold, 30, 14, cw - 12);
+        const caixaH = tam + 14;
+        blocks.push({
+            height: SIZES.small + 4 + caixaH + 6,
+            draw: (page, top) => {
+                page.drawText(legendaLinha, { x: left, y: top - SIZES.small, size: SIZES.small, font: bold, color: black });
+                const y0 = top - SIZES.small - 4 - caixaH;
+                page.drawRectangle({ x: left, y: y0, width: cw, height: caixaH, borderColor: black, borderWidth: 2.2 });
+                const tw = bold.widthOfTextAtSize(codigo, tam);
+                page.drawText(codigo, { x: left + (cw - tw) / 2, y: y0 + (caixaH - tam * 0.72) / 2, size: tam, font: bold, color: black });
+            },
+        });
+    }
     // Pedido, rastreio, cliente (só na 1ª folha).
     const orderText = `PEDIDO: ${orderSn}`;
     const orderSize = fitSize(orderText, bold, SIZES.order, 12, cw);
@@ -140,6 +158,11 @@ async function createConferenciaPdf(data, format) {
             height: barHeight + 6,
             draw: (page, top) => page.drawImage(image, { x: left, y: top - 2 - barHeight, width: barWidth, height: barHeight }),
         });
+    }
+    // codigo-separacao-v1: outros números que aparecem na etiqueta daquele canal (ex.: envio do ML, pacote do TikTok)
+    for (const extra of Array.isArray(data?.labelIds) ? data.labelIds : []) {
+        const lines = wrapText(extra, bold, SIZES.body, cw, 2);
+        blocks.push(textLines(lines, bold, SIZES.body, SIZES.body + 3));
     }
     blocks.push(textLines(wrapText(`Cliente: ${printableText(data?.buyerName) || `Cliente ${marketplace}`}`, bold, SIZES.body, cw, 2), bold, SIZES.body, SIZES.body + 3));
     if (format.showShipping) {

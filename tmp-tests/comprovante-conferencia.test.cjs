@@ -1,4 +1,7 @@
 'use strict';
+// codigo-separacao-v1: o registro de códigos dos testes vai para uma pasta temporária (não suja scripts/)
+{ const _p = require('node:path').join(require('node:os').tmpdir(), `codigos-teste-${process.pid}.json`);
+  if (!process.env.MDV_CODIGOS_SEPARACAO) { process.env.MDV_CODIGOS_SEPARACAO = _p; process.on('exit', () => require('node:fs').rmSync(_p, { force: true })); } }
 // comprovante-conferencia-v2 (pedido do dono 04/12/2026): letras maiores, QR grande embaixo e "Embalado por".
 // As duas impressoras (Comprovante do Lenovo e ZJ-9200) usam bobina contínua sem corte: um pedaço só, altura do conteúdo.
 // Confere: largura/altura da página, QR (tamanho, módulos em pontos inteiros de 203 dpi, leitura), letras >= 10 pt,

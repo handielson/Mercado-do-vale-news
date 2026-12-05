@@ -106,3 +106,7 @@ scripts/central-print-journal/
 
 # printer-driver-v3: trabalhos guardados até a impressora existir no servidor
 scripts/impressao_pendente/
+
+# codigo-separacao-v1: registro dos códigos de separação (estado local do agente de impressão)
+scripts/codigos-separacao.json
+scripts/codigos-separacao.json.*.tmp

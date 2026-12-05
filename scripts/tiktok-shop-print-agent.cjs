@@ -6,6 +6,14 @@ const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { PDFDocument } = require('pdf-lib');
 const { createMercadoLivreSummaryPdf, summaryPaperMm } = require('./mercado-livre-print-core.cjs');
+const { codigoSeparacao, carimbarEtiqueta } = require('./codigo-separacao.cjs');
+
+// codigo-separacao-v1: TikTok = "TK" + fim do rastreio TikTok (impresso na etiqueta, ao lado do da transportadora).
+// O nº do pedido e o do pacote não aparecem na etiqueta; sem rastreio, usa o fim do pacote.
+function codigoTikTok(job = {}) {
+  return codigoSeparacao({ canal: 'tiktok', pedido: job.summary?.orderSn || job.orderId || job.packageId,
+    base: job.summary?.trackingNumber || job.packageId });
+}
 const { prepareMercadoLivreSummaryPrinter } = require('./mercado-livre-print-agent.cjs');
 
 async function listWindowsPrinters(run = promisify(execFile)) {
@@ -82,9 +90,14 @@ async function executeTikTokPrintJob({ job, settings, request, print, getStockLo
       }
       if (!record) {
         let pdf;
-        if (step.name === 'label') pdf = await request(`${route}/label`, { pdf: true });
-        else {
-          const summary = { ...job.summary, marketplaceName: 'TIKTOK SHOP', items: (job.summary?.items || []).map(item => ({ ...item })) };
+        // codigo-separacao-v1: o mesmo código curto na etiqueta (carimbo em área branca) e no comprovante.
+        const codigo = codigoTikTok(job);
+        if (step.name === 'label') {
+          pdf = await request(`${route}/label`, { pdf: true });
+          pdf = (await carimbarEtiqueta(pdf, codigo, { canal: 'tiktok', log: logger })).buffer;
+        } else {
+          const summary = { ...job.summary, marketplaceName: 'TIKTOK SHOP', items: (job.summary?.items || []).map(item => ({ ...item })),
+            separationCode: codigo, labelIds: [`Pacote: ${packageId}`] };
           if (getStockLocations) {
             const locations = await getStockLocations(summary.items.map(item => item.sku).filter(Boolean));
             summary.items = summary.items.map(item => {

@@ -11,6 +11,7 @@ const {
 const { receiptStockInfo, receiptStockMap } = require('./receipt-stock-location.cjs');
 const { expandShopeeLabelForThermalPaper } = require('./shopee-label-core.cjs');
 const { createMercadoLivreSummaryPdf, summaryPaperMm } = require('./mercado-livre-print-core.cjs');
+const { codigoSeparacao, carimbarEtiqueta } = require('./codigo-separacao.cjs');
 const { prepareMercadoLivreSummaryPrinter, keepFirstPdfPages } = require('./mercado-livre-print-agent.cjs');
 // comprovante-conferencia-v2: o comprovante (Shopee M/G, ML, TikTok) é uma página só na bobina contínua de 100 mm,
 // com altura variável; vai no papel exato da página ("Custom.100xAmm"), sem escala, para o QR sair com o tamanho real.
@@ -365,6 +366,7 @@ async function getShopeeOrderSummaryData(settings, shopeeApiUrl, orderSn) {
 
     return {
         orderSn,
+        separationCode: shopeeSeparationCode(null, orderSn),
         trackingNumber,
         buyerName: order?.recipient_address?.name || order?.buyer_username || 'Cliente Shopee',
         shippingCarrier: order?.shipping_carrier || order?.checkout_shipping_carrier || 'Shopee',
@@ -427,6 +429,7 @@ async function getShopeeOrderSummaryDataFromVps(connection, orderSn) {
 
     return {
         marketplaceName: connection.id === 'primary' ? 'SHOPEE M' : 'SHOPEE G',
+        separationCode: shopeeSeparationCode(connection, orderSn),
         orderSn,
         trackingNumber,
         buyerName: order?.recipient_address?.name || order?.buyer_username || 'Cliente Shopee',
@@ -837,7 +840,7 @@ function startLocalServer() {
                             }, connection.id);
                             if (document.ok && document.buffer?.length && document.contentType.includes('pdf')) {
                                 const tempPdfPath = path.join(shippingLabelsDir, `MANUAL_${connection.id === 'primary' ? '' : 'G_'}${orderSn}_etiqueta-10x15.pdf`);
-                                await writeShopeeThermalLabel({ pdfBuffer: document.buffer, connection, labelPath: tempPdfPath });
+                                await writeShopeeThermalLabel({ pdfBuffer: document.buffer, connection, labelPath: tempPdfPath, orderSn });
                                 await ptp.print(tempPdfPath, {
                                     printer: settings.shopee_printer_thermal,
                                     paperSize: '4x6',
@@ -898,7 +901,13 @@ function startLocalServer() {
 // shopee-pf-label-v1: um pedido de vendedor PF (Shopee G) vem com a etiqueta na
 // 1a pagina e a declaracao de conteudo (DACE) em pagina inteira anexa. So a 1a
 // pagina passa pelo recorte de quadrante; o original fica salvo ao lado.
-async function writeShopeeThermalLabel({ pdfBuffer, connection, labelPath }) {
+// codigo-separacao-v1: Shopee M/G = "SM"/"SG" + fim do "ID pedido" (impresso na etiqueta da Shopee).
+const shopeeCanal = (connection) => (connection?.id && connection.id !== 'primary' ? 'shopee-g' : 'shopee-m');
+function shopeeSeparationCode(connection, orderSn) {
+    return codigoSeparacao({ canal: shopeeCanal(connection), pedido: orderSn, base: orderSn });
+}
+
+async function writeShopeeThermalLabel({ pdfBuffer, connection, labelPath, orderSn = '' }) {
     let labelSource = pdfBuffer;
     if (connection?.sellerType === 'individual') {
         const originalPath = labelPath.replace(/_etiqueta-10x15\.pdf$/, '_documento-shopee-original.pdf');
@@ -906,7 +915,9 @@ async function writeShopeeThermalLabel({ pdfBuffer, connection, labelPath }) {
         fs.writeFileSync(originalPath, pdfBuffer);
         labelSource = await keepFirstPdfPages(pdfBuffer, 1);
     }
-    fs.writeFileSync(labelPath, await expandShopeeLabelForThermalPaper(labelSource));
+    const etiqueta = await expandShopeeLabelForThermalPaper(labelSource);
+    // codigo-separacao-v1: carimba o código numa área branca da etiqueta (sem área segura, sai como veio)
+    fs.writeFileSync(labelPath, orderSn ? (await carimbarEtiqueta(etiqueta, shopeeSeparationCode(connection, orderSn), { canal: shopeeCanal(connection) })).buffer : etiqueta);
 }
 
 function delay(ms) { return new Promise(res => setTimeout(res, ms)); }
@@ -1166,7 +1177,7 @@ async function processShopeePrintConnection(settings, connection, ptp) {
 
                 currentStage = 'label_print';
                 const labelPath = path.join(shippingLabelsDir, `${filePrefix}${orderSn}_etiqueta-10x15.pdf`);
-                await writeShopeeThermalLabel({ pdfBuffer: document.buffer, connection, labelPath });
+                await writeShopeeThermalLabel({ pdfBuffer: document.buffer, connection, labelPath, orderSn });
                 await ptp.print(labelPath, {
                     printer: settings.shopee_printer_thermal,
                     paperSize: '4x6',

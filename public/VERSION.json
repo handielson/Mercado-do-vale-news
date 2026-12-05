@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.969-divisor-separado",
+  "version": "v1.2.970-codigo-separacao",
   "date": "2026-12-05",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.969-divisor-separado",
+  "tag": "v1.2.970-codigo-separacao",
   "release_vps": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "O divisor dos grupos vem numa mensagem só dele, ~1 s depois do aviso; o aviso não leva mais o divisor. Divisor só sai se o aviso foi enviado; se falhar, só log. Vale para Marta, Estela, Miguel, celulares→Bling e alertas do monitor. Clara continua guardando o aviso principal.",
+  "summary": "Código curto de separação por canal (SM/SG Shopee M/G, ML Mercado Livre, TK TikTok), grande no topo do comprovante de conferência e na via da ZJ, e carimbado na etiqueta de envio (30×9 ou 25×8 mm, só em espaço branco e fora da zona do destinatário; sem espaço, a etiqueta sai como veio). Registro em scripts/codigos-separacao.json (fora do git): o mesmo pedido pega sempre o mesmo código e dois pedidos dos últimos 4 dias nunca repetem.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -50,23 +50,22 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/marketplaceSalesGroup.cjs",
-    "services/marketplaceStockCheckCore.cjs",
-    "services/stockAuditServer.cjs",
-    "services/botMonitorApi.cjs",
-    "scripts/deploy-divisor-separado.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/agentes-identificados.test.cjs",
-    "tmp-tests/avisos-organizados.test.cjs",
-    "tmp-tests/marketplace-sales-group.test.cjs",
-    "tmp-tests/marketplace-stock-check.test.cjs",
-    "tmp-tests/bot-monitor-api.test.cjs",
-    "docs/versoes/2026-12-05-v1.2.969-divisor-separado.md"
+    "scripts/codigo-separacao.cjs",
+    "scripts/comprovante-conferencia.cjs",
+    "scripts/shopee-auto-print.cjs",
+    "scripts/mercado-livre-print-agent.cjs",
+    "scripts/tiktok-shop-print-agent.cjs",
+    "scripts/zj-comprovantes.cjs",
+    "tmp-tests/codigo-separacao.test.cjs",
+    "tmp-tests/comprovante-conferencia.test.cjs",
+    "tmp-tests/mercado-livre-print-agent.test.cjs",
+    "tmp-tests/tiktok-auto-print.test.cjs",
+    ".gitignore",
+    "docs/versoes/2026-12-05-v1.2.970-codigo-separacao.md"
   ],
   "validations": [
-    "node --test agentes-identificados, avisos-organizados, marketplace-sales-group, marketplace-stock-check, bot-monitor-api, stock-auditor, clara-comandos, texto-curto: 126/126; mais stock-proposals, marketplace-stock-autofix, agents-daily-report, shopee-g-stock, shopee-token-keeper, marketplace-cancel-stock, marketplace-auto-link: 56/56",
-    "vps-bling-webhook-fastify-static: passa no HEAD e agora (não está falhando)",
-    "produção: 4 módulos antes = HEAD, depois = repo (md5); server.js sem mudança (5 âncoras ok); publicado depois da rodada do Miguel (13:48 UTC); pm2 online, /status 200, CLARA_MODO=ligada"
+    "PC: codigo-separacao 7 (+2 pulados sem ghostscript), comprovante-conferencia 4 (+4 pulados), mercado-livre-print-agent 12/12, tiktok-auto-print 1/1, zj-comprovantes 7/7, shopee (pf-label, retry, label-core, dual-thermal, personal-account, vps-settings, orders-cache, margin-installer) todos ok, comprovante-entrada 2/2",
+    "CCE (com ghostscript): codigo-separacao 9/9, comprovante-conferencia 8/8, zj-comprovantes 7/7, tiktok-auto-print 1/1, mercado-livre-print-agent 11/12 (o 12 só lê deploy-vps-server-only.cjs, ausente na pasta de teste; passa no PC)"
   ],
   "site_release": {
     "status": "publicada",
@@ -126,12 +125,12 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.968-avisos-organizados publicada (API).",
+  "pending_previous": "v1.2.969-divisor-separado publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
     "service": "impressao-mdv + zj-comprovantes (systemd --user)",
-    "note": "zj-ordem-pedacos: com DIRECTION 1 os pedaços da via longa vão do último para o primeiro (corrige a via invertida da v1.2.963)."
+    "note": "codigo-separacao: código curto no comprovante, na via da ZJ e carimbado na etiqueta de envio."
   },
   "n8n_release": {
     "status": "publicada",
