@@ -18,7 +18,7 @@
 // - anúncio ligado acima/abaixo, com MdV igual ao Bling (ou aparelho/kit pela conta do sistema) = reenviar pelo caminho normal;
 // - anúncio SEM ligação cujo SKU existe no Bling e está publicado acima do saldo do Bling = baixar o anúncio até o saldo
 //   (só Shopee, só para BAIXO). O resto continua só proposta.
-const { channelLabel, comDivisor, semMeioEmoji, comAgente } = require('./marketplaceSalesGroup.cjs');
+const { channelLabel, semMeioEmoji, comAgente } = require('./marketplaceSalesGroup.cjs');
 const { frases } = require('./agentText.cjs'); // texto-curto-v1
 
 const AGENT_NAME = 'Miguel do Mercado';
@@ -217,7 +217,8 @@ function conferidosLinha(conferidos) {
   return [`🔎 Anúncios conferidos: *${nf(conferidos.total)}*`, ...partes].join('\n');
 }
 // agentes-identificados-v1: toda mensagem do Miguel já sai assinada (o grupo é o da Marta; sem isso sairia como dela).
-function finish(text) { return comDivisor(semMeioEmoji(comAgente('miguel', text))); }
+// divisor-separado-v1: o divisor não vai mais no fim do texto; o envio do grupo (sendWithDivisor) manda ele separado.
+function finish(text) { return semMeioEmoji(comAgente('miguel', text)); }
 
 /** Primeira rodada: um único resumo, sem despejar a lista. */
 function firstMessage(summary, { link = PAGE } = {}) {

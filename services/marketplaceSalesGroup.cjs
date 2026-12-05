@@ -16,6 +16,33 @@ const hashOf = (text) => crypto.createHash('sha1').update(String(text)).digest('
 // para separar uma mensagem da outra no WhatsApp.
 const DIVISOR = '----------------------------';
 const comDivisor = (t) => { const s = String(t).replace(/\s+$/, ''); return s.endsWith(DIVISOR) ? s : `${s}\n${DIVISOR}`; };
+// divisor-separado-v1 (05/12/2026): pedido do dono ("o divisor está vindo junto com a última mensagem, quero que venha separado").
+// O aviso sai SEM o divisor e o divisor vai numa mensagem só dele, no mesmo grupo, ~1 s depois — só se o aviso foi enviado.
+// Se o divisor falhar, só registra no log: o aviso não é reenviado nem conta como erro.
+// Função única para todos os grupos (Marta, Estela, Miguel, celulares e os avisos do monitor/Clara), para não divergir.
+// postText(jid, texto) faz UM envio; falhou = lança erro, devolve false ou devolve { ok: false }.
+const DIVISOR_DELAY_MS = 1000;
+const semDivisor = (t) => { let s = String(t ?? '').replace(/\s+$/, ''); while (s.endsWith(DIVISOR)) s = s.slice(0, -DIVISOR.length).replace(/\s+$/, ''); return s; };
+const enviou = (r) => r !== false && !(r && typeof r === 'object' && r.ok === false);
+const filasDivisor = new Map(); // jid → último envio: aviso + divisor não se misturam com outro envio ao mesmo grupo neste processo
+function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_MS, logger = console } = {}) {
+  const principal = semDivisor(text);
+  const run = async () => {
+    const result = await postText(jid, principal);
+    if (!enviou(result)) return result;
+    try {
+      if (divisorDelayMs > 0) await new Promise((r) => setTimeout(r, divisorDelayMs));
+      const d = await postText(jid, DIVISOR);
+      if (!enviou(d)) logger.warn?.(`[grupo] divisor não foi para ${jid}${d?.status ? ` (Evolution ${d.status})` : ''}`);
+    } catch (e) { logger.warn?.(`[grupo] divisor não foi para ${jid}: ${e?.message || e}`); }
+    return result;
+  };
+  const p = (filasDivisor.get(jid) || Promise.resolve()).then(run);
+  const fim = p.then(() => {}, () => {});
+  filasDivisor.set(jid, fim);
+  fim.then(() => { if (filasDivisor.get(jid) === fim) filasDivisor.delete(jid); });
+  return p;
+}
 // agentes-identificados-v1 (02/12/2026): toda mensagem de agente no grupo começa com o nome de quem manda
 // (pedido do dono: "quando algum agente mandar mensagem no grupo, quero que se identifique").
 // send/notice põem o cabeçalho; se o texto já vier assinado por um agente conhecido, fica como está (não duplica).
@@ -116,7 +143,8 @@ function printMessage({ ok, label, order, tracking, stage, reason, instructions,
   return blocos.map((b) => b.filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
 }
 
-function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now(), logger = console, delayMs = 1500 }) {
+function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now(), logger = console, delayMs = 1500,
+  divisorDelayMs = Math.min(delayMs, DIVISOR_DELAY_MS) }) { // divisor-separado-v1
   const evo = {
     url: String(evolution.url ?? process.env.EVOLUTION_SERVER_URL ?? '').replace(/\/+$/, ''),
     key: evolution.key ?? process.env.EVOLUTION_API_KEY ?? '',
@@ -145,12 +173,15 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
 
   async function send(groupJid, text, { agente = AGENTE_PADRAO } = {}) {
     if (!evo.url || !evo.key || !evo.instance || typeof fetchImpl !== 'function') throw new Error('Evolution não configurada.');
-    const res = await fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
-      method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ number: groupJid, text: comDivisor(semMeioEmoji(comAgente(agente, text))) }), signal: AbortSignal.timeout(20000),
-    });
-    if (!res.ok) throw new Error(`Evolution respondeu ${res.status}`);
-    return true;
+    const post = async (jid, texto) => {
+      const res = await fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
+        method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ number: jid, text: texto }), signal: AbortSignal.timeout(20000),
+      });
+      if (!res.ok) throw new Error(`Evolution respondeu ${res.status}`);
+      return true;
+    };
+    return sendWithDivisor(post, groupJid, semMeioEmoji(comAgente(agente, text)), { divisorDelayMs, logger }); // divisor-separado-v1
   }
 
   async function shopeeNames() {
@@ -295,4 +326,5 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
 }
 
 // stock-auditor-v1: o auditor de estoque usa o mesmo divisor e a mesma limpeza de emoji no grupo dele.
-module.exports = { AGENTES, comAgente, temAgente, shortSummary, itensLinhas, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji };
+module.exports = { AGENTES, comAgente, temAgente, shortSummary, itensLinhas, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji,
+  sendWithDivisor, semDivisor, DIVISOR_DELAY_MS }; // divisor-separado-v1

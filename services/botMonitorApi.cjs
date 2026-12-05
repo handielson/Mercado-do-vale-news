@@ -45,8 +45,8 @@ const clean = (value, limit) => String(value ?? '').replace(/[\u0000-\u001f\u007
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
 // agent-groups-v1: setores com grupo próprio e o divisor usado nos grupos (o mesmo do grupo de marketplaces)
 const GROUP_SETORES = ['atendimento', 'sistema'];
-const DIVISOR = '----------------------------';
-const comDivisor = (t) => { const s = String(t).replace(/\s+$/, ''); return s.endsWith(DIVISOR) ? s : `${s}\n${DIVISOR}`; };
+// divisor-separado-v1 (05/12/2026): o divisor vem do marketplaceSalesGroup e vai numa mensagem só dele (sendWithDivisor), não no fim do aviso.
+const { sendWithDivisor, DIVISOR_DELAY_MS } = require('./marketplaceSalesGroup.cjs');
 const num = (value) => (value == null ? null : Number(value));
 
 function clampHours(value) {
@@ -117,7 +117,8 @@ function responseTimes(rows) {
   return { samples: gaps.length, p50_sec: pick(0.5), p90_sec: pick(0.9), max_sec: gaps.length ? gaps[gaps.length - 1] : null };
 }
 
-function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now(),
+  divisorDelayMs = DIVISOR_DELAY_MS } = {}) {
   const expected = Buffer.from(String(key || ''));
   const evo = {
     url: String(evolution.url ?? process.env.EVOLUTION_SERVER_URL ?? '').replace(/\/+$/, ''),
@@ -293,11 +294,13 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
       try {
         const jid = await groupJid(setor);
         if (jid) {
-          const res = await fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
+          // divisor-separado-v1: o aviso vai sem o divisor; o divisor sai sozinho logo depois, só se o aviso foi.
+          const post = (to, texto) => fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
             method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ number: jid, text: comDivisor(text) }), signal: AbortSignal.timeout(15000),
+            body: JSON.stringify({ number: to, text: texto }), signal: AbortSignal.timeout(15000),
           });
-          noGrupo = !!res.ok;
+          const res = await sendWithDivisor(post, jid, text, { divisorDelayMs });
+          noGrupo = !!res?.ok;
           // clara-sucesso-v1: o aviso que foi ao grupo fica guardado para a Clara (resumo da proposta "#N" quando o dono responde).
           // A Evolution não devolve pelo webhook o que a própria API mandou; por isso o registro é aqui, no envio.
           if (noGrupo && typeof api.onGroupSent === 'function') {

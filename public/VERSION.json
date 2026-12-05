@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.968-avisos-organizados",
+  "version": "v1.2.969-divisor-separado",
   "date": "2026-12-05",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.968-avisos-organizados",
+  "tag": "v1.2.969-divisor-separado",
   "release_vps": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Avisos dos agentes nos grupos no layout aprovado: cabeçalho e linha em branco, um dado por linha, linha em branco entre blocos e itens; link do produto só na venda nova (a etiqueta não repete o link); prévia do link mantida.",
+  "summary": "O divisor dos grupos vem numa mensagem só dele, ~1 s depois do aviso; o aviso não leva mais o divisor. Divisor só sai se o aviso foi enviado; se falhar, só log. Vale para Marta, Estela, Miguel, celulares→Bling e alertas do monitor. Clara continua guardando o aviso principal.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -51,25 +51,22 @@
   "site_source_base": "e9aef0b",
   "changed_files": [
     "services/marketplaceSalesGroup.cjs",
-    "services/marketplaceCancelStock.cjs",
-    "services/shopeeIndividualStock.cjs",
-    "services/marketplaceAutoLink.cjs",
-    "services/stockAuditCore.cjs",
-    "services/stockAuditServer.cjs",
-    "services/stockProposalsCore.cjs",
     "services/marketplaceStockCheckCore.cjs",
-    "scripts/deploy-avisos-organizados.cjs",
+    "services/stockAuditServer.cjs",
+    "services/botMonitorApi.cjs",
+    "scripts/deploy-divisor-separado.cjs",
     "deploy-vps-server-only.cjs",
+    "tmp-tests/agentes-identificados.test.cjs",
     "tmp-tests/avisos-organizados.test.cjs",
     "tmp-tests/marketplace-sales-group.test.cjs",
-    "tmp-tests/agentes-identificados.test.cjs",
-    "tmp-tests/stock-auditor.test.cjs",
-    "docs/versoes/2026-12-05-v1.2.968-avisos-organizados.md"
+    "tmp-tests/marketplace-stock-check.test.cjs",
+    "tmp-tests/bot-monitor-api.test.cjs",
+    "docs/versoes/2026-12-05-v1.2.969-divisor-separado.md"
   ],
   "validations": [
-    "node --test dos 12 arquivos dos módulos tocados (com texto-curto e shopee-g-stock): 115/115; shopee-token-keeper 13/13",
-    "falha pré-existente igual no HEAD: vps-server-deploy-sharp-static (deploy sem conferência do sharp); mercado-livre-print-agent passou (12/12, com TMPDIR)",
-    "produção: 8 módulos antes = HEAD, depois = repo (md5); server.js sem mudança (6 âncoras ok); pm2 online, /status 200, CLARA_MODO=ligada"
+    "node --test agentes-identificados, avisos-organizados, marketplace-sales-group, marketplace-stock-check, bot-monitor-api, stock-auditor, clara-comandos, texto-curto: 126/126; mais stock-proposals, marketplace-stock-autofix, agents-daily-report, shopee-g-stock, shopee-token-keeper, marketplace-cancel-stock, marketplace-auto-link: 56/56",
+    "vps-bling-webhook-fastify-static: passa no HEAD e agora (não está falhando)",
+    "produção: 4 módulos antes = HEAD, depois = repo (md5); server.js sem mudança (5 âncoras ok); publicado depois da rodada do Miguel (13:48 UTC); pm2 online, /status 200, CLARA_MODO=ligada"
   ],
   "site_release": {
     "status": "publicada",
@@ -129,7 +126,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.967-payjoy-link-separado publicada (n8n + API).",
+  "pending_previous": "v1.2.968-avisos-organizados publicada (API).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -171,7 +168,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "avisos-organizados-v1 + etiqueta-sem-link-v1: só os 8 módulos dos avisos; server.js igual.",
-    "backup": "/var/www/mdv-api/backups/avisos-organizados-1796475703903"
+    "note": "divisor-separado: divisor dos grupos em mensagem própria ~1 s depois do aviso (só os 4 módulos); server.js igual.",
+    "backup": "/var/www/mdv-api/backups/divisor-separado-1796478635490"
   }
 }

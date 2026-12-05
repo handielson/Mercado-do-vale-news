@@ -18,7 +18,13 @@ const CELULARES = '📱 *Sincronização de celulares*\n\n';
 const JID = '120363412156936763@g.us';
 const evolution = { url: 'https://e', key: 'k', instance: 'i' };
 const umaVez = (t, head) => assert.equal(t.split(head.trim()).length - 1, 1, `cabeçalho repetido: ${t}`);
-const terminaComDivisor = (t) => assert.ok(t.endsWith(`\n${DIVISOR}`), `sem divisor no fim: ${t}`);
+// divisor-separado-v1 (05/12/2026): cada aviso sai sem o divisor e o divisor vem logo depois, numa mensagem só dele.
+// avisos(sent) confere a ordem [aviso, divisor, aviso, divisor...] e devolve só os avisos.
+const avisos = (sent) => {
+  assert.equal(sent.length % 2, 0, `faltou divisor: ${JSON.stringify(sent)}`);
+  sent.forEach((t, i) => (i % 2 ? assert.equal(t, DIVISOR) : assert.ok(!t.includes(DIVISOR), `divisor colado no aviso: ${t}`)));
+  return sent.filter((_, i) => i % 2 === 0);
+};
 
 function salesPool(state) {
   return { query: async (sql, args = []) => {
@@ -52,12 +58,13 @@ test('Marta: venda nova, etiqueta impressa e etiqueta NÃO impressa saem com "�
   const g = salesGroup(state, sent);
   assert.equal((await g.tick()).sent, 3);
   await g.printEvent({ order: 'SH9', ok: false, reason: 'impressora offline', stage: 'Imprimir' });
-  assert.equal(sent.length, 4);
-  for (const t of sent) { assert.ok(t.startsWith(MARTA), t); umaVez(t, MARTA); terminaComDivisor(t); }
-  assert.match(sent[0], /^🛒 \*Marta dos Marketplaces\*\n\n🛒 \*Venda nova · Shopee MV\*/);
-  assert.match(sent[1], /Etiqueta impressa/);
-  assert.match(sent[2], /Etiqueta NÃO impressa/);
-  assert.match(sent[3], /Etiqueta NÃO impressa/);
+  const msgs = avisos(sent);
+  assert.equal(msgs.length, 4);
+  for (const t of msgs) { assert.ok(t.startsWith(MARTA), t); umaVez(t, MARTA); }
+  assert.match(msgs[0], /^🛒 \*Marta dos Marketplaces\*\n\n🛒 \*Venda nova · Shopee MV\*/);
+  assert.match(msgs[1], /Etiqueta impressa/);
+  assert.match(msgs[2], /Etiqueta NÃO impressa/);
+  assert.match(msgs[3], /Etiqueta NÃO impressa/);
 });
 
 test('notice: sem agente = Marta; com agente (opção ou objeto) usa o agente; texto já assinado não duplica; agente desconhecido falha', async () => {
@@ -68,15 +75,15 @@ test('notice: sem agente = Marta; com agente (opção ou objeto) usa o agente; t
   await g.notice({ agente: 'celulares', texto: 'celular parado' });
   await g.notice(comAgente('miguel', 'já assinado'));
   await g.notice(`algo\n${DIVISOR}`, { agente: 'estela' });
-  assert.deepEqual(sent, [
-    `${MARTA}aviso solto\n${DIVISOR}`,
-    `${MIGUEL}estoque dos anúncios\n${DIVISOR}`,
-    `${CELULARES}celular parado\n${DIVISOR}`,
-    `${MIGUEL}já assinado\n${DIVISOR}`,
-    `${ESTELA}algo\n${DIVISOR}`,
+  assert.deepEqual(avisos(sent), [
+    `${MARTA}aviso solto`,
+    `${MIGUEL}estoque dos anúncios`,
+    `${CELULARES}celular parado`,
+    `${MIGUEL}já assinado`,
+    `${ESTELA}algo`, // veio com divisor no fim: o divisor sai do texto e vai separado (não duplica)
   ]);
   await assert.rejects(() => g.notice('x', { agente: 'fulano' }), /Agente desconhecido/);
-  assert.equal(sent.length, 5, 'nada sai sem identificação');
+  assert.equal(sent.length, 10, 'nada sai sem identificação');
 });
 
 test('Estela: tudo o que sai pelo envio do grupo dela começa com "📦 *Estela do Estoque*"', async () => {
@@ -84,11 +91,12 @@ test('Estela: tudo o que sai pelo envio do grupo dela começa com "📦 *Estela 
   const pool = { query: async (sql) => (/SELECT k, v FROM stock_audit_config/.test(sql) ? [Object.entries(cfg).map(([k, v]) => ({ k, v }))] : [[]]) };
   const sent = [];
   const fetchImpl = async (u, o) => { sent.push(JSON.parse(o.body).text); return { ok: true, text: async () => '{}' }; };
-  const estela = createStockAuditor({ pool, evolution, fetchImpl, logger: { warn() {}, info() {}, log() {} } });
+  const estela = createStockAuditor({ pool, evolution, fetchImpl, divisorDelayMs: 0, logger: { warn() {}, info() {}, log() {} } });
   await estela.notice('✅ Correção aplicada');
   await estela.notice(comAgente('estela', 'já assinado'));
-  assert.equal(sent.length, 2);
-  for (const t of sent) { assert.ok(t.startsWith(ESTELA), t); umaVez(t, ESTELA); terminaComDivisor(t); }
+  const msgs = avisos(sent);
+  assert.equal(msgs.length, 2);
+  for (const t of msgs) { assert.ok(t.startsWith(ESTELA), t); umaVez(t, ESTELA); }
 });
 
 test('"Estoque do Bling não repassado" sai assinado pela Marta', async () => {
@@ -108,7 +116,9 @@ test('Miguel: primeira rodada, novidade e resumo do dia começam com "🔎 *Migu
   const sent = [];
   const g = salesGroup({ cfg: { group_jid: JID }, sent: new Set(), sales: [] }, sent);
   for (const m of msgs) { assert.ok(m.startsWith(MIGUEL), m); await g.notice(m); } // a ligação no server.js é (text) => marketplaceSalesGroupVps.notice(text)
-  for (const t of sent) { assert.ok(t.startsWith(MIGUEL), t); umaVez(t, MIGUEL); assert.ok(!t.includes(MARTA), 'não pode sair como Marta'); terminaComDivisor(t); }
+  const enviados = avisos(sent);
+  assert.equal(enviados.length, 3);
+  for (const t of enviados) { assert.ok(t.startsWith(MIGUEL), t); umaVez(t, MIGUEL); assert.ok(!t.includes(MARTA), 'não pode sair como Marta'); }
 });
 
 test('sincronização de celulares com o Bling: aviso começa com "📱 *Sincronização de celulares*"', () => {
@@ -127,7 +137,13 @@ test('trava geral: todo módulo que manda texto para grupo pela Evolution passa 
   for (const f of fs.readdirSync(dir).filter((x) => /\.c?js$/.test(x))) {
     const src = fs.readFileSync(path.join(dir, f), 'utf8');
     if (!/\/message\/sendText\//.test(src) || FORA.has(f)) continue;
-    if (!/comDivisor\(semMeioEmoji\(comAgente\(/.test(src)) semAssinatura.push(f);
+    // divisor-separado-v1: o envio ao grupo passa pela função única sendWithDivisor (aviso assinado + divisor separado).
+    if (!/sendWithDivisor\([^;]*semMeioEmoji\(comAgente\(/.test(src)) semAssinatura.push(f);
+  }
+  // botMonitorApi não assina (alertas do robô), mas o envio ao grupo também passa pela mesma função do divisor.
+  assert.match(fs.readFileSync(path.join(dir, 'botMonitorApi.cjs'), 'utf8'), /sendWithDivisor\(post, jid, text/);
+  for (const f of fs.readdirSync(dir).filter((x) => /\.c?js$/.test(x))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'utf8'), /text: comDivisor\(/, `${f} ainda cola o divisor no fim do aviso`);
   }
   assert.deepEqual(semAssinatura, [], `módulos que mandam para grupo sem identificação: ${semAssinatura.join(', ')}`);
   assert.deepEqual(Object.keys(AGENTES).sort(), ['celulares', 'estela', 'marta', 'miguel']);

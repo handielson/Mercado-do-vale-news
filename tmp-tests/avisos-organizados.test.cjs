@@ -3,7 +3,8 @@
 // - cabeçalho do agente e linha em branco;
 // - bloco de dados um por linha (o " · " só no título em negrito, nunca emendando dados);
 // - linha em branco entre os blocos e entre um item e outro;
-// - link do produto só na venda nova; a prévia do link no WhatsApp NÃO é desligada; o divisor continua no fim.
+// - link do produto só na venda nova; a prévia do link no WhatsApp NÃO é desligada;
+// - divisor-separado-v1 (05/12/2026): o divisor não vai mais no fim; vem logo depois, numa mensagem só dele.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -85,20 +86,22 @@ function grupo(state, sent) {
     fetchImpl: async (u, o) => { sent.push(JSON.parse(o.body)); return { ok: true }; } });
 }
 
-test('no grupo: cabeçalho + linha em branco, link só na venda, prévia do link não desligada, divisor no fim', async () => {
+test('no grupo: cabeçalho + linha em branco, link só na venda, prévia do link não desligada, divisor separado', async () => {
   const row = { channel: 'shopee', connection_id: 'g1', external_id: venda.external_id, occurred_at: new Date(), status: 'READY_TO_SHIP', sale_json: JSON.stringify(venda) };
   const state = { cfg: { group_jid: '1203@g.us', baseline_done: '1' }, sent: new Set(), ok: new Set(), sales: [row] };
   const sent = [];
   const g = grupo(state, sent);
   await g.tick();
   await g.printEvent({ order: venda.external_id, ok: true, connection: 'g1', tracking: 'AP855878470BR' });
-  assert.equal(sent.length, 2);
-  const [v, e] = sent.map((b) => b.text);
+  assert.equal(sent.length, 4);
+  assert.deepEqual(sent.map((b) => b.number), Array(4).fill('1203@g.us'));
+  assert.equal(sent[1].text, DIVISOR); assert.equal(sent[3].text, DIVISOR);
+  const [v, e] = [sent[0].text, sent[2].text];
   assert.ok(v.startsWith(`${MARTA}\n\n🛒 *Venda nova · Shopee - Gláucia Míria*\n`), v);
   assert.ok(e.startsWith(`${MARTA}\n\n🖨️✅ *Etiqueta impressa · Shopee - Gláucia Míria*\n🧾 Pedido: 2612054YCHE948\n🚚 Rastreio: AP855878470BR\n\n*1x* Capa`), e);
   assert.match(v, /🔗 https:\/\/www\.mercadodovale\.com\.br\/produto\/capa-airtag/);
   assert.doesNotMatch(e, /🔗|mercadodovale\.com\.br\/produto/, 'etiqueta nunca repete o link');
-  for (const t of [v, e]) { assert.ok(t.endsWith(`\n${DIVISOR}`)); assert.doesNotMatch(t, /\n{3,}/); assert.deepEqual(semPontoEmendado(t), [], t); }
+  for (const t of [v, e]) { assert.ok(!t.includes(DIVISOR), t); assert.doesNotMatch(t, /\n{3,}/); assert.deepEqual(semPontoEmendado(t), [], t); }
   for (const b of sent) assert.ok(!('linkPreview' in b) || b.linkPreview !== false, 'prévia do link continua ligada');
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../services/marketplaceSalesGroup.cjs'), 'utf8'), /linkPreview\s*:\s*false/);
 });

@@ -1,3 +1,10 @@
+# v1.2.969-divisor-separado
+
+Data: 05/12/2026. Branch: `main`. Status: **publicada** (API, 05/12 ~10h50).
+O divisor dos grupos vem numa mensagem só dele, ~1 s depois do aviso; o aviso não leva mais o divisor. Divisor só sai se o aviso foi enviado; se falhar, só log. Vale para Marta, Estela, Miguel, celulares→Bling e alertas do monitor. Clara continua guardando o aviso principal. Registro: `docs/versoes/2026-12-05-v1.2.969-divisor-separado.md`.
+
+---
+
 # v1.2.968-avisos-organizados
 
 Data: 05/12/2026. Branch: `main`. Status: **publicada** (API, 05/12 ~10h05).

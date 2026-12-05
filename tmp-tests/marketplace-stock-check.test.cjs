@@ -96,15 +96,15 @@ test('filas: só acusa o que está parado (velho ou com muitas tentativas)', () 
   assert.equal(core.auditQueues({ now, tiktokOutbox: [{ status: 'pending', attempts: 0, updated_at: '2026-12-02 14:58:00' }] }).length, 0);
 });
 
-test('mensagens: primeira rodada é um resumo só, sem lista; todas terminam com o divisor', () => {
+test('mensagens: primeira rodada é um resumo só, sem lista; nenhuma leva o divisor no fim (divisor-separado-v1: vai separado no envio)', () => {
   const s = core.summarize([{ type: 'anuncio_acima', canal_label: 'Shopee MV' }, { type: 'anuncio_abaixo', canal_label: 'TikTok Shop' }], { total: 10, por_canal: { 'Shopee MV': 6, 'TikTok Shop': 4 } });
   const first = core.firstMessage(s);
-  assert.ok(first.endsWith(DIVISOR));
+  assert.ok(!first.includes(DIVISOR));
   assert.match(first, /começou a conferir/); assert.match(first, /Anúncios conferidos: \*10\*/);
   assert.doesNotMatch(first, /🔴/);
   const news = core.newsMessage(Array.from({ length: 7 }, (_, i) => ({ type: 'anuncio_acima', diz: `caso ${i}`, prova: { publicado: 3, real: 1 } })));
-  assert.ok(news.endsWith(DIVISOR)); assert.match(news, /7 novidades/); assert.match(news, /e mais 2/);
-  assert.ok(core.dailyMessage(s, { novos: 1, resolvidos: 2 }).endsWith(DIVISOR));
+  assert.ok(!news.includes(DIVISOR)); assert.match(news, /7 novidades/); assert.match(news, /e mais 2/);
+  assert.ok(!core.dailyMessage(s, { novos: 1, resolvidos: 2 }).includes(DIVISOR));
 });
 
 test('Shopee: soma o estoque do vendedor; estoque da Shopee (Full) fica de fora', () => {

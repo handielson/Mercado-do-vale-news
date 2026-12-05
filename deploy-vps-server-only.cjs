@@ -997,6 +997,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // divisor-separado-v1: o divisor dos grupos vai numa mensagem só dele, logo depois do aviso (só módulos; server.js igual)
+  if (process.argv.includes('--divisor-separado-only') || process.argv.includes('--divisor-separado-check')) {
+    await require('./scripts/deploy-divisor-separado.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--divisor-separado-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // avisos-organizados-v1: layout aprovado dos avisos dos agentes nos grupos (só módulos; server.js igual)
   if (process.argv.includes('--avisos-organizados-only') || process.argv.includes('--avisos-organizados-check')) {
     await require('./scripts/deploy-avisos-organizados.cjs').deploy({appDir,apiProc,exec,root:__dirname,

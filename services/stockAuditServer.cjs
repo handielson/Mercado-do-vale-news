@@ -7,7 +7,7 @@
 const crypto = require('node:crypto');
 const core = require('./stockAuditCore.cjs');
 const { loadAuditData, normRows } = require('./stockAuditData.cjs');
-const { comDivisor, semMeioEmoji, comAgente, SKIP_STATUS } = require('./marketplaceSalesGroup.cjs');
+const { sendWithDivisor, DIVISOR_DELAY_MS, semMeioEmoji, comAgente, SKIP_STATUS } = require('./marketplaceSalesGroup.cjs');
 
 const SITE = 'https://www.mercadodovale.com.br';
 const PAGE = `${SITE}/admin/estoque/auditoria`;
@@ -33,7 +33,7 @@ function summaryMessage({ summary, novos = null, titulo, link = PAGE }) {
 }
 
 function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now(),
-  logger = console, blingEveryMs = 3 * 3600e3 } = {}) {
+  logger = console, blingEveryMs = 3 * 3600e3, divisorDelayMs = DIVISOR_DELAY_MS } = {}) {
   const evo = {
     url: String(evolution.url ?? process.env.EVOLUTION_SERVER_URL ?? '').replace(/\/+$/, ''),
     key: evolution.key ?? process.env.EVOLUTION_API_KEY ?? '',
@@ -80,7 +80,9 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
   async function send(text) {
     const cfg = await config();
     if (!cfg.group_jid || cfg.enabled === '0') return false;
-    await evoFetch(`/message/sendText/${encodeURIComponent(evo.instance)}`, { method: 'POST', body: JSON.stringify({ number: cfg.group_jid, text: comDivisor(semMeioEmoji(comAgente('estela', text))) }) }); // agentes-identificados-v1
+    // agentes-identificados-v1 + divisor-separado-v1: aviso assinado pela Estela; o divisor vai numa mensagem só dele, logo depois.
+    const post = async (jid, texto) => { await evoFetch(`/message/sendText/${encodeURIComponent(evo.instance)}`, { method: 'POST', body: JSON.stringify({ number: jid, text: texto }) }); return true; };
+    await sendWithDivisor(post, cfg.group_jid, semMeioEmoji(comAgente('estela', text)), { divisorDelayMs, logger });
     return true;
   }
 

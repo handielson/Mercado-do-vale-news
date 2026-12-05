@@ -294,25 +294,51 @@ function apiGrupos({ jids = {}, falhaGrupo = false } = {}) {
     throw new Error(`sql inesperado: ${sql}`);
   } };
   const fetchImpl = async (url, opt) => { const b = JSON.parse(opt.body); envios.push(b); return { ok: !(falhaGrupo && /@g\.us$/.test(b.number)), json: async () => ({}) }; };
-  const api = createBotMonitorApi({ pool, key: KEY, fetchImpl, evolution: { url: 'https://e', key: 'k', instance: 'bot' } });
+  const api = createBotMonitorApi({ pool, key: KEY, fetchImpl, divisorDelayMs: 0, evolution: { url: 'https://e', key: 'k', instance: 'bot' } });
   return { api, envios, sqls };
 }
 
-test('agent-groups-v1: com grupo configurado vai só no grupo, com o divisor', async () => {
+// divisor-separado-v1 (05/12/2026): o aviso vai sem o divisor e o divisor vai logo depois, numa mensagem só dele.
+test('agent-groups-v1: com grupo configurado vai só no grupo; divisor numa mensagem separada', async () => {
   const { api, envios } = apiGrupos({ jids: { atendimento: '120363000000000001@g.us' } });
   const r = await api.alert({ text: 'Cliente esperando', grupo: 'atendimento' });
   assert.deepEqual([r.ok, r.sent, r.grupo], [true, 1, 'atendimento']);
-  assert.equal(envios.length, 1);
-  assert.equal(envios[0].number, '120363000000000001@g.us');
-  assert.equal(envios[0].text, 'Cliente esperando\n----------------------------');
+  assert.deepEqual(envios, [
+    { number: '120363000000000001@g.us', text: 'Cliente esperando' },
+    { number: '120363000000000001@g.us', text: '----------------------------' },
+  ]);
+});
+
+test('divisor-separado-v1: a Clara guarda o texto do aviso (sem divisor) e o id da mensagem principal', async () => {
+  const envios = [];
+  const pool = { async query(sql) {
+    if (/CREATE TABLE IF NOT EXISTS agent_monitor_groups/.test(sql)) return [[]];
+    if (/FROM agent_monitor_groups/.test(sql)) return [[{ group_jid: '120363000000000002@g.us' }]];
+    throw new Error(`sql inesperado: ${sql}`);
+  } };
+  const fetchImpl = async (url, opt) => { const b = JSON.parse(opt.body); envios.push(b.text); return { ok: true, json: async () => ({ key: { id: b.text === '----------------------------' ? 'ID-DIV' : 'ID-AVISO' } }) }; };
+  const api = createBotMonitorApi({ pool, key: KEY, fetchImpl, divisorDelayMs: 0, evolution: { url: 'https://e', key: 'k', instance: 'bot' } });
+  const guardados = [];
+  api.onGroupSent = async (x) => { guardados.push(x); };
+  await api.alert({ text: 'Proposta #7: corrigir estoque', grupo: 'sistema' });
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(envios, ['Proposta #7: corrigir estoque', '----------------------------']);
+  assert.deepEqual(guardados, [{ jid: '120363000000000002@g.us', text: 'Proposta #7: corrigir estoque', id: 'ID-AVISO' }]);
+});
+
+test('divisor-separado-v1: aviso que falhou no grupo não manda divisor e cai no privado', async () => {
+  const t = apiGrupos({ jids: { sistema: '120363000000000002@g.us' }, falhaGrupo: true });
+  const r = await t.api.alert({ text: 'b2', grupo: 'sistema' });
+  assert.deepEqual(t.envios.map((e) => e.text), ['b2', 'b2']);
+  assert.deepEqual([r.sent, r.fallback], [1, 'privado']);
 });
 
 test('agent-groups-v1: privado=true vai no grupo e também nos admins (texto sem divisor no privado)', async () => {
   const { api, envios } = apiGrupos({ jids: { sistema: '120363000000000002@g.us' } });
   const r = await api.alert({ text: 'Login estranho', grupo: 'sistema', privado: true });
   assert.equal(r.sent, 2);
-  assert.deepEqual(envios.map((e) => e.number), ['120363000000000002@g.us', '5587999990000']);
-  assert.equal(envios[1].text, 'Login estranho');
+  assert.deepEqual(envios.map((e) => e.number), ['120363000000000002@g.us', '120363000000000002@g.us', '5587999990000']);
+  assert.deepEqual(envios.map((e) => e.text), ['Login estranho', '----------------------------', 'Login estranho']);
 });
 
 test('agent-groups-v1: grupo sem jid ou que falhou cai no privado; setor desconhecido é ignorado', async () => {
