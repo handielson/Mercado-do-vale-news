@@ -23,6 +23,7 @@ const adminProductLink = (id: string) => `/admin/products/${encodeURIComponent(i
 import { getDocuments } from '../../../services/documentService';
 import type { CompanyDocument } from '../../../types/document';
 import { SharePaymentDataModal } from '../../../components/SharePaymentDataModal';
+import { CompanyRegistrationSheetModal } from '../../../components/CompanyRegistrationSheetModal';
 import { toast } from 'sonner';
 
 // Import section components
@@ -52,6 +53,7 @@ export const CompanyDataPage: React.FC = () => {
     const [documents, setDocuments] = useState<CompanyDocument[]>([]);
     const [isLoadingDocs, setIsLoadingDocs] = useState(false);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+    const [isRegistrationSheetOpen, setIsRegistrationSheetOpen] = useState(false);
     const [isLoadingCNPJ, setIsLoadingCNPJ] = useState(false);
     const [cnpjLookup, setCnpjLookup] = useState<FiscalLookup | null>(null);
 
@@ -328,6 +330,7 @@ export const CompanyDataPage: React.FC = () => {
                 form={form}
                 onChange={handleFormChange}
                 onSharePaymentData={() => setIsShareModalOpen(true)}
+                onShareRegistrationSheet={() => setIsRegistrationSheetOpen(true)}
             />
 
             {/* Section 5: Additional Info */}
@@ -355,6 +358,13 @@ export const CompanyDataPage: React.FC = () => {
                 isOpen={isShareModalOpen}
                 onClose={() => setIsShareModalOpen(false)}
                 companyData={form as any}
+            />
+
+            {/* Ficha cadastral para fornecedores */}
+            <CompanyRegistrationSheetModal
+                isOpen={isRegistrationSheetOpen}
+                onClose={() => setIsRegistrationSheetOpen(false)}
+                companyData={form}
             />
         </div>
     );

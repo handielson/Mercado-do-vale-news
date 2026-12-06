@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.973-lembrete-parcela-ligado",
+  "version": "v1.2.974-ficha-cadastral",
   "date": "2026-12-06",
-  "status": "publicada",
+  "status": "pendente",
   "branch": "main",
-  "tag": "v1.2.973-lembrete-parcela-ligado",
-  "release_vps": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
+  "tag": "v1.2.974-ficha-cadastral",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Envio de verdade do lembrete de parcela LIGADO: o cron-dispatcher chama processCustomerDebtReminders com dryRun: false (só 08h–19h59 de Recife). Rota manual continua simulando por padrão; nenhum outro cron mudou. Inclui a v1.2.972 (Pix da parcela sem taxa para o cliente).",
+  "summary": "Ficha cadastral da empresa no admin (Dados da empresa): escolha dos dados, financeiro sempre desmarcado, texto do WhatsApp e PDF com a logomarca. Só front; API não mudou.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -51,28 +51,25 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/deploy-debt-reminders-live.cjs",
-    "deploy-vps-server-only.cjs",
-    "vps_server.js",
-    "vps_server.cjs",
-    "tmp-tests/customer-debt-reminders-live.test.cjs",
-    "tmp-tests/customer-debt-pix-no-fee.test.cjs",
-    "tmp-tests/customer-debt-reminder-3x.test.cjs",
+    "utils/companyRegistrationSheet.ts",
+    "utils/companyRegistrationSheetPdf.ts",
+    "components/CompanyRegistrationSheetModal.tsx",
+    "components/company/CompanyFinancialSection.tsx",
+    "pages/admin/settings/CompanyDataPage.tsx",
+    "tmp-tests/company-registration-sheet.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-06-v1.2.972-pix-parcela-sem-taxa.md",
-    "docs/versoes/2026-12-06-v1.2.973-lembrete-parcela-ligado.md"
+    "docs/versoes/2026-12-06-v1.2.974-ficha-cadastral.md"
   ],
   "validations": [
-    "PC: customer-debt-reminders-live 6/6, customer-debt-pix-no-fee 5/5, customer-debt-reminder-3x 14/14, behavioral 8/8, agent-sales-today 11/11, contract-real-payload 4, from-sale-idempotency 7, migration-helpers 6, credit-ledger-route, pix-status-refresh, profile-credit-payments, payment-fee-credit-selection, delivery-worker-overpayment ok",
-    "Falhas antigas já conhecidas: customer-debt-mercadopago-allocation-static, customer-debt-vps-proxy-auth-static, sale-service-customer-debt-static",
-    "node --check vps_server.js e vps_server.cjs ok"
+    "PC: company-registration-sheet 14/14",
+    "tsc --noEmit dos arquivos mexidos sem erro"
   ],
   "site_release": {
-    "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
-    "previous": "/var/www/mdv-site/releases/20261206-135000-v1-2-971-vendas-dia-lembrete-3x",
-    "note": "site só mudou na v1.2.972 (FinancialTab); a v1.2.973 é só API."
+    "status": "pendente",
+    "release": "pendente",
+    "previous": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
+    "note": "v1.2.974 é só front (ficha cadastral)."
   },
   "nginx_release": {
     "status": "publicada",
@@ -127,7 +124,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.972-pix-parcela-sem-taxa publicada (API + site, 06/12).",
+  "pending_previous": "v1.2.973-lembrete-parcela-ligado publicada (API, 06/12).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",

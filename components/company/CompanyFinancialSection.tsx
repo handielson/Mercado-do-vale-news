@@ -14,12 +14,14 @@ interface CompanyFinancialSectionProps {
     form: Company;
     onChange: (updates: Partial<Company>) => void;
     onSharePaymentData: () => void;
+    onShareRegistrationSheet?: () => void;
 }
 
 export const CompanyFinancialSection: React.FC<CompanyFinancialSectionProps> = ({
     form,
     onChange,
-    onSharePaymentData
+    onSharePaymentData,
+    onShareRegistrationSheet
 }) => {
     return (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
@@ -131,7 +133,16 @@ export const CompanyFinancialSection: React.FC<CompanyFinancialSectionProps> = (
                 </div>
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-3">
+                {onShareRegistrationSheet && (
+                    <button
+                        type="button"
+                        onClick={onShareRegistrationSheet}
+                        className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2.5 rounded-lg font-semibold text-sm hover:bg-blue-700 transition-all shadow-sm"
+                    >
+                        📄 Ficha cadastral
+                    </button>
+                )}
                 <button
                     type="button"
                     onClick={onSharePaymentData}
