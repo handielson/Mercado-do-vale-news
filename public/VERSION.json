@@ -173,6 +173,25 @@
     "status": "publicada",
     "service": "mdv-api",
     "note": "sales-today + debt-reminders-3x por âncora (scripts de deploy); cron-dispatcher segue dryRun: true.",
-    "backup": "pendente"
+    "backup": "/var/www/mdv-api/backups/sales-today-1796564673604 + /var/www/mdv-api/backups/debt-reminders-3x-1796564744182 (antes de tudo: /var/www/mdv-api/backups/pre-v1.2.971-1796564617)"
+  },
+  "debt_reminders_backfill": {
+    "parcelas_futuras": 33,
+    "inseridos": 65,
+    "por_tipo": {
+      "antes": 32,
+      "depois": 33
+    },
+    "rerun_novos": 0,
+    "backup_tabela": "/root/backups/customer_debt_reminders-pre-backfill-20261206-134723.sql"
+  },
+  "sales_today_check": {
+    "dia": "2026-12-06",
+    "total_qtd": 3,
+    "total_valor": 92.52,
+    "shopee_m": "2 / 53,52",
+    "ml": "1 / 39,00",
+    "sem_chave": 401,
+    "bate_com_select": true
   }
 }
