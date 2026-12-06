@@ -1,10 +1,10 @@
 {
   "version": "v1.2.974-ficha-cadastral",
   "date": "2026-12-06",
-  "status": "pendente",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.974-ficha-cadastral",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Ficha cadastral da empresa no admin (Dados da empresa): escolha dos dados, financeiro sempre desmarcado, texto do WhatsApp e PDF com a logomarca. Só front; API não mudou.",
   "gestao_mdv_android": {
@@ -49,7 +49,7 @@
     "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar).",
     "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete."
   },
-  "site_source_base": "e9aef0b",
+  "site_source_base": "78036a11",
   "changed_files": [
     "utils/companyRegistrationSheet.ts",
     "utils/companyRegistrationSheetPdf.ts",
@@ -63,11 +63,12 @@
   ],
   "validations": [
     "PC: company-registration-sheet 14/14",
-    "tsc --noEmit dos arquivos mexidos sem erro"
+    "tsc --noEmit dos arquivos mexidos sem erro",
+    "Site: build em cópia fora do Synology (npm install), sem rastro de Supabase; /VERSION.json público = v1.2.974; \"Ficha cadastral\" no chunk CompanyDataPage; site 200"
   ],
   "site_release": {
-    "status": "pendente",
-    "release": "pendente",
+    "status": "publicada",
+    "release": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
     "previous": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
     "note": "v1.2.974 é só front (ficha cadastral)."
   },

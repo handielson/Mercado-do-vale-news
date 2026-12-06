@@ -1,6 +1,6 @@
 # v1.2.974-ficha-cadastral
 
-Data: 06/12/2026. Branch: `main`. Status: **pendente** (site).
+Data: 06/12/2026. Branch: `main`. Status: **publicada** (site, 06/12 ~14h20).
 Ficha cadastral da empresa no admin (Dados da empresa): escolha dos dados, financeiro sempre desmarcado, texto do WhatsApp e PDF com a logomarca. Só front; API não mudou. Registro: `docs/versoes/2026-12-06-v1.2.974-ficha-cadastral.md`.
 
 ---
