@@ -1,7 +1,7 @@
 {
   "version": "v1.2.975-agentes-ajustar-parcelas",
   "date": "2026-12-06",
-  "status": "publicando",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.975-agentes-ajustar-parcelas",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
@@ -67,7 +67,11 @@
   "validations": [
     "PC: agent-monitor-parcelas 8/8",
     "PC: bot-monitor-api + n8n-agent-commands-ajustar 28 ok, 1 pulado (snapshot do n8n; roda no deploy)",
-    "node --check dos módulos e scripts"
+    "node --check dos módulos e scripts",
+    "API: --agent-parcelas-check → --agent-parcelas-only; mdv-api online, /status 200, sem erro novo no log",
+    "agent_monitor_commands.target = varchar(600) (SHOW COLUMNS)",
+    "GET /agent/monitor/products?q=C73: Realme C73 8GB/256GB Roxo (R$ 1.389,00) com 12 parcelas; 6x R$ 249,58, 12x R$ 129,52",
+    "n8n: dry run (teste focado + gate de vendas) → --apply; só Controle Bot - Comando Admin; reconferido alreadyApplied ff60ea13…; n8n e runner 1/1, healthz 200"
   ],
   "site_release": {
     "status": "publicada",
@@ -136,10 +140,12 @@
     "note": "codigo-separacao: código curto no comprovante, na via da ZJ e carimbado na etiqueta de envio."
   },
   "n8n_release": {
-    "status": "pendente",
+    "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
+    "fingerprint": "ff60ea131daa3d4d6b4ccc9a5f315f167c230e3617b94d4a7c3ca1024b60af83",
     "previous_fingerprint": "090b76e395f9606a7cebeb72f76820fd4632797c93e4f8820c4105ec8ad74fd0",
-    "note": "agent-commands-v3 (Controle Bot - Comando Admin): deixa passar \"agentes ajustar\"."
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-06T22-37-33-372Z-dead58e7.aes256gcm.json",
+    "note": "agent-commands-v3 (06/12 ~19h37 de Recife): Controle Bot - Comando Admin deixa passar \"agentes ajustar\" (até 600)."
   },
   "db_release": {
     "status": "publicada",
@@ -166,9 +172,9 @@
     ]
   },
   "api_release": {
-    "status": "pendente",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.975: agent-monitor-parcelas-v1 + bot-monitor-ajustar-v1 (só módulos; server.js igual), --agent-parcelas-only."
+    "note": "v1.2.975: agent-monitor-parcelas-v1 + bot-monitor-ajustar-v1 (só módulos; server.js igual). Backup /var/www/mdv-api/backups/agent-parcelas-1796596374052."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
