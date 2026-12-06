@@ -16,6 +16,9 @@ const {
   validatePaymentInstallmentSchedule,
 } = require(path.join(__dirname, '..', 'utils', 'installmentCalculations.cjs'));
 
+// debt-reminder-3x-v1: horário fixo dentro da janela de envio (10h de Recife) e antes das datas dos lembretes.
+const AGORA_HORARIO_COMERCIAL = () => Date.parse('2027-01-31T13:00:00Z');
+
 // Mock de Pool e Conexão Transacional para testes comportamentais isolados
 function createMockDb(initialData = {}) {
   const debts = new Map((initialData.debts || []).map(d => [d.id, { ...d }]));
@@ -161,6 +164,7 @@ test('Dispatcher: Parcela paga previamente nao chama o enviador e marca skipped'
   const res = await processCustomerDebtReminders({
     pool: db.pool,
     dryRun: false,
+    now: AGORA_HORARIO_COMERCIAL, // debt-reminder-3x-v1: envio só 08h-19h59 de Recife
     sendWhatsAppMessage: async () => {
       sendCalls++;
       return { status: 'sent' };
@@ -184,6 +188,7 @@ test('Dispatcher: Parcela cancelada nao chama o enviador e marca skipped', async
   await processCustomerDebtReminders({
     pool: db.pool,
     dryRun: false,
+    now: AGORA_HORARIO_COMERCIAL, // debt-reminder-3x-v1: envio só 08h-19h59 de Recife
     sendWhatsAppMessage: async () => {
       sendCalls++;
       return { status: 'sent' };
@@ -208,6 +213,7 @@ test('Dispatcher: Parcela com baixa parcial envia saldo e historico recalculados
   await processCustomerDebtReminders({
     pool: db.pool,
     dryRun: false,
+    now: AGORA_HORARIO_COMERCIAL, // debt-reminder-3x-v1: envio só 08h-19h59 de Recife
     sendWhatsAppMessage: async (payload) => {
       capturedPayload = payload;
       return { status: 'sent', result: { body: { key: { id: 'EVO-MSG-123' } } } };
@@ -256,6 +262,7 @@ test('Dispatcher: Timeout ou erro de rede incerto classifica como ambiguous sem 
   const res = await processCustomerDebtReminders({
     pool: db.pool,
     dryRun: false,
+    now: AGORA_HORARIO_COMERCIAL, // debt-reminder-3x-v1: envio só 08h-19h59 de Recife
     sendWhatsAppMessage: async () => {
       const err = new Error('connect ETIMEDOUT 127.0.0.1:8080');
       err.code = 'ETIMEDOUT';
@@ -279,6 +286,7 @@ test('Dispatcher: Estado ambiguous nao sofre retry automatico', async () => {
   const res = await processCustomerDebtReminders({
     pool: db.pool,
     dryRun: false,
+    now: AGORA_HORARIO_COMERCIAL, // debt-reminder-3x-v1: envio só 08h-19h59 de Recife
     sendWhatsAppMessage: async () => {
       sendCalls++;
       return { status: 'sent' };
@@ -342,6 +350,7 @@ test('Conector Real: sendDeliveryWhatsappText simula timeout -> wrapper retorna 
   const res1 = await processCustomerDebtReminders({
     pool: db.pool,
     dryRun: false,
+    now: AGORA_HORARIO_COMERCIAL, // debt-reminder-3x-v1: envio só 08h-19h59 de Recife
     sendWhatsAppMessage: sendWhatsAppAutomationMessageVpsSimulated,
   });
 
@@ -354,6 +363,7 @@ test('Conector Real: sendDeliveryWhatsappText simula timeout -> wrapper retorna 
   const res2 = await processCustomerDebtReminders({
     pool: db.pool,
     dryRun: false,
+    now: AGORA_HORARIO_COMERCIAL, // debt-reminder-3x-v1: envio só 08h-19h59 de Recife
     sendWhatsAppMessage: sendWhatsAppAutomationMessageVpsSimulated,
   });
 

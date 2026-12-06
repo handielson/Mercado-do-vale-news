@@ -880,6 +880,24 @@ async function main() {
     });
     conn.end(); return;
   }
+  // debt-reminder-3x-v1: lembrete de parcela 3x (antes/dia/depois), 08h-19h59, texto novo, link Pix. Envio continua em dry-run.
+  if (process.argv.includes('--debt-reminders-only') || process.argv.includes('--debt-reminders-check')) {
+    await require('./scripts/deploy-debt-reminders-3x.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--debt-reminders-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
+  // agent-sales-today-v1: rota só de leitura das vendas do dia por canal (escritório dos agentes)
+  if (process.argv.includes('--sales-today-only') || process.argv.includes('--sales-today-check')) {
+    await require('./scripts/deploy-agent-sales-today.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--sales-today-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--shopee-g-stock-only') || process.argv.includes('--shopee-g-stock-check')) {
     await require('./scripts/deploy-shopee-g-stock.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--shopee-g-stock-check'),

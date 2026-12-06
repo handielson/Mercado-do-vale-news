@@ -11,35 +11,29 @@ const WHATSAPP_AUTOMATION_TEMPLATE_CUSTOMER_DEBT_DUE_REMINDER_DEFAULT = {
   template_key: WHATSAPP_AUTOMATION_TEMPLATE_KEY_CUSTOMER_DEBT_DUE_REMINDER,
   category: 'transactional',
   title: 'Lembrete de Vencimento de Parcela a Prazo',
-  description: 'Enviado no dia do vencimento da parcela de venda a prazo do cliente com resumo da compra e saldo restante.',
-  content: `Olá, {nome}! 💚
-
-Passando para lembrar o vencimento da parcela {parcela}/{total_parcelas} da compra {pedido}.
-
-Vencimento: {vencimento}
-Valor da parcela: {valor_parcela}
-Valor já pago nesta parcela: {valor_pago_parcela}
-Saldo atual: {saldo_parcela}
-
-Histórico desta compra:
-{historico_compra}
-
-Você também pode conferir seus pagamentos em:
-{portal_link}
-
-Se você acabou de pagar, pode desconsiderar esta mensagem.
-Qualquer dúvida, estamos por aqui.`, // texto-curto-v1: uma ideia por linha
+  description: 'Enviado 3 dias antes, no dia e 3 dias depois do vencimento da parcela a prazo (debt-reminder-3x-v1). A 2ª linha ({aviso}) muda conforme a situação.',
+  content: [
+    'Oi, {nome} 😊',
+    '',
+    '{aviso}',
+    '',
+    'Valor: {valor}',
+    'Vencimento: {vencimento}',
+    '',
+    'Para pagar pelo Pix:',
+    '{link_pix}',
+    '',
+    'Se já pagou, pode desconsiderar.',
+  ].join('\n'), // debt-reminder-3x-v1: texto aprovado pelo dono em 06/12/2026
   enabled: true,
   variables_json: JSON.stringify([
-    { key: 'nome', label: 'Nome do Cliente', example: 'Maria Silva' },
-    { key: 'pedido', label: 'Código do Pedido/Venda', example: '#12345' },
-    { key: 'parcela', label: 'Número da Parcela', example: '1' },
-    { key: 'total_parcelas', label: 'Total de Parcelas', example: '3' },
-    { key: 'vencimento', label: 'Data de Vencimento', example: '31/01/2027' },
-    { key: 'valor_parcela', label: 'Valor da Parcela', example: 'R$ 33,34' },
-    { key: 'valor_pago_parcela', label: 'Valor já Pago', example: 'R$ 0,00' },
-    { key: 'saldo_parcela', label: 'Saldo Devedor da Parcela', example: 'R$ 33,34' },
-    { key: 'historico_compra', label: 'Resumo das Parcelas', example: '1/3: R$ 33,34 (Pendente) | 2/3: R$ 33,33 (Pendente)' },
+    { key: 'nome', label: 'Primeiro nome do cliente', example: 'Maria' },
+    { key: 'aviso', label: 'Linha da situação (antes, no dia, depois)', example: 'Hoje vence a sua parcela 2/12 no Mercado do Vale.' },
+    { key: 'parcela', label: 'Número da Parcela', example: '2' },
+    { key: 'total', label: 'Total de Parcelas', example: '12' },
+    { key: 'valor', label: 'Valor em aberto da parcela', example: 'R$ 110,86' },
+    { key: 'vencimento', label: 'Data de Vencimento', example: '25/12/2026' },
+    { key: 'link_pix', label: 'Link Pix do Mercado Pago (ou o portal, se não der para gerar)', example: 'https://www.mercadopago.com.br/...' },
     { key: 'portal_link', label: 'Link do Portal do Cliente', example: 'https://mercadodovale.com.br/minha-conta' },
   ]),
 };
@@ -60,6 +54,147 @@ function formatDateBr(dateIso) {
   return String(dateIso);
 }
 
+// ---- debt-reminder-3x-v1 (06/12/2026) ----------------------------------------------------------------
+// Lembrete 3 dias antes, no dia e 3 dias depois do vencimento; só entre 08h e 19h59 de Recife; link Pix do checkout
+// do Mercado Pago (customer_debt_payment_intents) ou o portal. O tipo sai da distância entre scheduled_date e o
+// vencimento (a tabela não tem coluna de tipo).
+const REMINDER_OFFSETS = Object.freeze([{ dias: -3, tipo: 'antes' }, { dias: 0, tipo: 'dia' }, { dias: 3, tipo: 'depois' }]);
+const HORA_INICIO_ENVIO = 8;
+const HORA_FIM_ENVIO = 19; // inclusive: o cron das 19h envia; 20h em diante, não
+const TOLERANCIA_ATRASO_DIAS = 1; // de ontem ainda sai (o cron da noite pode ter falhado); mais velho fica skipped
+const MOTIVO_ATRASADO_ANTES_DE_LIGAR = 'atrasado antes de ligar';
+const PORTAL_BASE_URL = 'https://mercadodovale.com.br';
+
+function partesRecife(ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Recife', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return { dia: `${p.year}-${p.month}-${p.day}`, hora: Number(p.hour) };
+}
+function hojeRecife(ms = Date.now()) { return partesRecife(ms).dia; }
+function dentroDoHorarioDeEnvio(ms = Date.now()) {
+  const { hora } = partesRecife(ms);
+  return hora >= HORA_INICIO_ENVIO && hora <= HORA_FIM_ENVIO;
+}
+function diaIso(v) {
+  if (!v) return null;
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  return String(v).slice(0, 10);
+}
+function somarDias(dia, n) {
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function diferencaDias(a, b) { return Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86400e3); }
+
+/** Datas dos 3 lembretes de uma parcela, sem nenhuma no passado. */
+function reminderScheduleForDueDate(dueDate, today = hojeRecife()) {
+  const venc = diaIso(dueDate);
+  if (!venc) return [];
+  return REMINDER_OFFSETS.map(({ dias, tipo }) => ({ scheduled_date: somarDias(venc, dias), tipo }))
+    .filter((x) => !today || x.scheduled_date >= today);
+}
+/** antes | dia | depois, pela distância entre a data do lembrete e o vencimento. */
+function tipoDoLembrete(scheduledDate, dueDate) {
+  const a = diaIso(scheduledDate); const v = diaIso(dueDate);
+  if (!a || !v) return 'dia';
+  const d = diferencaDias(a, v);
+  if (d < 0) return 'antes';
+  if (d > 0) return 'depois';
+  return 'dia';
+}
+function avisoDoLembrete(tipo, parcela, total) {
+  const pt = `${parcela}/${total}`;
+  if (tipo === 'antes') return `Lembrete da sua parcela ${pt} no Mercado do Vale, que vence em 3 dias.`;
+  if (tipo === 'depois') return `A sua parcela ${pt} no Mercado do Vale venceu há 3 dias.`;
+  return `Hoje vence a sua parcela ${pt} no Mercado do Vale.`;
+}
+function renderDebtReminderText(template, variables = {}) {
+  return String(template?.content || '').replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k) => (variables[k] == null ? '' : String(variables[k])));
+}
+
+let registeredPixLinkProvider = null;
+/** O servidor registra aqui o gerador de link Pix (usa a rota /financial/customer-debts/mp-intent que já existe). */
+function setDebtPixLinkProvider(fn) { registeredPixLinkProvider = typeof fn === 'function' ? fn : null; }
+
+/**
+ * Link Pix da parcela: reusa um checkout Pix aberto do mesmo valor que ainda vale pelo menos 6 h;
+ * senão pede um novo (createIntent). Sandbox, erro ou sem saldo = null (a mensagem usa o portal).
+ */
+function createDebtPixLinkProvider({ pool, createIntent, now = () => Date.now(), validadeMinimaMs = 6 * 3600e3 } = {}) {
+  return async function getPixLink(debt) {
+    const saldo = Math.round(Number(debt?.saldo_devedor) || 0);
+    if (!debt?.id || saldo <= 0) return null;
+    try {
+      const minExpira = new Date(now() + validadeMinimaMs).toISOString().slice(0, 19).replace('T', ' ');
+      const [rows] = await pool.query(
+        `SELECT checkout_url FROM customer_debt_payment_intents
+          WHERE debt_id = ? AND metodo = 'pix' AND status = 'created' AND checkout_url IS NOT NULL AND checkout_url <> ''
+            AND valor_liquido = ? AND expires_at > ?
+          ORDER BY created_at DESC LIMIT 1`,
+        [debt.id, saldo, minExpira]
+      );
+      if (rows?.[0]?.checkout_url) return String(rows[0].checkout_url);
+      if (typeof createIntent !== 'function') return null;
+      const novo = await createIntent({ debt_id: debt.id, valor_liquido: saldo });
+      if (!novo || novo.is_sandbox || novo.environment === 'sandbox' || !novo.checkout_url) return null;
+      return String(novo.checkout_url);
+    } catch {
+      return null;
+    }
+  };
+}
+
+/** Completa os lembretes "antes" e "depois" das parcelas futuras que já têm lembrete (idempotente). */
+async function planReminderBackfill(pool, { today = hojeRecife(), apply = false } = {}) {
+  const [debts] = await pool.query(
+    `SELECT d.id, d.data_vencimento,
+            (SELECT GROUP_CONCAT(DATE_FORMAT(r2.scheduled_date, '%Y-%m-%d')) FROM customer_debt_reminders r2 WHERE r2.debt_id = d.id) AS agendados
+       FROM customer_debts d
+      WHERE d.status IN ('pending', 'partial') AND d.data_vencimento >= ?
+        AND EXISTS (SELECT 1 FROM customer_debt_reminders r WHERE r.debt_id = d.id)`,
+    [today]
+  );
+  const novos = [];
+  for (const d of debts || []) {
+    const ja = new Set(String(d.agendados || '').split(',').filter(Boolean));
+    for (const x of reminderScheduleForDueDate(d.data_vencimento, today)) {
+      if (!ja.has(x.scheduled_date)) novos.push({ debt_id: d.id, scheduled_date: x.scheduled_date, tipo: x.tipo });
+    }
+  }
+  let inseridos = 0;
+  if (apply) {
+    const cryptoMod = require('crypto');
+    for (const n of novos) {
+      const [r] = await pool.query(
+        `INSERT INTO customer_debt_reminders (id, debt_id, status, scheduled_date, attempts)
+         SELECT ?, ?, 'pending', ?, 0 FROM DUAL
+          WHERE NOT EXISTS (SELECT 1 FROM customer_debt_reminders WHERE debt_id = ? AND scheduled_date = ?)`,
+        [cryptoMod.randomUUID(), n.debt_id, n.scheduled_date, n.debt_id, n.scheduled_date]
+      );
+      inseridos += Number(r?.affectedRows || 0);
+    }
+  }
+  return { today, parcelas: (debts || []).length, novos, inseridos, apply };
+}
+
+/** Marca como skipped os lembretes que já passaram da data antes de ligar o envio (só com apply). */
+async function skipLateReminders(pool, { today = hojeRecife(), apply = false } = {}) {
+  const [[{ n }]] = await pool.query(
+    `SELECT COUNT(*) AS n FROM customer_debt_reminders WHERE status IN ('pending', 'failed') AND scheduled_date < ?`, [today]);
+  let marcados = 0;
+  if (apply) {
+    const [r] = await pool.query(
+      `UPDATE customer_debt_reminders
+          SET status = 'skipped', last_error = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE status IN ('pending', 'failed') AND scheduled_date < ?`,
+      [MOTIVO_ATRASADO_ANTES_DE_LIGAR, today]
+    );
+    marcados = Number(r?.affectedRows || 0);
+  }
+  return { atrasados: Number(n || 0), marcados, apply };
+}
+
 function extractEvolutionProviderMessageId(result) {
   if (!result || typeof result !== 'object') return null;
   const body = result.body;
@@ -70,8 +205,9 @@ function extractEvolutionProviderMessageId(result) {
 /**
  * Monta o bloco de variáveis para preencher o template de lembrete de parcela.
  */
-function buildDebtReminderTemplateVariables({ customer, debt, allSaleDebts, portalBaseUrl = 'https://mercadodovale.com.br' }) {
+function buildDebtReminderTemplateVariables({ customer, debt, allSaleDebts, portalBaseUrl = PORTAL_BASE_URL, tipo = 'dia', linkPix = null }) {
   const customerName = String(customer?.name || 'Cliente').trim();
+  const primeiroNome = customerName.split(/\s+/)[0] || 'Cliente';
   const saleCode = debt.sale_id ? `#${String(debt.sale_id).slice(0, 8).toUpperCase()}` : '#AVULSO';
   const installmentNumber = debt.installment_number || 1;
   const installmentCount = debt.installment_count || 1;
@@ -90,8 +226,17 @@ function buildDebtReminderTemplateVariables({ customer, debt, allSaleDebts, port
     return `• Parcela ${num}: ${valor} — Venc: ${venc} [${st}]`;
   });
 
+  const portalLink = `${String(portalBaseUrl).replace(/\/+$/, '')}/minha-conta`;
   return {
-    nome: customerName,
+    // debt-reminder-3x-v1: variáveis do texto novo
+    nome: primeiroNome,
+    aviso: avisoDoLembrete(tipo, installmentNumber, installmentCount),
+    total: String(installmentCount),
+    valor: formatMoneyCentsToBrl(saldoDevedor),
+    link_pix: linkPix || portalLink,
+    tipo,
+    // variáveis antigas (para modelo já salvo no admin)
+    nome_completo: customerName,
     pedido: saleCode,
     parcela: String(installmentNumber),
     total_parcelas: String(installmentCount),
@@ -100,7 +245,7 @@ function buildDebtReminderTemplateVariables({ customer, debt, allSaleDebts, port
     valor_pago_parcela: formatMoneyCentsToBrl(valorPago),
     saldo_parcela: formatMoneyCentsToBrl(saldoDevedor),
     historico_compra: historicoLines.join('\n'),
-    portal_link: `${String(portalBaseUrl).replace(/\/+$/, '')}/minha-conta`,
+    portal_link: portalLink,
   };
 }
 
@@ -135,8 +280,12 @@ async function processCustomerDebtReminders(args, legacyOptions, legacyDeps) {
   let limit = 50;
   let referenceDate = null;
   let logger = console;
+  let now = () => Date.now();
+  let getPixLink = null;
 
   if (args && typeof args === 'object' && args.pool) {
+    if (typeof args.now === 'function') now = args.now;
+    if (typeof args.getPixLink === 'function') getPixLink = args.getPixLink;
     pool = args.pool;
     sendWhatsAppMessage = args.sendWhatsAppMessage || args.sendWhatsApp;
     dryRun = args.dryRun !== undefined ? Boolean(args.dryRun) : (args.dry_run !== undefined ? Boolean(args.dry_run) : true);
@@ -156,6 +305,14 @@ async function processCustomerDebtReminders(args, legacyOptions, legacyDeps) {
   }
 
   const safeLimit = Math.min(Math.max(1, parseInt(limit, 10) || 50), 200);
+  const agoraMs = Number(now()) || Date.now();
+  const hoje = hojeRecife(agoraMs);
+  if (!getPixLink) getPixLink = registeredPixLinkProvider;
+
+  // debt-reminder-3x-v1: envio de verdade só entre 08h e 19h59 de Recife (cron e rota manual passam por aqui).
+  if (!dryRun && !dentroDoHorarioDeEnvio(agoraMs)) {
+    return { ok: true, stats: { processed: 0, sent: 0, skipped: 0, failed: 0, ambiguous: 0, dry_run: false, fora_do_horario: true } };
+  }
 
   // 1. Tratar locks antigos em 'processing' (> 10 min) movendo para 'ambiguous' (at-most-once)
   try {
@@ -175,13 +332,11 @@ async function processCustomerDebtReminders(args, legacyOptions, legacyDeps) {
   }
 
   // 2. Definir data de referência (somente permitida em dry_run ou teste)
-  let effectiveDateSql = 'CURRENT_DATE()';
-  const queryParams = [];
-
-  if (dryRun && referenceDate && /^\d{4}-\d{2}-\d{2}$/.test(referenceDate)) {
-    effectiveDateSql = '?';
-    queryParams.push(referenceDate);
-  }
+  // debt-reminder-3x-v1: o dia é o de Recife (o MySQL da VPS está em UTC).
+  const effectiveDateSql = '?';
+  let diaReferencia = hoje;
+  if (dryRun && referenceDate && /^\d{4}-\d{2}-\d{2}$/.test(referenceDate)) diaReferencia = referenceDate;
+  const queryParams = [diaReferencia];
 
   // 3. Buscar lembretes elegíveis (pending ou failed com tentativas < 3)
   // Utiliza scheduled_date como nome unificado canônico
@@ -208,12 +363,28 @@ async function processCustomerDebtReminders(args, legacyOptions, legacyDeps) {
 
   for (const reminder of eligibleRows) {
     // Se for dry_run, apenas simula sem alterar status nem chamar Evolution
+    const agendado = diaIso(reminder.scheduled_date);
+    const atrasado = agendado && diferencaDias(diaReferencia, agendado) > TOLERANCIA_ATRASO_DIAS;
     if (dryRun) {
-      if (Number(reminder.saldo_devedor) <= 0 || reminder.debt_status === 'paid' || reminder.debt_status === 'cancelled') {
+      if (atrasado || Number(reminder.saldo_devedor) <= 0 || reminder.debt_status === 'paid' || reminder.debt_status === 'cancelled') {
         stats.skipped++;
       } else {
         stats.sent++;
       }
+      continue;
+    }
+
+    // debt-reminder-3x-v1: lembrete esquecido (mais de 1 dia depois da data) não sai com texto errado.
+    if (atrasado) {
+      const [r] = await pool.query(
+        `UPDATE customer_debt_reminders
+            SET status = 'skipped',
+                last_error = ?,
+                updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?`,
+        ['lembrete_atrasado', reminder.id]
+      );
+      if (Number(r?.affectedRows || 0) > 0) stats.skipped++;
       continue;
     }
 
@@ -287,10 +458,16 @@ async function processCustomerDebtReminders(args, legacyOptions, legacyDeps) {
         continue;
       }
 
+      let linkPix = null;
+      if (typeof getPixLink === 'function') {
+        try { linkPix = await getPixLink(currentDebt); } catch { linkPix = null; }
+      }
       const variables = buildDebtReminderTemplateVariables({
         customer,
         debt: currentDebt,
         allSaleDebts,
+        tipo: tipoDoLembrete(reminder.scheduled_date, currentDebt.data_vencimento),
+        linkPix,
       });
 
       // 6. Envio via disparador WhatsApp
@@ -472,6 +649,7 @@ function evaluateDebtsIdempotency(existingDebts, payload = {}) {
  */
 async function createOrGetDebtsFromSale(connection, payload = {}) {
   const { customer_id, sale_id, valor_total, descricao, data_vencimento, installments } = payload;
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(payload.today || '')) ? payload.today : hojeRecife();
 
   if (!customer_id) return { status: 400, error: 'customer_id obrigatorio' };
   if (!sale_id) return { status: 400, error: 'sale_id obrigatorio' };
@@ -551,12 +729,14 @@ async function createOrGetDebtsFromSale(connection, payload = {}) {
       [debtId, customer_id, sale_id, inst.installment_number, inst.installment_count, inst.amount, inst.amount, instDesc, inst.due_date]
     );
 
-    const reminderId = cryptoMod.randomUUID();
-    await connection.query(
-      `INSERT INTO customer_debt_reminders (id, debt_id, status, scheduled_date, attempts)
-       VALUES (?, ?, 'pending', ?, 0)`,
-      [reminderId, debtId, inst.due_date]
-    );
+    // debt-reminder-3x-v1: 3 dias antes, no dia e 3 dias depois (nenhum no passado).
+    for (const lembrete of reminderScheduleForDueDate(inst.due_date, today)) {
+      await connection.query(
+        `INSERT INTO customer_debt_reminders (id, debt_id, status, scheduled_date, attempts)
+         VALUES (?, ?, 'pending', ?, 0)`,
+        [cryptoMod.randomUUID(), debtId, lembrete.scheduled_date]
+      );
+    }
 
     createdDebts.push({
       id: debtId,
@@ -666,4 +846,17 @@ module.exports = {
   createOrGetDebtsFromSale,
   logWhatsAppAutomationEventCore,
   ensureWhatsAppAutomationLogsStatusEnum,
+  // debt-reminder-3x-v1
+  REMINDER_OFFSETS,
+  MOTIVO_ATRASADO_ANTES_DE_LIGAR,
+  hojeRecife,
+  dentroDoHorarioDeEnvio,
+  reminderScheduleForDueDate,
+  tipoDoLembrete,
+  avisoDoLembrete,
+  renderDebtReminderText,
+  setDebtPixLinkProvider,
+  createDebtPixLinkProvider,
+  planReminderBackfill,
+  skipLateReminders,
 };

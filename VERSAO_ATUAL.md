@@ -1,3 +1,10 @@
+# v1.2.971-vendas-dia-lembrete-3x
+
+Data: 06/12/2026. Branch: `main`. Status: **publicada** (API + site, 06/12).
+Rota só de leitura `GET /agent/monitor/sales-today`: vendas pagas do dia por canal, sem dado de cliente (loja só à vista; `loja_parcelas` sem baixa manual). Lembrete de parcela em 3 avisos (3 dias antes, no dia, 3 dias depois), só 08h–19h59 de Recife, cancelado em todos os caminhos de pagamento, texto novo e link Pix. **Envio continua desligado (dryRun: true).** Registro: `docs/versoes/2026-12-06-v1.2.971-vendas-dia-lembrete-3x.md`.
+
+---
+
 # v1.2.970-codigo-separacao
 
 Data: 05/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 05/12).

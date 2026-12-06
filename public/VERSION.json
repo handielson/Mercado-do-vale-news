@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.970-codigo-separacao",
-  "date": "2026-12-05",
+  "version": "v1.2.971-vendas-dia-lembrete-3x",
+  "date": "2026-12-06",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.970-codigo-separacao",
-  "release_vps": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
+  "tag": "v1.2.971-vendas-dia-lembrete-3x",
+  "release_vps": "/var/www/mdv-site/releases/20261206-135000-v1-2-971-vendas-dia-lembrete-3x",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Código curto de separação por canal (SM/SG Shopee M/G, ML Mercado Livre, TK TikTok), grande no topo do comprovante de conferência e na via da ZJ, e carimbado na etiqueta de envio (30×9 ou 25×8 mm, só em espaço branco e fora da zona do destinatário; sem espaço, a etiqueta sai como veio). Registro em scripts/codigos-separacao.json (fora do git): o mesmo pedido pega sempre o mesmo código e dois pedidos dos últimos 4 dias nunca repetem.",
+  "summary": "Rota só de leitura GET /agent/monitor/sales-today (vendas pagas do dia por canal para a Sala do Dono, sem dado de cliente; loja só à vista, loja_parcelas pelos pagamentos de parcela sem baixa manual). Lembrete de parcela em 3 avisos (3 dias antes, no dia, 3 dias depois), só 08h–19h59 de Recife, cancelado em todos os caminhos de pagamento, texto novo e link Pix do Mercado Pago. ENVIO CONTINUA DESLIGADO (dryRun: true).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -46,31 +46,36 @@
     "shopee_mv_sem_variacao": "15 vínculos sem variação na Shopee MV (ficam como proposta do Miguel).",
     "tiktok_fila_estoque": "Fila de estoque do TikTok parada (retentativas no log); investigar.",
     "miguel_erros_1a_rodada": "Shopee item 23999107036/model 139836549022 'is not mpsku'; Mercado Livre MLB4313691175 não existe mais (tirar o vínculo).",
-    "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar)."
+    "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar).",
+    "debt_reminders_envio": "Lembrete de parcela 3x publicado com envio DESLIGADO (dryRun: true). Ligar é decisão do dono; scripts/debt-reminders-skip-late.cjs NÃO foi rodado."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/codigo-separacao.cjs",
-    "scripts/comprovante-conferencia.cjs",
-    "scripts/shopee-auto-print.cjs",
-    "scripts/mercado-livre-print-agent.cjs",
-    "scripts/tiktok-shop-print-agent.cjs",
-    "scripts/zj-comprovantes.cjs",
-    "tmp-tests/codigo-separacao.test.cjs",
-    "tmp-tests/comprovante-conferencia.test.cjs",
-    "tmp-tests/mercado-livre-print-agent.test.cjs",
-    "tmp-tests/tiktok-auto-print.test.cjs",
-    ".gitignore",
-    "docs/versoes/2026-12-05-v1.2.970-codigo-separacao.md"
+    "services/agentSalesToday.cjs",
+    "scripts/deploy-agent-sales-today.cjs",
+    "services/customerDebtReminderCore.cjs",
+    "scripts/deploy-debt-reminders-3x.cjs",
+    "scripts/debt-reminders-backfill.cjs",
+    "scripts/debt-reminders-skip-late.cjs",
+    "deploy-vps-server-only.cjs",
+    "services/whatsappAutomationTemplateService.ts",
+    "vps_server.js",
+    "vps_server.cjs",
+    "tmp-tests/agent-sales-today.test.cjs",
+    "tmp-tests/customer-debt-reminder-3x.test.cjs",
+    "tmp-tests/customer-debt-reminder-behavioral.test.cjs",
+    "tmp-tests/customer-debt-from-sale-idempotency.test.cjs",
+    "docs/versoes/2026-12-06-v1.2.971-vendas-dia-lembrete-3x.md"
   ],
   "validations": [
-    "PC: codigo-separacao 7 (+2 pulados sem ghostscript), comprovante-conferencia 4 (+4 pulados), mercado-livre-print-agent 12/12, tiktok-auto-print 1/1, zj-comprovantes 7/7, shopee (pf-label, retry, label-core, dual-thermal, personal-account, vps-settings, orders-cache, margin-installer) todos ok, comprovante-entrada 2/2",
-    "CCE (com ghostscript): codigo-separacao 9/9, comprovante-conferencia 8/8, zj-comprovantes 7/7, tiktok-auto-print 1/1, mercado-livre-print-agent 11/12 (o 12 só lê deploy-vps-server-only.cjs, ausente na pasta de teste; passa no PC)"
+    "PC (node --test): agent-sales-today 11, customer-debt-reminder-3x 14, behavioral 8, from-sale-idempotency 7, agents-daily-report 7, agent-monitor-lock 3, agent-cost-api 9, bot-monitor-api 26, contract-real-payload 4, migration-helpers 6, pix-status-refresh 1, delivery-worker-overpayment 1: 97/97",
+    "Falhas antigas já conhecidas: customer-debt-mercadopago-allocation-static, customer-debt-vps-proxy-auth-static, sale-service-customer-debt-static",
+    "node --check vps_server.js e vps_server.cjs ok"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo",
-    "previous": "/var/www/mdv-site/releases/20261203-211915-v1-2-956-shopee-tokens"
+    "release": "/var/www/mdv-site/releases/20261206-135000-v1-2-971-vendas-dia-lembrete-3x",
+    "previous": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo"
   },
   "nginx_release": {
     "status": "publicada",
@@ -125,7 +130,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.969-divisor-separado publicada (API).",
+  "pending_previous": "v1.2.970-codigo-separacao publicada (agente de impressão).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -167,7 +172,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "divisor-separado: divisor dos grupos em mensagem própria ~1 s depois do aviso (só os 4 módulos); server.js igual.",
-    "backup": "/var/www/mdv-api/backups/divisor-separado-1796478635490"
+    "note": "sales-today + debt-reminders-3x por âncora (scripts de deploy); cron-dispatcher segue dryRun: true.",
+    "backup": "pendente"
   }
 }

@@ -4771,6 +4771,8 @@ async function processCustomerDebtPaymentAllocation(connection, {
     novoStatus,
     debt.id,
   ]);
+  // debt-reminder-3x-v1: parcela quitada pelo Mercado Pago cancela os lembretes na hora.
+  if (novoStatus === 'paid') await cancelPendingRemindersForDebt(connection, debt.id);
 
   const [customers] = await connection.query(
     'SELECT name, cpf_cnpj, phone, email FROM customers WHERE id = ?',
@@ -4951,6 +4953,8 @@ async function processCustomerDebtMercadoPagoPayment(payment) {
       novoStatus,
       debtId,
     ]);
+    // debt-reminder-3x-v1: parcela quitada pelo Mercado Pago cancela os lembretes na hora.
+    if (novoStatus === 'paid') await cancelPendingRemindersForDebt(connection, debtId);
 
     if (intent) {
       await connection.query(
@@ -14073,6 +14077,8 @@ const productManualCostVps = createProductManualCostService({ pool });
 require('./services/agentCostApi.cjs').registerAgentCostRoutes(fastify, { pool, manualCost: productManualCostVps });
 // bot-monitor-v1: leitura para os agentes de monitoramento do robô (painel do servidor de casa), chave MDV_MONITOR_KEY.
 const botMonitorApiVps = require('./services/botMonitorApi.cjs').registerBotMonitorRoutes(fastify, { pool });
+// agent-sales-today-v1: vendas do dia por canal (loja, site, Shopee M/G, ML, TikTok) para o escritório dos agentes, só leitura e sem dado de cliente.
+require('./services/agentSalesToday.cjs').registerSalesTodayRoutes(fastify, { pool, authorize: botMonitorApiVps.authorize });
 // agents-daily-report-v1: relatório do dia da Marta (grupo de vendas dos marketplaces) e da Estela (auditor de estoque), só leitura.
 // A Estela (stockAuditorVps, stock-auditor-v1) é lida na hora do pedido; sem ela no server.js, o relatório sai com estela null.
 require('./services/agentsDailyReport.cjs').registerAgentsReportRoutes(fastify, { pool, authorize: botMonitorApiVps.authorize,
@@ -14298,6 +14304,15 @@ fastify.put('/channel-fee-settings/:channel', { preHandler: requireSyncKeyOrAdmi
   return { ok: true, channel, config };
 });
 fastify.all('/api/cron-dispatcher', handleCronDispatcherVps);
+// debt-reminder-3x-v1: link Pix do lembrete de parcela = checkout Pix do Mercado Pago (rota que já existe); sem link, vai o portal.
+require('./services/customerDebtReminderCore.cjs').setDebtPixLinkProvider(require('./services/customerDebtReminderCore.cjs').createDebtPixLinkProvider({
+  pool,
+  createIntent: async ({ debt_id, valor_liquido }) => {
+    const res = await fastify.inject({ method: 'POST', url: '/financial/customer-debts/mp-intent',
+      headers: { 'x-sync-key': process.env.SYNC_SECRET || '' }, payload: { debt_id, valor_liquido, metodo: 'pix' } });
+    return res.statusCode >= 200 && res.statusCode < 300 ? res.json() : null;
+  },
+}));
 fastify.all('/api/telegram-webhook', handleTelegramWebhookVps);
 
 function escapeSitemapXml(value) {
@@ -33910,6 +33925,8 @@ fastify.post('/customers/:customerId/delivery-offsets', { preHandler: requireSyn
     );
     const novoSaldo = Math.max(0, Number(debt.saldo_devedor || 0) - amount);
     await connection.query('UPDATE customer_debts SET saldo_devedor = ?, status = ? WHERE id = ?', [novoSaldo, novoSaldo <= 0 ? 'paid' : 'partial', debtId]);
+    // debt-reminder-3x-v1: parcela quitada pelo saldo de entregas cancela os lembretes na hora.
+    if (novoSaldo <= 0) await cancelPendingRemindersForDebt(connection, debtId);
     await connection.query(
       `INSERT INTO customer_delivery_settlements (id, customer_id, debt_id, type, amount, paid_at, payment_method, description, cash_session_id)
        VALUES (?, ?, ?, 'debt_offset', ?, ?, 'saldo_entregas', ?, ?)`,

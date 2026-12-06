@@ -57,9 +57,9 @@ test('createOrGetDebtsFromSale: insercao inicial cria debitos e reminders com st
   assert.equal(res.status, 201);
   assert.equal(res.debts.length, 2);
   assert.equal(conn.debts.length, 2);
-  assert.equal(conn.reminders.length, 2);
-  assert.equal(conn.reminders[0].scheduled_date, '2027-01-31');
-  assert.equal(conn.reminders[1].scheduled_date, '2027-02-28');
+  // debt-reminder-3x-v1: 3 lembretes por parcela (3 dias antes, no dia, 3 dias depois)
+  assert.equal(conn.reminders.length, 6);
+  assert.deepEqual(conn.reminders.map(r => r.scheduled_date), ['2027-01-28', '2027-01-31', '2027-02-03', '2027-02-25', '2027-02-28', '2027-03-03']);
 });
 
 test('createOrGetDebtsFromSale: retry identico retorna registros existentes com status 200 (idempotencia)', async () => {
@@ -375,11 +375,11 @@ test('Concorrência da idempotência: duas requisições simultâneas sobreposta
 
   // Garantias no banco
   assert.equal(sharedTable.length, 2, 'Exatamente 2 parcelas criadas no banco');
-  assert.equal(sharedReminders.length, 2, 'Exatamente 2 lembretes criados no banco, sem duplicações');
+  assert.equal(sharedReminders.length, 6, 'Exatamente 6 lembretes (3 por parcela) criados no banco, sem duplicações');
   assert.equal(sharedTable.filter(d => d.installment_number === 1).length, 1, 'Exatamente 1 registro para parcela 1');
   assert.equal(sharedTable.filter(d => d.installment_number === 2).length, 1, 'Exatamente 1 registro para parcela 2');
   const debtIds = sharedTable.map(d => d.id);
   for (const id of debtIds) {
-    assert.equal(sharedReminders.filter(r => r.debt_id === id).length, 1, `Exatamente 1 reminder para o debito ${id}`);
+    assert.equal(sharedReminders.filter(r => r.debt_id === id).length, 3, `Exatamente 3 reminders para o debito ${id}`);
   }
 });
