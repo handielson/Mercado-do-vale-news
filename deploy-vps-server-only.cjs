@@ -880,6 +880,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // debt-reminders-live-v1: liga o envio de verdade do lembrete de parcela no cron-dispatcher (rota manual continua simulando).
+  if (process.argv.includes('--debt-reminders-live-only') || process.argv.includes('--debt-reminders-live-check')) {
+    await require('./scripts/deploy-debt-reminders-live.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--debt-reminders-live-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // debt-pix-no-fee-v1: Pix da parcela sem taxa para o cliente (a loja absorve); cartão continua com a taxa.
   if (process.argv.includes('--debt-pix-no-fee-only') || process.argv.includes('--debt-pix-no-fee-check')) {
     await require('./scripts/deploy-debt-pix-no-fee.cjs').deploy({appDir,apiProc,exec,root:__dirname,

@@ -1,6 +1,13 @@
+# v1.2.973-lembrete-parcela-ligado
+
+Data: 06/12/2026. Branch: `main`. Status: **publicando** (API, 06/12).
+Envio de verdade do lembrete de parcela **LIGADO**: o cron-dispatcher passa `dryRun: false` (só 08h–19h59 de Recife). Rota manual continua simulando por padrão; nenhum outro cron mudou. Antes de ligar: 0 lembretes pendentes. Registro: `docs/versoes/2026-12-06-v1.2.973-lembrete-parcela-ligado.md`.
+
+---
+
 # v1.2.972-pix-parcela-sem-taxa
 
-Data: 06/12/2026. Branch: `main`. Status: **publicando** (API + site, 06/12).
+Data: 06/12/2026. Branch: `main`. Status: **publicada** (API + site, 06/12).
 Pix da parcela do crediário sem taxa para o cliente (a loja absorve); cartão continua com a taxa do Mercado Pago. O lembrete não reaproveita checkout Pix com taxa. Portal do cliente com o texto novo. Registro: `docs/versoes/2026-12-06-v1.2.972-pix-parcela-sem-taxa.md`.
 
 ---

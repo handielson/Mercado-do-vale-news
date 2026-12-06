@@ -282,7 +282,8 @@ test('deploy: cancela o lembrete na hora no Mercado Pago (2 caminhos) e no saldo
     const s = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     assert.ok(s.includes(`// ${deploy.MARK}`), `${f} com o patch`);
     assert.equal(s.split(`// ${deploy.MARK}`).length - 1, 4, `${f}: 4 trechos`);
-    assert.match(s, /dryRun: true, \/\/ Estritamente em dry-run/, `${f}: cron continua em dry-run`);
+    // debt-reminders-live-v1 (06/12/2026): o dono ligou o envio no cron; a guarda do cron fica em customer-debt-reminders-live.test.cjs.
+    assert.match(s, /dryRun: false, \/\/ debt-reminders-live-v1/, `${f}: cron com envio ligado pelo dono`);
   }
 });
 

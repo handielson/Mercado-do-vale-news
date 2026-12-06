@@ -13775,7 +13775,7 @@ async function handleCronDispatcherVps(request, reply) {
       ? await processCustomerDebtReminders({
           pool,
           sendWhatsAppMessage: sendWhatsAppAutomationMessageVps,
-          dryRun: true, // Estritamente em dry-run ate autorizacao explicita
+          dryRun: false, // debt-reminders-live-v1: envio de verdade autorizado pelo dono em 06/12/2026 (só 08h-19h59 de Recife)
           limit: 50,
           logger: console,
         }).catch((err) => ({

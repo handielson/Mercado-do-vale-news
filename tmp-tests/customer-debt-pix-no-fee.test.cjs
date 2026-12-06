@@ -58,7 +58,8 @@ test('deploy: Pix da parcela com taxa 0 fixa (ignora MP_PIX_FEE_PCT); cartão co
     const s = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     assert.equal(s.split(`// ${deploy.MARK}`).length - 1, 1, `${f} com o patch`);
     assert.ok(!s.includes(deploy.ANCHOR_TAXA), `${f} sem a linha antiga`);
-    assert.match(s, /dryRun: true, \/\/ Estritamente em dry-run/, `${f}: cron continua em dry-run`);
+    // debt-reminders-live-v1 (06/12/2026): o dono ligou o envio no cron; a guarda do cron fica em customer-debt-reminders-live.test.cjs.
+    assert.match(s, /dryRun: false, \/\/ debt-reminders-live-v1/, `${f}: cron com envio ligado pelo dono`);
   }
 });
 

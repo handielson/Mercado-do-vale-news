@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.972-pix-parcela-sem-taxa",
+  "version": "v1.2.973-lembrete-parcela-ligado",
   "date": "2026-12-06",
   "status": "publicando",
   "branch": "main",
-  "tag": "v1.2.972-pix-parcela-sem-taxa",
-  "release_vps": "pendente",
+  "tag": "v1.2.973-lembrete-parcela-ligado",
+  "release_vps": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Pix da parcela (crediário) sem taxa para o cliente: na rota /financial/customer-debts/mp-intent o Pix passa a ter taxa 0 fixa (a loja absorve); cartão continua com MP_CARD_FEE_PCT. O lembrete não reaproveita checkout Pix com taxa. Portal do cliente com o texto novo. Envio dos lembretes continua desligado nesta versão.",
+  "summary": "Envio de verdade do lembrete de parcela LIGADO: o cron-dispatcher chama processCustomerDebtReminders com dryRun: false (só 08h–19h59 de Recife). Rota manual continua simulando por padrão; nenhum outro cron mudou. Inclui a v1.2.972 (Pix da parcela sem taxa para o cliente).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -47,30 +47,32 @@
     "tiktok_fila_estoque": "Fila de estoque do TikTok parada (retentativas no log); investigar.",
     "miguel_erros_1a_rodada": "Shopee item 23999107036/model 139836549022 'is not mpsku'; Mercado Livre MLB4313691175 não existe mais (tirar o vínculo).",
     "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar).",
-    "debt_reminders_envio": "Lembrete de parcela 3x publicado com envio DESLIGADO (dryRun: true). Ligar é decisão do dono; scripts/debt-reminders-skip-late.cjs NÃO foi rodado."
+    "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete."
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "scripts/deploy-debt-pix-no-fee.cjs",
-    "services/customerDebtReminderCore.cjs",
-    "components/customer/profile/FinancialTab.tsx",
+    "scripts/deploy-debt-reminders-live.cjs",
+    "deploy-vps-server-only.cjs",
     "vps_server.js",
     "vps_server.cjs",
-    "deploy-vps-server-only.cjs",
+    "tmp-tests/customer-debt-reminders-live.test.cjs",
     "tmp-tests/customer-debt-pix-no-fee.test.cjs",
+    "tmp-tests/customer-debt-reminder-3x.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-06-v1.2.972-pix-parcela-sem-taxa.md"
+    "docs/versoes/2026-12-06-v1.2.972-pix-parcela-sem-taxa.md",
+    "docs/versoes/2026-12-06-v1.2.973-lembrete-parcela-ligado.md"
   ],
   "validations": [
-    "PC: customer-debt-pix-no-fee 5/5 e vizinhos (agent-sales-today, credit-ledger-route, contract-real-payload, from-sale-idempotency, migration-helpers, pix-status-refresh, reminder-3x, reminder-behavioral, profile-credit-payments, payment-fee-credit-selection, delivery-worker-overpayment) ok",
+    "PC: customer-debt-reminders-live 6/6, customer-debt-pix-no-fee 5/5, customer-debt-reminder-3x 14/14, behavioral 8/8, agent-sales-today 11/11, contract-real-payload 4, from-sale-idempotency 7, migration-helpers 6, credit-ledger-route, pix-status-refresh, profile-credit-payments, payment-fee-credit-selection, delivery-worker-overpayment ok",
     "Falhas antigas já conhecidas: customer-debt-mercadopago-allocation-static, customer-debt-vps-proxy-auth-static, sale-service-customer-debt-static",
     "node --check vps_server.js e vps_server.cjs ok"
   ],
   "site_release": {
-    "status": "pendente",
-    "release": "pendente",
-    "previous": "/var/www/mdv-site/releases/20261206-135000-v1-2-971-vendas-dia-lembrete-3x"
+    "status": "publicada",
+    "release": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
+    "previous": "/var/www/mdv-site/releases/20261206-135000-v1-2-971-vendas-dia-lembrete-3x",
+    "note": "site só mudou na v1.2.972 (FinancialTab); a v1.2.973 é só API."
   },
   "nginx_release": {
     "status": "publicada",
@@ -125,7 +127,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.971-vendas-dia-lembrete-3x publicada (API + site).",
+  "pending_previous": "v1.2.972-pix-parcela-sem-taxa publicada (API + site, 06/12).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -167,7 +169,7 @@
   "api_release": {
     "status": "pendente",
     "service": "mdv-api",
-    "note": "debt-pix-no-fee-v1 por âncora (scripts/deploy-debt-pix-no-fee.cjs)."
+    "note": "v1.2.972: debt-pix-no-fee-v1 (backup /var/www/mdv-api/backups/debt-pix-no-fee-1796566887061). v1.2.973: debt-reminders-live-v1 por âncora (scripts/deploy-debt-reminders-live.cjs)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -187,5 +189,16 @@
     "ml": "1 / 39,00",
     "sem_chave": 401,
     "bate_com_select": true
+  },
+  "debt_reminders_live_check": {
+    "pending_ate_hoje": 0,
+    "pending_total": 0,
+    "skipped_total": 103,
+    "skip_late": {
+      "atrasados": 0,
+      "marcados": 0
+    },
+    "leandro_lembretes": 0,
+    "backup_tabela": "/root/backups/customer_debt_reminders-pre-live-20261206-112817.sql"
   }
 }
