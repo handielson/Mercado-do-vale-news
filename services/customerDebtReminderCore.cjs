@@ -118,7 +118,7 @@ let registeredPixLinkProvider = null;
 function setDebtPixLinkProvider(fn) { registeredPixLinkProvider = typeof fn === 'function' ? fn : null; }
 
 /**
- * Link Pix da parcela: reusa um checkout Pix aberto do mesmo valor que ainda vale pelo menos 6 h;
+ * Link Pix da parcela: reusa um checkout Pix aberto do mesmo valor, SEM taxa (debt-pix-no-fee-v1), que ainda vale pelo menos 6 h;
  * senão pede um novo (createIntent). Sandbox, erro ou sem saldo = null (a mensagem usa o portal).
  */
 function createDebtPixLinkProvider({ pool, createIntent, now = () => Date.now(), validadeMinimaMs = 6 * 3600e3 } = {}) {
@@ -130,7 +130,7 @@ function createDebtPixLinkProvider({ pool, createIntent, now = () => Date.now(),
       const [rows] = await pool.query(
         `SELECT checkout_url FROM customer_debt_payment_intents
           WHERE debt_id = ? AND metodo = 'pix' AND status = 'created' AND checkout_url IS NOT NULL AND checkout_url <> ''
-            AND valor_liquido = ? AND expires_at > ?
+            AND valor_liquido = ? AND valor_cobrado = valor_liquido AND expires_at > ?
           ORDER BY created_at DESC LIMIT 1`,
         [debt.id, saldo, minExpira]
       );
@@ -138,6 +138,8 @@ function createDebtPixLinkProvider({ pool, createIntent, now = () => Date.now(),
       if (typeof createIntent !== 'function') return null;
       const novo = await createIntent({ debt_id: debt.id, valor_liquido: saldo });
       if (!novo || novo.is_sandbox || novo.environment === 'sandbox' || !novo.checkout_url) return null;
+      // debt-pix-no-fee-v1: Pix da parcela sem taxa para o cliente; checkout com acréscimo não vai no lembrete.
+      if (novo.valor_cobrado != null && novo.valor_liquido != null && Number(novo.valor_cobrado) !== Number(novo.valor_liquido)) return null;
       return String(novo.checkout_url);
     } catch {
       return null;

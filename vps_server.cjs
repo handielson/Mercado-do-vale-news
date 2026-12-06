@@ -43271,7 +43271,8 @@ fastify.post('/financial/customer-debts/mp-intent', { preHandler: requireSyncKey
   }
 
   const valorLiquido = Math.round(Number(valor_liquido));
-  const taxa = String(metodo) === 'pix' ? MP_PIX_FEE_PCT : MP_CARD_FEE_PCT;
+  // debt-pix-no-fee-v1: Pix da parcela sem taxa para o cliente (a loja absorve); cartão continua com a taxa.
+  const taxa = String(metodo) === 'pix' ? 0 : MP_CARD_FEE_PCT;
   const valorCobrado = Math.ceil(valorLiquido / (1 - taxa));
   const intentId = crypto.randomUUID ? crypto.randomUUID() : require('crypto').randomUUID();
   const external_reference = `customer_debt:${debt_id}`;

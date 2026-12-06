@@ -1,3 +1,10 @@
+# v1.2.972-pix-parcela-sem-taxa
+
+Data: 06/12/2026. Branch: `main`. Status: **publicando** (API + site, 06/12).
+Pix da parcela do crediário sem taxa para o cliente (a loja absorve); cartão continua com a taxa do Mercado Pago. O lembrete não reaproveita checkout Pix com taxa. Portal do cliente com o texto novo. Registro: `docs/versoes/2026-12-06-v1.2.972-pix-parcela-sem-taxa.md`.
+
+---
+
 # v1.2.971-vendas-dia-lembrete-3x
 
 Data: 06/12/2026. Branch: `main`. Status: **publicada** (API + site, 06/12).

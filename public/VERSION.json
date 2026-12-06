@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.971-vendas-dia-lembrete-3x",
+  "version": "v1.2.972-pix-parcela-sem-taxa",
   "date": "2026-12-06",
-  "status": "publicada",
+  "status": "publicando",
   "branch": "main",
-  "tag": "v1.2.971-vendas-dia-lembrete-3x",
-  "release_vps": "/var/www/mdv-site/releases/20261206-135000-v1-2-971-vendas-dia-lembrete-3x",
+  "tag": "v1.2.972-pix-parcela-sem-taxa",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Rota só de leitura GET /agent/monitor/sales-today (vendas pagas do dia por canal para a Sala do Dono, sem dado de cliente; loja só à vista, loja_parcelas pelos pagamentos de parcela sem baixa manual). Lembrete de parcela em 3 avisos (3 dias antes, no dia, 3 dias depois), só 08h–19h59 de Recife, cancelado em todos os caminhos de pagamento, texto novo e link Pix do Mercado Pago. ENVIO CONTINUA DESLIGADO (dryRun: true).",
+  "summary": "Pix da parcela (crediário) sem taxa para o cliente: na rota /financial/customer-debts/mp-intent o Pix passa a ter taxa 0 fixa (a loja absorve); cartão continua com MP_CARD_FEE_PCT. O lembrete não reaproveita checkout Pix com taxa. Portal do cliente com o texto novo. Envio dos lembretes continua desligado nesta versão.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -51,31 +51,26 @@
   },
   "site_source_base": "e9aef0b",
   "changed_files": [
-    "services/agentSalesToday.cjs",
-    "scripts/deploy-agent-sales-today.cjs",
+    "scripts/deploy-debt-pix-no-fee.cjs",
     "services/customerDebtReminderCore.cjs",
-    "scripts/deploy-debt-reminders-3x.cjs",
-    "scripts/debt-reminders-backfill.cjs",
-    "scripts/debt-reminders-skip-late.cjs",
-    "deploy-vps-server-only.cjs",
-    "services/whatsappAutomationTemplateService.ts",
+    "components/customer/profile/FinancialTab.tsx",
     "vps_server.js",
     "vps_server.cjs",
-    "tmp-tests/agent-sales-today.test.cjs",
-    "tmp-tests/customer-debt-reminder-3x.test.cjs",
-    "tmp-tests/customer-debt-reminder-behavioral.test.cjs",
-    "tmp-tests/customer-debt-from-sale-idempotency.test.cjs",
-    "docs/versoes/2026-12-06-v1.2.971-vendas-dia-lembrete-3x.md"
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/customer-debt-pix-no-fee.test.cjs",
+    "public/VERSION.json",
+    "VERSAO_ATUAL.md",
+    "docs/versoes/2026-12-06-v1.2.972-pix-parcela-sem-taxa.md"
   ],
   "validations": [
-    "PC (node --test): agent-sales-today 11, customer-debt-reminder-3x 14, behavioral 8, from-sale-idempotency 7, agents-daily-report 7, agent-monitor-lock 3, agent-cost-api 9, bot-monitor-api 26, contract-real-payload 4, migration-helpers 6, pix-status-refresh 1, delivery-worker-overpayment 1: 97/97",
+    "PC: customer-debt-pix-no-fee 5/5 e vizinhos (agent-sales-today, credit-ledger-route, contract-real-payload, from-sale-idempotency, migration-helpers, pix-status-refresh, reminder-3x, reminder-behavioral, profile-credit-payments, payment-fee-credit-selection, delivery-worker-overpayment) ok",
     "Falhas antigas já conhecidas: customer-debt-mercadopago-allocation-static, customer-debt-vps-proxy-auth-static, sale-service-customer-debt-static",
     "node --check vps_server.js e vps_server.cjs ok"
   ],
   "site_release": {
-    "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261206-135000-v1-2-971-vendas-dia-lembrete-3x",
-    "previous": "/var/www/mdv-site/releases/20261204-152400-v1-2-962-payjoy-link-novo"
+    "status": "pendente",
+    "release": "pendente",
+    "previous": "/var/www/mdv-site/releases/20261206-135000-v1-2-971-vendas-dia-lembrete-3x"
   },
   "nginx_release": {
     "status": "publicada",
@@ -130,7 +125,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.970-codigo-separacao publicada (agente de impressão).",
+  "pending_previous": "v1.2.971-vendas-dia-lembrete-3x publicada (API + site).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -170,10 +165,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "pendente",
     "service": "mdv-api",
-    "note": "sales-today + debt-reminders-3x por âncora (scripts de deploy); cron-dispatcher segue dryRun: true.",
-    "backup": "/var/www/mdv-api/backups/sales-today-1796564673604 + /var/www/mdv-api/backups/debt-reminders-3x-1796564744182 (antes de tudo: /var/www/mdv-api/backups/pre-v1.2.971-1796564617)"
+    "note": "debt-pix-no-fee-v1 por âncora (scripts/deploy-debt-pix-no-fee.cjs)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

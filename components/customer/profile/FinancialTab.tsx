@@ -425,7 +425,7 @@ export const FinancialTab: React.FC<FinancialTabProps> = ({ customer }) => {
                                                             </button>
                                                         </div>
                                                         <p className="text-xs text-emerald-700">
-                                                            A taxa do Mercado Pago entra no total cobrado do cliente.
+                                                            No Pix você paga só o saldo, sem taxa. No cartão, a taxa do Mercado Pago entra no total.
                                                         </p>
                                                     </div>
                                                     <div className="grid gap-2 sm:grid-cols-2">
