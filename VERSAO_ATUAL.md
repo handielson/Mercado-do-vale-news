@@ -1,6 +1,6 @@
 # v1.2.973-lembrete-parcela-ligado
 
-Data: 06/12/2026. Branch: `main`. Status: **publicando** (API, 06/12).
+Data: 06/12/2026. Branch: `main`. Status: **publicada** (API, 06/12 ~11h30).
 Envio de verdade do lembrete de parcela **LIGADO**: o cron-dispatcher passa `dryRun: false` (só 08h–19h59 de Recife). Rota manual continua simulando por padrão; nenhum outro cron mudou. Antes de ligar: 0 lembretes pendentes. Registro: `docs/versoes/2026-12-06-v1.2.973-lembrete-parcela-ligado.md`.
 
 ---
