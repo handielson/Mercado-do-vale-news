@@ -10,13 +10,18 @@
 //   tempo de resposta do robô e estado da instância da Evolution.
 // - GET /agent/monitor/conversation?jid=...&limite=N : mensagens de uma conversa (48 h), para os agentes de IA;
 // - GET /agent/monitor/products?q=termo|termo : produtos ativos que batem com os termos (preço, promoção, estoque);
+//   agent-monitor-parcelas-v1: + parcelas [{n, valorParcela, total}] de 1x a 12x pela tabela da maquininha (regra do PDV);
 // - GET /agent/monitor/commands : comandos "agentes ..." que o admin mandou no WhatsApp (entrega uma vez só);
 // - POST /agent/monitor/send {remote_jid, text} : mensagem ao cliente, só depois de aprovação no painel (o painel garante);
 // - POST /agent/monitor/handoffs/close {older_than_hours} : fecha atendimentos humanos abertos antigos (aprovado no painel).
 // Telefone e texto saem truncados; nada de payload bruto.
 
 // Comando do admin no WhatsApp para os agentes: "agentes", "agentes pausar alertas", "agentes aprovar 1"...
-const AGENT_COMMAND = /^agentes?(?:\s+(status|pausar|reativar|rodar|aprovar|recusar|reprovar|ajuda)(?:\s+([\s\S]{1,300}))?)?\s*$/i;
+// bot-monitor-ajustar-v1 (06/12/2026): "agentes ajustar 183: calcule a parcela de 6x" — o painel do servidor (CCE) manda o
+// agente refazer a proposta com o pedido do dono; o texto vai inteiro (até 600), com maiúsculas e minúsculas.
+const AGENT_COMMAND = /^agentes?(?:\s+(status|pausar|reativar|rodar|aprovar|recusar|reprovar|ajustar|ajuda)(?:\s+([\s\S]{1,600}))?)?\s*$/i;
+const TARGET_LIMIT = { ajustar: 600 };
+const KEEP_CASE = new Set(['aprovar', 'recusar', 'reprovar', 'ajustar']);
 // bot-monitor-commands-v2: formas curtas do admin — "17 aprovar", "aprovar 17", "16 reprovar, motivo…", "#16 recusa".
 const DECISAO = '(aprovar|aprova|aprovo|aprovado|aprovada|recusar|recusa|recuso|recusado|recusada|reprovar|reprova|reprovo|reprovado|reprovada)';
 const SHORT_NUM_FIRST = new RegExp(`^#?(\\d{1,4})\\s*[-:,.]?\\s*${DECISAO}\\b[\\s,.:;-]*([\\s\\S]{0,300})$`, 'i');
@@ -27,8 +32,8 @@ function parseAgentCommand(value) {
   const m = text.match(AGENT_COMMAND);
   if (m) {
     const action = (m[1] || 'status').toLowerCase();
-    const target = clean(m[2] || '', 300);
-    return { action: action === 'reprovar' ? 'recusar' : action, target: ['aprovar', 'recusar', 'reprovar'].includes(action) ? target : target.toLowerCase() };
+    const target = clean(m[2] || '', TARGET_LIMIT[action] || 300);
+    return { action: action === 'reprovar' ? 'recusar' : action, target: KEEP_CASE.has(action) ? target : target.toLowerCase() };
   }
   const a = text.match(SHORT_NUM_FIRST);
   if (a) return { action: decisao(a[2]), target: clean(`${a[1]} ${a[3] || ''}`, 300) };
@@ -40,6 +45,8 @@ function parseAgentCommand(value) {
 const crypto = require('node:crypto');
 const { createBotErrorLibrary } = require('./botErrorLibrary.cjs');
 const { createAgentMonitorLock } = require('./agentMonitorLock.cjs');
+// agent-monitor-parcelas-v1: parcelas no cartão pela tabela da maquininha (mesma regra do PDV).
+const { parcelasDaTabela } = require('./agentInstallments.cjs');
 
 const clean = (value, limit) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
@@ -335,11 +342,12 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   let commandsReady = null;
   function ensureCommandsTable() {
     if (!commandsReady) commandsReady = pool.query(`CREATE TABLE IF NOT EXISTS agent_monitor_commands (
-      id BIGINT AUTO_INCREMENT PRIMARY KEY, action VARCHAR(20) NOT NULL, target VARCHAR(300) NOT NULL DEFAULT '',
+      id BIGINT AUTO_INCREMENT PRIMARY KEY, action VARCHAR(20) NOT NULL, target VARCHAR(600) NOT NULL DEFAULT '',
       admin_phone VARCHAR(32) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, consumed_at TIMESTAMP NULL,
       KEY idx_pending (consumed_at, id)) DEFAULT CHARSET=utf8mb4`)
       // bot-monitor-commands-v2: motivo da recusa cabe no alvo.
-      .then(() => pool.query("ALTER TABLE agent_monitor_commands MODIFY target VARCHAR(300) NOT NULL DEFAULT ''"))
+      // bot-monitor-ajustar-v1: o pedido de ajuste cabe inteiro (até 600).
+      .then(() => pool.query("ALTER TABLE agent_monitor_commands MODIFY target VARCHAR(600) NOT NULL DEFAULT ''"))
       .catch((e) => { commandsReady = null; throw e; });
     return commandsReady;
   }
@@ -392,10 +400,26 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
         const variante = [clean(r.ram, 12) && clean(r.armazenamento, 12) ? `${clean(r.ram, 12)}/${clean(r.armazenamento, 12)}` : clean(r.ram || r.armazenamento, 12), clean(r.cor, 30)]
           .filter((v) => v && v !== 'null').join(' ');
         seen.set(r.id, { name: clean(r.name, 160), variant: variante || null, sku: clean(r.sku, 60), price: r.price_retail == null ? null : Number(r.price_retail) / 100,
-          promo_price: promoOn ? Number(r.price_promo) / 100 : null, stock: Number(r.stock_quantity || 0), term });
+          promo_price: promoOn ? Number(r.price_promo) / 100 : null, stock: Number(r.stock_quantity || 0), term,
+          cents: promoOn ? Number(r.price_promo) : (r.price_retail == null ? null : Number(r.price_retail)) });
       }
     }
-    return { products: [...seen.values()].slice(0, 80) };
+    const lista = [...seen.values()].slice(0, 80);
+    // agent-monitor-parcelas-v1 (06/12/2026): cada produto ganha parcelas [{n, valorParcela, total}] de 1x a 12x pela
+    // tabela da maquininha (payment_fees, a mesma do GET /payment-fees), no preço que o cliente paga (promoção ativa ou
+    // preço normal). Sem tabela de crédito (ou erro ao ler), o campo não vem; o resto da resposta não muda.
+    if (lista.length) {
+      let taxas = null;
+      try { [taxas] = await pool.query('SELECT method, channel, installments, applied_fee_pct, operator_fee_pct FROM payment_fees'); }
+      catch (error) { console.warn('[bot-monitor] parcelas sem tabela:', clean(error?.message || error, 120)); }
+      for (const item of lista) {
+        const { cents } = item;
+        delete item.cents; // centavos ficam só aqui dentro
+        const parcelas = taxas ? parcelasDaTabela(cents, taxas) : null;
+        if (parcelas) item.parcelas = parcelas;
+      }
+    }
+    return { products: lista };
   }
 
   async function sendToCustomer(body = {}) {

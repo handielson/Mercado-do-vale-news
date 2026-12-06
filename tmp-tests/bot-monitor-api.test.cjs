@@ -355,3 +355,13 @@ test('agent-groups-v1: grupo sem jid ou que falhou cai no privado; setor desconh
   assert.ok(!t.sqls.some((s) => /agent_monitor_groups/.test(s)), 'sem setor válido nem consulta a tabela');
   assert.equal(r.grupo, undefined);
 });
+
+test('bot-monitor-ajustar-v1: "agentes ajustar 183: …" chega ao painel com o texto inteiro e as maiúsculas', () => {
+  const { parseAgentCommand: p } = require('../services/botMonitorApi.cjs');
+  assert.deepEqual(p('agentes ajustar 183: Calcule a parcela de 6X'), { action: 'ajustar', target: '183: Calcule a parcela de 6X' });
+  assert.deepEqual(p('Agente ajustar #183 - troque para 6x\ne diga o total'), { action: 'ajustar', target: '#183 - troque para 6x e diga o total' });
+  const longo = `183: ${'a'.repeat(450)}`;
+  assert.equal(p(`agentes ajustar ${longo}`).target, longo, 'pedido longo (até 600) não é cortado nem ignorado');
+  assert.deepEqual(p('agentes pausar Alertas'), { action: 'pausar', target: 'alertas' }, 'os outros continuam iguais');
+  assert.equal(p('ajustar 183'), null);
+});

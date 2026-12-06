@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.974-ficha-cadastral",
+  "version": "v1.2.975-agentes-ajustar-parcelas",
   "date": "2026-12-06",
-  "status": "publicada",
+  "status": "publicando",
   "branch": "main",
-  "tag": "v1.2.974-ficha-cadastral",
+  "tag": "v1.2.975-agentes-ajustar-parcelas",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Ficha cadastral da empresa no admin (Dados da empresa): escolha dos dados, financeiro sempre desmarcado, texto do WhatsApp e PDF com a logomarca. Só front; API não mudou.",
+  "summary": "\"agentes ajustar <n>: <pedido>\" no grupo de admin (API + n8n agent-commands-v3): o agente do painel refaz a proposta com o pedido do dono (até 600 caracteres). Rota de produtos do monitor traz parcelas 1x a 12x pela tabela da maquininha (regra do PDV). Sem build de site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -51,26 +51,29 @@
   },
   "site_source_base": "78036a11",
   "changed_files": [
-    "utils/companyRegistrationSheet.ts",
-    "utils/companyRegistrationSheetPdf.ts",
-    "components/CompanyRegistrationSheetModal.tsx",
-    "components/company/CompanyFinancialSection.tsx",
-    "pages/admin/settings/CompanyDataPage.tsx",
-    "tmp-tests/company-registration-sheet.test.mjs",
+    "services/agentInstallments.cjs",
+    "services/botMonitorApi.cjs",
+    "scripts/deploy-agent-monitor-parcelas.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/agent-monitor-parcelas.test.mjs",
+    "scripts/n8n-agent-commands-ajustar.cjs",
+    "scripts/deploy-n8n-agent-commands-ajustar.cjs",
+    "tmp-tests/n8n-agent-commands-ajustar.test.cjs",
+    "tmp-tests/bot-monitor-api.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-06-v1.2.974-ficha-cadastral.md"
+    "docs/versoes/2026-12-06-v1.2.975-agentes-ajustar-parcelas.md"
   ],
   "validations": [
-    "PC: company-registration-sheet 14/14",
-    "tsc --noEmit dos arquivos mexidos sem erro",
-    "Site: build em cópia fora do Synology (npm install), sem rastro de Supabase; /VERSION.json público = v1.2.974; \"Ficha cadastral\" no chunk CompanyDataPage; site 200"
+    "PC: agent-monitor-parcelas 8/8",
+    "PC: bot-monitor-api + n8n-agent-commands-ajustar 28 ok, 1 pulado (snapshot do n8n; roda no deploy)",
+    "node --check dos módulos e scripts"
   ],
   "site_release": {
     "status": "publicada",
     "release": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
     "previous": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
-    "note": "v1.2.974 é só front (ficha cadastral)."
+    "note": "v1.2.975 sem build de site (só API + n8n); site continua na release da v1.2.974."
   },
   "nginx_release": {
     "status": "publicada",
@@ -125,7 +128,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.973-lembrete-parcela-ligado publicada (API, 06/12).",
+  "pending_previous": "v1.2.974-ficha-cadastral publicada (site, 06/12).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -133,12 +136,10 @@
     "note": "codigo-separacao: código curto no comprovante, na via da ZJ e carimbado na etiqueta de envio."
   },
   "n8n_release": {
-    "status": "publicada",
+    "status": "pendente",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "090b76e395f9606a7cebeb72f76820fd4632797c93e4f8820c4105ec8ad74fd0",
-    "previous_fingerprint": "27afc4124451d705869e9019bee88584d7e3d569378a01d7c152fa96dea86b4a",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-04T20-47-30-806Z-a4a16658.aes256gcm.json",
-    "note": "payjoy-link-own-message-v1 (04/12 ~17h47), aplicado pelo agente do robô; esta versão só registra o n8n."
+    "previous_fingerprint": "090b76e395f9606a7cebeb72f76820fd4632797c93e4f8820c4105ec8ad74fd0",
+    "note": "agent-commands-v3 (Controle Bot - Comando Admin): deixa passar \"agentes ajustar\"."
   },
   "db_release": {
     "status": "publicada",
@@ -165,9 +166,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "pendente",
     "service": "mdv-api",
-    "note": "v1.2.972: debt-pix-no-fee-v1 (backup /var/www/mdv-api/backups/debt-pix-no-fee-1796566887061). v1.2.973: debt-reminders-live-v1 (backup /var/www/mdv-api/backups/debt-reminders-live-1796567389680). Cron-dispatcher com dryRun: false; rota manual simulando por padrão."
+    "note": "v1.2.975: agent-monitor-parcelas-v1 + bot-monitor-ajustar-v1 (só módulos; server.js igual), --agent-parcelas-only."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

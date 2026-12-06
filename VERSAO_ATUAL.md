@@ -1,3 +1,10 @@
+# v1.2.975-agentes-ajustar-parcelas
+
+Data: 06/12/2026. Branch: `main`. Status: **publicando** (API + n8n).
+`agentes ajustar <n>: <pedido>` no grupo de admin: o agente do painel refaz a proposta com o pedido do dono (API + n8n agent-commands-v3). Rota de produtos do monitor com parcelas 1x a 12x pela tabela da maquininha (regra do PDV). Sem build de site. Registro: `docs/versoes/2026-12-06-v1.2.975-agentes-ajustar-parcelas.md`.
+
+---
+
 # v1.2.974-ficha-cadastral
 
 Data: 06/12/2026. Branch: `main`. Status: **publicada** (site, 06/12 ~14h20).

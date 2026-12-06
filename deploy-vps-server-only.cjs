@@ -1033,6 +1033,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // agent-monitor-parcelas-v1: parcelas no cartão (tabela da maquininha, regra do PDV) na rota de produtos dos agentes + API do "agentes ajustar" (só módulos; server.js igual)
+  if (process.argv.includes('--agent-parcelas-only') || process.argv.includes('--agent-parcelas-check')) {
+    await require('./scripts/deploy-agent-monitor-parcelas.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--agent-parcelas-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // divisor-separado-v1: o divisor dos grupos vai numa mensagem só dele, logo depois do aviso (só módulos; server.js igual)
   if (process.argv.includes('--divisor-separado-only') || process.argv.includes('--divisor-separado-check')) {
     await require('./scripts/deploy-divisor-separado.cjs').deploy({appDir,apiProc,exec,root:__dirname,
