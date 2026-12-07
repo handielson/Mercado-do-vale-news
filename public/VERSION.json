@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1005-produto-arquivado",
+  "version": "v1.2.1006-sku-familia",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1005-produto-arquivado",
-  "release_vps": "/var/www/mdv-site/releases/20261207-223925",
+  "tag": "v1.2.1006-sku-familia",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Produto arquivado (product-archive-v1): status archived no banco; some do site, do robô e da lista padrão; filtro \"Arquivado\" e Arquivar/Desarquivar na página do produto (trava: sem estoque, sem aparelho disponível, sem anúncio); arquivar só muda o status e grava o histórico (sem sync de Bling/marketplaces). API + site + banco.",
+  "summary": "Família do Poco C85: \"Adicionar às cores selecionadas\" travava com \"Cada variação deve ter um SKU próprio\" porque duas variações já salvas têm o mesmo SKU PC858256V (ativa + inativa, duplicata do Bling de 25/05). Duplicata antiga entre salvas não bloqueia mais (aviso com link na tela); a nova só bate com pai/outra linha, dizendo qual produto. Configuração nova segue o padrão da família (PC85 + RAM + armazenamento + letra da cor, ex.: PC856128V).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -62,42 +62,32 @@
     "redmi14c_slot": "Modelo \"Redmi 14c\" (sem produtos): Slot para cartão ficou vazio (tinha a GPU). Preencher no cadastro se o modelo for usado.",
     "poco0002_03_cadastro": "Resolvido: -01 Verde, -02 Azul (ativa, estoque 0), -03 Preto (com o aparelho).",
     "poco_c95_bling": "Poco C95 Pro ainda não está no Bling: cadastrar com SKUs POCO0002-01 (Verde), POCO0002-02 (Azul) e POCO0002-03 (Preto). Depois, abrir cada variação no MdV e Salvar para gravar o vínculo pelo SKU.",
-    "video_url_sem_arquivo": "300 produtos (282 ativos) com video_url para arquivo que não existe (07/12). O site já não mostra o botão; limpar os links ou subir os vídeos é decisão do dono."
+    "video_url_sem_arquivo": "300 produtos (282 ativos) com video_url para arquivo que não existe (07/12). O site já não mostra o botão; limpar os links ou subir os vídeos é decisão do dono.",
+    "c85_verde_6128_sku": "Poco C85 Verde 6/128 foi cadastrada pela Entrada às 22:32 de 07/12 (id 15a5856f-3ad6-4f07-9e31-31d1dfbf8326, 1 aparelho) com SKU automático MODELO-8A498590F5E90FE3BA8A-01 e nome \"Poco C85 - MODELO-...-01\". Padrão da família seria PC856128V: trocar é decisão do dono (não está no Bling).",
+    "c85_pc858256v_duplicado": "PC858256V em 2 cadastros (0e381a4b ativa, 56e9cdb7 inativa, mesmo bling_id 16640619169). Decidir se arquiva a inativa (status Arquivado da v1.2.1005).",
+    "c85_6128_precos": "Poco C85 6/128 com preços divergentes: Preto 949,00/899,00/849,00 e Roxo 999,00/949,00/899,00 (Roxo mudado em 07/12 22:11, company_id \"default\"). A Verde nova pegou 949,00 (grupo \"global\"). Conferir em Modelos > Preços por configuração.",
+    "entrada_sku_pai_modelo": "Entrada/cadastro sem SKU em família de pai \"MODELO-...\" gera SKU MODELO-...-NN; o padrão da família (v1.2.1006) só vale na tela da família."
   },
-  "site_source_base": "33ad0f84",
+  "site_source_base": "pendente",
   "changed_files": [
-    "services/productArchiveServer.cjs",
-    "scripts/deploy-product-archive.cjs",
-    "deploy-vps-server-only.cjs",
-    "utils/productArchive.mjs",
-    "utils/field-standards.ts",
-    "hooks/adminProductFilters.ts",
-    "pages/admin/products/ProductListPage.tsx",
-    "pages/admin/products/ProductDetailPage.tsx",
-    "components/products/ProductArchivePanel.tsx",
-    "services/productArchiveService.ts",
-    "components/products/ProductFilters.tsx",
-    "components/products/ProductList.tsx",
-    "components/products/ProductCard.tsx",
-    "components/products/productCardStatus.js",
-    "pages/store/PublicProductPage.tsx",
-    "utils/catalogMessageGenerator.ts",
-    "services/blingService.ts",
-    "tmp-tests/product-archive-server.test.cjs",
-    "tmp-tests/product-archive-front.test.mjs",
-    "tmp-tests/catalog-message-family.test.mjs",
-    "tmp-tests/product-family-card-render.test.cjs",
+    "components/products/familyRegistration.js",
+    "components/products/ProductFamilyEditor.tsx",
+    "tmp-tests/family-legacy-duplicate-sku.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.1005-produto-arquivado.md"
+    "docs/versoes/2026-12-07-v1.2.1006-sku-familia.md"
   ],
   "validations": [
-    "VM: product-archive-server 5/5 e product-archive-front 6/6 (falhavam antes); 197 vizinhos sem falha nova; tsc sem erro nos arquivos"
+    "family-legacy-duplicate-sku 6/6 (falhava antes: reproduz a mensagem do dono com as 6 variações reais)",
+    "family-registration 24/24, family-model-photo-variations 3/3, family-model-photo-colors 2/2, product-family-child-prefill 2/2, product-family-images 13/13, product-family-groups 5/5, product-family-release 3/3",
+    "product-family-ean-browser: depende do msedge (não há no Linux do Cowork)",
+    "tsc: nenhum erro novo nos arquivos alterados (o @mdv/product-sku é alias do Vite, igual antes)"
   ],
   "site_release": {
-    "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261207-223925",
-    "note": "v1.2.1005: build numa cópia fora do Synology; /VERSION.json público = v1.2.1005."
+    "status": "pendente",
+    "release": "pendente",
+    "previous": "/var/www/mdv-site/releases/20261207-223925",
+    "note": "v1.2.1006: build numa cópia fora do Synology (git archive do c6dba353 + estas mudanças, npm install, Linux do Cowork); VPS_SITE_SKIP_BUILD=1 com esse dist."
   },
   "nginx_release": {
     "status": "publicada",
@@ -152,7 +142,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.1004-video-existe-azul publicada.",
+  "pending_previous": "v1.2.1005-produto-arquivado publicada (release /var/www/mdv-site/releases/20261207-223925).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",

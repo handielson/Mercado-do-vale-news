@@ -90,15 +90,46 @@ export function partitionSmartphoneFamilyRowsForSave(rows) {
   return { ready, pending };
 }
 
+// family-legacy-sku-v1: duas variações JÁ SALVAS com o mesmo SKU (ex.: PC858256V ativa + inativa, duplicata
+// antiga do Bling) não podem travar a família inteira: viram aviso (familySavedSkuDuplicates). O bloqueio fica
+// para a linha nova (ou SKU digitado) que bate com o pai ou com outra linha, dizendo qual produto é.
+const familySkuKey = value => String(value || '').trim().toLocaleUpperCase('pt-BR');
+// product-archive (v1.2.1005): arquivado conta como inativo; o aviso diz o que fazer para voltar a usar.
+export function familyStatusLabel(status) {
+  if (!status || status === 'active') return '';
+  if (status === 'archived') return ' (arquivada: desarquive antes de reativar)';
+  if (status === 'inactive') return ' (inativa: pode ser reativada)';
+  return ` (${status})`;
+}
+
+export function familySavedSkuDuplicates(parent, rows) {
+  const groups = new Map();
+  const parentSku = familySkuKey(parent?.sku);
+  if (parentSku && parent?.id) groups.set(parentSku, [{ id: parent.id, name: parent.name || '', status: parent.status || 'active', parent: true }]);
+  for (const row of rows) {
+    const sku = familySkuKey(row.data?.sku);
+    if (!sku || !row.data?.id) continue;
+    groups.set(sku, [...(groups.get(sku) || []), { id: row.data.id, name: row.data.name || '', status: row.data.status || 'active' }]);
+  }
+  return [...groups.entries()].filter(([, products]) => products.length > 1).map(([sku, products]) => ({ sku, products }));
+}
+
 export function validateFamilyIdentifiers(parent, rows) {
-  const skus = new Set();
-  if (parent.sku?.trim()) skus.add(parent.sku.trim().toLocaleUpperCase('pt-BR'));
+  const skus = new Map();
+  const parentSku = familySkuKey(parent.sku);
+  if (parentSku) skus.set(parentSku, { parent: true, saved: Boolean(parent.id) });
   const eans = new Set();
   for (const row of rows) {
-    const sku = row.data.sku?.trim().toLocaleUpperCase('pt-BR');
-    if (sku && skus.has(sku)) throw new Error('Cada variação deve ter um SKU próprio, diferente do pai e das demais variações.');
-    if (!row.data.id && row.data.specs?._sku_from_parent === true && parent.sku && sku && !sku.startsWith(parent.sku.trim().toLocaleUpperCase('pt-BR') + '-')) throw new Error('O SKU da nova variação deve começar com o SKU do pai seguido de um complemento (ex.: MINI0001-01).');
-    if (sku) skus.add(sku);
+    const sku = familySkuKey(row.data.sku);
+    const holder = sku ? skus.get(sku) : undefined;
+    // Duplicata entre linhas já salvas é dado antigo: não bloqueia a configuração nova.
+    if (holder && !(row.data.id && holder.saved)) {
+      if (holder.parent) throw new Error(`Cada variação deve ter um SKU próprio: ${sku} é o SKU do pai.`);
+      if (holder.id) throw new Error(`Cada variação deve ter um SKU próprio: ${sku} já é de "${holder.name}"${familyStatusLabel(holder.status)}, /admin/products/${holder.id}.`);
+      throw new Error('Cada variação deve ter um SKU próprio, diferente do pai e das demais variações.');
+    }
+    if (!row.data.id && row.data.specs?._sku_from_parent === true && parent.sku && sku && !sku.startsWith(parentSku + '-')) throw new Error('O SKU da nova variação deve começar com o SKU do pai seguido de um complemento (ex.: MINI0001-01).');
+    if (sku && !holder) skus.set(sku, { saved: Boolean(row.data.id), id: row.data.id, name: row.data.name || '', status: row.data.status });
     for (const ean of row.data.eans || []) {
       if (!ean) continue;
       if (!/^\d{13}$/.test(ean)) throw new Error('O EAN da variação deve ter 13 dígitos.');
@@ -106,6 +137,33 @@ export function validateFamilyIdentifiers(parent, rows) {
       eans.add(ean);
     }
   }
+}
+
+// family-sku-pattern-v1: famílias antigas usam SKU "prefixo + RAM + armazenamento + letra da cor"
+// (Poco C85: PC856128P, PC858256V). A configuração nova segue o mesmo padrão quando a família já mostra
+// o prefixo e a letra da cor; senão fica vazio e o servidor reserva "SKU do pai-NN" como antes.
+const capacityDigits = value => (String(value || '').match(/\d+/g) || []).join('');
+export function suggestFamilyPatternSku(rows, { color, ram, storage }) {
+  const colorKey = value => String(value || '').trim().toLocaleLowerCase('pt-BR');
+  const prefixes = new Map();
+  const letters = new Map();
+  const used = new Set(rows.map(row => familySkuKey(row.data?.sku)).filter(Boolean));
+  for (const row of rows) {
+    const specs = row.data?.specs || {};
+    const sku = familySkuKey(row.data?.sku);
+    const memory = capacityDigits(specs.ram_fisica || specs.ram) + capacityDigits(specs.storage);
+    if (!row.data?.id || !sku || memory.length < 3 || !specs.color) continue;
+    const match = sku.match(new RegExp(`^([A-Z][A-Z0-9]*?)${memory}([A-Z]{1,3})$`));
+    if (!match) continue;
+    prefixes.set(match[1], (prefixes.get(match[1]) || 0) + 1);
+    if (!letters.has(colorKey(specs.color))) letters.set(colorKey(specs.color), match[2]);
+  }
+  const prefix = [...prefixes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const letter = letters.get(colorKey(color));
+  const memory = capacityDigits(ram) + capacityDigits(storage);
+  if (!prefix || !letter || memory.length < 3) return '';
+  const sku = `${prefix}${memory}${letter}`;
+  return used.has(sku) ? '' : sku;
 }
 
 export function buildAttributeVariationDraft(parent, attributes, rows = [], identifiers = {}) {
@@ -140,7 +198,7 @@ export function buildAttributeVariationDraft(parent, attributes, rows = [], iden
   }
   data.specs._inherit_parent_fields ??= Object.values(FAMILY_INHERITANCE_GROUPS).flat();
   data.specs._inherit_parent_video = identifiers.inheritVideo === true;
-  data.specs._sku_from_parent = true;
+  data.specs._sku_from_parent = identifiers.skuFromPattern !== true;
   validateFamilyIdentifiers(parent, [...rows, { data }]);
   return data;
 }
@@ -174,8 +232,9 @@ export function addSmartphoneFamilyConfiguration(parent, rows, { colors, ram, st
     } else {
       const source = rows.find(sameColor);
       const inheritImages = source?.inheritImages ?? true;
+      const patternSku = suggestFamilyPatternSku(next, { color, ram, storage });
       const data = buildAttributeVariationDraft(parent, [{ key: 'color', value: color }, { key: 'ram', value: ram }, { key: 'storage', value: storage }], next, {
-        inheritImages, images: source?.data.images || [],
+        inheritImages, images: source?.data.images || [], sku: patternSku, skuFromPattern: Boolean(patternSku),
       });
       if (data.specs.ram_fisica) data.specs.ram_fisica = ram;
       next.push({ key: makeKey(), data, inheritImages });

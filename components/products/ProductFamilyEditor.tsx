@@ -4,7 +4,7 @@ import type { Print3dSetup } from '../../services/print3dRegistration';
 import { createPortal } from 'react-dom';
 import { ProductForm } from './ProductForm';
 import { Product, ProductInput } from '../../types/product';
-import { addSmartphoneFamilyConfiguration, buildAttributeVariationDraft, FAMILY_VARIATION_ATTRIBUTES, setSmartphoneFamilyConfigurationPrice, smartphoneFamilyConfigurationKey } from './familyRegistration.js';
+import { addSmartphoneFamilyConfiguration, buildAttributeVariationDraft, familySavedSkuDuplicates, familyStatusLabel, FAMILY_VARIATION_ATTRIBUTES, setSmartphoneFamilyConfigurationPrice, smartphoneFamilyConfigurationKey } from './familyRegistration.js';
 import { ColorSelect } from './selectors/ColorSelect';
 import { CapacitySelect } from './selectors/CapacitySelect';
 import { MaterialSelect } from './selectors/MaterialSelect';
@@ -177,6 +177,10 @@ export function ProductFamilyEditor({ parent, rows, onChange, disabled, smartpho
     return <section className="rounded-xl border border-blue-200 bg-white p-5 space-y-4" aria-label="Variações da família">
         <div className="flex justify-between gap-3"><h3 className="font-semibold">Variações ({rows.length})</h3>
             {!smartphone && <button type="button" disabled={disabled || busy || adding || !parent.name?.trim()} onClick={add} className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50">Adicionar variação</button>}</div>
+        {familySavedSkuDuplicates(parent, rows).map(duplicate => <p key={duplicate.sku} role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            SKU {duplicate.sku} repetido em cadastros já salvos (não bloqueia novas configurações): {duplicate.products.map((product, index) => <React.Fragment key={product.id}>{index > 0 && ', '}
+                <a className="underline" href={`/admin/products/${product.id}`} target="_blank" rel="noreferrer">{product.parent ? 'pai' : product.name || product.id}{familyStatusLabel(product.status)}</a></React.Fragment>)}.
+        </p>)}
         <p className="text-sm text-slate-600">{smartphone ? 'Selecione as cores e a configuração de memória. Ao salvar a família, as configurações com varejo, revenda e atacado preenchidos serão cadastradas. As configurações sem os três preços continuam no rascunho para preencher depois.' : 'Adicione os filhos aqui. Escolha dados próprios ou herdados do pai. Cada novo SKU complementa o código do pai; códigos já salvos não mudam. Cada variação pode ter vários EANs da mesma configuração. Os filhos são gravados ao salvar a família.'}</p>
         {smartphone && <fieldset disabled={disabled || busy} className="rounded-lg border border-blue-200 bg-blue-50/40 p-4 space-y-4" aria-label="Adicionar configuração de memória">
             <legend className="font-semibold px-1">Adicionar configuração</legend>

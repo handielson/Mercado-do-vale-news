@@ -1,3 +1,10 @@
+# v1.2.1006-sku-familia
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (site, 07/12).
+Família do Poco C85: "Adicionar às cores selecionadas" não trava mais por duas variações antigas com o mesmo SKU (PC858256V ativa + inativa); a tela avisa com link. Configuração nova segue o padrão da família (Verde 6/128 → PC856128V). A Verde 6/128 já tinha entrado pela Entrada (SKU MODELO-...-01). Registro: `docs/versoes/2026-12-07-v1.2.1006-sku-familia.md`.
+
+---
+
 # v1.2.1005-produto-arquivado
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + site + banco, 07/12).
