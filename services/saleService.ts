@@ -31,6 +31,7 @@ import { UnitStatus } from '../utils/field-standards';
 import type { StockLocationPriorityDecrementResult, StockLocationSaleRestoreResult } from '../types/stock-location';
 import type { OrderWithItems } from '../types/order';
 import { formatReferenceNumber } from '../utils/referenceNumber';
+import { profitAfterReturns, returnedSaleItemIds } from './saleReturnProfit.mjs';
 
 const decrementSaleStockByPriority = async (item: SaleItem, saleId: string): Promise<StockLocationPriorityDecrementResult[]> => {
     if (!item.product_id) return [];
@@ -1111,6 +1112,12 @@ export const updateSaleCostsAndProfit = async (saleId: string): Promise<SaleWith
     const basis = await vpsClient.get<{ historical?: boolean; rows: Array<{ unit_id: string; unit_cost: number | null }> }>(`/sales/${encodeURIComponent(saleId)}/cost-basis`);
     if (basis.historical) return sale;
     const fixedCosts = new Map(basis.rows.map(row => [row.unit_id, row.unit_cost]));
+    // return-profit-recalc-v1: com devolução, o lucro desconta também a margem da taxa estornada e os itens
+    // devolvidos mantêm o custo gravado na devolução (returned_cost_cents foi calculado com ele).
+    const returns = (sale as any).return_status
+        ? (await vpsClient.get<{ returns?: any[] }>(`/admin/sales/${encodeURIComponent(saleId)}/returns`)).returns || []
+        : [];
+    const returnedItemIds = returnedSaleItemIds(returns);
 
     const [products, units] = await Promise.all([
         productIds.length ? vpsApiService.getProductsByIds(productIds) : Promise.resolve([]),
@@ -1127,6 +1134,7 @@ export const updateSaleCostsAndProfit = async (saleId: string): Promise<SaleWith
     ]));
 
     const updatedItems = (sale.items || []).map((item) => {
+        if (returnedItemIds.has(String((item as any).id || ''))) return item;
         const serializedUnitId = String((item as any).serialized_unit_id || (item as any).serialized_unit?.unitId || '');
         if (fixedCosts.has(serializedUnitId)) {
             const fixed = fixedCosts.get(serializedUnitId);
@@ -1155,7 +1163,8 @@ export const updateSaleCostsAndProfit = async (saleId: string): Promise<SaleWith
         ...sale,
         items: updatedItems,
     } as SaleWithItems;
-    const totals = calculateSaleProfitFromCurrentData(recalculatedSale);
+    const recalculated = calculateSaleProfitFromCurrentData(recalculatedSale);
+    const totals = { ...recalculated, profit: profitAfterReturns(recalculated.profit, (sale as any).payment_methods, returns) };
 
     await patchSale(sale.id, {
         cost_total: totals.total_cost,

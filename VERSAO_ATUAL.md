@@ -1,3 +1,10 @@
+# v1.2.986-recalculo-lucro-devolucao
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (site, 07/12).
+"Atualizar Custos/Lucro" desconta as devoluções: margem da taxa estornada sai do lucro (completa → 0; parcial proporcional) e item devolvido mantém o custo gravado. API sem mudança. Registro: `docs/versoes/2026-12-07-v1.2.986-recalculo-lucro-devolucao.md`.
+
+---
+
 # v1.2.985-oferta-aceita-card
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).

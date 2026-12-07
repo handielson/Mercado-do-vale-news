@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.985-oferta-aceita-card",
+  "version": "v1.2.986-recalculo-lucro-devolucao",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.985-oferta-aceita-card",
-  "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
+  "tag": "v1.2.986-recalculo-lucro-devolucao",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô n8n (caso final 1939): \"Sim\" para a oferta de 1 aparelho vira card em lista com emoji (Pix, cartão 12x, cores, memória, câmera, bateria, tela) + foto de cada cor + vídeo do aparelho + pergunta final (offer-accept-card-v1); modelo com rede herdada (4G) agora confere a rede pela linha do cadastro; a mesma mensagem entregue 2x ao n8n responde 1x (inbound-replay-guard-v1). Sem site e sem API.",
+  "summary": "Atualizar Custos/Lucro (return-profit-recalc-v1): venda com devolução desconta a margem da taxa do cartão estornada (completa → lucro 0; parcial proporcional) e item devolvido mantém o custo gravado. Só site; API sem mudança.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -59,25 +59,21 @@
   },
   "site_source_base": "78036a11",
   "changed_files": [
-    "scripts/n8n-offer-accept-card.cjs",
-    "scripts/deploy-n8n-offer-accept-card.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "tmp-tests/fixtures/n8n-real-cases.json",
+    "services/saleReturnProfit.mjs",
+    "services/saleService.ts",
+    "tmp-tests/sale-return-profit-recalc.test.mjs",
+    "tmp-tests/sale-moving-average-refresh.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.985-oferta-aceita-card.md"
+    "docs/versoes/2026-12-07-v1.2.986-recalculo-lucro-devolucao.md"
   ],
   "validations": [
-    "Gate comercial (candidato exato 0ad826fe…): 218/218, 20 arquivos (214 + 4 novos)",
-    "Fluxo atual no gate novo: 215/218 (os 3 casos do 1939 falham)",
-    "Simulação com os dados reais da execução 79700: card + 3 fotos (Preto, Roxo, Titânio) + vídeo R158256P.mp4 + pergunta",
-    "Dry-run ok antes do --apply; n8n readiness 200"
+    "VM: sale-return-profit-recalc 6/6, sale-moving-average-refresh 5/5, sale-return-routes 33/33, sale-return-core 13/13; 52 testes de venda/devolução sem falha nova; tsc sem erro nos arquivos"
   ],
   "site_release": {
-    "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
-    "previous": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
-    "note": "v1.2.976 a v1.2.980 sem build de site (só API); site continua na release da v1.2.974."
+    "status": "pendente",
+    "release": "pendente",
+    "note": "v1.2.986: build do site com o recálculo de lucro."
   },
   "nginx_release": {
     "status": "publicada",
@@ -132,7 +128,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.984-estorno-margem-taxa publicada.",
+  "pending_previous": "v1.2.985-oferta-aceita-card publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
