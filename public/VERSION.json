@@ -1,7 +1,7 @@
 {
   "version": "v1.2.978-validate-family-name",
   "date": "2026-12-07",
-  "status": "publicando",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.978-validate-family-name",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
@@ -62,7 +62,8 @@
   "validations": [
     "VM: agent-ml-draft 18/18 (modelo novo → family_name; conta antiga → title)",
     "VM: bot-monitor-api, mercado-livre-publication e mercado-livre-core verdes",
-    "Chamada real na VPS (módulo novo em cópia temporária): validar do rascunho real da película → ok:true, só 2 avisos de frete; chamadas: GET /categories, GET /users/me, POST /items/validate"
+    "Chamada real na VPS (módulo novo em cópia temporária): validar do rascunho real da película → ok:true, só 2 avisos de frete; chamadas: GET /categories, GET /users/me, POST /items/validate",
+    "API: --agent-ml-draft-check (só o módulo) → --agent-ml-draft-only; sha256 igual ao repo; mdv-api online; /status 200 local e público; sem chave 401; sem erro novo no log"
   ],
   "site_release": {
     "status": "publicada",
@@ -163,9 +164,9 @@
     ]
   },
   "api_release": {
-    "status": "publicando",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.978: agent-ml-draft-v3 (só o módulo)."
+    "note": "v1.2.978: agent-ml-draft-v3 (só o módulo). Backup /var/www/mdv-api/backups/agent-ml-draft-1796644466671."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
