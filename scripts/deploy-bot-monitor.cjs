@@ -53,6 +53,19 @@ const LOG = [
   '    return loggedMessage;',
 ].join('\n');
 
+// v5 (bot-focus-offer-v1, 07/12/2026): oferta de UM aparelho registrada por fora do fluxo do robô vira o aparelho em foco
+// no estado do robô — mensagem dos agentes ou com foco explícito em /n8n-bot/messages/log, e mensagem digitada pela equipe
+// (fromMe → "Handoff - Registrar manual" → /n8n-bot/client-control/handoff). Não atrasa nem derruba a rota.
+const FOCO_MARK = 'bot-focus-offer-v1';
+const FOCO_LOG_ANCHOR = "    botMonitorApiVps.deliveryAlertFromLog(req.body || {}).catch((error) => req.log.warn({ err: error }, 'delivery alert failed'));\n";
+const FOCO_LOG = FOCO_LOG_ANCHOR
+  + `    // ${FOCO_MARK}: aparelho oferecido pelos agentes (ou foco explícito) vai para o estado do robô.\n`
+  + "    botMonitorApiVps.focoFromLog(req.body || {}).catch((error) => req.log.warn({ err: error }, 'bot focus offer (log) failed'));\n";
+const FOCO_MANUAL_ANCHOR = "    if (agentAdminManual) return { ok: true, agentCommand: true, ...(await botMonitorApiVps.enqueueCommand({ command: agentCommandManual, admin: agentAdminManual })) };\n  }\n";
+const FOCO_MANUAL = FOCO_MANUAL_ANCHOR
+  + `  // ${FOCO_MARK}: oferta de um aparelho digitada pela equipe no WhatsApp vira o aparelho em foco do robô.\n`
+  + "  botMonitorApiVps.focoFromManual({ remoteJid: identity.remoteJid, message, handoffBy }).catch((error) => req.log.warn({ err: error }, 'bot focus offer (manual) failed'));\n";
+
 function patch(source) {
   let next = String(source).replace(/\r\n/g, '\n');
   if (!next.includes(HOOK)) {
@@ -62,11 +75,15 @@ function patch(source) {
   if (!next.includes(CMD_MARK)) next = once(next, CMD_ANCHOR, CMD, 'Admin command');
   if (!next.includes(HANDOFF_MARK)) next = once(next, HANDOFF_ANCHOR, HANDOFF, 'Manual handoff');
   if (!next.includes(LOG_MARK)) next = once(next, LOG_ANCHOR, LOG, 'Messages log');
+  if (!next.includes(FOCO_MARK)) {
+    next = once(next, FOCO_LOG_ANCHOR, FOCO_LOG, 'Foco log');
+    next = once(next, FOCO_MANUAL_ANCHOR, FOCO_MANUAL, 'Foco manual');
+  }
   return next;
 }
 
 function deploy(ctx) {
-  return openAiFinance.deploy({ ...ctx, patchSource: patch, moduleFiles: ['services/agentMonitorLock.cjs', 'services/botErrorLibrary.cjs', 'services/botMonitorApi.cjs'], backupSlug: 'bot-monitor' });
+  return openAiFinance.deploy({ ...ctx, patchSource: patch, moduleFiles: ['services/agentMonitorLock.cjs', 'services/botErrorLibrary.cjs', 'services/agentInstallments.cjs', 'services/botFocusOffer.cjs', 'services/botMonitorApi.cjs'], backupSlug: 'bot-monitor' });
 }
 
-module.exports = { patch, deploy, HOOK, CMD_MARK, HANDOFF_MARK, LOG_MARK };
+module.exports = { patch, deploy, HOOK, CMD_MARK, HANDOFF_MARK, LOG_MARK, FOCO_MARK };

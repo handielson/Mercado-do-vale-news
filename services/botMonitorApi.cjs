@@ -13,6 +13,9 @@
 //   agent-monitor-parcelas-v1: + parcelas [{n, valorParcela, total}] de 1x a 12x pela tabela da maquininha (regra do PDV);
 // - GET /agent/monitor/commands : comandos "agentes ..." que o admin mandou no WhatsApp (entrega uma vez só);
 // - POST /agent/monitor/send {remote_jid, text} : mensagem ao cliente, só depois de aprovação no painel (o painel garante);
+//   bot-focus-offer-v1 (07/12/2026): + foco opcional {sku | productId, tipo: 'oferta'|'card', aguardando: 'cor'|'confirmacao'|null};
+//   sem ele, oferta de UM aparelho no texto é detectada (services/botFocusOffer.cjs). O aparelho vai para o estado do robô
+//   (conversation_state.salesPostList); a resposta traz foco {gravado, sku, aguardando} ou {gravado:false, motivo}. Erro no foco não derruba o envio.
 // - POST /agent/monitor/handoffs/close {older_than_hours} : fecha atendimentos humanos abertos antigos (aprovado no painel).
 // Telefone e texto saem truncados; nada de payload bruto.
 
@@ -49,6 +52,8 @@ const { createBotErrorLibrary } = require('./botErrorLibrary.cjs');
 const { createAgentMonitorLock } = require('./agentMonitorLock.cjs');
 // agent-monitor-parcelas-v1: parcelas no cartão pela tabela da maquininha (mesma regra do PDV).
 const { parcelasDaTabela } = require('./agentInstallments.cjs');
+// bot-focus-offer-v1: aparelho em foco no estado do robô quando a oferta sai por fora do fluxo.
+const { createBotFocusOffer } = require('./botFocusOffer.cjs');
 
 const clean = (value, limit) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
@@ -127,7 +132,8 @@ function responseTimes(rows) {
 }
 
 function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now(),
-  divisorDelayMs = DIVISOR_DELAY_MS } = {}) {
+  divisorDelayMs = DIVISOR_DELAY_MS, focusOffer = null } = {}) {
+  const foco = focusOffer || createBotFocusOffer({ pool, now });
   const expected = Buffer.from(String(key || ''));
   const evo = {
     url: String(evolution.url ?? process.env.EVOLUTION_SERVER_URL ?? '').replace(/\/+$/, ''),
@@ -441,7 +447,15 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     await pool.query(`INSERT INTO n8n_bot_messages (remote_jid, phone, direction, message_text, message_type, source_node, wa_message_id, created_at)
       VALUES (?, ?, 'outbound', ?, 'text', 'agente-servidor-aprovado', ?, CURRENT_TIMESTAMP)`,
       [jid, digits(rows[0].phone) || '', text, clean(out?.key?.id, 160) || null]).catch(() => {});
-    return { ok: true };
+    // bot-focus-offer-v1: o aparelho oferecido vira o aparelho em foco do robô (com o foco do painel ou pela detecção do texto)
+    let focoResult;
+    try {
+      focoResult = await foco.registrar({ remoteJid: jid, foco: body.foco && typeof body.foco === 'object' ? body.foco : null, text, origem: 'agente-send' });
+    } catch (error) {
+      console.warn('[bot-focus-offer] send:', clean(error?.message || error, 120));
+      focoResult = { gravado: false, motivo: 'falha ao gravar o foco' };
+    }
+    return { ok: true, foco: focoResult };
   }
 
   async function closeHandoffs(body = {}) {
@@ -476,7 +490,9 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   }
 
   // clara-sucesso-v1: api.onGroupSent é ligado pela Clara (claraComandosServer); sem ela, nada muda.
-  const api = { authorize, snapshot, evolutionState, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog, onGroupSent: null };
+  const api = { authorize, snapshot, evolutionState, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog,
+    // bot-focus-offer-v1: ganchos de /n8n-bot/messages/log (foco explícito ou mensagem dos agentes) e da mensagem manual da equipe
+    focoFromLog: (body) => foco.fromLog(body), focoFromManual: (input) => foco.fromManual(input), onGroupSent: null };
   return api;
 }
 

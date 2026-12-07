@@ -1223,3 +1223,136 @@ test('v1.2.990 / não quebrar: "Me manda a lista", "quero ver todos", "quais cel
     assert.equal(rtFluxo(phrase).prepared.salesRecommendationV1, undefined, phrase);
   }
 });
+
+// ---------- v1.2.992: oferta de UM aparelho por fora do fluxo vira o aparelho em foco do robô (pedido do dono 07/12; sales-external-focus-v1 + bot-focus-offer-v1) ----------
+// Casos finais 1939 e 9159 (07/12): a Vera ofereceu pelo painel (/agent/monitor/send) e o coordenador mandou o card do aparelho com a
+// pergunta da cor, mas o estado do robô continuava na lista antiga (13:35). Resposta curta ("Preto", "sim") usava a lista e errava.
+// Agora a API grava o aparelho em conversation_state.salesPostList (services/botFocusOffer.cjs → buildFocusState) e o
+// "Vendas - Verificar Pos Lista" responde curto a esse estado: cor → passo de depois da cor; "sim" → pergunta a cor (ou usa a única);
+// cor sem estoque → avisa e mostra as cores; pedido novo e explícito ("me manda a lista") troca o foco.
+const { buildFocusState } = require('../services/botFocusOffer.cjs');
+const efJid = '5500000000012@s.whatsapp.net';
+const efX8Pro = () => rt.products.filter((p) => p.model_name === 'Poco X8 Pro 5G' && /^8GB$/.test(p.specs?.ram) && /^256GB$/.test(p.specs?.storage));
+const efTaxas = [{ method: 'credit', channel: 'presencial', installments: 12, applied_fee_pct: 11.9, operator_fee_pct: 3 }];
+// o que a API grava, hidratado pelo "Controle Bot - Aplicar Controle" (revisão > 0 → staticData.salesPostList[jid])
+function efHidratar(store, focusState, recentMessages = []) {
+  const source = { remoteJid: efJid, conversation: '', messageTimestamp: Math.floor(Date.now() / 1000) };
+  const $ = (name) => ({ first: () => ({ json: name === 'Controle Bot - Verificar Cliente' ? source : {} }) });
+  new Function('$', '$json', '$getWorkflowStaticData', '$execution', code('Controle Bot - Aplicar Controle'))($,
+    { control: { conversation_state: { salesPostList: focusState }, conversation_state_revision: 7 }, recentMessages }, () => store, { id: '979800' });
+  return store;
+}
+const efFoco = (opts = {}, products = efX8Pro()) => buildFocusState(JSON.parse(JSON.stringify(products)), { taxas: efTaxas, origem: 'agente-send', ...opts });
+async function efPos(conversation, store, extra = {}, products = rt.products) {
+  const source = { remoteJid: efJid, conversation, intencao: 'vendas_produtos', saudacaoDetectada: false, salesRequestKind: 'busca', recentMessages: [], ...extra };
+  const $ = (name) => ({ first: () => ({ json: name === 'Parse Classificacao' ? source : {} }), all: () => [{ json: name === 'Parse Classificacao' ? source : {} }] });
+  const out = await new Function('$json', '$', '$getWorkflowStaticData', 'helpers', code('Vendas - Verificar Pos Lista'))({}, $, () => store, priceCatalogFixture(store, products));
+  return out[0]?.json || {};
+}
+const efText = (r) => [String(r.output || ''), ...(r.messages || []).map((m) => m.caption || m.text || '')].join('\n').replace(/ /g, ' ').replace(/\[\[BR\]\]/g, '\n');
+const efEscolheuCor = (r, store, color, label) => {
+  assert.equal(r.salesPostListHandled, true, label + ': não pode cair na busca/IA');
+  assert.doesNotMatch(efText(r), /Não encontrei esse número na lista/, label);
+  const estado = store.salesPostList[efJid];
+  assert.equal(estado.step, 'awaiting_purchase_confirmation', label);
+  assert.equal(estado.selectedColor, color, label);
+  assert.equal(estado.orderDraft.color, color, label);
+  assert.ok(efX8Pro().some((p) => p.id === estado.orderDraft.productId && p.specs.color === color), label + ': produto da cor escolhida');
+  const fim = (r.messages || []).map((m) => m.text || '').filter(Boolean).pop() || '';
+  assert.match(fim, /^🔥 Só resta 1 unidade dele aqui na loja!\n/, label + ': escassez: ' + fim);
+  assert.match(fim, /Petrolina e Juazeiro|Retire na loja|retire na loja/, label + ': entrega/retirada');
+  assert.match(fim, /Posso separar o seu\? É só responder \*SIM\* 👇$/, label + ': ' + fim);
+};
+
+test('v1.2.992: estado do foco = o mesmo do card do robô (salesPostList com 1 opção) e é hidratado pelo Aplicar Controle', { skip }, () => {
+  const foco = efFoco({ tipo: 'card', aguardando: 'cor', sku: 'PX8P8256P' });
+  assert.equal(foco.flow, 'sales_post_list');
+  assert.equal(foco.step, 'awaiting_product_choice');
+  assert.equal(foco.options.length, 1);
+  assert.equal(foco.options[0].name, 'Poco X8 Pro 5G');
+  assert.equal(foco.options[0].memory, '8GB/256GB');
+  assert.deepEqual(foco.options[0].colors.map((c) => c.color).sort(), ['Amarelo', 'Preto']);
+  assert.deepEqual(foco.externalFocusV1.aguardando, 'cor');
+  // mesmos campos que o card do robô grava no Contexto Produtos (recomendação do Poco X8 Pro)
+  const card = rtFluxo(rt.burst.join('\n'), { classifier: rt.classifier }).store.salesPostList[rtJid];
+  for (const key of Object.keys(card)) assert.ok(key in foco, 'campo do estado do card ausente no foco: ' + key);
+  for (const key of Object.keys(card.options[0])) assert.ok(key in foco.options[0], 'campo da opção ausente no foco: ' + key);
+  for (const key of Object.keys(card.options[0].colors[0])) assert.ok(key in foco.options[0].colors[0], 'campo da cor ausente no foco: ' + key);
+  assert.equal(foco.options[0].card.installment.replace(/ /g, ' '), card.options[0].card.installment.replace(/ /g, ' '), '12x igual ao do card do robô');
+  const store = efHidratar({ salesPostList: { [efJid]: { flow: 'sales_post_list', step: 'awaiting_product_choice', options: [{ number: 1 }, { number: 2 }] } } }, foco);
+  assert.equal(store.salesPostList[efJid].options.length, 1, 'o foco substitui a lista antiga no staticData');
+  assert.equal(store.salesPostList[efJid].externalFocusV1.sku, 'PX8P8256P');
+});
+
+test('v1.2.992 (9159): oferta pelo painel + "Preto" → escolhe a cor e segue o passo de depois da cor (escassez, entrega e SIM)', { skip }, async () => {
+  // histórico real: a lista antiga de horas antes e a oferta da Vera (sem "à vista no PIX") gravada logo antes do foco
+  const recentMessages = [
+    { direction: 'outbound', text: 'Segue a lista atualizada de celulares disponíveis. 📱', created_at: minsAgo(150) },
+    { direction: 'outbound', text: 'Temos o Poco X8 Pro 5G 8GB/256GB por R$ 2.660,00 à vista, nas cores Preto ou Amarelo. Qual cor você prefere?', created_at: minsAgo(0.05) },
+  ];
+  for (const [say, extra] of [['Preto', { salesFlowAction: 'escolher_cor', salesFlowColor: 'Preto' }], ['Preto', {}], ['o preto', { salesFlowAction: 'indefinido' }], ['Preta', {}]]) {
+    const store = efHidratar({}, efFoco({ tipo: 'oferta', aguardando: 'cor' }));
+    efEscolheuCor(await efPos(say, store, { ...extra, recentMessages }), store, 'Preto', say + ' ' + JSON.stringify(extra));
+  }
+});
+
+test('v1.2.992: oferta + "sim" → com a cor pendente pergunta a cor; 1 cor usa a única; aguardando confirmação segue a confirmação', { skip }, async () => {
+  for (const say of ['sim', 'Sim', 'quero', 'esse', 'quero esse']) {
+    const store = efHidratar({}, efFoco({ tipo: 'oferta', aguardando: 'cor' }));
+    const r = await efPos(say, store, say === 'sim' ? { salesFlowAction: 'confirmar' } : {});
+    assert.equal(r.salesPostListHandled, true, say + ': tem de perguntar a cor');
+    assert.equal(efText(r), 'Qual cor você prefere? 😊\n🎨 Preto e Amarelo', say);
+    assert.equal(store.salesPostList[efJid].step, 'awaiting_product_choice', say);
+  }
+  // card do robô/coordenador sem marcador: a última mensagem perguntou a cor
+  const semMarca = efFoco({ tipo: 'card', aguardando: null }); delete semMarca.externalFocusV1;
+  const store2 = efHidratar({}, semMarca);
+  const r2 = await efPos('sim', store2, { recentMessages: [{ direction: 'outbound', text: '📱 Poco X8 Pro 5G — 8GB/256GB\n💰 R$ 2.660,00 à vista no PIX', created_at: minsAgo(0) },
+    { direction: 'outbound', text: 'Gostou? 😊\nMe diz a cor que você prefere e eu separo o seu.', created_at: minsAgo(0) }] });
+  assert.match(efText(r2), /^Qual cor você prefere\?/);
+  // uma cor só em estoque → usa a única e segue o passo de depois da cor
+  const soPreto = efX8Pro().map((p) => p.specs.color === 'Amarelo' ? { ...p, stock_quantity: '0' } : p);
+  const store3 = efHidratar({}, efFoco({ tipo: 'oferta', aguardando: 'cor' }, soPreto));
+  efEscolheuCor(await efPos('sim', store3, {}, rt.products.map((p) => p.id === soPreto.find((x) => x.specs.color === 'Amarelo').id ? { ...p, stock_quantity: '0' } : p)), store3, 'Preto', 'sim com 1 cor');
+  // aguardando confirmação (1 cor) → o "sim" segue a confirmação de hoje
+  const store4 = efHidratar({}, efFoco({ tipo: 'oferta', aguardando: 'confirmacao' }, soPreto));
+  assert.equal(store4.salesPostList[efJid].step, 'awaiting_purchase_confirmation');
+  const r4 = await efPos('Sim', store4, { salesFlowAction: 'confirmar' });
+  assert.equal(r4.salesPostListStep, 'awaiting_fulfillment');
+  assert.match(efText(r4), /Perfeito, separei o seu Poco X8 Pro 5G 8GB\/256GB Preto!/);
+});
+
+test('v1.2.992: oferta + cor que não existe em estoque → avisa e mostra as cores disponíveis', { skip }, async () => {
+  for (const [say, extra] of [['Azul', {}], ['azul', { salesFlowAction: 'escolher_cor', salesFlowColor: 'Azul' }], ['tem branco?', {}]]) {
+    const store = efHidratar({}, efFoco({ tipo: 'card', aguardando: 'cor' }));
+    const r = await efPos(say, store, extra);
+    assert.equal(r.salesPostListHandled, true, say);
+    const cor = say.match(/azul|branco/i)[0];
+    assert.equal(efText(r), 'No momento não temos o Poco X8 Pro 5G na cor ' + cor.charAt(0).toUpperCase() + cor.slice(1).toLowerCase()
+      + ' 😕\nCores disponíveis:\n🎨 Preto e Amarelo\nQual você prefere?', say);
+    assert.equal(store.salesPostList[efJid].step, 'awaiting_product_choice', say);
+  }
+});
+
+test('v1.2.992: oferta + "me manda a lista" (ou outro modelo) → pedido novo troca o foco, como hoje', { skip }, async () => {
+  for (const [say, extra] of [['me manda a lista', { salesFlowAction: 'nova_busca' }], ['me manda a lista', {}], ['tem o redmi 15?', {}], ['quais celulares vocês têm?', {}]]) {
+    const store = efHidratar({}, efFoco({ tipo: 'card', aguardando: 'cor' }));
+    const r = await efPos(say, store, extra);
+    assert.notEqual(r.externalFocusReplyV1, true, say + ': o foco não pode segurar pedido novo');
+    assert.notEqual(r.salesPostListHandled, true, say + ': segue para a busca');
+  }
+  const store = efHidratar({}, efFoco({ tipo: 'card', aguardando: 'cor' }));
+  const lista = rtFluxo('Me manda a lista', { classifier: { intencao: 'vendas_produtos', salesSearchQuery: '', salesRequestKind: 'categoria', salesCategoryId: rt.products[0].category_id }, store });
+  assert.match(lista.texts.join('\n'), /Segue a lista atualizada/);
+  assert.ok(store.salesPostList[rtJid].options.length > 1, 'a lista nova vira o estado');
+});
+
+test('v1.2.992 (9159): lista antiga + oferta nova (card do coordenador) + "Amarelo" → cor do aparelho oferecido, não a lista', { skip }, async () => {
+  const store = {};
+  rtFluxo('Me manda a lista', { classifier: { intencao: 'vendas_produtos', salesSearchQuery: '', salesRequestKind: 'categoria', salesCategoryId: rt.products[0].category_id }, store });
+  const antiga = store.salesPostList[rtJid];
+  assert.ok(antiga.options.length > 1);
+  store.salesPostList[efJid] = JSON.parse(JSON.stringify(antiga)); // a lista das 13:35
+  efHidratar(store, efFoco({ tipo: 'card', aguardando: 'cor', origem: 'agente-send' }));
+  efEscolheuCor(await efPos('Amarelo', store, { salesFlowAction: 'escolher_cor', salesFlowColor: 'Amarelo' }), store, 'Amarelo', 'Amarelo');
+});

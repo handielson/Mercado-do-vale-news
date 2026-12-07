@@ -220,7 +220,8 @@ test('mensagem ao cliente: só para conversa recente e registra como do agente',
   const api = createBotMonitorApi({ pool, key: KEY, fetchImpl, evolution: { url: 'https://e', key: 'k', instance: 'bot' } });
   await assert.rejects(api.sendToCustomer({ remote_jid: 'velho@s.whatsapp.net', text: 'oi' }), /7 dias/);
   await assert.rejects(api.sendToCustomer({ remote_jid: 'g@g.us', text: 'oi' }), /inválido/);
-  assert.deepEqual(await api.sendToCustomer({ remote_jid: 'ok@s.whatsapp.net', text: 'Oi!' }), { ok: true });
+  // bot-focus-offer-v1: texto que não é oferta de um aparelho não grava foco (e não mexe no banco)
+  assert.deepEqual(await api.sendToCustomer({ remote_jid: 'ok@s.whatsapp.net', text: 'Oi!' }), { ok: true, foco: { gravado: false, motivo: 'não é oferta de um aparelho' } });
   assert.deepEqual(envios, [{ number: 'ok', text: 'Oi!' }]);
   assert.ok(sqls.some((q) => q.includes("'agente-servidor-aprovado'")));
 });

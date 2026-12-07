@@ -1,3 +1,10 @@
+# v1.2.992-foco-externo
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + robô n8n, 07/12; painel do CCE 1.44.1).
+Oferta de UM aparelho por fora do fluxo do robô (Vera, card do coordenador, equipe à mão) vira o aparelho em foco no estado do robô; "Preto", "sim" e cor sem estoque respondem sobre ele, não sobre a lista antiga. Sem site. Registro: `docs/versoes/2026-12-07-v1.2.992-foco-externo.md`.
+
+---
+
 # v1.2.991-debora-descricao
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).

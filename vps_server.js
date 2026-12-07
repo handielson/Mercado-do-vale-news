@@ -32322,6 +32322,8 @@ fastify.post('/n8n-bot/client-control/handoff', { preHandler: requireSyncKey }, 
     const agentAdminManual = await findN8nBotAdminByIdentity(identity);
     if (agentAdminManual) return { ok: true, agentCommand: true, ...(await botMonitorApiVps.enqueueCommand({ command: agentCommandManual, admin: agentAdminManual })) };
   }
+  // bot-focus-offer-v1: oferta de um aparelho digitada pela equipe no WhatsApp vira o aparelho em foco do robô.
+  botMonitorApiVps.focoFromManual({ remoteJid: identity.remoteJid, message, handoffBy }).catch((error) => req.log.warn({ err: error }, 'bot focus offer (manual) failed'));
 
   await pool.query(
     `INSERT INTO n8n_bot_client_controls
@@ -32530,6 +32532,8 @@ fastify.post('/n8n-bot/messages/log', { preHandler: requireSyncKey }, async (req
     // delivery-alert-v1: "vamos chamar um motoboy" → aviso no WhatsApp do admin (não atrasa o registro).
     const loggedMessage = await insertN8nBotMessage(req.body || {});
     botMonitorApiVps.deliveryAlertFromLog(req.body || {}).catch((error) => req.log.warn({ err: error }, 'delivery alert failed'));
+    // bot-focus-offer-v1: aparelho oferecido pelos agentes (ou foco explícito) vai para o estado do robô.
+    botMonitorApiVps.focoFromLog(req.body || {}).catch((error) => req.log.warn({ err: error }, 'bot focus offer (log) failed'));
     return loggedMessage;
   } catch (error) {
     return reply.code(error.statusCode || 500).send({ error: error.message || 'Falha ao registrar mensagem' });

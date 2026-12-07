@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.991-debora-descricao",
+  "version": "v1.2.992-foco-externo",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.991-debora-descricao",
+  "tag": "v1.2.992-foco-externo",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Rotas só de leitura para a Débora da Descrição (painel do CCE 1.43.0): GET /agent/monitor/ml/publicados (anúncios ativos com vendidos/visitas, sem celular/tablet/IMEI) e GET /agent/monitor/ml/descricao (descrição atual do anúncio, atributos e garantia). Só GET, backoff no 429, cache de 24 h (agent-ml-descricao-v1). Só API, sem site.",
+  "summary": "Oferta de UM aparelho por fora do fluxo do robô (Vera pelo painel, card do coordenador, equipe à mão) vira o aparelho em foco no estado do robô (conversation_state.salesPostList, bot-focus-offer-v1 na API: foco opcional no /agent/monitor/send e detecção determinística do texto); no n8n, resposta curta ao foco (cor → passo de depois da cor; sim → pergunta a cor; cor sem estoque → cores disponíveis; sales-external-focus-v1). Painel do CCE 1.44.1 manda o foco da Vera. API + n8n, sem site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
