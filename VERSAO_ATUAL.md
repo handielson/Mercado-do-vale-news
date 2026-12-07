@@ -1,3 +1,10 @@
+# v1.2.980-mural-ml
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
+Mural do Mercado Livre no escritório (painel 1.37.0): rota só leitura `/agent/monitor/ml/mural` com cache de 10 min (reputação, anúncios por status, perguntas sem resposta só em número). Sem build de site. Registro: `docs/versoes/2026-12-07-v1.2.980-mural-ml.md`.
+
+---
+
 # v1.2.979-preco-marca-ml
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).

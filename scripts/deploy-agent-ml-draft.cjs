@@ -8,7 +8,8 @@
 const openAiFinance = require('./deploy-openai-finance.cjs');
 const MARK = 'agent-ml-draft-v1';
 const ANCHOR = "const botMonitorApiVps = require('./services/botMonitorApi.cjs').registerBotMonitorRoutes(fastify, { pool });";
-const MODULES = ['services/agentMercadoLivreDraft.cjs'];
+// agent-ml-mural-v1 (07/12): o mural do ML é registrado pelo módulo da equipe; o deploy leva os dois.
+const MODULES = ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs'];
 
 function patch(source) {
   const next = String(source).replace(/\r\n/g, '\n');
