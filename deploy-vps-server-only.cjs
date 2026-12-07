@@ -829,6 +829,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // ficha-ptbr-descricao-v1: descrição longa grava "Tipo-C" (só esse termo), produto e modelo
+  if (process.argv.includes('--ficha-ptbr-descricao-only') || process.argv.includes('--ficha-ptbr-descricao-check')) {
+    await require('./scripts/deploy-ficha-ptbr-descricao.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--ficha-ptbr-descricao-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // ficha-ptbr-v1: ficha grava em pt-BR (dicionário services/fichaPtBr.cjs em POST/PUT /models e na gravação de produto; IA pede pt-BR)
   if (process.argv.includes('--ficha-ptbr-only') || process.argv.includes('--ficha-ptbr-check')) {
     await require('./scripts/deploy-ficha-ptbr.cjs').deploy({appDir,apiProc,exec,root:__dirname,

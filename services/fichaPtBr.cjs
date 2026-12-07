@@ -138,4 +138,44 @@ function traduzirFichaPtBr(specs) {
   return out || parsed;
 }
 
-module.exports = { REGRAS, TERMOS_TECNICOS, TERMOS_AMBIGUOS, chaveTraduzivel, traduzirTextoFicha, traduzirFichaPtBr };
+// ficha-ptbr-descricao-v1 (07/12/2026, decisão do dono): na descrição longa (HTML) só o conector:
+// "Type-C", "Type C", "type-c", "TypeC" (e "USB Type-C") -> "Tipo-C". O resto do dicionário NÃO vale para a descrição.
+// Não troca dentro de tag/atributo HTML, link, nem quando faz parte de um código de modelo (ex.: "SJX09-3 Type-c").
+const RE_TYPE_C = /Type[\s-]?C(?:\s*\(Tipo[\s-]?c\))?/gi;
+const RE_CODIGO_ANTES = /(?:^|\s)[A-Za-z]*\d[\w./]*-[\w./]+\s*$/;
+
+/** Descrição longa: só Type-C -> Tipo-C. Devolve { texto, trocas, pulados } (pulados = trechos mantidos de propósito). */
+function traduzirDescricaoDetalhe(html) {
+  if (typeof html !== 'string' || !html) return { texto: html, trocas: 0, pulados: [] };
+  let trocas = 0;
+  const pulados = [];
+  // Partes: tags HTML ficam como estão; só o texto entre as tags é olhado.
+  const partes = html.split(/(<[^>]*>)/);
+  for (let i = 0; i < partes.length; i += 2) {
+    const texto = partes[i];
+    if (!texto) continue;
+    // Links no texto também ficam como estão.
+    const pedacos = texto.split(/(https?:\/\/\S+|www\.\S+)/i);
+    for (let j = 0; j < pedacos.length; j += 2) {
+      pedacos[j] = pedacos[j].replace(RE_TYPE_C, (m, offset, whole) => {
+        const antes = whole.slice(0, offset);
+        const depois = whole.slice(offset + m.length);
+        const contexto = (antes.slice(-30) + m + depois.slice(0, 20)).replace(/\s+/g, ' ').trim();
+        if (/[A-Za-z0-9]$/.test(antes) || /^[A-Za-z0-9]/.test(depois) || RE_CODIGO_ANTES.test(antes)) {
+          pulados.push(contexto);
+          return m;
+        }
+        trocas += 1;
+        return 'Tipo-C';
+      });
+    }
+    partes[i] = pedacos.join('');
+  }
+  return { texto: partes.join(''), trocas, pulados };
+}
+function traduzirDescricaoPtBr(html) {
+  if (typeof html !== 'string') return html;
+  return traduzirDescricaoDetalhe(html).texto;
+}
+
+module.exports = { REGRAS, TERMOS_TECNICOS, TERMOS_AMBIGUOS, chaveTraduzivel, traduzirTextoFicha, traduzirFichaPtBr, traduzirDescricaoDetalhe, traduzirDescricaoPtBr };

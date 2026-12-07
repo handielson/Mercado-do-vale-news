@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1000-ficha-ptbr",
+  "version": "v1.2.1001-descricao-tipo-c",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1000-ficha-ptbr",
+  "tag": "v1.2.1001-descricao-tipo-c",
   "release_vps": "/var/www/mdv-site/releases/20261207-174804-v1-2-1000-ficha-ptbr",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Ficha do produto 100% em pt-BR (pedido do dono, caso Redmi 17 5G): rótulos pelo mapa utils/specLabelsPtBr.js (Logística mostra Largura/Altura/Profundidade (cm), chave sem mapa não sai crua e vai para o log); textos em inglês da ficha traduzidos com o dicionário services/fichaPtBr.cjs (80 produtos e 34 modelos, 225 campos, 54 termos; backup /var/www/mdv-api/backups/ficha-ptbr-2026-12-07T20-33-41-374Z.json); na origem a IA de cadastro pede pt-BR e toda gravação de modelo/produto passa pelo dicionário (API).",
+  "summary": "Decisão do dono sobre a v1.2.1000: na descrição longa \"Type-C\" (e Type C, type-c, TypeC, USB Type-C) vira \"Tipo-C\" (só esse termo): 102 trocas em 40 produtos e 7 modelos; link, atributo HTML e código de modelo ficam (COX1/COX2: \"Hmaston SJX09-3 Type-c\"). Na origem a descrição de produto e modelo grava pelo mesmo dicionário (API). Slot para cartão do modelo \"Redmi 14c\" tinha \"Mali-G52 MC2\" (GPU): ficou vazio. Cores em inglês ficam como estão (decisão do dono). Site sem mudança.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -57,38 +57,27 @@
     "r158256r_duplicado": "Redmi 15 8/256 Roxo: dois cadastros ativos com o mesmo SKU R158256R (estoque 1 cada). Conferir se é duplicado.",
     "rede_herdada_da_lista": "O filtro de rede (4g) da lista anterior continua indo para a busca de um modelo novo; com a v1.2.985 não derruba mais o modelo 4G, mas um modelo 5G pedido depois de uma lista 4G ainda pode não bater.",
     "ml_clips_403": "O ML nega (403, PolicyAgent) /marketplace/items/{id}/clips no Brasil e não há API pública de upload (confirmado pelo assistente do ML). Envio de vídeo é manual (app/Central de vendedores) pela lista 🎬 do painel; a conferência usa GET /item/{id}/performance (UP_SHORTS), v1.2.997.",
-    "descricao_em_ingles": "Descrição longa (fora da ficha) ainda tem inglês: 38 produtos ativos (28 com \"Type-C\") e 11 modelos. Não mexido (só campos da ficha). Mesmo dicionário serve se o dono quiser.",
-    "cores_em_ingles": "Cores em inglês não traduzidas (identidade da variação, fotos por cor e marketplaces): Pink (23 + \"Rosa Pink\" 4), Graphite Black (1), Mirror White (1). Decidir com o dono.",
     "ficha_dual_standby": "\"dual standby\" (4 produtos, 2 modelos) mantido: ambíguo.",
-    "slot_com_gpu": "Um modelo tem \"Mali-G52 MC2\" no campo Slot para cartão (dado errado no cadastro)."
+    "descricao_type_c_codigo": "COX1 e COX2: \"Hmaston SJX09-3 Type-c\" na descrição ficou (faz parte do código do modelo).",
+    "redmi14c_slot": "Modelo \"Redmi 14c\" (sem produtos): Slot para cartão ficou vazio (tinha a GPU). Preencher no cadastro se o modelo for usado."
   },
   "site_source_base": "1a24346d",
   "changed_files": [
-    "utils/specLabelsPtBr.js",
-    "pages/store/PublicProductPage.tsx",
-    "components/catalog/ProductDetailsModal.tsx",
-    "components/catalog/CompareModal.tsx",
     "services/fichaPtBr.cjs",
-    "scripts/deploy-ficha-ptbr.cjs",
+    "scripts/deploy-ficha-ptbr-descricao.cjs",
     "scripts/ficha-ptbr-aplicar.cjs",
     "deploy-vps-server-only.cjs",
     "vps_server.js",
     "vps_server.cjs",
     "tmp-tests/ficha-ptbr.test.cjs",
-    "tmp-tests/spec-labels-ptbr.test.mjs",
-    "tmp-tests/pdp-memory-specs-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.1000-ficha-ptbr.md"
+    "docs/versoes/2026-12-07-v1.2.1001-descricao-tipo-c.md"
   ],
   "validations": [
-    "tmp-tests/ficha-ptbr.test.cjs 8/8 (6 itens do caso, termo técnico igual, idempotente, cor/SKU/integração intocados, ambíguo fica, gravação passa pelo dicionário)",
-    "tmp-tests/spec-labels-ptbr.test.mjs 4/4 (dimensions.* traduzidos, chave sem mapa não sai crua e vai para o log)",
-    "Testes da PDP relacionados ok; product-page-critical-render já falhava antes (procura setProduct(formattedProduct…), que não existe no HEAD)",
-    "API: --ficha-ptbr-check e depois --ficha-ptbr-only; backup /var/www/mdv-api/backups/ficha-ptbr-1796675588187 (md5 do server.js antigo ab064e48…); /status 200; Davi avisado pelo deploy (início e fim)",
-    "Dados: simulação 80/34, aplicado 114 linhas, nova simulação 0; updated_at preservado",
-    "Robô: rota /products?include_model_specs=true sem termos do dicionário em 500 produtos ativos",
-    "Página do Redmi 17 5G (desktop e celular, Playwright): Logística \"Largura (cm) / Altura (cm) / Profundidade (cm) / Peso (g)\", Itens que acompanham em português; nenhum termo do caso no texto da página; print em Claude outputs/ficha-ptbr-redmi17.png"
+    "tmp-tests/ficha-ptbr.test.cjs 13/13 (variações viram Tipo-C; link/atributo/código ficam; resto do dicionário não vale na descrição; gravação passa pelo dicionário)",
+    "API: --ficha-ptbr-descricao-check e depois --ficha-ptbr-descricao-only; backup /var/www/mdv-api/backups/ficha-ptbr-descricao-1796677023926 (server.js antigo cd940232…); /status 200; Davi avisado pelo deploy (início e fim)",
+    "Dados: simulação 40/7 e 102 trocas, aplicado 47 linhas, nova simulação 0; slot-gpu 1 modelo; updated_at preservado"
   ],
   "site_release": {
     "status": "publicada",
@@ -149,7 +138,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.999-videos-subir-nota-todos publicada.",
+  "pending_previous": "v1.2.1000-ficha-ptbr publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -191,7 +180,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.1000: ficha-ptbr-v1 (deploy --ficha-ptbr-only, patch por âncora no server.js de produção; backup /var/www/mdv-api/backups/ficha-ptbr-1796675588187)."
+    "note": "v1.2.1001: ficha-ptbr-descricao-v1 (deploy --ficha-ptbr-descricao-only, patch por âncora no server.js de produção; backup /var/www/mdv-api/backups/ficha-ptbr-descricao-1796677023926)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

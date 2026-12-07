@@ -59,3 +59,32 @@ for (const file of ['vps_server.js', 'vps_server.cjs']) {
     assert.match(s, /ficha-ptbr-v1: valores de texto em portugues do Brasil/);
   });
 }
+
+// ficha-ptbr-descricao-v1 (decisão do dono): na descrição longa só Type-C -> Tipo-C.
+test('descrição: Type-C e variações viram Tipo-C', () => {
+  const r = f.traduzirDescricaoDetalhe('<p>USB Type-C, Type C, type-c, TypeC e Micro USB (V8), Type C (Tipo c)</p>');
+  assert.equal(r.texto, '<p>USB Tipo-C, Tipo-C, Tipo-C, Tipo-C e Micro USB (V8), Tipo-C</p>');
+  assert.equal(r.trocas, 5);
+});
+
+test('descrição: link, atributo HTML e código de modelo ficam iguais (e vão para a lista)', () => {
+  const html = '<a href="https://x.com/type-c" title="Type-C">ver</a><p>Hmaston SJX09-3 Type-c - cabo</p><p>1x adaptador P2- Type-C</p>';
+  const r = f.traduzirDescricaoDetalhe(html);
+  assert.equal(r.texto, '<a href="https://x.com/type-c" title="Type-C">ver</a><p>Hmaston SJX09-3 Type-c - cabo</p><p>1x adaptador P2- Tipo-C</p>');
+  assert.deepEqual(r.pulados, ['Hmaston SJX09-3 Type-c - cabo']);
+});
+
+test('descrição: o resto do dicionário NÃO vale (só o conector)', () => {
+  assert.equal(f.traduzirDescricaoPtBr('<p>1 Charger, Warranty Card, USB-C</p>'), '<p>1 Charger, Warranty Card, USB-C</p>');
+  assert.equal(f.traduzirDescricaoPtBr(null), null);
+  assert.equal(f.traduzirDescricaoPtBr(f.traduzirDescricaoPtBr('Type-C')), 'Tipo-C');
+});
+
+for (const file of ['vps_server.js', 'vps_server.cjs']) {
+  test(`${file}: descrição de produto e modelo grava pelo dicionário (só Tipo-C)`, () => {
+    const s = read(file);
+    assert.equal(s.split('traduzirDescricaoPtBr(sanitizeDescription(p.description))').length - 1, 4);
+    assert.equal(s.split('description: traduzirDescricaoPtBr(body.description || null),').length - 1, 2);
+    assert.doesNotMatch(s, /[^(]sanitizeDescription\(p\.description\)/);
+  });
+}

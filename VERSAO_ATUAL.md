@@ -1,3 +1,10 @@
+# v1.2.1001-descricao-tipo-c
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + dados, 07/12). Site sem mudança.
+Descrição longa: "Type-C" vira "Tipo-C" (102 trocas em 40 produtos e 7 modelos; a gravação já sai assim). Slot para cartão do "Redmi 14c" sem a GPU. Cores ficam. Registro: `docs/versoes/2026-12-07-v1.2.1001-descricao-tipo-c.md`.
+
+---
+
 # v1.2.1000-ficha-ptbr
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (site + API + dados, 07/12).

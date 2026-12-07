@@ -29,7 +29,7 @@ const { ensureTikTokPrintTable, registerTikTokPrintRoutes } = require('./service
 const { ensureTikTokFulfillmentTable, createTikTokFulfillmentAutomation } = require('./services/tiktokShopFulfillmentAutomation.cjs');
 const { normalizeRelayCommand, ensureSchema: ensureN8nAdminHandoffSchema, notifyAdmins: notifyN8nHandoffAdmins, handleRelayCommand } = require('./services/n8nAdminHandoffRelay.cjs');
 const { normalizeProductSpecsRam } = require('./services/physicalRamCore.cjs');
-const { traduzirFichaPtBr } = require('./services/fichaPtBr.cjs'); // ficha-ptbr-v1: ficha grava em pt-BR
+const { traduzirFichaPtBr, traduzirDescricaoPtBr } = require('./services/fichaPtBr.cjs'); // ficha-ptbr-v1: ficha grava em pt-BR; ficha-ptbr-descricao-v1: descrição grava Tipo-C
 const { blingFiscalEmissionPeriod, collectBlingFiscalDocuments } = require('./services/blingFiscalImportCore.cjs');
 const {
   CATALOG_PREFERENCE_HANDOFF_MESSAGE,
@@ -25839,7 +25839,7 @@ fastify.post('/models', { preHandler: requireSyncKey }, async (req, reply) => {
       name: String(body.name).trim(),
       slug,
       category_id: body.category_id || null,
-      description: body.description || null,
+      description: traduzirDescricaoPtBr(body.description || null),
       template_values: traduzirFichaPtBr(body.template_values || {}),
       eans: Array.isArray(body.eans) && body.eans.length ? body.eans : null,
       blueprint_image_url: createBlueprintUrl,
@@ -25882,7 +25882,7 @@ fastify.put('/models/:id', { preHandler: requireSyncKey }, async (req, reply) =>
     name: String(body.name).trim(),
     brand_id: body.brand_id,
     category_id: body.category_id || null,
-    description: body.description || null,
+    description: traduzirDescricaoPtBr(body.description || null),
     template_values: traduzirFichaPtBr(body.template_values || {}),
     eans: Array.isArray(body.eans) && body.eans.length ? body.eans : null,
     ...(Object.prototype.hasOwnProperty.call(body, 'blueprint_image_url')
@@ -28715,7 +28715,7 @@ fastify.post('/products/batch', { preHandler: requireSyncKey }, async (req, repl
           updated_at=CURRENT_TIMESTAMP`,
         [
           p.id, p.name, p.slug || null, p.sku || null,
-          p.ean || null, jsonStr(p.alternative_eans), sanitizeDescription(p.description),
+          p.ean || null, jsonStr(p.alternative_eans), traduzirDescricaoPtBr(sanitizeDescription(p.description)),
           p.price_retail ?? null, p.price_wholesale ?? null,
           p.price_cost ?? null, p.price_reseller ?? null,
           p.price_promo ?? null, p.promo_start || null, p.promo_end || null,
@@ -28992,7 +28992,7 @@ fastify.put('/products/:id', { preHandler: requireSyncKey }, async (req, reply) 
     [
       p.name, p.slug || null, p.sku || null,
       p.ean || null, jsonStr(p.alternative_eans),
-      sanitizeDescription(p.description), sanitizeDescription(p.technical_specifications),
+      traduzirDescricaoPtBr(sanitizeDescription(p.description)), sanitizeDescription(p.technical_specifications),
       p.price_retail ?? null, p.price_wholesale ?? null,
       p.price_cost ?? null, p.price_reseller ?? null,
       p.price_promo || null, p.promo_start || null, p.promo_end || null,
@@ -29674,7 +29674,7 @@ fastify.post('/combos', { preHandler: requireSyncKey }, async (req, reply) => {
         id, p.name, p.slug || null, p.sku || null, 1, p.combo_discount_type || null, p.combo_discount_value || 0,
         p.price_retail || 0, p.price_wholesale || 0, p.price_cost || 0, p.price_reseller || 0,
         p.status || 'active', p.track_inventory ? 1 : 0, jsonStr(p.images), p.category_id || null, p.brand || null,
-        sanitizeDescription(p.description), jsonStr({ technical_specifications: p.technical_specifications, tags: p.tags }), jsonStr(p.dimensions), p.weight_kg || null, p.is_virtual ? 1 : 0,
+        traduzirDescricaoPtBr(sanitizeDescription(p.description)), jsonStr({ technical_specifications: p.technical_specifications, tags: p.tags }), jsonStr(p.dimensions), p.weight_kg || null, p.is_virtual ? 1 : 0,
         p.offer_type || null, p.offer_parent_product_id || null, p.offer_visibility || 'visible',
         p.shopee_strategy || 'variation', p.shopee_offer_status || null, p.shopee_offer_error || null
       ]
@@ -29747,7 +29747,7 @@ fastify.put('/combos/:id', { preHandler: requireSyncKey }, async (req, reply) =>
         p.name, p.slug || null, registeredSku, p.combo_discount_type || null, p.combo_discount_value || 0,
         p.price_retail || 0, p.price_wholesale || 0, p.price_cost || 0, p.price_reseller || 0,
         p.status || 'active', jsonStr(p.images), p.category_id || null, p.brand || null,
-        sanitizeDescription(p.description), jsonStr({ technical_specifications: p.technical_specifications, tags: p.tags }), jsonStr(p.dimensions), p.weight_kg || null, p.is_virtual ? 1 : 0,
+        traduzirDescricaoPtBr(sanitizeDescription(p.description)), jsonStr({ technical_specifications: p.technical_specifications, tags: p.tags }), jsonStr(p.dimensions), p.weight_kg || null, p.is_virtual ? 1 : 0,
         p.offer_type || null, p.offer_parent_product_id || null, p.offer_visibility || 'visible',
         p.shopee_strategy || 'variation', p.shopee_offer_status || null, p.shopee_offer_error || null,
         comboId
