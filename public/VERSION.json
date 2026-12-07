@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.976-equipe-anuncios-ml",
+  "version": "v1.2.977-referencia-ml",
   "date": "2026-12-07",
-  "status": "publicada",
+  "status": "publicando",
   "branch": "main",
-  "tag": "v1.2.976-equipe-anuncios-ml",
+  "tag": "v1.2.977-referencia-ml",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Equipe de anúncios do ML, Parte A (só rascunho): rotas do monitor /agent/monitor/ml/* (candidatos, base, categoria, referência, custos, validar) com a chave do monitor. Só GET e /items/validate; nunca publica. Sem celular, tablet ou IMEI; sem custo >= preço. Sem build de site.",
+  "summary": "Equipe de anúncios do ML: referência de mercado sem a busca pública (403). GET /agent/monitor/ml/referencia usa o catálogo (/products/search + /products/{id}/items) e os mais vendidos da categoria (/highlights + /items?ids=); se nada der preço, responde 200 com {itens: [], aviso} em vez de 502. Só API; sem build de site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -49,28 +49,21 @@
     "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar).",
     "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete.",
     "custo_maior_igual_preco": "655 produtos ativos com custo >= preço (501 iguais, 395 com estoque) ficam fora da equipe de anúncios; lista em C:\\Users\\Nitro\\Downloads\\cotacao-fornecedores\\custo-igual-preco.csv (07/12). Corrigir o custo no cadastro.",
-    "ml_referencia_403": "Busca pública do ML (/sites/MLB/search) responde 403 com e sem token (07/12): GET /agent/monitor/ml/referencia devolve 502 e a Renata para o rascunho. Trocar por /products/search + itens do catálogo ou /highlights."
+    "ml_preco_terceiros": "O ML nega (403) o preço de anúncios de outros vendedores para o app (/products/{id}/items, /items/{id}, /items?ids=) em 07/12: a referência sai vazia com aviso e o Paulo calcula só pela margem. Reavaliar quando o ML liberar ou pedir acesso no DevCenter."
   },
   "site_source_base": "78036a11",
   "changed_files": [
     "services/agentMercadoLivreDraft.cjs",
-    "scripts/deploy-agent-ml-draft.cjs",
-    "deploy-vps-server-only.cjs",
     "tmp-tests/agent-ml-draft.test.cjs",
-    "docs/superpowers/specs/2026-12-06-equipe-anuncios-ml-design.md",
-    "docs/superpowers/plans/2026-12-06-equipe-anuncios-ml-parteA.md",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.976-equipe-anuncios-ml.md"
+    "docs/versoes/2026-12-07-v1.2.977-referencia-ml.md"
   ],
   "validations": [
-    "PC: agent-ml-draft 14/14 (inclui custo >= preço fora)",
-    "PC: bot-monitor-api 27/27, agent-sales-today 11/11, mercado-livre-publication 36/36, mercado-livre-core 8/8, agent-monitor-parcelas 8/8",
-    "mercado-livre-publication-ui: falha antiga (binding nativo do rolldown no Linux)",
-    "node --check do módulo e do deploy",
-    "API: --agent-ml-draft-check → --agent-ml-draft-only; mdv-api online, /status 200 (local e público), sem chave 401, sem erro novo no log",
-    "GET /agent/monitor/ml/candidatos?limite=5 (chave do painel): 200, 5 acessórios (películas e cabo), nenhum celular, nenhum custo >= preço, sem dado de cliente",
-    "Painel 1.35.0: 1ª rodada da Sabrina falhou na Renata (referência: ML /sites/MLB/search 403 para todos); nenhuma proposta; anúncios ativos 621 antes e depois"
+    "VM: agent-ml-draft 17/17 (referência pelo catálogo, mais vendidos, produto de catálogo nos mais vendidos e 200 com aviso quando tudo falha)",
+    "VM: bot-monitor-api 27/27, agent-sales-today 11/11, mercado-livre-publication 36/36, mercado-livre-core 8/8, agent-monitor-parcelas 8/8",
+    "node --check do módulo",
+    "Chamada real só de leitura na VPS (módulo novo em cópia temporária): 3 buscas → 200 {itens: [], aviso} em 0,3–1,7 s; só GET em /products/search, /highlights e /products/{id}/items"
   ],
   "site_release": {
     "status": "publicada",
@@ -131,7 +124,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.975-agentes-ajustar-parcelas publicada (API + n8n, 06/12).",
+  "pending_previous": "v1.2.976-equipe-anuncios-ml publicada (API, 07/12).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -171,9 +164,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "publicando",
     "service": "mdv-api",
-    "note": "v1.2.976: agent-ml-draft-v1 (módulo novo + 2 linhas depois do botMonitorApi). Backup /var/www/mdv-api/backups/agent-ml-draft-1796642321389."
+    "note": "v1.2.977: agent-ml-draft-v2 (só o módulo services/agentMercadoLivreDraft.cjs; server.js sem mudança)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

@@ -5,7 +5,8 @@
 // - GET  /agent/monitor/ml/candidatos?limite=20 → produtos do MdV que podem virar anúncio no ML
 // - GET  /agent/monitor/ml/base?productId=     → rascunho base do cadastro (porta do createDraft de mercadoLivrePreparation.ts)
 // - POST /agent/monitor/ml/categoria           → preditor de categoria do ML + atributos obrigatórios
-// - GET  /agent/monitor/ml/referencia?q=&categoria= → anúncios parecidos na busca pública (máx. 10)
+// - GET  /agent/monitor/ml/referencia?q=&categoria= → anúncios parecidos do catálogo e dos mais vendidos (máx. 10);
+//   sem preço nenhum → 200 com {itens: [], aviso} (agent-ml-draft-v2)
 // - POST /agent/monitor/ml/custos              → comissão, taxa fixa, frete do vendedor e líquido
 // - POST /agent/monitor/ml/validar             → só /items/validate (nunca publica)
 // Regras do dono:
@@ -263,15 +264,60 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     return { sugestoes, obrigatorios };
   }
 
+  // agent-ml-draft-v2 (07/12/2026): o ML fechou a busca pública /sites/MLB/search (403 para todos, com e sem token).
+  // Correção: referência pelo catálogo (/products/search + /products/{id}/items) e, com categoria, pelos mais vendidos
+  // (/highlights/MLB/category/{cat} + /items?ids=). Por quê: são as fontes que respondem 200 com o token da conta principal.
+  // Se nada der preço, responde 200 com {itens: [], aviso} em vez de 502. Por quê: sem referência o rascunho segue só pela margem.
   async function referencia(query = {}) {
     const q = texto(query.q, 200);
     if (q.length < 2 || q.length > 120) throw fail('Informe a busca (q) com 2 a 120 caracteres.');
     const cat = String(query.categoria || '').trim();
     if (cat && !/^MLB\d+$/.test(cat)) throw fail('Categoria inválida (use MLB...).');
-    const params = new URLSearchParams({ q, ...(cat ? { category: cat } : {}), limit: '10' });
-    const r = await request(`/sites/MLB/search?${params}`);
-    return (Array.isArray(r?.results) ? r.results : []).slice(0, 10).map((it) => ({ itemId: String(it.id), titulo: String(it.title || ''),
-      preco: Number(it.price) || 0, vendidos: Number(it.sold_quantity) || 0, ...(it.catalog_product_id ? { catalogoProductId: String(it.catalog_product_id) } : {}) }));
+    const tenta = (p) => Promise.resolve().then(p).then((v) => ({ ok: true, v }), (e) => ({ ok: false, status: Number(e?.remoteStatus) || 0 }));
+    const falhas = [];
+    const nota = (r) => { if (!r.ok) falhas.push(r.status); return r.ok ? r.v : null; };
+    const preco = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+    const doProduto = async (id, nome) => {
+      const itens = nota(await tenta(() => request(`/products/${id}/items?limit=3`)));
+      return (Array.isArray(itens?.results) ? itens.results : []).filter((it) => it?.item_id && preco(it.price))
+        .map((it) => ({ itemId: String(it.item_id), titulo: String(nome || ''), preco: preco(it.price), catalogoProductId: String(id) }));
+    };
+    const catalogo = async () => {
+      const r = nota(await tenta(() => request(`/products/search?${new URLSearchParams({ status: 'active', site_id: 'MLB', q, limit: '5' })}`)));
+      const prods = (Array.isArray(r?.results) ? r.results : []).filter((p) => /^MLB\d+$/.test(String(p?.id || ''))).slice(0, 5);
+      return (await Promise.all(prods.map((p) => doProduto(p.id, texto(p.name, 200))))).flat();
+    };
+    const maisVendidos = async () => {
+      if (!cat) return [];
+      const h = nota(await tenta(() => request(`/highlights/MLB/category/${cat}`)));
+      const content = Array.isArray(h?.content) ? h.content : [];
+      const ids = content.filter((c) => c?.type === 'ITEM' && /^MLB\d+$/.test(String(c.id))).slice(0, 20).map((c) => String(c.id));
+      const prodIds = content.filter((c) => c?.type === 'PRODUCT' && /^MLB\d+$/.test(String(c.id))).slice(0, 3).map((c) => String(c.id));
+      const out = [];
+      if (ids.length) {
+        const m = nota(await tenta(() => request(`/items?${new URLSearchParams({ ids: ids.join(','), attributes: 'id,title,price,sold_quantity,catalog_product_id' })}`)));
+        for (const x of Array.isArray(m) ? m : []) {
+          const it = x?.code === 200 ? x.body : null;
+          if (!it?.id || !preco(it.price)) continue;
+          out.push({ itemId: String(it.id), titulo: texto(it.title, 200), preco: preco(it.price), vendidos: Number(it.sold_quantity) || 0,
+            ...(it.catalog_product_id ? { catalogoProductId: String(it.catalog_product_id) } : {}) });
+        }
+      }
+      for (const id of prodIds) {
+        const lista = await doProduto(id, '');
+        if (!lista.length) continue;
+        const p = nota(await tenta(() => request(`/products/${id}`)));
+        const nome = texto(p?.name, 200);
+        if (nome) out.push(...lista.map((x) => ({ ...x, titulo: nome })));
+      }
+      return out;
+    };
+    const [a, b] = await Promise.all([catalogo(), maisVendidos()]);
+    const vistos = new Set();
+    const itens = [...a, ...b].filter((x) => x.titulo && !vistos.has(x.itemId) && vistos.add(x.itemId)).slice(0, 10);
+    if (itens.length) return itens;
+    const st = [...new Set(falhas.filter(Boolean))].slice(0, 3);
+    return { itens: [], aviso: `Sem referência de mercado: o ML não liberou preço de anúncios parecidos${st.length ? ` (status ${st.join(', ')})` : ''}. O preço sai só pela margem.` };
   }
 
   async function custos(body = {}) {

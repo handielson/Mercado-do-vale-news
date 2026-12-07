@@ -1,3 +1,10 @@
+# v1.2.977-referencia-ml
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
+Referência de mercado da equipe de anúncios do ML sem a busca pública (403): catálogo e mais vendidos; sem preço → 200 com aviso (antes 502). Sem build de site. Registro: `docs/versoes/2026-12-07-v1.2.977-referencia-ml.md`.
+
+---
+
 # v1.2.976-equipe-anuncios-ml
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12 ~08h20).

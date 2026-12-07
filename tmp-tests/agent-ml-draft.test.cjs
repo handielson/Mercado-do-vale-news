@@ -201,16 +201,64 @@ test('categoria: preditor do ML, caminho, limite do título e obrigatórios; cat
   await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request }).categoria({ titulo: 'x' }), (e) => e.statusCode === 400);
 });
 
-test('referencia: busca pública, no máximo 10, sem vendedor nem comprador', async () => {
-  const results = Array.from({ length: 15 }, (_, i) => ({ id: `MLB${i}`, title: `Cabo ${i}`, price: 20 + i, sold_quantity: i, catalog_product_id: i === 0 ? 'MLB999' : null, seller: { id: 1, nickname: 'LOJA' } }));
-  const ml = fakeMl({ '/sites/MLB/search': { results } });
+// agent-ml-draft-v2 (07/12): a busca pública /sites/MLB/search dá 403 para todos; a referência vem do catálogo e dos mais vendidos.
+const PROD_SEARCH = { results: [{ id: 'MLB111', name: 'Cabo HDMI 2m 4K' }, { id: 'MLB222', name: 'Cabo HDMI 3m' }, { id: 'MLB333', name: 'Cabo sem item' }] };
+const PROD_ITEMS = { MLB111: { results: [{ item_id: 'MLB9001', price: 29.9, seller_id: 77 }, { item_id: 'MLB9002', price: 31, seller_id: 78 }] }, MLB222: { results: [{ item_id: 'MLB9003', price: 35.5, seller_id: 79 }] }, MLB333: { results: [] } };
+const prodItems = (resource) => { const id = /^\/products\/(MLB\d+)\/items/.exec(resource)?.[1]; if (!PROD_ITEMS[id]) throw Object.assign(new Error('404'), { remoteStatus: 404 }); return PROD_ITEMS[id]; };
+const proibido = () => { throw Object.assign(new Error('Mercado Livre API 403: forbidden'), { remoteStatus: 403 }); };
+
+test('referencia: catálogo (/products/search + itens do produto), nunca a busca pública', async () => {
+  const ml = fakeMl({ '/products/search': PROD_SEARCH, '/products/': prodItems, '/sites/MLB/search': proibido });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo hdmi' });
+  assert.ok(Array.isArray(out));
+  assert.deepEqual(out, [
+    { itemId: 'MLB9001', titulo: 'Cabo HDMI 2m 4K', preco: 29.9, catalogoProductId: 'MLB111' },
+    { itemId: 'MLB9002', titulo: 'Cabo HDMI 2m 4K', preco: 31, catalogoProductId: 'MLB111' },
+    { itemId: 'MLB9003', titulo: 'Cabo HDMI 3m', preco: 35.5, catalogoProductId: 'MLB222' },
+  ]);
+  assert.match(ml.calls[0].resource, /^\/products\/search\?status=active&site_id=MLB&q=cabo\+hdmi/);
+  assert.ok(ml.calls.every((c) => c.method === 'GET' && !c.resource.startsWith('/sites/MLB/search')), 'não usa a busca pública');
+  assert.doesNotMatch(JSON.stringify(out), /seller/);
+});
+
+test('referencia: com categoria soma os mais vendidos (/highlights + /items?ids), sem repetir, no máximo 10', async () => {
+  const content = [...Array.from({ length: 12 }, (_, i) => ({ id: `MLB70${i}`, position: i + 1, type: 'ITEM' })), { id: 'MLB111', position: 13, type: 'PRODUCT' }, { id: 'MLBU1', position: 14, type: 'USER_PRODUCT' }];
+  const ml = fakeMl({
+    '/products/search': { results: [PROD_SEARCH.results[1]] }, '/products/MLB222/items': prodItems,
+    '/highlights/MLB/category/MLB5672': { content },
+    '/items?ids=': (resource) => new URL(`https://x${resource}`).searchParams.get('ids').split(',').map((id, i) => (i === 1 ? { code: 403, body: { id, error: 'access_denied' } }
+      : { code: 200, body: { id, title: `Cabo ${id}`, price: 20 + i, sold_quantity: 5 * i, catalog_product_id: i === 0 ? 'MLB555' : null, seller_id: 1 } })),
+  });
   const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo hdmi', categoria: 'MLB5672' });
   assert.equal(out.length, 10);
-  assert.deepEqual(out[0], { itemId: 'MLB0', titulo: 'Cabo 0', preco: 20, vendidos: 0, catalogoProductId: 'MLB999' });
-  assert.equal(out[1].catalogoProductId, undefined);
-  assert.match(ml.calls[0].resource, /^\/sites\/MLB\/search\?q=cabo\+hdmi&category=MLB5672&limit=10$/);
-  assert.doesNotMatch(JSON.stringify(out), /seller|nickname|LOJA/);
+  assert.deepEqual(out[0], { itemId: 'MLB9003', titulo: 'Cabo HDMI 3m', preco: 35.5, catalogoProductId: 'MLB222' });
+  assert.deepEqual(out[1], { itemId: 'MLB700', titulo: 'Cabo MLB700', preco: 20, vendidos: 0, catalogoProductId: 'MLB555' });
+  assert.ok(!out.some((x) => x.itemId === 'MLB701'), 'item que o ML negou fica fora');
+  assert.equal(new Set(out.map((x) => x.itemId)).size, out.length);
+  const ids = ml.calls.find((c) => c.resource.startsWith('/items?ids='));
+  assert.match(ids.resource, /attributes=id%2Ctitle%2Cprice%2Csold_quantity%2Ccatalog_product_id/);
+  assert.ok(new URL(`https://x${ids.resource}`).searchParams.get('ids').split(',').length <= 20);
+  assert.ok(ml.calls.every((c) => c.method === 'GET'));
   await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo', categoria: 'XYZ' }), (e) => e.statusCode === 400);
+  await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'x' }), (e) => e.statusCode === 400);
+});
+
+test('referencia: produto de catálogo entre os mais vendidos entra com o nome do produto', async () => {
+  const ml = fakeMl({ '/products/search': { results: [] }, '/highlights/MLB/category/MLB5672': { content: [{ id: 'MLB111', type: 'PRODUCT' }, { id: 'MLBU9', type: 'USER_PRODUCT' }] },
+    '/products/MLB111/items': prodItems, '/products/MLB111': { id: 'MLB111', name: 'Cabo HDMI 2m 4K' } });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo hdmi', categoria: 'MLB5672' });
+  assert.deepEqual(out.map((x) => [x.itemId, x.titulo, x.catalogoProductId]), [['MLB9001', 'Cabo HDMI 2m 4K', 'MLB111'], ['MLB9002', 'Cabo HDMI 2m 4K', 'MLB111']]);
+});
+
+test('referencia: se tudo falhar (403/500 ou sem preço) responde lista vazia com aviso, sem detalhe do ML', async () => {
+  const quebra = () => { throw Object.assign(new Error('Mercado Livre API 403: {"segredo":"abc"}'), { remoteStatus: 403 }); };
+  const ml = fakeMl({ '/products/search': PROD_SEARCH, '/products/': quebra, '/highlights/': quebra, '/items?ids=': quebra });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo hdmi', categoria: 'MLB5672' });
+  assert.deepEqual(out.itens, []);
+  assert.match(out.aviso, /sem referência de mercado/i);
+  assert.doesNotMatch(JSON.stringify(out), /segredo|abc/);
+  const vazio = await createAgentMlDraft({ pool: fakePool(), request: fakeMl({ '/products/search': quebra }).request }).referencia({ q: 'cabo hdmi' });
+  assert.deepEqual(vazio.itens, []); assert.match(vazio.aviso, /sem referência de mercado/i);
 });
 
 test('custos: comissão e taxa fixa do listing_prices, frete do vendedor a partir de R$ 79', async () => {
@@ -282,8 +330,11 @@ test('rotas: sem chave → 401; com chave responde sem dado de cliente; erro do 
   assert.doesNotMatch(JSON.stringify(out), CLIENTE);
   const quebrado = {}; registerAgentMlDraftRoutes({ get: (u, fn) => { quebrado[u] = fn; }, post: (u, fn) => { quebrado[u] = fn; } }, { pool: fakePool(), authorize: () => true,
     request: async () => { throw Object.assign(new Error('Mercado Livre API 500: {"segredo":"abc"}'), { remoteStatus: 500 }); } });
-  const r2 = reply(); await quebrado['/agent/monitor/ml/referencia']({ headers: {}, query: { q: 'cabo hdmi' } }, r2);
+  const r2 = reply(); await quebrado['/agent/monitor/ml/categoria']({ headers: {}, body: { titulo: 'Cabo HDMI 2m' } }, r2);
   assert.equal(r2.status, 502); assert.doesNotMatch(JSON.stringify(r2.body), /segredo|abc/);
+  // agent-ml-draft-v2: a referência nunca derruba o rascunho — ML fora vira 200 com lista vazia e aviso
+  const r4 = reply(); const ref = await quebrado['/agent/monitor/ml/referencia']({ headers: {}, query: { q: 'cabo hdmi' } }, r4);
+  assert.equal(r4.status, 200); assert.deepEqual(ref.itens, []); assert.match(ref.aviso, /sem referência/i); assert.doesNotMatch(JSON.stringify(ref), /segredo|abc/);
   const r3 = reply(); await quebrado['/agent/monitor/ml/base']({ headers: {}, query: {} }, r3);
   assert.equal(r3.status, 400);
 });
