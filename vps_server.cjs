@@ -10860,6 +10860,13 @@ async function markShopeeStockLinksSyncedFromBlingVps(productIds = [], connectio
   );
 }
 
+// shopee-kit-stock-skip-v1: anúncio "Kit" da Shopee não aceita update_stock (o estoque vem do avulso); só GET, cache de 6 h.
+const shopeeKitStockSkipVps = require('./services/shopeeKitStockSkip.cjs').createShopeeKitStockSkip({
+  logger: console,
+  getItemBaseInfo: (creds, itemIds) => shopeeCatalogGetVps('/api/v2/product/get_item_base_info', creds, `item_id_list=${itemIds.join(',')}`),
+  getKitItemInfo: (creds, itemId) => shopeeCatalogGetVps('/api/v2/product/get_kit_item_info', creds, `item_id=${itemId}`),
+});
+
 async function syncShopeeStockFromBlingTargetsVps(stockTargets = []) {
   const targets = Array.isArray(stockTargets) ? stockTargets.filter((target) => target?.id) : [];
   if (!targets.length) return { ok: true, skipped: 'no_stock_targets', updated: 0, errors: [] };
@@ -10874,6 +10881,13 @@ async function syncShopeeStockFromBlingTargetsVps(stockTargets = []) {
     const stockList = stockRows.map(({ model_id, seller_stock }) => ({ model_id, seller_stock }));
     try {
       const creds = await getShopeeCatalogCredentialsVps(connectionId === 'primary' ? undefined : connectionId);
+      // shopee-kit-stock-skip-v1: kit = a Shopee calcula o estoque pelo avulso; pula sem falha. Sem informação de kit = segue como antes.
+      const kitInfo = await Promise.resolve().then(() => shopeeKitStockSkipVps.check({ connectionId, itemId, creds })).catch(() => null);
+      if (kitInfo?.kit) {
+        (results.skipped_kits ||= []).push({ connection_id: connectionId, item_id: itemId, product_ids: stockRows.map((row) => row.product_id), component_skus: kitInfo.componentSkus || [], note: kitInfo.note });
+        console.info(`[bling-stock] Shopee ${connectionId === 'primary' ? '' : `loja ${String(connectionId).slice(0, 8)} `}${itemId}: ${kitInfo.note}`);
+        continue;
+      }
       const result = await shopeeCatalogPostVps('/api/v2/product/update_stock', creds, {
         item_id: itemId,
         stock_list: stockList,
@@ -11269,6 +11283,7 @@ async function processBlingWebhookVps(request, reply) {
         vpsUpdated: Boolean(vpsStockResult.ok),
         stockRecoveryApplied: Boolean(vpsStockResult.recovered),
         shopeeStockSync: marketplaceStockSync.shopee,
+        note: (marketplaceStockSync.shopee?.skipped_kits || []).length ? `Shopee: ${marketplaceStockSync.shopee.skipped_kits.map((kit) => [kit.connection_id && kit.connection_id !== 'primary' ? `loja ${String(kit.connection_id).slice(0, 8)}` : '', kit.item_id, kit.note].filter(Boolean).join(' ')).join(' | ')}`.slice(0, 990) : undefined, // shopee-kit-stock-skip-v1
         tiktokStockSync: marketplaceStockSync.tiktok,
         mercadoLivreStockSync: marketplaceStockSync.mercadoLivre,
       });

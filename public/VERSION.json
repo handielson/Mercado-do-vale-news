@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.997-videos-subir-ml",
+  "version": "v1.2.997-shopee-kit-estoque",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.997-videos-subir-ml",
+  "tag": "v1.2.997-shopee-kit-estoque",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Lista \"🎬 Vídeos para subir no ML\" (painel do CCE 1.49.0, pedido do dono): rotas só de leitura /agent/monitor/ml/videos (ativos da conta com foto, link, vendidos, visitas, vídeo do cadastro e se já tem vídeo no ML) e /agent/monitor/ml/clip (confere depois do \"✅ Subi\"). O ML não deixa enviar clip por API no Brasil; a conferência usa a nota do anúncio (GET /item/{id}/performance, UP_SHORTS). Sem site.",
+  "summary": "Marta (alerta \"Estoque do Bling não repassado\"): anúncio \"Kit\" da Shopee (tag.kit = true) não aceita update_stock (\"is not mpsku\", code 350700014) porque a Shopee calcula o estoque do kit pelo avulso. O envio de estoque do Bling agora pula kit e registra \"pulado: kit (estoque vem do avulso <SKU>)\" como sucesso (shopee-kit-stock-skip-v1, cache de 6 h; sem a informação de kit segue como antes). Os 39 avisos parados dos 3 kits (CBHDMI15MK2/MK5 na MV e na Gláucia, RCVP2K2/K5/K10 na MV) viraram ignored, sem reenvio. Só API.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -45,7 +45,7 @@
     "pedidos_sem_produto": "2 pedidos vendidos sem produto: 26120419W716HY, 261120REX3WCHB.",
     "shopee_mv_sem_variacao": "15 vínculos sem variação na Shopee MV (ficam como proposta do Miguel).",
     "tiktok_fila_estoque": "Fila de estoque do TikTok parada (retentativas no log); investigar.",
-    "miguel_erros_1a_rodada": "Shopee item 23999107036/model 139836549022 'is not mpsku'; Mercado Livre MLB4313691175 não existe mais (tirar o vínculo).",
+    "miguel_erros_1a_rodada": "Mercado Livre MLB4313691175 não existe mais (tirar o vínculo). O 'is not mpsku' da Shopee (23999107036) é kit: o envio do Bling já pula (v1.2.997); se o Miguel propuser acerto de estoque em kit, o update_stock dele também vai falhar (ele não usa o shopee-kit-stock-skip-v1).",
     "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar).",
     "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete.",
     "custo_maior_igual_preco": "655 produtos ativos com custo >= preço (501 iguais, 395 com estoque) ficam fora da equipe de anúncios; lista em C:\\Users\\Nitro\\Downloads\\cotacao-fornecedores\\custo-igual-preco.csv (07/12). Corrigir o custo no cadastro.",
@@ -60,20 +60,25 @@
   },
   "site_source_base": "5e6cb05a",
   "changed_files": [
-    "services/agentMercadoLivreDescricao.cjs",
-    "services/agentMercadoLivreVideo.cjs",
-    "tmp-tests/agent-ml-video-subir.test.cjs",
-    "tmp-tests/agent-ml-video.test.cjs",
-    "tmp-tests/agent-ml-descricao.test.cjs",
-    "tmp-tests/agent-ml-draft.test.cjs",
+    "services/shopeeKitStockSkip.cjs",
+    "services/blingStockWebhookQueue.cjs",
+    "scripts/deploy-shopee-kit-stock.cjs",
+    "deploy-vps-server-only.cjs",
+    "vps_server.js",
+    "vps_server.cjs",
+    "tmp-tests/shopee-kit-stock-skip.test.cjs",
+    "tmp-tests/bling-stock-inbox-v2.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.997-videos-subir-ml.md"
+    "docs/versoes/2026-12-07-v1.2.997-shopee-kit-estoque.md"
   ],
   "validations": [
-    "node --test (5 arquivos do agent-ml): 47/47",
-    "Sonda só GET em 07/12: /item/{id}/performance responde 200 com UP_SHORTS (33 com vídeo, 8 sem, 11 sem nota em 52 ativos)",
-    "Deploy --agent-ml-draft-check e --agent-ml-draft-only (aviso ao Davi pelo helper)"
+    "node --test tmp-tests/shopee-kit-stock-skip.test.cjs: 21/21 (com MDV_VPS_SNAPSHOT = server.js de produção md5 68507e6f…)",
+    "node --test tmp-tests/bling-stock-inbox-v2.test.cjs tmp-tests/agentes-identificados.test.cjs; node tmp-tests/bling-shopee-stock-sync.test.mjs",
+    "--shopee-kit-stock-check ok; deploy --shopee-kit-stock-only: backup /var/www/mdv-api/backups/shopee-kit-stock-1796674660889; server.js 68507e6f… → ab064e48…",
+    "Aviso ao Doutor Davi: início e fim pelo deploy (/status respondeu em 16 s); mdv-api online",
+    "GET na Shopee depois do deploy: os 3 kits detectados (avulsos CBHDMI15M e RCVP2UN), avulsos kit=false; estoque igual (97/38, 97/38, 105/42/21)",
+    "39 avisos → ignored numa transação; backup /var/www/mdv-api/backups/bling-inbox-kit-shopee-1796674789532.json"
   ],
   "site_release": {
     "status": "publicada",
@@ -134,7 +139,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.996-fechamento-indicacao publicada.",
+  "pending_previous": "v1.2.997-videos-subir-ml publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -176,7 +181,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.997: agent-ml-video-subir-v1 (deploy --agent-ml-draft-only: módulos do agent-ml)."
+    "note": "v1.2.997: shopee-kit-stock-skip-v1 (deploy --shopee-kit-stock-only, patch por âncora no server.js de produção)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

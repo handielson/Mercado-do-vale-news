@@ -65,7 +65,9 @@ function createBlingStockWebhookQueue({ pool, processEvent, logger = console, in
         const decode = value => typeof value === 'string' ? JSON.parse(value) : value;
         const result = await processEvent({ ...decode(row.request_context), method: 'POST', body: decode(row.payload) });
         if (!result || result.ok !== true) throw new Error(result?.error || result?.reason || result?.message || 'Stock processing failed');
-        await db.query(`UPDATE bling_stock_webhook_inbox SET status='done',last_error=NULL,updated_at=NOW(3) WHERE id=?`, [row.id]);
+        // shopee-kit-stock-skip-v1: sucesso com observação (ex.: "Shopee: ... pulado: kit (estoque vem do avulso X)") fica registrado; sem ela, NULL.
+        const note = result.note ? String(result.note).slice(0, 1000) : null;
+        await db.query(`UPDATE bling_stock_webhook_inbox SET status='done',last_error=?,updated_at=NOW(3) WHERE id=?`, [note, row.id]);
       } catch (error) {
         const attempt = Number(row.attempts) + 1;
         const giveUp = attempt >= maxAttempts;

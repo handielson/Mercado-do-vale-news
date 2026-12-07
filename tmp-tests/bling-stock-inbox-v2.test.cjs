@@ -13,7 +13,7 @@ function fakePool(rows) {
       if (/WHERE status='processing'/.test(sql)) return [[]];
       if (/WHERE status='pending' AND next_attempt_at/.test(sql)) return [rows.filter((r) => r.status === 'pending').slice(0, 1)];
       if (/SET status='processing'/.test(sql)) { const r = rows.find((x) => x.id === args[0]); r.status = 'processing'; r.attempts += 1; return [[]]; }
-      if (/SET status='done'/.test(sql)) { rows.find((x) => x.id === args[0]).status = 'done'; return [[]]; }
+      if (/SET status='done'/.test(sql)) { rows.find((x) => x.id === args[args.length - 1]).status = 'done'; return [[]]; }
       if (/SET status=\?,last_error/.test(sql)) { const r = rows.find((x) => x.id === args[3]); r.status = args[0]; r.last_error = args[1]; return [[]]; }
       throw new Error('sql inesperado: ' + sql);
     },

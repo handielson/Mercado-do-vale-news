@@ -820,6 +820,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // shopee-kit-stock-skip-v1: estoque do Bling não vai para anúncio "Kit" da Shopee (o estoque vem do avulso); vira "pulado: kit"
+  if (process.argv.includes('--shopee-kit-stock-only') || process.argv.includes('--shopee-kit-stock-check')) {
+    await require('./scripts/deploy-shopee-kit-stock.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--shopee-kit-stock-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // vitor-verificacao-v1: Estela confere kit pela composição do Bling e passa pelo Vítor (painel do CCE) antes do WhatsApp
   if (process.argv.includes('--vitor-only') || process.argv.includes('--vitor-check')) {
     await require('./scripts/deploy-vitor-verificacao.cjs').deploy({appDir,apiProc,exec,root:__dirname,
