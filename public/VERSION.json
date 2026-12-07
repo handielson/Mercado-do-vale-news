@@ -4,7 +4,7 @@
   "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1006-sku-familia",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261207-225100-v1-2-1006-sku-familia",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Família do Poco C85: \"Adicionar às cores selecionadas\" travava com \"Cada variação deve ter um SKU próprio\" porque duas variações já salvas têm o mesmo SKU PC858256V (ativa + inativa, duplicata do Bling de 25/05). Duplicata antiga entre salvas não bloqueia mais (aviso com link na tela); a nova só bate com pai/outra linha, dizendo qual produto. Configuração nova segue o padrão da família (PC85 + RAM + armazenamento + letra da cor, ex.: PC856128V).",
   "gestao_mdv_android": {
@@ -68,7 +68,7 @@
     "c85_6128_precos": "Poco C85 6/128 com preços divergentes: Preto 949,00/899,00/849,00 e Roxo 999,00/949,00/899,00 (Roxo mudado em 07/12 22:11, company_id \"default\"). A Verde nova pegou 949,00 (grupo \"global\"). Conferir em Modelos > Preços por configuração.",
     "entrada_sku_pai_modelo": "Entrada/cadastro sem SKU em família de pai \"MODELO-...\" gera SKU MODELO-...-NN; o padrão da família (v1.2.1006) só vale na tela da família."
   },
-  "site_source_base": "pendente",
+  "site_source_base": "d257673c",
   "changed_files": [
     "components/products/familyRegistration.js",
     "components/products/ProductFamilyEditor.tsx",
@@ -81,11 +81,12 @@
     "family-legacy-duplicate-sku 6/6 (falhava antes: reproduz a mensagem do dono com as 6 variações reais)",
     "family-registration 24/24, family-model-photo-variations 3/3, family-model-photo-colors 2/2, product-family-child-prefill 2/2, product-family-images 13/13, product-family-groups 5/5, product-family-release 3/3",
     "product-family-ean-browser: depende do msedge (não há no Linux do Cowork)",
-    "tsc: nenhum erro novo nos arquivos alterados (o @mdv/product-sku é alias do Vite, igual antes)"
+    "tsc: nenhum erro novo nos arquivos alterados (o @mdv/product-sku é alias do Vite, igual antes)",
+    "Site: /VERSION.json v1.2.1006; /admin/products/d192ab19-… 200; bundle ProductForm com o aviso novo; previous = 20261207-223925 (v1.2.1005)"
   ],
   "site_release": {
-    "status": "pendente",
-    "release": "pendente",
+    "status": "publicada",
+    "release": "/var/www/mdv-site/releases/20261207-225100-v1-2-1006-sku-familia",
     "previous": "/var/www/mdv-site/releases/20261207-223925",
     "note": "v1.2.1006: build numa cópia fora do Synology (git archive do c6dba353 + estas mudanças, npm install, Linux do Cowork); VPS_SITE_SKIP_BUILD=1 com esse dist."
   },
