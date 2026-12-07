@@ -82,6 +82,29 @@ const ACOES = {
       return { product_ids: [...new Set(ids.map((x) => uuid(x, 'product_id')))] };
     },
   },
+  // cancel-after-print-v1 (07/12/2026): pedido de marketplace cancelado depois da etiqueta impressa e o estoque não voltou sozinho.
+  devolver_estoque_cancelamento: {
+    agentes: ['estela'], dinheiro: false, titulo: 'Devolver ao estoque os itens do pedido de marketplace cancelado (pacote não enviado)',
+    desfazer: { possivel: true, como: 'Acessório: lançar no Bling uma SAÍDA (S) da mesma quantidade. Celular: marcar o aparelho como vendido de novo na tela de Aparelhos.' },
+    risco: { nivel: 'medio', texto: 'Põe de volta no estoque: entrada no Bling (acessório) ou aparelho disponível no MdV (celular). Antes confere se já voltou sozinho.' },
+    validar(p) {
+      const canal = String(p.canal || '');
+      if (!['mercado_livre', 'shopee', 'tiktok'].includes(canal)) fail(400, 'Canal inválido.');
+      const pedido = String(p.pedido || '').trim();
+      if (!/^[\w-]{3,60}$/.test(pedido)) fail(400, 'Pedido inválido.');
+      const conexao = clean(p.conexao, 64);
+      const itens = Array.isArray(p.itens) ? p.itens : [];
+      if (!itens.length || itens.length > 20) fail(400, 'Informe de 1 a 20 itens.');
+      return { canal, conexao, pedido, itens: itens.map((i) => {
+        const quantidade = int(i.quantidade);
+        if (!(quantidade > 0 && quantidade <= 50)) fail(400, 'Quantidade inválida.');
+        const item = { product_id: uuid(i.product_id, 'product_id'), quantidade };
+        if (i.unit_id) { if (quantidade !== 1) fail(400, 'Aparelho: quantidade 1.'); item.unit_id = uuid(i.unit_id, 'unit_id'); }
+        else item.bling_id = blingId(i.bling_id);
+        return item;
+      }) };
+    },
+  },
   baixa_aparelho: {
     agentes: ['estela'], dinheiro: false, titulo: 'Baixa administrativa do aparelho (só no MdV)',
     desfazer: { possivel: false, como: 'Não desfaz sozinho: voltar o aparelho para disponível pela tela de Aparelhos.' },

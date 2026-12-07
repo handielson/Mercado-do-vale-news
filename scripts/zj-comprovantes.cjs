@@ -293,6 +293,44 @@ async function rodada({ estadoArq, buscar, imprimir, config, copiasLigadas, agor
   return { impressos, falhou: !!falhouEm };
 }
 
+/**
+ * cancel-after-print-v1 (07/12/2026): via complementar do aviso "CANCELADO — NÃO ENVIAR" na ZJ, no mesmo modelo da
+ * Comprovante (aviso-cancelamento.cjs) e com as regras da ZJ (driver: trabalhos <= 24 KB, do último para o primeiro, fila zj-pendente).
+ * Sai só se a via de venda de marketplace estiver ligada; uma vez por pedido (estado.impressos "cancelamento:<ref>").
+ * buscarCancelamentos() → { avisos }; imprimir(aviso, copia); ack({ ref, impressora: 'zj' }) (melhor esforço).
+ */
+async function rodadaCancelamentos({ estadoArq, buscarCancelamentos, imprimir, config, copiasLigadas, ack = async () => {}, agora = () => Date.now(), log = console }) {
+  const estado = lerEstado(estadoArq);
+  if (!estado) return { impressos: 0 };
+  const copia = copiasLigadas(config()).find((c) => c.feed === 'marketplace');
+  const { avisos = [] } = (await buscarCancelamentos()) || {};
+  let impressos = 0;
+  for (const a of avisos) {
+    const chave = `cancelamento:${a.ref}`;
+    if (estado.impressos[chave]) continue;
+    if (!copia) { estado.impressos[chave] = agora(); continue; } // via de marketplace desligada: não acumula para depois
+    try {
+      await imprimir(a, copia);
+      estado.impressos[chave] = agora(); impressos += 1;
+      gravarEstado(estadoArq, estado, agora());
+      log.log(`[ZJ] aviso de cancelamento impresso: ${a.ref}`);
+      await ack({ ref: a.ref, impressora: 'zj' }).catch(() => {});
+    } catch (err) { log.warn(`[ZJ] não imprimiu o cancelamento ${a.ref}: ${err.message}`); }
+  }
+  gravarEstado(estadoArq, estado, agora());
+  return { impressos };
+}
+
+/** Aviso de cancelamento na ZJ: o mesmo PDF da Comprovante, na largura (área útil) do papel da ZJ. */
+async function desenharCancelamentoZj(aviso, papel, arquivo, { locais = {} } = {}) {
+  const av = require('./aviso-cancelamento.cjs');
+  const formato = formatoConferenciaZj(papel);
+  const buffer = await av.createAvisoCancelamentoPdf(av.dadosDoAviso(aviso, av.codigoDoAviso(aviso), locais),
+    { ...formato, footerLines: formato.heightMm ? [] : ['Via de controle'] });
+  fs.writeFileSync(arquivo, buffer);
+  return { arquivo, paper: buffer.paper };
+}
+
 function criarServico({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const cfgMod = require('./impressao-config.cjs');
   const estadoArq = env.ZJ_ESTADO || path.join(os.homedir(), 'impressoras', 'zj-comprovantes.json');
@@ -327,7 +365,30 @@ function criarServico({ env = process.env, fetchImpl = globalThis.fetch } = {}) 
       await driver.print(pdf, { printer: copia.impressora, papel: papel.id, semRota: true });
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
-  return { rodada: () => rodada({ estadoArq, buscar, imprimir, config: () => cfgMod.carregar(env), copiasLigadas: cfgMod.copiasLigadas }) };
+  // cancel-after-print-v1: avisos de pedido cancelado com etiqueta impressa (API pela chave de sincronização, só leitura + confirmação)
+  let ultimaCancelamentos = 0; // a cada ~2 min (a rodada das vias é a cada 30 s)
+  const pedirCancelamentos = async (rota, body) => {
+    const res = await fetchImpl(`${vpsUrl}/api/marketplace-cancel${rota}`, { method: body ? 'POST' : 'GET',
+      headers: { 'x-sync-key': chave, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(`cancelamentos respondeu ${res.status}`);
+    return res.json();
+  };
+  const imprimirCancelamento = async (aviso, copia) => {
+    const comLoc = await comLocais({ tipo: 'marketplace', itens: aviso.itens || [] });
+    const locais = Object.fromEntries((comLoc.itens || []).map((i) => [String(i.sku || '').toUpperCase(), { stockLocation: i.local || 'Nao cadastrado', stockTotal: i.estoqueTotal ?? null }]));
+    const cfg = cfgMod.carregar(env);
+    const papel = cfgMod.papelDe(cfg, copia.impressora, copia.papel);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zj-'));
+    try {
+      const pdf = (await desenharCancelamentoZj(aviso, papel, path.join(dir, `CANCELADO-${String(aviso.ref).replace(/[^\w.-]+/g, '_').slice(0, 80)}.pdf`), { locais })).arquivo;
+      await driver.print(pdf, { printer: copia.impressora, papel: papel.id, semRota: true });
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+  return {
+    rodada: () => rodada({ estadoArq, buscar, imprimir, config: () => cfgMod.carregar(env), copiasLigadas: cfgMod.copiasLigadas }),
+    rodadaCancelamentos: () => (chave && vpsUrl && Date.now() - ultimaCancelamentos >= 110000 && (ultimaCancelamentos = Date.now()) ? rodadaCancelamentos({ estadoArq, buscarCancelamentos: () => pedirCancelamentos('/print-feed'), imprimir: imprimirCancelamento,
+      config: () => cfgMod.carregar(env), copiasLigadas: cfgMod.copiasLigadas, ack: (b) => pedirCancelamentos('/print-ack', b) }) : Promise.resolve({ impressos: 0 })),
+  };
 }
 
 if (require.main === module) {
@@ -337,10 +398,13 @@ if (require.main === module) {
   let rodando = false;
   const tick = async () => {
     if (rodando) return; rodando = true;
-    try { await s.rodada(); } catch (e) { console.warn('[ZJ] rodada:', e.message); } finally { rodando = false; }
+    try { await s.rodada(); } catch (e) { console.warn('[ZJ] rodada:', e.message); }
+    try { await s.rodadaCancelamentos(); } catch (e) { console.warn('[ZJ] cancelamentos:', e.message); } // cancel-after-print-v1
+    finally { rodando = false; }
   };
   console.log(`[ZJ] vias extras da ZJ-9200: consulta a cada ${cada / 1000} s.`);
   tick(); setInterval(tick, cada);
 }
 
-module.exports = { linhasDe, desenharPdf, desenharConferenciaZj, formatoConferenciaZj, dadosConferenciaZj, rodada, locaisDoEstoque, lerEstado, gravarEstado, criarServico, DIVISOR, SOBREPOR_MS };
+module.exports = { linhasDe, desenharPdf, desenharConferenciaZj, formatoConferenciaZj, dadosConferenciaZj, rodada, locaisDoEstoque, lerEstado, gravarEstado, criarServico, DIVISOR, SOBREPOR_MS,
+  rodadaCancelamentos, desenharCancelamentoZj };

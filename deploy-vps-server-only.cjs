@@ -992,6 +992,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // cancel-after-print-v1: pedido cancelado depois da etiqueta impressa (impressão, Marta e proposta de estoque)
+  if (process.argv.includes('--cancel-after-print-only') || process.argv.includes('--cancel-after-print-check')) {
+    await require('./scripts/deploy-cancel-after-print.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--cancel-after-print-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--marketplace-cancel-stock-only') || process.argv.includes('--marketplace-cancel-stock-check')) {
     await require('./scripts/deploy-marketplace-cancel-stock.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--marketplace-cancel-stock-check'),

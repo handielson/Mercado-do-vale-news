@@ -1295,6 +1295,20 @@ function startShopeeAutoPrintService() {
         console.error('Mercado Livre Auto Print: inicializacao falhou:', error.message);
     }
 
+    // cancel-after-print-v1: pedido cancelado depois da etiqueta impressa → aviso "CANCELADO — NÃO ENVIAR" na Comprovante.
+    try {
+        require('./aviso-cancelamento.cjs').startCancelamentoPrintAgent({
+            apiUrl: VPS_API_URL, syncKey: VPS_SYNC_KEY, getSettings: getCompanySettings,
+            getStockLocations: async (skus) => {
+                if (!skus.length) return {};
+                const result = await callVpsShopeeAction('get_stock_locations', { skus });
+                return receiptStockMap(result.data?.items); // receipt-stock-location-v1
+            },
+        });
+    } catch (error) {
+        console.error('[CANCELAMENTO] inicializacao falhou:', error.message);
+    }
+
     try {
         require('./tiktok-shop-print-agent.cjs').startTikTokPrintAgent({
             apiUrl: VPS_API_URL, syncKey: VPS_SYNC_KEY, getSettings: getCompanySettings,

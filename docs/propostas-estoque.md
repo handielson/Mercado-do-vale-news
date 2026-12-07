@@ -43,6 +43,7 @@ Teste: `node --test tmp-tests/stock-proposals.test.cjs`.
 | `ajustar_bling_celular` | estela | sincronização de celulares (`phoneBlingStockSync.syncProduct`, balanço). Em simulação nada vai ao Bling | não | sim: novo balanço com o número antigo |
 | `reenviar_estoque_anuncio` | miguel | reenvia o estoque do anúncio pelo envio normal (`syncMarketplaceStockAfterLocalMutationVps`) | não | não (o número antigo fica na prova) |
 | `baixa_aparelho` | estela | baixa administrativa do aparelho (`stockWriteOffs.create`, grava só no MdV) | não | não automático |
+| `devolver_estoque_cancelamento` | estela | pedido de marketplace cancelado depois da etiqueta impressa e o estoque não voltou sozinho (`marketplaceCancelAfterPrint.cjs`, fonte `cancelamentos`): confere de novo; acessório = entrada (E) no Bling (`/api/bling?resource=stock-sync`, observação `Devolução do pedido <canal> <pedido> cancelado (pacote não enviado)`); celular = aparelho volta a disponível (`PUT /units/:id`); registra `proposta_devolvida` para o cancel-stock não cancelar de novo | não | sim: saída (S) no Bling ou aparelho vendido de novo |
 
 ## Rotas (chave do monitor, `x-agent-key`)
 - `GET /agent/monitor/stock-proposals` — só leitura: propostas abertas e avisos.

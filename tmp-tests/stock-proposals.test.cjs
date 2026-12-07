@@ -58,7 +58,7 @@ function fakeDb(seed = {}) {
     if (/^SELECT product_id,quantity FROM stock_location_movements/.test(sql)) return [db.moves.filter((m) => m.reference_id === p[0])];
     if (/FROM coin_transactions/.test(sql)) return [[{ n: db.coins.filter((c) => c.reference_id === p[0]).length }]];
     if (/FROM pdv_cash_sessions/.test(sql)) return [db.cash.filter((c) => c.status === 'open')];
-    if (/^SELECT id, status, sale_id FROM units WHERE id/.test(sql)) return [db.units.filter((u) => u.id === p[0])];
+    if (/^SELECT id, status, sale_id(, product_id, order_id)? FROM units WHERE id/.test(sql)) return [db.units.filter((u) => u.id === p[0])];
     if (/^SELECT id FROM delivery_credits/.test(sql)) return [db.credits.filter((c) => c.sale_id === p[0] && c.status !== 'cancelled')];
     if (/FROM webhook_logs/.test(sql)) return [db.webhook.filter((w) => w.bling_id === p[0])];
     throw new Error(`SQL não previsto no teste: ${sql.slice(0, 120)}`);
@@ -332,4 +332,56 @@ test('deploy: só acrescenta o bloco depois do monitor, uma vez, e exige a Estel
   assert.ok(out.indexOf('stockProposalsVps.register(fastify)') > out.indexOf(ANCHOR));
   assert.throws(() => patch(src.replace('const stockAuditorVps = y;', '')), /Estela/);
   assert.throws(() => patch(src.replace(ANCHOR, '')), /âncora/);
+});
+
+// cancel-after-print-v1 (07/12/2026): pedido de marketplace cancelado depois da etiqueta impressa e o estoque não voltou sozinho.
+function fonteCancelamento(prop, { voltou = false } = {}) {
+  const f = { marcados: [], propostas: async () => (f.aplicada ? [] : [prop]),
+    estoqueDoPedido: async () => ({ estado: voltou ? 'voltou' : 'proposta' }), marcarDevolvido: async (c, p) => { f.marcados.push([c, p]); f.aplicada = true; } };
+  return f;
+}
+const propCancel = (itens) => ({ id: 'estela:cancelamento-mercado_livre-2000020020394436', agente: 'estela', tipo: 'cancelamento_apos_etiqueta', severidade: 'atencao',
+  resumo: 'Pedido Mercado Livre 2000020020394436 cancelado depois da etiqueta impressa e o estoque não voltou sozinho. Por quê: o pacote não foi enviado.',
+  acao: { tipo: 'devolver_estoque_cancelamento', texto: 'Correção: entrada de 1x CAPA1 no Bling', parametros: { canal: 'mercado_livre', conexao: '', pedido: '2000020020394436', itens } } });
+
+test('devolver_estoque_cancelamento (acessório): entrada no Bling pela rota oficial, uma vez, e registra a devolução', async () => {
+  const { sp, calls, avisos } = setup({ seed: { products: [accessory] } });
+  const fonte = fonteCancelamento(propCancel([{ product_id: id(2), quantidade: 1, bling_id: '16000000002' }]));
+  sp.addFonte('cancelamentos', fonte);
+  const p = (await sp.listar({ novo: '1' })).propostas.find((x) => x.acao.tipo === 'devolver_estoque_cancelamento');
+  assert.ok(p, 'a proposta aparece na aba Aprovar');
+  assert.equal(chaveNegocio(p), 'devolver_cancelamento:mercado_livre:2000020020394436');
+  const r = await sp.aplicar({ id: p.id, assinatura: p.assinatura, ...aprov() });
+  assert.equal(r.ok, true, r.erro);
+  assert.deepEqual(calls.map((c) => [c.method, c.url, c.body]), [['POST', '/api/bling?resource=stock-sync',
+    { blingId: '16000000002', quantity: 1, notes: 'Devolução do pedido Mercado Livre 2000020020394436 cancelado (pacote não enviado)', operation: 'E' }]]);
+  assert.deepEqual(fonte.marcados, [['mercado_livre', '2000020020394436']]);
+  assert.equal(avisos.length, 1);
+  assert.equal((await sp.aplicar({ id: p.id, assinatura: p.assinatura, ...aprov() })).repetida, true);
+  assert.equal(calls.length, 1);
+});
+
+test('devolver_estoque_cancelamento: se o estoque já voltou sozinho, não lança nada; celular volta a disponível pela rota de aparelhos', async () => {
+  const a = setup({ seed: { products: [accessory] } });
+  a.sp.addFonte('cancelamentos', fonteCancelamento(propCancel([{ product_id: id(2), quantidade: 1, bling_id: '16000000002' }]), { voltou: true }));
+  const p = (await a.sp.listar({ novo: '1' })).propostas[0];
+  const r = await a.sp.aplicar({ id: p.id, assinatura: p.assinatura, ...aprov() });
+  assert.equal(r.ok, true); assert.equal(a.calls.length, 0); assert.match(r.resultado, /já tinha voltado/);
+  const cel = { id: id(3), sku: 'CEL1', bling_id: '16000000003', is_combo: 0, track_inventory: 1, category_id: '8b7c4852-c195-4527-8fd7-c3cc2debda42' };
+  const unit = { id: id(30), product_id: id(3), status: 'sold', sale_id: null, order_id: '2000020020394436', imei: '350000000123456' };
+  const b = setup({ seed: { products: [cel], units: [unit] } });
+  b.sp.addFonte('cancelamentos', fonteCancelamento(propCancel([{ product_id: id(3), quantidade: 1, unit_id: id(30) }])));
+  const q = (await b.sp.listar({ novo: '1' })).propostas[0];
+  const r2 = await b.sp.aplicar({ id: q.id, assinatura: q.assinatura, ...aprov() });
+  assert.equal(r2.ok, true, r2.erro);
+  assert.deepEqual(b.calls.map((c) => [c.method, c.url, c.body]), [['PUT', `/units/${id(30)}`, { status: 'available', order_id: null, sale_id: null, reserved_at: null, sold_at: null }]]);
+  assert.equal(unit.status, 'available');
+});
+
+test('devolver_estoque_cancelamento: acessório com bling_id trocado ou celular pelo Bling é recusado', async () => {
+  const { sp, calls } = setup({ seed: { products: [{ ...accessory, bling_id: '999' }] } });
+  sp.addFonte('cancelamentos', fonteCancelamento(propCancel([{ product_id: id(2), quantidade: 1, bling_id: '16000000002' }])));
+  const p = (await sp.listar({ novo: '1' })).propostas[0];
+  const r = await sp.aplicar({ id: p.id, assinatura: p.assinatura, ...aprov() });
+  assert.equal(r.ok, false); assert.match(r.erro, /vínculo/); assert.equal(calls.length, 0);
 });

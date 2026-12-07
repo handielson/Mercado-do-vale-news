@@ -26,6 +26,7 @@ function chaveNegocio(p) {
     case 'cancelar_venda_duplicada': return `cancelar_venda:${a.cancelar}`;
     case 'encerrar_revisao_venda': return `encerrar_revisao:${a.sale_id}`;
     case 'baixa_aparelho': return `baixa_aparelho:${a.unit_id}`;
+    case 'devolver_estoque_cancelamento': return `devolver_cancelamento:${a.canal}:${a.pedido}`; // cancel-after-print-v1
     default: return null;
   }
 }
@@ -41,6 +42,10 @@ function createStockProposals(deps = {}) {
   const getMiguel = deps.getMiguel || (() => null);
   let ready = null;
   let cache = null;
+  // cancel-after-print-v1: outras fontes de propostas da Estela (ex.: pedido de marketplace cancelado depois da etiqueta impressa).
+  // fonte: { propostas() → [proposta crua], estoqueDoPedido(canal, conexao, pedido), marcarDevolvido(canal, pedido) }
+  const fontesExtras = new Map();
+  function addFonte(nome, fonte) { if (fonte && typeof fonte.propostas === 'function') { fontesExtras.set(String(nome), fonte); cache = null; } }
 
   function ensure() {
     if (!ready) ready = (async () => {
@@ -123,6 +128,13 @@ function createStockProposals(deps = {}) {
         fontes.miguel = { ok: true, achados: (lista || []).length };
       } catch (e) { fontes.miguel = { ok: false, erro: e.message }; }
     } else fontes.miguel = { ok: false, erro: 'Miguel não está no ar' };
+    for (const [nome, fonte] of fontesExtras) {
+      try {
+        const lista = await fonte.propostas();
+        for (const raw of lista || []) { const p = core.normalizar(raw); if (p) todas.push(p); }
+        fontes[nome] = { ok: true, achados: (lista || []).length };
+      } catch (e) { fontes[nome] = { ok: false, erro: e.message }; }
+    }
     // decididas (aplicada, recusada, aplicando) com a MESMA assinatura não voltam; falhou e simulada voltam com o motivo.
     const [rows] = await pool.query(`SELECT chave, status, erro, resultado, updated_at FROM stock_proposal_state`);
     const st = new Map(rows.map((r) => [r.chave, r]));
@@ -304,6 +316,40 @@ function createStockProposals(deps = {}) {
       const r = await deps.resync(a.product_ids, 'agent_proposal_miguel');
       return { antes: null, depois: r ?? null, resultado: `Estoque reenviado aos anúncios de ${a.product_ids.length} produto(s) pelo envio normal.` };
     },
+    // cancel-after-print-v1 (07/12/2026): pacote não enviado → os itens voltam ao estoque pelo caminho oficial de cada tipo.
+    async devolver_estoque_cancelamento(a, ctx) {
+      const fonte = fontesExtras.get('cancelamentos');
+      const label = { mercado_livre: 'Mercado Livre', tiktok: 'TikTok Shop', shopee: a.conexao && a.conexao !== 'primary' ? 'Shopee G' : 'Shopee MV' }[a.canal] || a.canal;
+      const antes = { canal: a.canal, pedido: a.pedido, itens: a.itens };
+      if (!ctx.passos.conferido) {
+        const st = await fonte?.estoqueDoPedido?.(a.canal, a.conexao, a.pedido);
+        if (st?.estado === 'voltou') return { antes, depois: { estoque: 'já tinha voltado' }, resultado: 'O estoque já tinha voltado sozinho: nada lançado.' };
+        await ctx.salvarPasso('conferido', true);
+      }
+      const notes = `Devolução do pedido ${label} ${a.pedido} cancelado (pacote não enviado)`;
+      for (const [n, it] of a.itens.entries()) {
+        const passo = `item${n}`;
+        if (ctx.passosAtual[passo]) continue;
+        if (it.unit_id) {
+          const [[u]] = await pool.query('SELECT id, status, sale_id, product_id, order_id FROM units WHERE id = ?', [it.unit_id]);
+          if (!u || u.product_id !== it.product_id) fail(409, 'Aparelho não encontrado nesse produto.');
+          if (!['sold', 'reserved'].includes(u.status)) { await ctx.salvarPasso(passo, { unit_id: u.id, ficou: `${u.status} (sem mudança)` }); continue; }
+          await chamar('PUT', `/units/${encodeURIComponent(u.id)}`, { status: 'available', order_id: null, sale_id: null, reserved_at: null, sold_at: null });
+          await ctx.salvarPasso(passo, { unit_id: u.id, ficou: 'disponível' });
+        } else {
+          const [[p]] = await pool.query('SELECT id, sku, bling_id, is_combo, track_inventory, category_id FROM products WHERE id = ?', [it.product_id]);
+          if (!p || String(p.bling_id) !== String(it.bling_id)) fail(409, 'O vínculo do produto com o Bling mudou.');
+          const [[un]] = await pool.query('SELECT COUNT(*) AS n FROM units WHERE product_id = ?', [it.product_id]);
+          if (SERIAL_CATEGORY_IDS.has(String(p.category_id)) || Number(un?.n)) fail(409, 'Celular/tablet: o estoque é do MdV (não lança entrada no Bling).');
+          await chamar('POST', '/api/bling?resource=stock-sync', { blingId: String(p.bling_id), quantity: it.quantidade, notes, operation: 'E' });
+          await ctx.salvarPasso(passo, { product_id: p.id, sku: p.sku, entrada: it.quantidade });
+        }
+      }
+      await fonte?.marcarDevolvido?.(a.canal, a.pedido);
+      const feitos = a.itens.map((_, n) => ctx.passosAtual[`item${n}`]);
+      return { antes, depois: { itens: feitos, observacao: notes },
+        resultado: feitos.map((f) => (f.unit_id ? `aparelho ${f.ficou}` : `entrada de ${f.entrada}x ${f.sku || 'produto'} no Bling`)).join('; ') + '.' };
+    },
     async baixa_aparelho(a, ctx) {
       if (!deps.writeOffs?.create) fail(503, 'Baixa de estoque indisponível.');
       const r = await deps.writeOffs.create({ kind: a.kind, reason: a.reason, responsible: ctx.quem, product_id: a.product_id, unit_id: a.unit_id }, { createdBy: 'agente-estela' });
@@ -445,7 +491,7 @@ function createStockProposals(deps = {}) {
     route('post', '/agent/monitor/stock-proposals/recusar', recusar);
   }
 
-  return { listar, aplicar, recusar, historico, aplicadasNoDia, register, ensure, EXEC, _montar: montar };
+  return { listar, aplicar, recusar, historico, aplicadasNoDia, register, ensure, addFonte, EXEC, _montar: montar };
 }
 
 module.exports = { createStockProposals, chaveNegocio };

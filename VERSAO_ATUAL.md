@@ -1,3 +1,10 @@
+# v1.2.981-cancelado-nao-enviar
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + CCE, 07/12).
+Pedido de marketplace cancelado depois da etiqueta impressa: aviso "CANCELADO — NÃO ENVIAR" na Comprovante e na ZJ, Marta no grupo (uma vez por pedido) e proposta da Estela se o estoque não voltar sozinho. Sem build de site. Registro: `docs/versoes/2026-12-07-v1.2.981-cancelado-nao-enviar.md`.
+
+---
+
 # v1.2.980-mural-ml
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).

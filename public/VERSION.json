@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.980-mural-ml",
+  "version": "v1.2.981-cancelado-nao-enviar",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.980-mural-ml",
+  "tag": "v1.2.981-cancelado-nao-enviar",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Mural do Mercado Livre (painel 1.37.0): GET /agent/monitor/ml/mural só leitura, cache 10 min, reputação, anúncios por status e perguntas sem resposta (só quantidade e idade). Só API; sem build de site.",
+  "summary": "Pedido de marketplace (ML, Shopee M/G, TikTok) cancelado depois da etiqueta impressa: aviso CANCELADO — NÃO ENVIAR na Comprovante (Lenovo) e via na ZJ, Marta no grupo de vendas (uma vez por pedido) e, se o estoque não voltar sozinho, proposta da Estela (devolver_estoque_cancelamento). API (cancel-after-print-v1) + impressao-mdv/zj-comprovantes no CCE; sem build de site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
