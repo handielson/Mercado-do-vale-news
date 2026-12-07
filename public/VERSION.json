@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.982-familia-raiz-celulares",
+  "version": "v1.2.983-esgotado-lista-sem-reposicao",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.982-familia-raiz-celulares",
+  "tag": "v1.2.983-esgotado-lista-sem-reposicao",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Família de modelo na raiz Celulares (family-root-category-v1): o pai nasce na subcategoria das variações (a trava celulares-category-guard recusava). Famílias Redmi Note 15 4G e Note 15 Pró 4G organizadas; pais com marca, fotos, vídeo e medidas. Só API (módulo); sem build de site.",
+  "summary": "Robô n8n: modelo esgotado (requested_model_not_confirmed_after_catalog) sai em lista com quebras de linha e \"está esgotado no momento\", sem prometer reposição (sold-out-list-no-restock-v1); Agente Geral também proibido de falar em reposição. Sem site e sem API.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -52,20 +52,22 @@
     "ml_preco_terceiros": "O ML nega (403) o preço de anúncios de outros vendedores para o app (/products/{id}/items, /items/{id}, /items?ids=) em 07/12: a referência sai vazia com aviso e o Paulo calcula só pela margem. Reavaliar quando o ML liberar ou pedir acesso no DevCenter.",
     "ml_perguntas_403": "O ML nega (403, PolicyAgent) /questions/search e /my/received_questions/search para o app (07/12): o mural mostra \"sem dado agora\" nas perguntas e o alerta de pergunta > 12 h não dispara. Liberar a permissão de perguntas no DevCenter e reautorizar.",
     "sku_rn158256_azul": "RN158256V Azul (fec1d233) usa SKU, EAN e bling_id do Verde. No Bling o Azul já existe (RN158256A, id 16598706140, EAN 6932554483333) com saldo 1, mas a unidade Azul do MdV foi vendida. Acertar o saldo no Bling antes de religar, senão o MdV ganha 1 de estoque fantasma.",
-    "rn15pro_duplicados": "Redmi Note 15 Pró 4G: RN15P8256P e RN15P8256T têm dois cadastros cada (mesma cor, mesmo bling_id), todos com aparelho vendido. Não são SKU errado de cor: é cadastro duplicado. Decidir se arquiva um de cada par."
+    "rn15pro_duplicados": "Redmi Note 15 Pró 4G: RN15P8256P e RN15P8256T têm dois cadastros cada (mesma cor, mesmo bling_id), todos com aparelho vendido. Não são SKU errado de cor: é cadastro duplicado. Decidir se arquiva um de cada par.",
+    "autoresponder_legado_reposicao": "vps_server.cjs/vps_server.js (autoresponder legado da API, parado desde 26/06/2026) ainda tem \"acabou todo estoque no momento e estamos aguardando reposicao\" (buildAutoresponderUnavailableDeviceReply). Não está no robô n8n; trocar se o legado voltar a ser usado."
   },
   "site_source_base": "78036a11",
   "changed_files": [
-    "services/smartphoneModelFamily.cjs",
-    "scripts/organize-model-family.cjs",
-    "tmp-tests/smartphone-model-family.test.cjs",
+    "scripts/n8n-model-out-of-stock-wording.cjs",
+    "tmp-tests/n8n-model-out-of-stock-wording.test.cjs",
+    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.982-familia-raiz-celulares.md"
+    "docs/versoes/2026-12-07-v1.2.983-esgotado-lista-sem-reposicao.md"
   ],
   "validations": [
-    "VM: smartphone-model-family 19/19 (3 novos falhavam antes); catalog-entry-*, photo-intake-*, smartphone-photo-intake-*, stock-entry-only, unit-location-routes verdes",
-    "VPS: prévia com ROLLBACK nos modelos da raiz Celulares (Redmi A4 5G, Poco M7 → Smartphones)"
+    "gate comercial n8n (n8n-sales-regression-gate, candidato exato): 214/214, 20 arquivos",
+    "2 casos novos v1.2.983 falham no workflow antigo e passam no novo",
+    "dry-run do deploy-n8n-model-out-of-stock-wording ok antes do --apply"
   ],
   "site_release": {
     "status": "publicada",
@@ -126,7 +128,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.981-cancelado-nao-enviar publicada (API + CCE, 07/12).",
+  "pending_previous": "v1.2.982-familia-raiz-celulares publicada (API, 07/12).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -136,10 +138,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "ff60ea131daa3d4d6b4ccc9a5f315f167c230e3617b94d4a7c3ca1024b60af83",
-    "previous_fingerprint": "090b76e395f9606a7cebeb72f76820fd4632797c93e4f8820c4105ec8ad74fd0",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-06T22-37-33-372Z-dead58e7.aes256gcm.json",
-    "note": "agent-commands-v3 (06/12 ~19h37 de Recife): Controle Bot - Comando Admin deixa passar \"agentes ajustar\" (até 600)."
+    "fingerprint": "3c59756c583df3830e25a8c043a77639bfbb767d77eb7b53cfd6a5338fb0d66f",
+    "previous_fingerprint": "ff60ea131daa3d4d6b4ccc9a5f315f167c230e3617b94d4a7c3ca1024b60af83",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-07T15-18-11-681Z-2dfd4dab.aes256gcm.json",
+    "note": "sold-out-list-no-restock-v1 (07/12 ~12h18 de Recife): Especialista - Vendas e Agente Geral - Atendimento."
   },
   "db_release": {
     "status": "publicada",

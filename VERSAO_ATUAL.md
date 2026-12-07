@@ -1,3 +1,10 @@
+# v1.2.983-esgotado-lista-sem-reposicao
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).
+Modelo esgotado em lista com quebras de linha: "Esse modelo está esgotado no momento, Nome 😕" + 💰 Preço / 📸 Câmera / 💾 Armazenamento, sem prometer reposição (o robô não tem dado de reposição). Sem site e sem API. Registro: `docs/versoes/2026-12-07-v1.2.983-esgotado-lista-sem-reposicao.md`.
+
+---
+
 # v1.2.982-familia-raiz-celulares
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).

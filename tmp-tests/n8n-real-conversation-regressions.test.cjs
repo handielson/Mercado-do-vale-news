@@ -932,3 +932,38 @@ test('v1.2.962 / não quebrar: print da PayJoy com contexto vai para o leitor se
   const res = await ivPrep(ivInput(iv.comprovante, { vision: undefined }), { vision: { tipo: 'payjoy_resultado', confianca: 0.99 } });
   assert.equal(res.out.payjoyPrint, true); assert.equal(res.out.whatsappImageNeedsContext, false); assert.equal(res.out.output, undefined);
 });
+
+// ---------- v1.2.983: modelo esgotado em lista e sem prometer reposição (pedido do dono 07/12, caso Vangela; sold-out-list-no-restock-v1) ----------
+// Antes: "Esse modelo acabou e estamos esperando chegar, Vangela 😕 Se quiser, me diga ... — como preço 💰, câmera 📸 ou armazenamento 💾 — ..."
+// numa linha só, e prometendo reposição sem dado (propostas #120, #167, #188, #201).
+const soldOutTemplateV1 = () => {
+  const prompt = wf().nodes.find((n) => n.name === 'Especialista - Vendas').parameters.options.systemMessage;
+  const line = prompt.split('\n').find((l) => l.startsWith('- requested_model_not_confirmed_after_catalog'));
+  assert.ok(line, 'linha requested_model_not_confirmed_after_catalog ausente');
+  const quote = line.match(/"(Esse modelo [^"]+)"/);
+  assert.ok(quote, 'modelo da frase ausente: ' + line);
+  return { line, template: quote[1] };
+};
+test('v1.2.983 (Vangela): modelo esgotado sai em lista — quebras de linha e as 3 opções uma por linha com emoji', { skip }, () => {
+  const { template } = soldOutTemplateV1();
+  const out = template.replace('Nome', 'Vangela');
+  const msgs = dividirUsado('Tem o iPhone 13?', out).split(' | ');
+  assert.equal(msgs.length, 1, 'uma mensagem só: ' + msgs.join(' || '));
+  assert.equal(msgs[0], 'Esse modelo está esgotado no momento, Vangela 😕\n\nSe quiser, me diga o que é mais importante para você:\n💰 Preço\n📸 Câmera\n💾 Armazenamento\n\nAí eu te indico uma opção entre os modelos da lista 😊');
+  const lines = msgs[0].split('\n');
+  assert.deepEqual(lines.filter((l) => /^(?:💰|📸|💾) /u.test(l)), ['💰 Preço', '📸 Câmera', '💾 Armazenamento']);
+});
+test('v1.2.983: texto de esgotado não promete reposição (sem "esperando chegar", "vai chegar", "a caminho", "reposição")', { skip }, () => {
+  const { line, template } = soldOutTemplateV1();
+  const promise = /esperando chegar|vai chegar|a caminho|reposi[cç][aã]o|aguardando reposi|em breve|chegando/i;
+  assert.doesNotMatch(template, promise, template);
+  assert.match(line, /Nunca diga que o modelo vai chegar/);
+  for (const name of ['Especialista - Vendas', 'Agente Geral - Atendimento']) {
+    const prompt = wf().nodes.find((n) => n.name === name).parameters.options.systemMessage;
+    assert.doesNotMatch(prompt, /acabou e estamos esperando chegar/i, name);
+    assert.match(prompt, /sold-out-list-no-restock-v1/, name + ' sem a regra de não prometer reposição');
+  }
+  for (const n of wf().nodes.filter((x) => x.type === 'n8n-nodes-base.code')) {
+    assert.doesNotMatch(String(n.parameters.jsCode || ''), /esperando chegar|aguardando reposi|estamos aguardando/i, n.name);
+  }
+});
