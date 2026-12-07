@@ -1,3 +1,10 @@
+# v1.2.985-oferta-aceita-card
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).
+"Sim" para a oferta de 1 aparelho: card em lista com emoji + foto de cada cor + vídeo do aparelho + pergunta final, sem texto livre da IA. A mesma mensagem entregue 2x responde 1x. Caso do final 1939. Sem site e sem API. Registro: `docs/versoes/2026-12-07-v1.2.985-oferta-aceita-card.md`.
+
+---
+
 # v1.2.984-estorno-margem-taxa
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).

@@ -967,3 +967,96 @@ test('v1.2.983: texto de esgotado não promete reposição (sem "esperando chega
     assert.doesNotMatch(String(n.parameters.jsCode || ''), /esperando chegar|aguardando reposi|estamos aguardando/i, n.name);
   }
 });
+
+// ---------- v1.2.985: "Sim" para a oferta de UM aparelho → card em lista + foto + vídeo; mesma mensagem 2x não responde 2x ----------
+// Caso final 1939 (07/12, execuções 79700/79701; offer-accept-card-v1 + inbound-replay-guard-v1): a Vera ofereceu o Redmi 15 8/256
+// e perguntou "Quer que eu te conte mais sobre ele?". A cliente disse "Sim"; a mesma mensagem chegou 2x e as 2 execuções responderam
+// com "... 8 GB de RAM e 256 GB de armazenamento" em texto corrido, sem card, foto nem vídeo.
+const oa = cases.offerAcceptCard;
+const oaVerificar = (receivedAt, extra = {}) => {
+  const source = { remoteJid: oa.remoteJid, messageId: oa.messageId, conversation: 'Sim', messageEdited: false,
+    conversationEventVersion: Date.parse(oa.messageSentAt) * 1000 + 700, ...extra };
+  const [out] = new Function('$json', code('Controle Bot - Verificar Cliente'))(source).map((i) => i.json);
+  assert.ok(out.inboundReceivedAtV1, 'Verificar Cliente sem a hora de chegada (inbound-replay-guard-v1)');
+  return { ...out, inboundReceivedAtV1: receivedAt };
+};
+const oaRows = (extraRows = []) => [
+  { direction: 'outbound', message_text: oa.offer, source_node: oa.offerSource, created_at: '2026-12-07T15:09:31.000Z' },
+  ...oa.executions.map((e) => ({ direction: 'inbound', message_text: 'Sim', message_type: 'conversation', wa_message_id: oa.messageId, created_at: e.rowAt })),
+  ...extraRows,
+];
+test('v1.2.985 (1939): a mesma mensagem entregue 2x → só a 1ª execução responde; a 2ª para na rajada', { skip }, () => {
+  const rows = oaRows();
+  assert.equal(juntar(oaVerificar(oa.executions[0].receivedAt), rows).length, 1, 'a 1ª execução tem de seguir');
+  assert.deepEqual(juntar(oaVerificar(oa.executions[1].receivedAt), rows), [], 'a 2ª execução (reentrega) não pode responder de novo');
+});
+test('v1.2.985 / não quebrar: reenvio do deploy (messageTimestamp novo), mensagem editada e mensagem única seguem respondendo', { skip }, () => {
+  const replayAt = '2026-12-07T15:40:00.000Z';
+  const replayRows = [...oaRows(), { direction: 'inbound', message_text: 'Sim', message_type: 'conversation', wa_message_id: oa.messageId, created_at: '2026-12-07T15:40:02.000Z' }];
+  assert.equal(juntar(oaVerificar('2026-12-07T15:40:01.500Z', { conversationEventVersion: Date.parse(replayAt) * 1000 + 3 }), replayRows).length, 1, 'reenvio do deploy');
+  assert.equal(juntar(oaVerificar(oa.executions[1].receivedAt, { messageEdited: true }), oaRows()).length, 1, 'edição');
+  assert.equal(juntar(oaVerificar(oa.executions[0].receivedAt), oaRows().slice(0, 2)).length, 1, 'mensagem única');
+});
+
+function oaFluxo({ conversation = 'Sim', offer = oa.offer, prepared = {}, aiOutput = oa.aiOutputs[0] } = {}) {
+  const recentMessages = [
+    { direction: 'outbound', text: oa.previousList, created_at: minsAgo(60 * 20) },
+    { direction: 'outbound', text: offer, source_node: oa.offerSource, created_at: minsAgo(1.5) },
+    { direction: 'inbound', text: conversation, created_at: minsAgo(0.2) },
+  ];
+  const base = { conversation, classificacaoMensagem: conversation, remoteJid: oa.remoteJid, messageId: oa.messageId, recentMessages,
+    ...oa.prepared, productSearchOriginalText: conversation, ...prepared };
+  const items = JSON.parse(JSON.stringify(oa.products));
+  const sources = { 'Vendas - Preparar Busca': base, 'Vendas - Buscar Produtos': items, 'switc Mensagens': base };
+  const lookup = (name) => { if (!(name in sources)) throw new Error('sem nó ' + name); const v = Array.isArray(sources[name]) ? sources[name] : [sources[name]];
+    return { first: () => ({ json: v[0] }), all: () => v.map((json) => ({ json })), item: { json: v[0] } }; };
+  const store = {}; const fees = [{ channel: 'presencial', installments: 12, applied_fee_pct: 11.9 }];
+  const ctx = new Function('$json', '$input', '$', '$getWorkflowStaticData', '$execution', '$runIndex', 'helpers', code('Vendas - Contexto Produtos'))(
+    {}, { all: () => fees.map((json) => ({ json })), first: () => ({ json: fees[0] }) }, lookup, () => store, { id: '979700' }, 0, priceCatalogFixture(store, items))[0].json;
+  const composed = new Function('$json', '$', code('Vendas - Compor Resposta IA'))({ output: aiOutput },
+    (name) => ({ first: () => ({ json: name === 'Vendas - Contexto Produtos' ? ctx : {} }) }))[0].json;
+  const nodes = {
+    'switc Mensagens': { conversation, messageId: oa.messageId, remoteJid: oa.remoteJid, Instancia: 'mdv', clienteNome: 'Cliente' },
+    'Controle Bot - Aplicar Controle': { conversation, recentMessages },
+    'Resolver Acao de Conversacao': {}, 'Contato - Resolver': {}, 'Contato - Preparar': {},
+  };
+  const $ = (name) => ({ first: () => { if (!(name in nodes)) throw new Error('sem nó ' + name); return { json: nodes[name] }; } });
+  const sent = new Function('$json', '$', code('Dividir mensagens'))({ ...composed, messageId: oa.messageId, clienteNome: 'Cliente' }, $).map((i) => i.json);
+  return { ctx, sent };
+}
+const oaRedmi15 = () => oa.products.filter((p) => p.model_name === 'Redmi 15' && Number(p.stock_quantity) > 0);
+test('v1.2.985 (1939): "Sim" para a oferta do Redmi 15 8/256 → card em lista com emoji, foto de cada cor e o vídeo dele, sem frase repetida', { skip }, () => {
+  for (const aiOutput of oa.aiOutputs) {
+    const { ctx, sent } = oaFluxo({ aiOutput });
+    assert.equal(ctx.salesAvailabilityStatus, 'confirmed_products_available', 'a rede "4g" herdada não pode derrubar o Redmi 15 (rede 4G no cadastro)');
+    const texts = sent.filter((m) => m.messageType === 'text').map((m) => m.message);
+    const all = texts.join('\n');
+    assert.doesNotMatch(all, /8 GB de RAM e 256 GB de armazenamento/, 'frase da IA repetida: ' + all);
+    const card = texts[0].split('\n');
+    assert.equal(card[0], '📱 *Redmi 15*');
+    for (const [emoji, re] of [['💰', /^💰 R\$\s1\.349,00 à vista no PIX$/], ['💳', /^💳 Cartão: 12x de R\$\s125,79 \(R\$\s1\.509,53\)$/], ['🎨', /^🎨 Cores: /],
+      ['💾', /^💾 Memória: 8GB RAM \+ 256GB$/], ['📸', /^📸 Câmera: 50MP/], ['🔋', /^🔋 Bateria: 7\.000 mAh$/], ['🖥️', /^🖥️ Tela: 6,9" .*144Hz$/]]) {
+      assert.ok(card.some((line) => re.test(line)), 'card sem a linha ' + emoji + ': ' + texts[0]);
+    }
+    assert.ok(card.every((line) => line === '' || /^\p{Extended_Pictographic}/u.test(line)), 'card em lista, uma ideia por linha: ' + texts[0]);
+    const images = sent.filter((m) => m.messageType === 'image' && m.mediaKind === 'image');
+    const videos = sent.filter((m) => m.messageType === 'image' && m.mediaKind === 'video');
+    const ownImages = new Set(oaRedmi15().flatMap((p) => p.images));
+    assert.ok(images.length >= 2 && images.every((m) => ownImages.has(m.mediaUrl) && /^Redmi 15 · /.test(m.caption)), 'fotos do Redmi 15: ' + JSON.stringify(images.map((m) => m.caption)));
+    assert.equal(videos.length, 1);
+    assert.ok(oaRedmi15().some((p) => p.video_url === videos[0].mediaUrl), 'vídeo do próprio Redmi 15: ' + videos[0].mediaUrl);
+    const order = sent.map((m) => m.messageType === 'text' ? 't' : m.mediaKind[0]).join('');
+    assert.match(order, /^t+i+vt$/, 'card, fotos, vídeo e a pergunta final: ' + order);
+    assert.match(sent[sent.length - 1].message, /cor que você prefere/);
+  }
+});
+test('v1.2.985 / não quebrar: sem oferta de 1 aparelho antes, ou com pergunta de outra coisa, não vira card; lista nunca leva vídeo', { skip }, () => {
+  const semOferta = oaFluxo({ offer: oa.previousList + ' Qual modelo voce quer ver em mais detalhes?' }).ctx;
+  assert.equal(semOferta.salesOfferCardV1, undefined, 'a última mensagem não ofereceu o Redmi 15');
+  const outraPergunta = oaFluxo({ conversation: 'Qual a garantia dele?' }).ctx;
+  assert.equal(outraPergunta.salesOfferCardV1, undefined, 'pergunta não é aceite da oferta');
+  const lista = oaFluxo({ prepared: { specificDeviceModelRequest: false, requestedDeviceModelQuery: '', requestedDeviceModelLabel: '', salesSearchQuery: '',
+    productSearchKind: 'categoria', requestedNetwork: '', requestedDeviceFamily: '', requestedDeviceBrand: '' } });
+  assert.equal(lista.ctx.salesOfferCardV1, undefined);
+  assert.equal(lista.sent.filter((m) => m.mediaKind === 'video' && m.messageType === 'image').length, 0, 'lista do catálogo sem vídeo');
+});
