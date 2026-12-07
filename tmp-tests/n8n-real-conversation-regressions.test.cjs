@@ -998,7 +998,7 @@ test('v1.2.985 / não quebrar: reenvio do deploy (messageTimestamp novo), mensag
   assert.equal(juntar(oaVerificar(oa.executions[0].receivedAt), oaRows().slice(0, 2)).length, 1, 'mensagem única');
 });
 
-function oaFluxo({ conversation = 'Sim', offer = oa.offer, prepared = {}, aiOutput = oa.aiOutputs[0] } = {}) {
+function oaFluxo({ conversation = 'Sim', offer = oa.offer, prepared = {}, aiOutput = oa.aiOutputs[0], products = oa.products } = {}) {
   const recentMessages = [
     { direction: 'outbound', text: oa.previousList, created_at: minsAgo(60 * 20) },
     { direction: 'outbound', text: offer, source_node: oa.offerSource, created_at: minsAgo(1.5) },
@@ -1006,7 +1006,7 @@ function oaFluxo({ conversation = 'Sim', offer = oa.offer, prepared = {}, aiOutp
   ];
   const base = { conversation, classificacaoMensagem: conversation, remoteJid: oa.remoteJid, messageId: oa.messageId, recentMessages,
     ...oa.prepared, productSearchOriginalText: conversation, ...prepared };
-  const items = JSON.parse(JSON.stringify(oa.products));
+  const items = JSON.parse(JSON.stringify(products));
   const sources = { 'Vendas - Preparar Busca': base, 'Vendas - Buscar Produtos': items, 'switc Mensagens': base };
   const lookup = (name) => { if (!(name in sources)) throw new Error('sem nó ' + name); const v = Array.isArray(sources[name]) ? sources[name] : [sources[name]];
     return { first: () => ({ json: v[0] }), all: () => v.map((json) => ({ json })), item: { json: v[0] } }; };
@@ -1022,7 +1022,7 @@ function oaFluxo({ conversation = 'Sim', offer = oa.offer, prepared = {}, aiOutp
   };
   const $ = (name) => ({ first: () => { if (!(name in nodes)) throw new Error('sem nó ' + name); return { json: nodes[name] }; } });
   const sent = new Function('$json', '$', code('Dividir mensagens'))({ ...composed, messageId: oa.messageId, clienteNome: 'Cliente' }, $).map((i) => i.json);
-  return { ctx, sent };
+  return { ctx, sent, store };
 }
 const oaRedmi15 = () => oa.products.filter((p) => p.model_name === 'Redmi 15' && Number(p.stock_quantity) > 0);
 test('v1.2.985 (1939): "Sim" para a oferta do Redmi 15 8/256 → card em lista com emoji, foto de cada cor e o vídeo dele, sem frase repetida', { skip }, () => {
@@ -1059,4 +1059,44 @@ test('v1.2.985 / não quebrar: sem oferta de 1 aparelho antes, ou com pergunta d
     productSearchKind: 'categoria', requestedNetwork: '', requestedDeviceFamily: '', requestedDeviceBrand: '' } });
   assert.equal(lista.ctx.salesOfferCardV1, undefined);
   assert.equal(lista.sent.filter((m) => m.mediaKind === 'video' && m.messageType === 'image').length, 0, 'lista do catálogo sem vídeo');
+});
+
+// ---------- v1.2.987: card do aparelho com 1 cor só não pergunta a cor (regra do dono 07/12; card-single-color-v1) ----------
+// "só pergunta a cor se tiver mais de 1 opção; se não tiver, já envia a cor disponível". 1 cor → "🎨 Cor disponível: X", foto
+// dessa cor e o passo de depois da escolha da cor (o mesmo do Verificar Pos Lista: "Posso separar o seu? É só responder *SIM* 👇").
+const oaSoPreto = () => oa.products.map((p) => p.model_name === 'Redmi 15' && !/Preto/.test(String(p.specs?.color)) ? { ...p, stock_quantity: 0 } : p);
+test('v1.2.987: oferta aceita com 1 cor em estoque → "Cor disponível", foto só dela, chamada para separar e pedido pronto; com 3 cores pergunta a cor', { skip }, () => {
+  const um = oaFluxo({ products: oaSoPreto() });
+  const card = um.sent[0].message.split('\n');
+  assert.ok(card.includes('🎨 Cor disponível: Preto'), 'card com 1 cor: ' + um.sent[0].message);
+  assert.ok(!card.some((l) => /^🎨 Cores:/.test(l)));
+  const fotos = um.sent.filter((m) => m.messageType === 'image' && m.mediaKind === 'image');
+  assert.deepEqual(fotos.map((m) => m.caption), ['Redmi 15 · Preto']);
+  assert.equal(um.sent.filter((m) => m.mediaKind === 'video' && m.messageType === 'image').length, 1, 'vídeo do aparelho continua');
+  const fim = um.sent[um.sent.length - 1].message;
+  assert.doesNotMatch(um.sent.map((m) => m.message).join('\n'), /cor que você prefere|Qual cor/i, 'não pergunta a cor com 1 opção');
+  assert.match(fim, /Posso separar o seu\? É só responder \*SIM\* 👇$/, 'mesmo passo de depois da escolha da cor: ' + fim);
+  const estado = um.store.salesPostList[oa.remoteJid];
+  assert.equal(estado.step, 'awaiting_purchase_confirmation');
+  assert.equal(estado.selectedColor, 'Preto');
+  assert.equal(estado.orderDraft.color, 'Preto');
+  assert.equal(estado.orderDraft.quantity, 1);
+  assert.ok(oaRedmi15().some((p) => p.id === estado.orderDraft.productId && /Preto/.test(p.specs.color)));
+  const tres = oaFluxo();
+  assert.ok(tres.sent[0].message.split('\n').includes('🎨 Cores: Preto, Roxo, Titânio'));
+  assert.equal(tres.sent.filter((m) => m.messageType === 'image' && m.mediaKind === 'image').length, 3);
+  assert.match(tres.sent[tres.sent.length - 1].message, /Me diz a cor que você prefere/);
+  assert.equal(tres.store.salesPostList[oa.remoteJid].step, 'awaiting_product_choice', 'com 3 cores espera a escolha');
+});
+test('v1.2.987: card do aparelho em foco (⭐ Nossa indicação) com 1 cor → "Cor disponível"; com 3 cores continua "Cores"', { skip }, () => {
+  const lista = { specificDeviceModelRequest: false, requestedDeviceModelQuery: '', requestedDeviceModelLabel: '', salesSearchQuery: '',
+    productSearchKind: 'categoria', requestedNetwork: '', requestedDeviceFamily: '', requestedDeviceBrand: '' };
+  const foco = (model) => oaFluxo({ conversation: 'Quais celulares vocês têm?', prepared: lista,
+    products: oa.products.map((p) => ({ ...p, bot_focus: p.model_name === model && Number(p.stock_quantity) > 0 })) });
+  const indicacao = (r) => r.sent.map((m) => m.message).find((t) => String(t).includes('⭐ *Nossa indicação:*')) || '';
+  const um = indicacao(foco('Redmi Note 15 4G'));
+  assert.match(um, /Redmi Note 15 4G/);
+  assert.ok(um.split('\n').includes('🎨 Cor disponível: Verde'), um);
+  const tres = indicacao(foco('Redmi 15'));
+  assert.ok(tres.split('\n').some((l) => /^🎨 Cores: /.test(l)), tres);
 });

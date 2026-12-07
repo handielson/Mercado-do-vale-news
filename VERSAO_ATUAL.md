@@ -1,3 +1,10 @@
+# v1.2.987-card-uma-cor
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).
+Card do aparelho só pergunta a cor com 2 ou mais cores em estoque; com 1 cor manda "Cor disponível", a foto dela e a chamada para separar. Sem site e sem API. Registro: `docs/versoes/2026-12-07-v1.2.987-card-uma-cor.md`.
+
+---
+
 # v1.2.986-recalculo-lucro-devolucao
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (site, 07/12).
