@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const path = require('node:path');
 
 const files = [
@@ -69,10 +70,12 @@ async function deployAccountantPortal({ appDir, apiProc, exec, upload, root, che
   })().catch(e=>{console.error(e.message);process.exit(1)});`);
   try {
     for (const file of [...files,...entries]) await exec(`mv ${appDir}/${file}.next.cjs ${appDir}/${file}`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-accountant-portal.cjs)' });
     await exec('pm2 restart mdv-api');
     await run(`(async()=>{for(let i=0;i<20;i++){try{const r=await fetch('http://127.0.0.1:4000/status');const s=await r.json();if(r.ok&&s.mysql?.ok){console.log('API and MySQL healthy');return;}}catch{}await new Promise(r=>setTimeout(r,1000));}throw new Error('API health check failed');})().catch(e=>{console.error(e.message);process.exit(1)});`);
   } catch (error) {
     for (const file of [...files,...entries]) await exec(`if test -f ${backup}/${file}; then cp -p ${backup}/${file} ${appDir}/${file}; fi`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-accountant-portal.cjs)' });
     await exec('pm2 restart mdv-api');
     throw error;
   }
@@ -119,10 +122,12 @@ async function deployBlingFiscalSync({ appDir, apiProc, exec, upload, root, chec
   for (const file of entries) await exec(`node --check ${appDir}/${file}.next.cjs`);
   try {
     for (const file of [...fiscalSyncFiles, ...entries]) await exec(`mv ${appDir}/${file}.next.cjs ${appDir}/${file}`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-accountant-portal.cjs)' });
     await exec('pm2 restart mdv-api');
     await run(`(async()=>{for(let i=0;i<20;i++){try{const r=await fetch('http://127.0.0.1:4000/status');const s=await r.json();if(r.ok&&s.mysql?.ok){console.log('Fiscal sync API and MySQL healthy');return;}}catch{}await new Promise(r=>setTimeout(r,1000));}throw new Error('API health check failed');})().catch(e=>{console.error(e.message);process.exit(1)});`);
   } catch (error) {
     for (const file of [...fiscalSyncFiles, ...entries]) await exec(`if test -f ${backup}/${file}; then cp -p ${backup}/${file} ${appDir}/${file}; fi`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-accountant-portal.cjs)' });
     await exec('pm2 restart mdv-api'); throw error;
   }
   console.log(`Bling fiscal sync deployed; backup: ${backup}`);

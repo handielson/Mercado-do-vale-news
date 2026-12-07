@@ -1,4 +1,5 @@
 'use strict';
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs=require('node:fs'),path=require('node:path');
 const payload=require('./pdv-stock-recovery-api-patch.json');
 const normalize=s=>s.replace(/\r\n/g,'\n');
@@ -34,6 +35,7 @@ module.exports=async function({appDir,apiProc,exec,root,read,write}) {
   for(const s of staged)if(s.original)await exec('cp -p '+appDir+'/'+s.file+' '+backup+'/'+s.file);
   // Helpers primeiro: todas as entradas do servidor usam a mesma implementacao.
   for(const s of [...staged.slice(3),...staged.slice(0,3)])await exec('mv '+appDir+'/'+s.file+'.next.cjs '+appDir+'/'+s.file);
+  avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-pdv-stock-recovery.cjs)' });
   console.log(await exec('pm2 restart mdv-api'));console.log('Backup: '+backup);
 };
 module.exports.patch=patch;

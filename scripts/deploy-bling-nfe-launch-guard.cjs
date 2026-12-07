@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 // bling-nfe-launch-guard-v1: deploy seletivo da rede de segurança de estoque/contas das NF-e do Bling, sem o deploy completo.
 // Mesmo modelo do deploy do relay da Evolution: só segue se o server.js em produção for uma versão conhecida do git,
 // com backup, checagem de sintaxe, health check e rollback.
@@ -38,6 +39,7 @@ async function deployBlingNfeLaunchGuard({ appDir, apiProc, exec, root, read, wr
       if (change.original) await write(`${appDir}/${change.remote}`, change.original);
       else await exec(`rm -f ${appDir}/${change.remote}`);
     }
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-bling-nfe-launch-guard.cjs)' });
     await exec('pm2 restart mdv-api');
   };
   try {
@@ -49,6 +51,7 @@ async function deployBlingNfeLaunchGuard({ appDir, apiProc, exec, root, read, wr
     for (const change of [...changes].sort((a, b) => Number(Boolean(a.runtime)) - Number(Boolean(b.runtime)))) {
       await exec(`mv ${appDir}/${change.remote}.release-check.cjs ${appDir}/${change.remote}`);
     }
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-bling-nfe-launch-guard.cjs)' });
     await exec('pm2 restart mdv-api');
     let healthy = false;
     for (let attempt = 0; attempt < 15 && !healthy; attempt += 1) {

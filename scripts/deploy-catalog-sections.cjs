@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs = require('node:fs');
 const path = require('node:path');
 const ENTRIES = ['server.js', 'vps_server.js', 'vps_server.cjs'];
@@ -62,11 +63,13 @@ async function deployCatalogSections({ appDir, apiProc, root, read, write, exec,
       promoted = true;
       await exec(`mv ${appDir}/${change.file}.release-check.cjs ${appDir}/${change.file}`);
     }
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-catalog-sections.cjs)' });
     await exec('pm2 restart mdv-api');
     console.log(`Catalog sections backup: ${backup}`);
   } catch (error) {
     if (promoted) {
       for (const change of changes) await write(`${appDir}/${change.file}`, change.original);
+      avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-catalog-sections.cjs)' });
       await exec('pm2 restart mdv-api');
     }
     throw error;

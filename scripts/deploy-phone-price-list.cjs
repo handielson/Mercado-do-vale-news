@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -46,10 +47,12 @@ async function deployPhonePriceList({ appDir, apiProc, exec, root, read, write, 
         const [[r]]=await db.query('SELECT COUNT(*) AS batches FROM social_story_price_list_batches');console.log(JSON.stringify({dynamicTableSchemaReady:true,batches:r.batches}));}finally{await db.end();}})().catch(e=>{console.error(e.message);process.exitCode=1});`;
       console.log(await exec(`cd ${appDir} && node -e "eval(Buffer.from('${Buffer.from(migration).toString('base64')}','base64').toString())"`));
     }
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-phone-price-list.cjs)' });
     console.log((await exec('pm2 restart mdv-api')).trim());
     console.log(`Phone price list backup: ${backupDir}`);
   } catch (error) {
     for (const change of changes) await write(`${appDir}/${change.file}`, change.original);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-phone-price-list.cjs)' });
     await exec('pm2 restart mdv-api');
     throw error;
   }

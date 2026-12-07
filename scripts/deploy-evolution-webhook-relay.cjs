@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 // evolution-webhook-relay-v1: deploy seletivo do relay do webhook da Evolution (API) sem o deploy completo.
 // Publica o módulo novo e as três entradas do servidor geradas do commit atual. Só segue se o server.js em
 // produção for uma versão conhecida do git (nada publicado por fora seria sobrescrito), com backup, checagem e rollback.
@@ -42,6 +43,7 @@ async function deployEvolutionWebhookRelay({ appDir, apiProc, exec, root, read, 
       if (change.original) await write(`${appDir}/${change.remote}`, change.original);
       else await exec(`rm -f ${appDir}/${change.remote}`);
     }
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-evolution-webhook-relay.cjs)' });
     await exec('pm2 restart mdv-api');
   };
   try {
@@ -53,6 +55,7 @@ async function deployEvolutionWebhookRelay({ appDir, apiProc, exec, root, read, 
     for (const change of [...changes].sort((a, b) => Number(Boolean(a.runtime)) - Number(Boolean(b.runtime)))) {
       await exec(`mv ${appDir}/${change.remote}.release-check.cjs ${appDir}/${change.remote}`);
     }
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-evolution-webhook-relay.cjs)' });
     await exec('pm2 restart mdv-api');
     let healthy = false;
     for (let attempt = 0; attempt < 15 && !healthy; attempt += 1) {

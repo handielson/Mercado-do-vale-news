@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -61,6 +62,7 @@ async function deploySystemStatus({ appDir, apiProc, root, read, write, exec, ch
       promoted = true;
       await exec(`mv ${appDir}/${change.file}.release-check.cjs ${appDir}/${change.file}`);
     }
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-system-status.cjs)' });
     console.log((await exec('pm2 restart mdv-api')).trim());
     console.log(`System status backup: ${backupDir}`);
     return { ...plan, backupDir };
@@ -70,6 +72,7 @@ async function deploySystemStatus({ appDir, apiProc, root, read, write, exec, ch
         if (change.original) await write(`${appDir}/${change.file}`, change.original);
         else await exec(`rm -f ${appDir}/${change.file}`);
       }
+      avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-system-status.cjs)' });
       await exec('pm2 restart mdv-api');
     }
     throw error;

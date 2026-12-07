@@ -1,4 +1,5 @@
 'use strict';
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -43,10 +44,12 @@ const [after]=await db.query('SELECT status,COUNT(*) AS n FROM units GROUP BY st
   try {
     for (const change of changes) await exec(`mv ${appDir}/${change.file}.next.cjs ${appDir}/${change.file}`);
     console.log(await exec(`cd ${appDir} && node -e "eval(Buffer.from('${Buffer.from(migration).toString('base64')}','base64').toString())"`));
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-unit-visibility-schema.cjs)' });
     console.log(await exec('pm2 restart mdv-api'));
     console.log(`Backup: ${backup}`);
   } catch (error) {
     for (const change of changes) if (change.original) await write(`${appDir}/${change.file}`, change.original);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-unit-visibility-schema.cjs)' });
     await exec('pm2 restart mdv-api');
     throw error;
   }

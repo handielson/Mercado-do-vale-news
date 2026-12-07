@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 // product-promotions-list-v1: deploy seletivo dos módulos da campanha/promoções (sem tocar no server.js).
 // Só publica se o arquivo remoto for uma versão conhecida do git (ou ainda não existir), com backup e rollback.
 const fs = require('node:fs');
@@ -34,6 +35,7 @@ async function deployPromoCampaign({ appDir, apiProc, exec, root, read, write })
       await exec(`node --check ${appDir}/${change.file}.release-check.cjs`);
     }
     for (const change of changes) await exec(`mv ${appDir}/${change.file}.release-check.cjs ${appDir}/${change.file}`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-promo-campaign.cjs)' });
     console.log((await exec('pm2 restart mdv-api')).trim().split('\n').slice(-3).join('\n'));
     console.log(`Promo campaign modules: ${changes.map(change => change.file).join(', ')}`);
     console.log(`Promo campaign backup: ${backupDir}`);
@@ -42,6 +44,7 @@ async function deployPromoCampaign({ appDir, apiProc, exec, root, read, write })
       if (change.original) await write(`${appDir}/${change.file}`, change.original);
       else await exec(`rm -f ${appDir}/${change.file}`);
     }
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-promo-campaign.cjs)' });
     await exec('pm2 restart mdv-api');
     throw error;
   }

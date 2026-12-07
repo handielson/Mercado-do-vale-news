@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs = require('node:fs');
 const path = require('node:path');
 const ENTRIES = ['server.js', 'vps_server.js', 'vps_server.cjs'];
@@ -55,6 +56,7 @@ async function deployProductReadPrivacy({ appDir, apiProc, root, read, write, ex
       promoted = true;
       await exec(`mv ${checkPath(change.file)} ${appDir}/${change.file}`);
     }
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-product-read-privacy.cjs)' });
     await exec('pm2 restart mdv-api');
     console.log(`Product read privacy backup: ${backup}`);
   } catch (error) {
@@ -63,6 +65,7 @@ async function deployProductReadPrivacy({ appDir, apiProc, root, read, write, ex
         if (change.original) await write(`${appDir}/${change.file}`, change.original);
         else await exec(`rm -f ${appDir}/${change.file}`);
       }
+      avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-product-read-privacy.cjs)' });
       await exec('pm2 restart mdv-api');
     }
     throw error;

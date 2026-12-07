@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
 const assert=require('node:assert/strict');
+const avisoManutencao=require('./lib/aviso-manutencao.cjs');
 const {patchWhatsAppWebhookAck,ACK_NAME}=require('./n8n-whatsapp-webhook-ack.cjs');
 const {patchWorkflow,NAMES,NORMALIZE,AGGREGATE,BLOCKED}=require('./build-n8n-meta-attendance.cjs');
 const WORKFLOW_ID='SkrkB4vyKVDnQ68t';
@@ -177,8 +178,16 @@ async function remoteProgram(request){
 // (desde 2 min antes do deploy começar). Falha no reenvio não derruba o deploy; o resumo vai para o stderr sem dados do cliente.
 const DEPLOY_WINDOW_STARTED_AT=new Date(Date.now()-120000).toISOString();
 let interruptedReplayDone=false;
+// aviso-manutencao-v1: antes de parar o n8n (scale para 0) avisa o Doutor Davi no CCE; quando o runner volta (scale para 1)
+// manda o fim. Se o deploy falhar antes, o fim sai na saída do processo. CCE fora não para o deploy (só log).
+function avisoDoScale(request){
+ if(request.mode!=='scale')return;
+ if(Number(request.replicas)===0)avisoManutencao.iniciarAteSair('n8n',{motivo:'deploy do workflow ('+path.basename(process.argv[1]||'script')+')'});
+}
 function callRemote(connection,request){
+ avisoDoScale(request);
  return callRemoteRaw(connection,request).then(async value=>{
+  if(request.mode==='scale'&&request.service===RUNNER&&Number(request.replicas)===1)avisoManutencao.encerrar('n8n');
   if(request.mode==='scale'&&request.service===RUNNER&&request.replicas===1&&!interruptedReplayDone&&process.env.MDV_N8N_SKIP_INTERRUPTED_REPLAY!=='1'){
    interruptedReplayDone=true;
    try{console.error(JSON.stringify({interruptedReplay:await callRemoteRaw(connection,{mode:'replay_interrupted',since:DEPLOY_WINDOW_STARTED_AT})}));}

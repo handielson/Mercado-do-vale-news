@@ -1,3 +1,4 @@
+const avisoManutencao = require('./scripts/lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const { Client } = require('ssh2');
 require('./scripts/assert-catalog-media-contract.cjs').assertCatalogMediaContract(file => require('fs').readFileSync(require('path').join(__dirname, file), 'utf8'));
 require('./tmp-tests/unit-visibility-runtime-contract.test.cjs');
@@ -588,6 +589,7 @@ async function main() {
       await exec(`node --check ${appDir}/${file}`);
     }
     // This path deliberately never calls the full deployment's env/credential writers.
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-vps-server-only.cjs)' });
     console.log((await exec('pm2 restart mdv-api')).trim());
     console.log(`WhatsApp Status backup: ${backupDir}`);
     conn.end(); return;
@@ -1139,6 +1141,7 @@ async function main() {
       await exec('mv ' + appDir + '/' + file + '.next.cjs ' + appDir + '/' + file);
     }
     await exec('mv ' + appDir + '/services/systemBackupPolicy.cjs.next.cjs ' + appDir + '/services/systemBackupPolicy.cjs');
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-vps-server-only.cjs)' });
     console.log((await exec('pm2 restart mdv-api --update-env')).trim());
     console.log('System backup API rollback files: ' + backupDir);
     conn.end();
@@ -1210,6 +1213,7 @@ async function main() {
       await exec(`node --check ${appDir}/${file}.next.cjs`);
     }
     for (const file of files) await exec(`mv ${appDir}/${file}.next.cjs ${appDir}/${file}`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-vps-server-only.cjs)' });
     console.log((await exec('pm2 restart mdv-api')).trim());
     console.log(`Tax validation backup: ${backupDir}`);
     conn.end();
@@ -1267,6 +1271,7 @@ async function main() {
     await exec(`mv ${stockTarget}.next.cjs ${stockTarget}`);
     await exec(`mv ${publicationTarget}.next.cjs ${publicationTarget}`);
     await exec(`mv ${staged} ${target}`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-vps-server-only.cjs)' });
     console.log((await exec('pm2 restart mdv-api')).trim());
     console.log(`Mercado Livre read key configured; ERP publication disabled; ERP stock write ${mercadoLivreStockWriteEnv.MDV_ERP_STOCK_WRITE_ENABLED === '1' ? 'explicitly enabled' : 'disabled'}; ERP price write ${mercadoLivreStockWriteEnv.MDV_ERP_PRICE_WRITE_ENABLED === '1' ? 'explicitly enabled' : 'disabled'}; backup: ${backupDir}`);
     conn.end();
@@ -1330,6 +1335,7 @@ async function main() {
     await exec(`node --check ${marketplaceSaleFinancialsTarget}.next.cjs && mv ${marketplaceSaleFinancialsTarget}.next.cjs ${marketplaceSaleFinancialsTarget}`);
     await exec(`node --check ${serverTarget}.next.cjs && node --check ${mercadoLivreTarget}.next.cjs`);
     await exec(`mv ${serverTarget}.next.cjs ${serverTarget} && mv ${mercadoLivreTarget}.next.cjs ${mercadoLivreTarget}`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-vps-server-only.cjs)' });
     console.log((await exec('pm2 restart mdv-api --update-env')).trim());
     console.log(`Sales marketplaces backup: ${backupDir}`);
     conn.end();
@@ -1381,6 +1387,7 @@ async function main() {
     for (const t of targets) await upload(t.local, `${t.target}.next.cjs`);
     for (const t of targets) await exec(`node --check ${t.target}.next.cjs`);
     for (const t of targets) await exec(`mv ${t.target}.next.cjs ${t.target}`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-vps-server-only.cjs)' });
     console.log((await exec('pm2 restart mdv-api')).trim());
     console.log(`Catalog entry backup: ${backupDir}`);
     conn.end();
@@ -1407,6 +1414,7 @@ async function main() {
       console.log(`Uploaded ${file}`);
     }
     await exec(`node --check ${appDir}/services/marketingScenesServer.cjs`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-vps-server-only.cjs)' });
     console.log((await exec('pm2 restart mdv-api')).trim());
     console.log(`Marketing scenes backup: ${backupDir}`);
     conn.end();
@@ -1436,6 +1444,7 @@ async function main() {
     }
     await uploadSmartphonePhotoIntakeFiles(appDir);
     await exec(`node --check ${appDir}/services/smartphonePhotoIntakeServer.cjs && node --check ${appDir}/services/modelBlingMapping.mjs`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-vps-server-only.cjs)' });
     console.log((await exec('pm2 restart mdv-api')).trim());
     console.log(`Photo intake backup: ${backupDir}`);
     conn.end();

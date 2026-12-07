@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const path = require('node:path');
 
 const modules = [
@@ -67,10 +68,12 @@ async function deployNfceHomologation({ appDir, apiProc, exec, upload, root, che
     for (const file of files) await exec(`mv ${appDir}/${file}${file.endsWith('.cjs') ? '.next.cjs' : '.next'} ${appDir}/${file}`);
     await exec(`mv ${appDir}/${migration}.next ${appDir}/${migration}`);
     await runNode(exec, appDir, `const fs=require('fs');const p='.env';const original=fs.readFileSync(p,'utf8');let next=original;for(const key of ['MDV_NFCE_HOMOLOGATION_PREPARE_ENABLED','MDV_NFCE_HOMOLOGATION_TRANSMIT_ENABLED']){const re=new RegExp('^'+key+'=.*$','m');next=re.test(next)?next.replace(re,key+'=1'):next.replace(/\\s*$/,'\\n'+key+'=1\\n');}fs.writeFileSync(p,next,{mode:0o600});console.log('Homologation flags enabled');`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-nfce-homologation.cjs)' });
     await exec('pm2 restart mdv-api --update-env');
     await runNode(exec, appDir, `(async()=>{for(let i=0;i<20;i++){try{const r=await fetch('http://127.0.0.1:4000/status');const s=await r.json();if(r.ok&&s.mysql?.ok){console.log('API and MySQL healthy');return;}}catch{}await new Promise(r=>setTimeout(r,1000));}throw new Error('API health check failed');})().catch(e=>{console.error(e.message);process.exit(1)});`);
   } catch (error) {
     for (const file of [...files,'package.json','package-lock.json','.env']) await exec(`if test -f ${backup}/${file}; then cp -p ${backup}/${file} ${appDir}/${file}; fi`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-nfce-homologation.cjs)' });
     await exec('pm2 restart mdv-api --update-env');
     throw error;
   }

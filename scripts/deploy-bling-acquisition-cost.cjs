@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const normalize=s=>s.replace(/\r\n/g,'\n');
 function sections(s) {
@@ -21,6 +22,7 @@ module.exports=async function({appDir,apiProc,exec,root,read,write}) {
   for(const s of staged) {await write(appDir+'/'+s.file+'.next.cjs',s.content);await exec('node --check '+appDir+'/'+s.file+'.next.cjs');}
   for(const s of staged) if(await read(appDir+'/'+s.file)!==s.original)throw new Error('API mudou durante a publicação.');
   for(const s of staged) {await exec('cp -p '+appDir+'/'+s.file+' '+backup+'/'+s.file);await exec('mv '+appDir+'/'+s.file+'.next.cjs '+appDir+'/'+s.file);}
+  avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-bling-acquisition-cost.cjs)' });
   console.log(await exec('pm2 restart mdv-api'));console.log('Backup do custo Bling: '+backup);
 };
 module.exports.patch=patch;

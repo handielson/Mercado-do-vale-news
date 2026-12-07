@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.987-card-uma-cor",
+  "version": "v1.2.988-aviso-manutencao",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.987-card-uma-cor",
+  "tag": "v1.2.988-aviso-manutencao",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô n8n (regra do dono): card do aparelho só pergunta a cor com 2+ cores em estoque. Com 1 cor: \"🎨 Cor disponível: X\", foto dela e o mesmo passo de depois da escolha da cor (chamada para separar + pedido em awaiting_purchase_confirmation). Vale para o card de oferta aceita e o card do aparelho em foco (card-single-color-v1). Sem site e sem API.",
+  "summary": "Deploys avisam o Doutor Davi (painel do CCE) antes de reiniciar: scripts/lib/aviso-manutencao.cjs (aviso-manutencao-v1) manda inicio/fim por ssh ao CCE; n8n (scale para 0 no callRemote) e todo pm2 restart mdv-api. CCE fora não para o deploy. Regra no publicar.md. Só scripts: sem site, sem API, sem n8n.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67

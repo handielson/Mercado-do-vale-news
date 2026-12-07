@@ -1,4 +1,5 @@
 'use strict';
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs=require('node:fs'),path=require('node:path');
 const hook="require('./services/openAiFinanceServer.cjs').registerOpenAiFinanceRoutes(fastify, { pool, requireAdminBearerToken });";
 function patch(source){
@@ -31,9 +32,10 @@ async function deploy({appDir,apiProc,exec,root,read,write,checkOnly=false,patch
  for(const item of staged)if(item.original!==null)await exec('cp -p '+appDir+'/'+item.file+' '+backup+'/'+item.file);
  try{
   for(const item of staged)await exec('mv '+appDir+'/'+item.file+'.next.cjs '+appDir+'/'+item.file);
+  avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-openai-finance.cjs)' });
   console.log((await exec('pm2 restart mdv-api')).trim());
   for(const item of staged)if(await read(appDir+'/'+item.file)!==item.content)throw Error('Remote readback mismatch');
   console.log('API backup: '+backup);
- }catch(error){for(const item of staged)if(item.original!==null)await exec('cp -p '+backup+'/'+item.file+' '+appDir+'/'+item.file);await exec('pm2 restart mdv-api');throw error;}
+ }catch(error){avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-openai-finance.cjs, voltando o backup)' });for(const item of staged)if(item.original!==null)await exec('cp -p '+backup+'/'+item.file+' '+appDir+'/'+item.file);await exec('pm2 restart mdv-api');throw error;}
 }
 module.exports={patch,deploy};

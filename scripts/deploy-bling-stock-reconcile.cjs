@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const normalize = value => value.replace(/\r\n/g, '\n');
@@ -47,6 +48,7 @@ module.exports = async function deploy({ appDir, apiProc, exec, root, read, writ
     await exec('cp -p ' + appDir + '/' + file + ' ' + backup + '/' + file);
     await exec('mv ' + appDir + '/' + file + '.next.cjs ' + appDir + '/' + file);
   }
+  avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-bling-stock-reconcile.cjs)' });
   console.log(await exec('pm2 restart mdv-api'));
   console.log('Selective stock reconciliation deployed; backup: ' + backup);
 };

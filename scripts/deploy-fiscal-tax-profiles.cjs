@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 // Publica somente os perfis fiscais por produto (cadastro): tabelas oficiais NCM/CEST, núcleo, rotas e migration 028.
 // Uso via deploy-vps-server-only.cjs: --fiscal-tax-profiles-check (só confere) ou --fiscal-tax-profiles-only.
 const path = require('node:path');
@@ -70,11 +71,13 @@ async function deployFiscalTaxProfiles({ appDir, apiProc, exec, upload, root, ch
     for (const file of files) await exec(`mv ${appDir}/${file}.next${file.endsWith('.cjs') ? '.cjs' : ''} ${appDir}/${file}`);
     for (const [, target] of serverFiles) await exec(`mv ${appDir}/${target}.next.cjs ${appDir}/${target}`);
     await exec(`mv ${appDir}/${migration}.next ${appDir}/${migration}`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-fiscal-tax-profiles.cjs)' });
     await exec('pm2 restart mdv-api');
     await runNode(exec, appDir, `(async()=>{for(let i=0;i<20;i++){try{const r=await fetch('http://127.0.0.1:4000/status');const s=await r.json();if(r.ok&&s.mysql?.ok){console.log('API and MySQL healthy');return;}}catch{}await new Promise(r=>setTimeout(r,1500));}throw new Error('API did not become healthy');})().catch(e=>{console.error(e.message);process.exit(1)});`);
     await runNode(exec, appDir, `const c=require('./services/fiscalCatalog.cjs');const r=c.lookupNcm('85171300');if(!r.valid)throw new Error('Catalogo NCM nao carregou');if(!c.cestForNcm('85171300').length)throw new Error('Catalogo CEST nao carregou');console.log('Fiscal catalog loaded: '+r.formatted);`);
   } catch (error) {
     for (const file of [...files, ...serverFiles.map(([, target]) => target)]) await exec(`if test -f ${backup}/${file}; then cp -p ${backup}/${file} ${appDir}/${file}; fi`);
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-fiscal-tax-profiles.cjs)' });
     await exec('pm2 restart mdv-api');
     throw error;
   }

@@ -1,4 +1,5 @@
 'use strict';
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 
 const path = require('node:path');
 
@@ -19,12 +20,14 @@ async function deployMercadoLivreStockRead({ appDir, apiProc, exec, upload, root
     await exec(`node --check ${staged}`);
     await exec(`mv ${staged} ${target}`);
     replaced = true;
+    avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-mercado-livre-stock-read.cjs)' });
     const restart = await exec('pm2 restart mdv-api');
     console.log(String(restart || '').trim());
   } catch (error) {
     if (replaced) {
       try {
         await exec(`cp -p ${backupDir}/mercadoLivreListingStock.cjs ${target}`);
+        avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-mercado-livre-stock-read.cjs)' });
         await exec('pm2 restart mdv-api');
       } catch (rollbackError) {
         throw new Error(`Deploy failed (${error.message}); rollback also failed (${rollbackError.message}); backup: ${backupDir}`);

@@ -1,4 +1,5 @@
 'use strict';
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const fs=require('node:fs'),path=require('node:path');
 const patches=require('./families-units-api-patch.json');
 const normalize=s=>s.replace(/\r\n/g,'\n');
@@ -20,6 +21,7 @@ module.exports=async function({appDir,apiProc,exec,root,read,write}) {
   await exec('if test -f '+appDir+'/'+helper+'; then cp -p '+appDir+'/'+helper+' '+backup+'/'+helper+'; fi');
   await exec('mv '+appDir+'/'+helper+'.next.cjs '+appDir+'/'+helper);
   for(const s of staged) await exec('mv '+appDir+'/'+s.file+'.next.cjs '+appDir+'/'+s.file);
+  avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-families-units.cjs)' });
   console.log(await exec('pm2 restart mdv-api'));console.log('Backup: '+backup);
 };
 module.exports.patch=patch;

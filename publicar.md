@@ -37,6 +37,26 @@ Quando o pedido for `comitar`, `publicar`, `deployar` ou equivalente:
 
 Nunca usar `git add .` neste projeto. Stagear por arquivo.
 
+## Aviso De Manutencao Ao Doutor Davi
+
+Antes de reiniciar ou publicar um sistema, avise o Davi (painel do servidor de casa), para ele nao alertar queda no WhatsApp:
+
+```bash
+ssh servidor 'node ~/painel-servidor/scripts/manutencao.js inicio <sistema> <minutos> "<quem>" "<motivo>"'
+```
+
+No fim, mande o fim (o Davi confere na hora se voltou):
+
+```bash
+ssh servidor 'node ~/painel-servidor/scripts/manutencao.js fim <sistema>'
+```
+
+- Vale para o coordenador e para todos os agentes. Sistemas: `n8n`, `mdv-api` (ou `api`/`site`), `evolution`, `cotacao`, `painel`, `impressao`, `cce`. Padrao 10 min, maximo 60.
+- Fora do Nitro (sem o atalho `ssh servidor`): `ssh -i <chave> -o ProxyCommand="ssh -i <chave> -W %h:%p root@76.13.232.162" -p 22017 cotacao@127.0.0.1 '<comando>'`.
+- Os scripts de deploy ja fazem isso sozinhos com `scripts/lib/aviso-manutencao.cjs` (aviso-manutencao-v1): todo `scale` do n8n para 0 pelo `callRemote` de `scripts/deploy-n8n-meta-attendance.cjs` e todo `pm2 restart mdv-api` dos `scripts/deploy-*.cjs` e do `deploy-vps-server-only.cjs`. Script novo que reinicie sistema: chame `avisoManutencao.iniciarAteSair('<sistema>')` antes (o fim sai sozinho no fim do processo, tambem com erro) ou use `comManutencao` (try/finally). Guarda: `tmp-tests/aviso-manutencao.test.cjs`.
+- Chave: `MDV_CCE_SSH_KEY`; sem ela, o atalho `ssh servidor` do Nitro; sem ele, `C:\Users\Nitro\mdv-claude-ssh\id_ed25519`. CCE fora = uma linha no log e o deploy segue. Desligar: `MDV_AVISO_MANUTENCAO=0`.
+- O deploy do site (`npm.cmd run deploy:vps-site`) so troca o symlink da release: nao derruba nada que o Davi confere, entao nao precisa de aviso.
+
 ## Regra De Versao
 
 Toda publicacao precisa deixar um ponto facil de recuperacao.

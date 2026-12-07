@@ -1,3 +1,4 @@
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de reiniciar a API
 const path = require('path');
 
 // Selective publication preserves unrelated routes and production environment values.
@@ -44,6 +45,7 @@ module.exports = async function deployCentralPrinting({ appDir, apiProc, exec, u
   `;
   await exec(`cd ${appDir} && node -e "eval(Buffer.from('${Buffer.from(source).toString('base64')}','base64').toString())"`).then(console.log);
   await exec(`cd ${appDir} && node --check server.js && node --check vps_server.cjs && node --check services/centralPrintingServer.cjs`);
+  avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-central-printing.cjs)' });
   await exec('pm2 restart mdv-api --update-env');
   console.log(`Central printing deployed; backup: ${backup}`);
 };

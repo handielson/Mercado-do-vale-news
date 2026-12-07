@@ -1,3 +1,10 @@
+# v1.2.988-aviso-manutencao
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (só scripts, 07/12).
+Deploys avisam o Doutor Davi (painel do CCE 1.41.0) antes de reiniciar o n8n ou a API e mandam o fim depois (`scripts/lib/aviso-manutencao.cjs`); CCE fora não para o deploy. Regra no `publicar.md`. Sem site, sem API, sem n8n. Registro: `docs/versoes/2026-12-07-v1.2.988-aviso-manutencao.md`.
+
+---
+
 # v1.2.987-card-uma-cor
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).
