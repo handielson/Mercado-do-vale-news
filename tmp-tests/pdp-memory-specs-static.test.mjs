@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync('pages/store/PublicProductPage.tsx', 'utf8');
+// ficha-ptbr-v1: os rótulos nativos da PDP moraram para utils/specLabelsPtBr.js (mapa pt-BR único).
+const source = readFileSync('pages/store/PublicProductPage.tsx', 'utf8') + '\n' + readFileSync('utils/specLabelsPtBr.js', 'utf8');
 
 assert.match(
   source,

@@ -1,3 +1,10 @@
+# v1.2.1000-ficha-ptbr
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (site + API + dados, 07/12).
+Ficha do produto 100% em pt-BR: rótulos pelo mapa (Largura/Altura/Profundidade (cm), sem chave crua) e 54 termos em inglês traduzidos em 80 produtos e 34 modelos (dicionário fixo; a IA e a gravação já saem em pt-BR). Registro: `docs/versoes/2026-12-07-v1.2.1000-ficha-ptbr.md`.
+
+---
+
 # v1.2.999-videos-subir-nota-todos
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12; painel do CCE 1.49.0).

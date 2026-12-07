@@ -829,6 +829,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // ficha-ptbr-v1: ficha grava em pt-BR (dicionário services/fichaPtBr.cjs em POST/PUT /models e na gravação de produto; IA pede pt-BR)
+  if (process.argv.includes('--ficha-ptbr-only') || process.argv.includes('--ficha-ptbr-check')) {
+    await require('./scripts/deploy-ficha-ptbr.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--ficha-ptbr-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // vitor-verificacao-v1: Estela confere kit pela composição do Bling e passa pelo Vítor (painel do CCE) antes do WhatsApp
   if (process.argv.includes('--vitor-only') || process.argv.includes('--vitor-check')) {
     await require('./scripts/deploy-vitor-verificacao.cjs').deploy({appDir,apiProc,exec,root:__dirname,

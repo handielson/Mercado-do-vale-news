@@ -8,6 +8,7 @@ import { getEffectivePrice } from '../../hooks/useEffectiveCustomerType';
 import { modelService } from '../../services/models';
 import { versionService } from '../../services/versions-vps';
 import type { Version } from '../../types/version';
+import { resolveSpecLabel } from '@/utils/specLabelsPtBr.js';
 
 interface CompareModalProps {
     onClose: () => void;
@@ -55,19 +56,8 @@ const SPEC_LABELS: Record<string, string> = {
 };
 
 const formatFieldKey = (key: string): string => {
-    const defaultLabel = key
-        .replace(/_/g, ' ')
-        .split(' ')
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ');
-
-    // Resolve basic translation
-    const label = SPEC_LABELS[key.toLowerCase()] || defaultLabel;
-
-    // Special handling for version
-    if (label.toLowerCase() === 'version' || label.toLowerCase() === 'versao') return 'Versão';
-
-    return label;
+    // ficha-ptbr-v1: SPEC_LABELS local da comparação > mapa pt-BR (utils/specLabelsPtBr.js) > rótulo montado (nunca a chave crua).
+    return SPEC_LABELS[key.toLowerCase()] || resolveSpecLabel(key);
 };
 
 // Base keywords for physical dimension fields to exclude

@@ -8,6 +8,7 @@ import { vpsApiService } from '@/services/vpsApiService';
 import { brandService } from '@/services/brands';
 import { categoryService } from '@/services/categories';
 import { modelService } from '@/services/models';
+import { resolveSpecLabel } from '@/utils/specLabelsPtBr.js';
 import { customFieldsService, CustomField } from '@/services/custom-fields';
 import { warrantyTemplateService } from '@/services/warrantyTemplates';
 import { versionService } from '@/services/versions-vps';
@@ -112,24 +113,10 @@ const SPEC_LABELS: Record<string, string> = {
 /** Converts an unknown field key to a human-readable Portuguese label */
 const formatFieldKey = (key: string, fields: CustomField[] = []): string => {
     const lower = key.toLowerCase();
-
-    // 1. Check custom fields first
+    // ficha-ptbr-v1: mapa pt-BR (utils/specLabelsPtBr.js) > rótulo do cadastro > SPEC_LABELS local > rótulo montado (nunca a chave crua).
     const field = fields.find(f => f.key === lower);
-    if (field?.label) return field.label;
-
-    // 2. Check full key in SPEC_LABELS
-    if (SPEC_LABELS[lower]) return SPEC_LABELS[lower];
-
-    // 3. Handle dotted keys like "Dimensions.Depth"
-    if (lower.includes('.')) {
-        const parts = lower.split('.');
-        const lastPart = parts[parts.length - 1];
-        if (SPEC_LABELS[lastPart]) return SPEC_LABELS[lastPart];
-        return lastPart.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-    }
-
-    // 4. Default
-    return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const local = SPEC_LABELS[lower] || (lower.includes('.') ? SPEC_LABELS[lower.split('.').pop() || ''] : undefined);
+    return resolveSpecLabel(key, field?.label, local);
 };
 
 export function ProductDetailsModal({

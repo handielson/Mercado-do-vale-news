@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.999-videos-subir-nota-todos",
+  "version": "v1.2.1000-ficha-ptbr",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.999-videos-subir-nota-todos",
-  "release_vps": "/var/www/mdv-site/releases/20261207-155305",
+  "tag": "v1.2.1000-ficha-ptbr",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Lista \"🎬 Vídeos para subir no ML\" (painel do CCE 1.49.0): a nota do anúncio (UP_SHORTS, já tem vídeo no ML?) passa a ser lida para todos os anúncios com vídeo no MdV (antes parava em 400 e 206 ficavam sem saber). Visita só nos 400 primeiros. Sem site.",
+  "summary": "Ficha do produto 100% em pt-BR (pedido do dono, caso Redmi 17 5G): rótulos pelo mapa utils/specLabelsPtBr.js (Logística mostra Largura/Altura/Profundidade (cm), chave sem mapa não sai crua e vai para o log); textos em inglês da ficha traduzidos com o dicionário services/fichaPtBr.cjs (80 produtos e 34 modelos, 225 campos, 54 termos; backup /var/www/mdv-api/backups/ficha-ptbr-2026-12-07T20-33-41-374Z.json); na origem a IA de cadastro pede pt-BR e toda gravação de modelo/produto passa pelo dicionário (API).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -56,19 +56,38 @@
     "oferta_agente_fora_do_estado": "Mensagem aprovada no painel (agente-servidor-aprovado) não grava o aparelho no estado do robô; o \"Sim\" depende do classificador achar o modelo no histórico (v1.2.985 cobre 1 aparelho com memória e pergunta). Gravar o produto ofertado no estado quando o agente envia.",
     "r158256r_duplicado": "Redmi 15 8/256 Roxo: dois cadastros ativos com o mesmo SKU R158256R (estoque 1 cada). Conferir se é duplicado.",
     "rede_herdada_da_lista": "O filtro de rede (4g) da lista anterior continua indo para a busca de um modelo novo; com a v1.2.985 não derruba mais o modelo 4G, mas um modelo 5G pedido depois de uma lista 4G ainda pode não bater.",
-    "ml_clips_403": "O ML nega (403, PolicyAgent) /marketplace/items/{id}/clips no Brasil e não há API pública de upload (confirmado pelo assistente do ML). Envio de vídeo é manual (app/Central de vendedores) pela lista 🎬 do painel; a conferência usa GET /item/{id}/performance (UP_SHORTS), v1.2.997."
+    "ml_clips_403": "O ML nega (403, PolicyAgent) /marketplace/items/{id}/clips no Brasil e não há API pública de upload (confirmado pelo assistente do ML). Envio de vídeo é manual (app/Central de vendedores) pela lista 🎬 do painel; a conferência usa GET /item/{id}/performance (UP_SHORTS), v1.2.997.",
+    "descricao_em_ingles": "Descrição longa (fora da ficha) ainda tem inglês: 38 produtos ativos (28 com \"Type-C\") e 11 modelos. Não mexido (só campos da ficha). Mesmo dicionário serve se o dono quiser.",
+    "cores_em_ingles": "Cores em inglês não traduzidas (identidade da variação, fotos por cor e marketplaces): Pink (23 + \"Rosa Pink\" 4), Graphite Black (1), Mirror White (1). Decidir com o dono.",
+    "ficha_dual_standby": "\"dual standby\" (4 produtos, 2 modelos) mantido: ambíguo.",
+    "slot_com_gpu": "Um modelo tem \"Mali-G52 MC2\" no campo Slot para cartão (dado errado no cadastro)."
   },
-  "site_source_base": "5e6cb05a",
+  "site_source_base": "pendente",
   "changed_files": [
-    "services/agentMercadoLivreDescricao.cjs",
-    "tmp-tests/agent-ml-video-subir.test.cjs",
+    "utils/specLabelsPtBr.js",
+    "pages/store/PublicProductPage.tsx",
+    "components/catalog/ProductDetailsModal.tsx",
+    "components/catalog/CompareModal.tsx",
+    "services/fichaPtBr.cjs",
+    "scripts/deploy-ficha-ptbr.cjs",
+    "scripts/ficha-ptbr-aplicar.cjs",
+    "deploy-vps-server-only.cjs",
+    "vps_server.js",
+    "vps_server.cjs",
+    "tmp-tests/ficha-ptbr.test.cjs",
+    "tmp-tests/spec-labels-ptbr.test.mjs",
+    "tmp-tests/pdp-memory-specs-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.999-videos-subir-nota-todos.md"
+    "docs/versoes/2026-12-07-v1.2.1000-ficha-ptbr.md"
   ],
   "validations": [
-    "node --test (5 arquivos do agent-ml): 48/48",
-    "Deploy --agent-ml-draft-check e --agent-ml-draft-only (aviso ao Davi pelo helper)"
+    "tmp-tests/ficha-ptbr.test.cjs 8/8 (6 itens do caso, termo técnico igual, idempotente, cor/SKU/integração intocados, ambíguo fica, gravação passa pelo dicionário)",
+    "tmp-tests/spec-labels-ptbr.test.mjs 4/4 (dimensions.* traduzidos, chave sem mapa não sai crua e vai para o log)",
+    "Testes da PDP relacionados ok; product-page-critical-render já falhava antes (procura setProduct(formattedProduct…), que não existe no HEAD)",
+    "API: --ficha-ptbr-check e depois --ficha-ptbr-only; backup /var/www/mdv-api/backups/ficha-ptbr-1796675588187 (md5 do server.js antigo ab064e48…); /status 200; Davi avisado pelo deploy (início e fim)",
+    "Dados: simulação 80/34, aplicado 114 linhas, nova simulação 0; updated_at preservado",
+    "Robô: rota /products?include_model_specs=true sem termos do dicionário em 500 produtos ativos"
   ],
   "site_release": {
     "status": "publicada",
@@ -129,7 +148,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.998-shopee-kit-estoque publicada.",
+  "pending_previous": "v1.2.999-videos-subir-nota-todos publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",

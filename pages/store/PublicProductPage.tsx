@@ -47,6 +47,7 @@ import { generateProductShareMessage } from '@/utils/catalogMessageGenerator';
 import type { Product } from '@/types/product';
 import { entryAddUnitsPath } from '@/services/entryShortcuts.js';
 import { isInternalSpecKey, isPublicSpecValue } from './publicSpecVisibility.js';
+import { PDP_NATIVE_SPEC_LABELS, PUBLIC_DIMENSION_KEYS, resolveSpecLabel } from '@/utils/specLabelsPtBr.js';
 /**
  * PublicProductPage
  * A dedicated SEO-friendly landing page for a single product.
@@ -2097,65 +2098,8 @@ export const PublicProductPage: React.FC = () => {
                                         // UUID regex — oculta valores que são IDs internos
                                         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-                                        // Labels de fallback para campos nativos (não custom)
-                                        const NATIVE_LABELS: Record<string, string> = {
-                                            color: 'Cor', storage: 'Armazenamento', ram: 'Memória RAM',
-                                            memoria_ram_virtual: 'Memória RAM Virtual',
-                                            version: 'Versão', versao: 'Versão',
-                                            battery_health: 'Saúde da Bateria', battery_mah: 'Bateria (mAh)',
-                                            display: 'Display (pol)',
-                                            peso_g: 'Peso (g)',
-                                            piece_measurements: 'Medidas do produto',
-                                            // Dimensões na exibição pública
-                                            'dimensions.width_cm': 'Largura (cm)',
-                                            'dimensions.height_cm': 'Altura (cm)',
-                                            'dimensions.depth_cm': 'Profundidade (cm)',
-                                            'dimensions.weight_kg': 'Peso (kg)',
-                                            // Fallbacks explícitos para campos comuns que podem falhar no fetch de custom_fields público por RLS
-                                            celular_slot_para_cartao: 'Slot para cartão',
-                                            celular_biometria: 'Biometria',
-                                            celular_tipo_de_protecao_de_tela: 'Proteção de tela',
-                                            celular_fps_display: 'Display FPS',
-                                            resolucao_tela: 'Resolução da tela',
-                                            taxa_atualizacao_hz: 'Taxa de atualização',
-                                            brilho_nits: 'Brilho',
-                                            pontuacao_dxomak: 'Pontuação Dxomak',
-                                            cam_principal_mpx: 'Câm. Principal (Mpx)',
-                                            cam_selfie_mpx: 'Câm. Selfie (Mpx)',
-                                            camera_principal_mpx: 'Câm. Principal (Mpx)',
-                                            camera_selfie_mpx: 'Câm. Selfie (Mpx)',
-                                            camera_ultrawide_mpx: 'Câm. Ultrawide (Mpx)',
-                                            camera_macro_mpx: 'Câm. Macro (Mpx)',
-                                            camera_depth_mpx: 'Câm. Profundidade (Mpx)',
-                                            camera_teleobjetiva_mpx: 'Câm. Teleobjetiva (Mpx)',
-                                            camera_periscopio_mpx: 'Câm. Periscópio (Mpx)',
-                                            camera_traseira_mpx: 'Câm. Traseira (Mpx)',
-                                            camera_frontal_mpx: 'Câm. Frontal (Mpx)',
-                                            rede_operadora: 'Rede Operadora',
-                                            tipo_de_tela: 'Formato de tela',
-                                            tipo_de_display: 'Display de',
-                                            entrada_fone_de_ouvido: 'Entrada de fone',
-                                            antutu: 'Antutu',
-                                            chipset: 'Chipset',
-                                            processador: 'Processador',
-                                            carregamento: 'Carregamento',
-                                            carregamento_w: 'Carregamento (W)',
-                                            gpu: 'GPU',
-                                            cpu: 'CPU',
-                                            litografia_nm: 'Litografia',
-                                            nucleos_cpu: 'Núcleos da CPU',
-                                            nfc: 'NFC',
-                                            irda: 'IrDA',
-                                            gps: 'GPS',
-                                            bluetooth: 'Bluetooth',
-                                            wifi: 'Wi-Fi',
-                                            usb: 'USB',
-                                            sim: 'SIM',
-                                            rede: 'Rede',
-                                            camera: 'Câmera',
-                                            camera_traseira_video: 'Câmera traseira vídeo',
-                                            camera_frontal_video: 'Câmera frontal vídeo',
-                                        };
+                                        // ficha-ptbr-v1: rótulos dos campos nativos vêm do mapa pt-BR (utils/specLabelsPtBr.js).
+                                        const NATIVE_LABELS: Record<string, string> = PDP_NATIVE_SPEC_LABELS;
 
                                         // Configuração de Grupo de Especificações e Ícones
                                         const SPEC_GROUPS = [
@@ -2229,7 +2173,9 @@ export const PublicProductPage: React.FC = () => {
 
                                         // Auxiliar: processa o valor e adiciona na lista se for válido
                                         const tryAddItem = (key: string, label: string, value: unknown, fromTemplate = false) => {
-                                            if (HIDDEN_KEYS.has(normalizePdpSpecText(key)) || HIDDEN_KEYS.has(normalizePdpSpecText(label))) return;
+                                            // ficha-ptbr-v1: Largura/Altura/Profundidade do produto não são escondidas pelo rótulo traduzido
+                                            // (antes "Largura (cm)" batia em largura_cm, caía no passo 3 e saía "DIMENSIONS.WIDTH CM").
+                                            if (HIDDEN_KEYS.has(normalizePdpSpecText(key)) || (!PUBLIC_DIMENSION_KEYS.has(key) && HIDDEN_KEYS.has(normalizePdpSpecText(label)))) return;
                                             // pdp-internal-specs-hidden-v1: controles internos (marketplaces, grupo de preço, produção, unidade) e objetos nunca aparecem.
                                             if (isInternalSpecKey(key) || !isPublicSpecValue(value, { fromTemplate })) return;
                                             const strVal = String(value ?? '').trim();
@@ -2247,7 +2193,7 @@ export const PublicProductPage: React.FC = () => {
                                                 const key: string = field.key || field.name?.toLowerCase().replace(/\s+/g, '_') || '';
                                                 if (!key) continue;
                                                 if (field.requirement === 'off' || field.requirement === 'hidden') continue;
-                                                const label: string = publicSpecLabels[key] || field.label || field.name || key.replace(/_/g, ' ');
+                                                const label: string = resolveSpecLabel(key, publicSpecLabels[key], field.label, field.name);
                                                 tryAddItem(key, label, publicSpecs[key], true);
                                             }
                                         }
@@ -2259,7 +2205,7 @@ export const PublicProductPage: React.FC = () => {
 
                                         // ── 3. CAMPOS EXTRAS ──
                                         for (const [key, value] of Object.entries(publicSpecs)) {
-                                            const label = publicSpecLabels[key] || key.replace(/_/g, ' ');
+                                            const label = resolveSpecLabel(key, publicSpecLabels[key]);
                                             tryAddItem(key, label, value);
                                         }
 

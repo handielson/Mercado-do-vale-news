@@ -29,6 +29,7 @@ const { ensureTikTokPrintTable, registerTikTokPrintRoutes } = require('./service
 const { ensureTikTokFulfillmentTable, createTikTokFulfillmentAutomation } = require('./services/tiktokShopFulfillmentAutomation.cjs');
 const { normalizeRelayCommand, ensureSchema: ensureN8nAdminHandoffSchema, notifyAdmins: notifyN8nHandoffAdmins, handleRelayCommand } = require('./services/n8nAdminHandoffRelay.cjs');
 const { normalizeProductSpecsRam } = require('./services/physicalRamCore.cjs');
+const { traduzirFichaPtBr } = require('./services/fichaPtBr.cjs'); // ficha-ptbr-v1: ficha grava em pt-BR
 const { blingFiscalEmissionPeriod, collectBlingFiscalDocuments } = require('./services/blingFiscalImportCore.cjs');
 const {
   CATALOG_PREFERENCE_HANDOFF_MESSAGE,
@@ -25780,7 +25781,7 @@ fastify.post('/models/generate-json', { preHandler: requireSyncKey }, async (req
   try {
     const requestBody = {
       model,
-      instructions: 'Voce gera somente JSON valido para cadastro de modelos no Mercado do Vale. Nao use markdown.',
+      instructions: 'Voce gera somente JSON valido para cadastro de modelos no Mercado do Vale. Nao use markdown. ficha-ptbr-v1: valores de texto em portugues do Brasil (ex.: "Cabo USB Tipo-C", "Carregador", "Capa protetora", "Guia de inicio rapido", nunca "USB Type-C Cable", "Charger", "Protective Case", "Quick Start Guide"); mantenha termos tecnicos como NFC, Wi-Fi, Bluetooth, USB-C, AMOLED, Hz, mAh, MP, 5G.',
       input: `${prompt}${sourceContextText}${trustedSourcesText}`,
       max_output_tokens: 5000,
     };
@@ -25919,7 +25920,7 @@ fastify.post('/models', { preHandler: requireSyncKey }, async (req, reply) => {
       slug,
       category_id: body.category_id || null,
       description: body.description || null,
-      template_values: body.template_values || {},
+      template_values: traduzirFichaPtBr(body.template_values || {}),
       eans: Array.isArray(body.eans) && body.eans.length ? body.eans : null,
       blueprint_image_url: createBlueprintUrl,
       blueprint_source_hash: createBlueprintUrl ? normalizeModelBlueprintHash(body.blueprint_source_hash) : null,
@@ -25962,7 +25963,7 @@ fastify.put('/models/:id', { preHandler: requireSyncKey }, async (req, reply) =>
     brand_id: body.brand_id,
     category_id: body.category_id || null,
     description: body.description || null,
-    template_values: body.template_values || {},
+    template_values: traduzirFichaPtBr(body.template_values || {}),
     eans: Array.isArray(body.eans) && body.eans.length ? body.eans : null,
     ...(Object.prototype.hasOwnProperty.call(body, 'blueprint_image_url')
       ? { blueprint_image_url: normalizeModelBlueprintUrl(body.blueprint_image_url) }
@@ -28818,7 +28819,7 @@ fastify.post('/products/batch', { preHandler: requireSyncKey }, async (req, repl
           p.price_promo ?? null, p.promo_start || null, p.promo_end || null,
           0, p.status ?? null,
           p.category_id || null, p.brand || null, p.model_id || null,
-          jsonStr(p.images), jsonStr(normalizeProductSpecsRam(p.specs)), jsonStr(p.custom_fields),
+          jsonStr(p.images), jsonStr(traduzirFichaPtBr(normalizeProductSpecsRam(p.specs))), jsonStr(p.custom_fields),
           jsonStr(p.dimensions), p.weight_kg || null,
           p.ncm || null, p.cest || null, p.origin || null,
           p.bling_id || null, p.bling_parent_id || null, p.parent_id || null, optionalBool(p.is_parent) ?? 0,
@@ -29044,7 +29045,7 @@ fastify.put('/products/:id', { preHandler: requireSyncKey }, async (req, reply) 
       p.price_promo || null, p.promo_start || null, p.promo_end || null,
       p.status || 'active',
       p.category_id || null, p.brand || null, p.model_id || null,
-      jsonStr(p.images), jsonStr(normalizeProductSpecsRam(p.specs)), jsonStr(p.custom_fields),
+      jsonStr(p.images), jsonStr(traduzirFichaPtBr(normalizeProductSpecsRam(p.specs))), jsonStr(p.custom_fields),
       jsonStr(p.dimensions), p.weight_kg || null,
       p.ncm || null, p.cest || null, p.origin || null,
       p.bling_id || null, p.bling_parent_id || null, p.parent_id || null, optionalBool(p.is_parent),
