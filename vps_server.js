@@ -29007,6 +29007,10 @@ fastify.put('/products/:id', { preHandler: requireSyncKey }, async (req, reply) 
   );
   if (conflict) return reply.code(409).send(serializedIdentifierConflictPayload(conflict));
 
+  // variation-color-change-v1: trocar a cor atualiza nome/slug/fotos e não deixa duas variações iguais na família
+  const colorChangePlan = await require('./services/variationColorChangeServer.cjs').planVariationColorChangeForPut(pool, req.params.id, p);
+  if (colorChangePlan?.conflict) return reply.code(409).send({ error: colorChangePlan.error, code: 'variation_color_duplicate', conflict_sku: colorChangePlan.conflict.sku || null });
+  if (colorChangePlan?.patch) p = { ...p, ...colorChangePlan.patch };
   await withSmartphonePriceWrite(pool, { ...p, id: req.params.id }, async (priceDb, controlledProduct) => {
   p = controlledProduct;
   if (req.body.stock_quantity !== undefined) {
@@ -29060,7 +29064,7 @@ fastify.put('/products/:id', { preHandler: requireSyncKey }, async (req, reply) 
     ]
   );
   }, { transactional: true });
-  return { ok: true };
+  return colorChangePlan?.patch ? { ok: true, color_change: { from: colorChangePlan.previousColor, to: colorChangePlan.nextColor, ...colorChangePlan.patch, warnings: colorChangePlan.warnings || [] } } : { ok: true };
 });
 
 // Delete product, its variations and their serialized inventory.

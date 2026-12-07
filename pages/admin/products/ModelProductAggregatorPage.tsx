@@ -160,24 +160,31 @@ export const ModelProductAggregatorPage: React.FC = () => {
                 : visibleProducts;
             setFamilyParent(parentRecord);
 
-            const unitLists = await Promise.all(
+            const allUnitLists = await Promise.all(
                 safeProducts.map((product: any) => unitService.listByProduct(product.id).catch(() => []))
             );
+            // variation-color-change-v1: variação inativa sem nenhum aparelho (ex.: a Preto duplicada inativada depois de
+            // trocar a cor de outra variação) sai da página; com aparelho (vendido, histórico) continua aparecendo.
+            const keepProduct = safeProducts.map((product: any, index: number) => !(
+                product.parent_id && Number(product.is_parent) !== 1 && String(product.status || '') === 'inactive' && !(allUnitLists[index] || []).length
+            ));
+            const shownProducts = safeProducts.filter((_: any, index: number) => keepProduct[index]);
+            const unitLists = allUnitLists.filter((_: any, index: number) => keepProduct[index]);
             const locationLists = await Promise.all(
-                safeProducts.map((product: any) =>
+                shownProducts.map((product: any) =>
                     stockLocationService.getProductStockDistribution(product.id).catch(() => [])
                 )
             );
 
             const locationsByProductId = Object.fromEntries(
-                safeProducts.map((product: any, index: number) => [product.id, locationLists[index] || []])
+                shownProducts.map((product: any, index: number) => [product.id, locationLists[index] || []])
             );
 
             setStockRowsByProductId(locationsByProductId);
             setData(aggregateModelProducts({
                 model,
                 categoriesById: Object.fromEntries(categories.map((category) => [category.id, category])),
-                products: safeProducts,
+                products: shownProducts,
                 units: unitLists.flat(),
                 locationsByProductId,
                 sales,

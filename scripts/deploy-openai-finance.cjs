@@ -18,8 +18,10 @@ function patch(source){
 }
 async function deploy({appDir,apiProc,exec,root,read,write,checkOnly=false,patchSource=patch,moduleFiles=['services/openAiFinanceServer.cjs'],backupSlug='openai-finance'}){
  if(appDir!=='/var/www/mdv-api'||apiProc.name!=='mdv-api')throw Error('Unexpected API target');
- if(!/^[a-z0-9-]+$/.test(backupSlug)||moduleFiles.some(file=>!/^services\/[a-zA-Z0-9]+\.cjs$/.test(file)))throw Error('Invalid deployment paths');
+ if(!/^[a-z0-9-]+$/.test(backupSlug)||moduleFiles.some(file=>!/^services\/[a-zA-Z0-9]+\.(cjs|mjs)$/.test(file)))throw Error('Invalid deployment paths');
  const staged=[];
+ // .mjs fica .next.mjs na preparação: node --check de ESM com nome .cjs falha (variation-color-change-v1)
+ const nextName=file=>file+(file.endsWith('.mjs')?'.next.mjs':'.next.cjs');
  for(const file of ['server.js','vps_server.js','vps_server.cjs']){const original=await read(appDir+'/'+file);staged.push({file,original,content:patchSource(original)});}
  for(const moduleFile of moduleFiles){
  const exists=(await exec(`if [ -f ${appDir}/${moduleFile} ]; then printf yes; fi`)).trim()==='yes';
@@ -27,11 +29,11 @@ async function deploy({appDir,apiProc,exec,root,read,write,checkOnly=false,patch
  }
  if(checkOnly){console.log(JSON.stringify({checkOnly:true,target:appDir,files:staged.map(item=>({file:item.file,changed:item.original!==item.content}))}));return;}
  const backup=appDir+'/backups/'+backupSlug+'-'+Date.now();await exec('mkdir -p '+backup+'/services');
- for(const item of staged){await write(appDir+'/'+item.file+'.next.cjs',item.content);await exec('node --check '+appDir+'/'+item.file+'.next.cjs');}
+ for(const item of staged){await write(appDir+'/'+nextName(item.file),item.content);await exec('node --check '+appDir+'/'+nextName(item.file));}
  for(const item of staged)if(item.original!==null&&await read(appDir+'/'+item.file)!==item.original)throw Error('Remote API changed during staging');
  for(const item of staged)if(item.original!==null)await exec('cp -p '+appDir+'/'+item.file+' '+backup+'/'+item.file);
  try{
-  for(const item of staged)await exec('mv '+appDir+'/'+item.file+'.next.cjs '+appDir+'/'+item.file);
+  for(const item of staged)await exec('mv '+appDir+'/'+nextName(item.file)+' '+appDir+'/'+item.file);
   avisoManutencao.iniciarAteSair('mdv-api', { motivo: 'deploy da API (deploy-openai-finance.cjs)' });
   console.log((await exec('pm2 restart mdv-api')).trim());
   for(const item of staged)if(await read(appDir+'/'+item.file)!==item.content)throw Error('Remote readback mismatch');

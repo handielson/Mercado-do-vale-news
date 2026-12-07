@@ -53,6 +53,8 @@ function FamilyCard({ group, onEditProduct, onDeleteProduct, selectionMode, sele
     const memoryGroups = new Map<string, { title: string; products: Product[] }>();
     const memoryValue = (value: string) => value.replace(/\s+/g, '').toUpperCase();
     for (const product of variants) {
+        // variation-color-change-v1: variação inativa sem estoque (ex.: Preto duplicada inativada) não aparece como "Preto (0 un.)".
+        if (String(product.status || '').toLowerCase() === 'inactive' && !(Number(product.stock_quantity) > 0)) continue;
         const { ram, storage } = getProductVariationSpecs(product);
         const key = JSON.stringify([memoryValue(ram), memoryValue(storage)]);
         const title = [ram && `${ram} RAM`, storage && `${storage} armazenamento`].filter(Boolean).join(' · ');

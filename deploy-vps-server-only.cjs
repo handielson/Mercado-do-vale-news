@@ -829,6 +829,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // variation-color-change-v1: trocar a cor de uma variação atualiza nome/slug/fotos e bloqueia a segunda variação igual na família
+  if (process.argv.includes('--variation-color-change-only') || process.argv.includes('--variation-color-change-check')) {
+    await require('./scripts/deploy-variation-color-change.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--variation-color-change-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // ficha-ptbr-descricao-v1: descrição longa grava "Tipo-C" (só esse termo), produto e modelo
   if (process.argv.includes('--ficha-ptbr-descricao-only') || process.argv.includes('--ficha-ptbr-descricao-check')) {
     await require('./scripts/deploy-ficha-ptbr-descricao.cjs').deploy({appDir,apiProc,exec,root:__dirname,

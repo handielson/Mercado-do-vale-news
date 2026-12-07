@@ -43,6 +43,7 @@ import { modelColorImagesService } from '../../services/model-color-images';
 import { colorService } from '../../services/colors';
 import { buildModelPhotoVariationRows } from './familyRegistration.js';
 import { isSmartphoneModel } from '../../services/smartphoneModelSpecs.mjs';
+import { planVariationColorChange, variationColorChanged, colorKey } from '../../services/variationColorChange.mjs';
 import { getModelImageWithCache } from '../../services/modelImageCache';
 import { getAuthSessionToken } from '../../services/authSession';
 import { buildVpsUrl, getVpsSyncHeaders } from '../../services/vpsProxyBase';
@@ -1512,6 +1513,35 @@ export function ProductForm({ initialData, initialDraft, onSaveDraft, initialPro
             // exatamente o SKU carregado da fonte central.
             if (initialData?.id) {
                 mergedData.sku = initialData.sku;
+            }
+
+            // variation-color-change-v1: trocar a cor de uma variação já cadastrada troca também nome, link e foto
+            // (foto da cor antiga do modelo -> foto da cor nova) e não deixa duas variações iguais na família.
+            // A API (PUT /products/:id) aplica a mesma regra para as outras telas.
+            if (initialData?.id && !isParent && mergedData.parent_id && variationColorChanged((initialData as any).specs?.color, mergedData.specs?.color)) {
+                const familySiblings = await vpsApiService.getProducts({ parent_id: mergedData.parent_id, status: 'all', limit: 500, noCache: true });
+                if (!familySiblings) throw new Error('Não foi possível conferir as outras variações da família. Tente salvar de novo.');
+                const colorRows = await colorService.list().catch(() => []);
+                const colorIds = Object.fromEntries((colorRows || []).map((color: any) => [colorKey(color.name), color.id]));
+                const colorModelId = mergedData.model_id || initialData.model_id;
+                const nextColorId = colorIds[colorKey(mergedData.specs?.color)];
+                const nextColorRow = colorModelId && nextColorId ? await modelColorImagesService.get(colorModelId, nextColorId).catch(() => null) : null;
+                const colorPlan = planVariationColorChange({
+                    before: initialData, incoming: mergedData, siblings: familySiblings, colorIds,
+                    nextColorImages: nextColorRow?.images || [], modelName: mergedData.model || (initialData as any).model,
+                });
+                if (colorPlan.conflict) {
+                    toast.error(colorPlan.error, { duration: 12000 });
+                    return;
+                }
+                if (colorPlan.patch) {
+                    mergedData = { ...mergedData, ...colorPlan.patch };
+                    setValue('name', colorPlan.patch.name);
+                    setValue('images', colorPlan.patch.images);
+                    setImagePreviews(colorPlan.patch.images);
+                    toast.info(`Cor trocada de ${colorPlan.previousColor} para ${colorPlan.nextColor}: nome, link${colorPlan.swappedImages ? ' e foto' : ''} atualizados.`);
+                }
+                for (const warning of colorPlan.warnings || []) toast.warning(warning, { duration: 12000 });
             }
 
             // 1. Salvar produto(s)

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1002-entrada-familia",
+  "version": "v1.2.1003-cor-variacao",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1002-entrada-familia",
+  "tag": "v1.2.1003-cor-variacao",
   "release_vps": "/var/www/mdv-site/releases/20261207-181210-v1-2-1002-entrada-familia",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada (pedido do dono, caso Poco C95 Pro POCO0002-01): com ?variacao= de uma família, todas as variações aparecem logo abaixo da escolhida, agrupadas por memória, cor em chips com bolinha, SKU e estoque; um toque troca na hora (sem recarregar, URL acompanha). O \"Trocar\" mostra a família primeiro e depois a busca geral. A lista não se perde e cada item guarda e mostra a própria variação. Ao trocar limpa só IMEI/serial/bateria/observação; local fica; custo fica, ou vira o custo padrão da variação nova quando ela tem. Sem família, \"Trocar\" igual a antes. Sem mudança de API, estoque, Bling, IMEI ou gravação.",
+  "summary": "Pedido do dono: POCO0002-03 trocado de Azul para Preto ficou com nome sem cor, slug e foto azul e duplicou a Preto 8/256 (POCO0002-02). Cadastro corrigido (uma Preto 8/256 = POCO0002-03 com o aparelho e foto preta; POCO0002-02 inativada; backup na VPS). Código: trocar a cor de uma variação troca nome, slug e foto da cor e bloqueia duplicar a cor na família (API + formulário); página do modelo e lista não mostram variação inativa sem aparelho/estoque.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -60,30 +60,33 @@
     "ficha_dual_standby": "\"dual standby\" (4 produtos, 2 modelos) mantido: ambíguo.",
     "descricao_type_c_codigo": "COX1 e COX2: \"Hmaston SJX09-3 Type-c\" na descrição ficou (faz parte do código do modelo).",
     "redmi14c_slot": "Modelo \"Redmi 14c\" (sem produtos): Slot para cartão ficou vazio (tinha a GPU). Preencher no cadastro se o modelo for usado.",
-    "poco0002_03_cadastro": "POCO0002-03 (Poco C95 Pro) estava Azul às 20:55 e às 21:08 de 07/12 aparecia como Preto e com nome curto \"Poco C95 Pro\": a família ficou com duas variações Preto 8/256 (POCO0002-02 e -03). Conferir o cadastro com o dono."
+    "poco0002_03_cadastro": "Resolvido na v1.2.1003: POCO0002-03 é a Preto 8/256 (com o aparelho), POCO0002-02 inativada.",
+    "poco_c95_bling": "Poco C95 Pro ainda não está no Bling: cadastrar com SKUs POCO0002-01 (Verde) e POCO0002-03 (Preto); POCO0002-02 está inativa. Depois, abrir cada variação no MdV e Salvar para gravar o vínculo pelo SKU.",
+    "video_url_sem_arquivo": "Edição de produto com has_video no modelo grava video_url <SKU>.mp4 mesmo sem o arquivo (POCO0002-03.mp4 dá 404). Comportamento antigo, fora desta versão."
   },
-  "site_source_base": "397a000d",
+  "site_source_base": "pendente",
   "changed_files": [
-    "components/entrada/variationFamily.js",
-    "components/entrada/VariationFamilyPicker.tsx",
-    "components/entrada/FixedVariationCard.tsx",
-    "components/entrada/ScanEntryTab.tsx",
-    "components/entrada/entryList.js",
-    "components/entrada/EntryListPanel.tsx",
-    "pages/admin/entrada/CatalogEntryPage.tsx",
-    "tmp-tests/entrada-fixtures.mjs",
-    "tmp-tests/entrada-family-browser.test.mjs",
-    "tmp-tests/entrada-variation-family.test.mjs",
+    "services/variationColorChange.mjs",
+    "services/variationColorChangeServer.cjs",
+    "scripts/deploy-variation-color-change.cjs",
+    "scripts/deploy-openai-finance.cjs",
+    "deploy-vps-server-only.cjs",
+    "vps_server.js",
+    "vps_server.cjs",
+    "components/products/ProductForm.tsx",
+    "components/products/ProductList.tsx",
+    "pages/admin/products/ModelProductAggregatorPage.tsx",
+    "tmp-tests/variation-color-change.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.1002-entrada-familia.md"
+    "docs/versoes/2026-12-07-v1.2.1003-cor-variacao.md"
   ],
   "validations": [
-    "tmp-tests/entrada-variation-family.test.mjs 4/4 (agrupa por memória, tira pai/combo/oferta, troca na hora só celular do mesmo modelo, variação fica na linha e fora do item)",
-    "tmp-tests/entrada-family-browser.test.mjs 9/9 (seletor lista a família; trocar mantém a lista; cada item com a sua variação; custo sugerido; Bipar; Trocar mostra família e depois busca; sem família igual a antes; falha da família; 390 px sem rolagem e chips >= 44 px)",
-    "Testes da Entrada todos verdes: entrada-* (15 arquivos), entry-shortcuts, catalog-entry-* (7 arquivos)",
-    "tsc dos arquivos alterados sem erro novo (utils/excel.ts já falhava)",
-    "Prints Playwright (nuvem) com a família real do POCO0002, desktop 1280 e iPhone 13: Claude outputs/entrada-familia-*.png"
+    "tmp-tests/variation-color-change.test.mjs 8/8 (falhava antes: regra não existia)",
+    "openai-finance-deploy 5/5, aviso-manutencao 7/7; 51 testes ligados aos arquivos: 6 falhas iguais no HEAD anterior (pré-existentes)",
+    "tsc do projeto: nenhum erro nos arquivos alterados",
+    "API: --variation-color-change-check e --variation-color-change-only; backup /var/www/mdv-api/backups/variation-color-change-1796678490814 (server.js antes bf54cc57…); /status 200; Davi avisado (início e fim); PUT de teste -03 para Verde devolveu 409 sem gravar",
+    "Dados: backup /var/www/mdv-api/backups/poco-c95-preto-2026-12-07T21-11-39-744Z.json; preço, custo, estoque e IMEI iguais"
   ],
   "site_release": {
     "status": "publicada",
@@ -144,7 +147,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.1001-descricao-tipo-c publicada (API + dados).",
+  "pending_previous": "v1.2.1002-entrada-familia publicada (site).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -186,7 +189,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.1001: ficha-ptbr-descricao-v1 (deploy --ficha-ptbr-descricao-only, patch por âncora no server.js de produção; backup /var/www/mdv-api/backups/ficha-ptbr-descricao-1796677023926)."
+    "note": "v1.2.1003: variation-color-change-v1 (deploy --variation-color-change-only, patch por âncora no server.js de produção; backup /var/www/mdv-api/backups/variation-color-change-1796678490814)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

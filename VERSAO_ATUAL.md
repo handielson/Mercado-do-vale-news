@@ -1,3 +1,10 @@
+# v1.2.1003-cor-variacao
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + dados, 07/12; site pendente).
+Trocar a cor de uma variação agora troca nome, link e foto da cor e não deixa duas variações iguais na família (caso POCO0002-03 Azul → Preto). Cadastro do Poco C95 Pro corrigido: uma Preto 8/256 (POCO0002-03) com o aparelho e foto preta; POCO0002-02 inativada. Registro: `docs/versoes/2026-12-07-v1.2.1003-cor-variacao.md`.
+
+---
+
 # v1.2.1002-entrada-familia
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (site, 07/12).
