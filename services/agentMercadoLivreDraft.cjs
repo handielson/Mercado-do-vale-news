@@ -1,0 +1,379 @@
+'use strict';
+
+// agent-ml-draft-v1 (06/12/2026): rotas do monitor ML para a equipe de anúncios do painel do CCE (Parte A: só rascunho).
+// Aprovado pelo dono. Mesma chave do monitor (MDV_MONITOR_KEY no cabeçalho x-agent-key).
+// - GET  /agent/monitor/ml/candidatos?limite=20 → produtos do MdV que podem virar anúncio no ML
+// - GET  /agent/monitor/ml/base?productId=     → rascunho base do cadastro (porta do createDraft de mercadoLivrePreparation.ts)
+// - POST /agent/monitor/ml/categoria           → preditor de categoria do ML + atributos obrigatórios
+// - GET  /agent/monitor/ml/referencia?q=&categoria= → anúncios parecidos na busca pública (máx. 10)
+// - POST /agent/monitor/ml/custos              → comissão, taxa fixa, frete do vendedor e líquido
+// - POST /agent/monitor/ml/validar             → só /items/validate (nunca publica)
+// Regras do dono:
+// - Conta: a principal (a de mercado_livre_settings, a mesma das vendas).
+// - Nada é publicado: este módulo só faz GET e POST /items/validate. Nunca POST /items (tmp-tests/agent-ml-draft.test.cjs prova).
+// - Celular, tablet e item com IMEI ou unidade serializada ficam fora, pela regra do sistema
+//   (components/products/productCardStatus.js: categorias Smartphones/Tablet/Tablets e IMEI/serial no cadastro;
+//   services/products.ts: categoria com CELULAR/SMARTPHONE/TABLET/RECEPTOR; tabela units) e, por segurança,
+//   pelos filhos dessas categorias e pelo nome. Na dúvida, exclui.
+// - Decisão do dono (06/12): o filtro pelo NOME (redmi, iphone, galaxy...) só vale fora das categorias de acessório
+//   (ACCESSORY_CATEGORY_IDS), para "Capinha Redmi Note 15" entrar. As outras barreiras valem também no acessório.
+// - Sem dado de cliente: as consultas só leem produto, categoria, unidade (contagem), vínculo e quantidade vendida.
+// - Dinheiro: o banco guarda centavos; as rotas recebem e devolvem reais (número, 2 casas).
+
+const { publicProduct, catalogMeasures, officialFees, createPublicationHandlers } = require('./mercadoLivrePublication.cjs');
+
+const MARK = 'agent-ml-draft-v1';
+// Aparelhos vendidos por unidade (IMEI/serial). Igual a components/products/productCardStatus.js (tablet-as-phone-v1).
+const SERIALIZED_DEVICE_CATEGORY_IDS = new Set([
+  '8b7c4852-c195-4527-8fd7-c3cc2debda42', // Smartphones
+  'fd2b4b01-e8d7-4085-848e-18176aa58a66', // Tablet
+  '4397aa39-99c3-48a5-aecf-0b04d9d12016', // Tablets
+]);
+// services/products.ts → isSerializedProductCategory (nome da categoria do produto).
+const SERIALIZED_CATEGORY_KEYWORDS = ['CELULAR', 'SMARTPHONE', 'TABLET', 'RECEPTOR'];
+// Categorias de ACESSÓRIO da árvore do MdV (ids reais, 06/12/2026). Nelas o nome pode citar o aparelho (capinha, película...).
+// Configurável: createAgentMlDraft({ categoriasAcessorio }) ou edite esta lista. Uma categoria filha de uma destas também conta.
+// Não entram aqui: Smartphones/Tablet/Tablets (e filhas, como Canetas) nem categorias cujo nome tem CELULAR/SMARTPHONE/TABLET/RECEPTOR
+// ("Suporte para Celulares", "Acessorios para Receptores"): essas continuam barradas pela regra de products.ts.
+const ACCESSORY_CATEGORY_IDS = new Set([
+  '0cf32f52-d562-4df8-b3bb-5be890a8fd22', // Capinhas
+  '99757fa4-25a6-4cf7-9ae3-3db676c61c59', // Películas
+  '8102ec6e-dd0b-4219-9831-a399aca69718', // Carregadores
+  'e4af288a-0168-4297-98a1-ad1cc0bada40', // Cabo de carregamento e dados
+  '065fe688-9e5e-445b-a37f-ebcd57175470', // Cabo | Adaptador OTG
+  '4633f6f6-4095-4f1b-a792-7441a492d810', // Cabos | Adaptadores Auxiliares
+  'f36d58fc-6b26-4ce4-806d-35ef78b0134b', // Adaptadores
+  'bee5811f-3876-444e-82a6-15615e102f75', // Bateria Externa
+  '64d34f92-259b-43c1-85b8-6bc3576fdc07', // Fone de Ouvido Bluetooth
+  '91934cc4-e1a6-4b33-a2a4-bfd547477631', // Fone de ouvido com fio
+  '8de58c62-ed9e-486d-b02c-dbc84951e043', // Microfones
+  'e9f1d3cb-59a8-43e0-9cd3-b4df42e5b486', // Pochete | Braçadeiras
+  '34015e17-1fc6-4ab6-9fda-3103f6e0987c', // Display (tela de reposição)
+  '9cef68a1-bb9f-4bda-bd30-e9f90eb35276', // Chip de operadora
+  'f48b7e18-c56a-42ce-bcf4-9605bb61ec1a', // Acessórios para Smartwatch
+  'b6d2bd54-c710-4787-8a41-9f5007ad877e', // Cabo HDMI
+  '11d4acb7-aa97-47f9-ab91-26a9116b4f07', // Outros Cabos
+  '67e3b0b1-9a57-4cb5-9b47-380482d35190', // Cabo de Rede
+  'f413ac0e-d9f1-4965-b482-e85055a4bea7', // Headset
+  '215fb619-928f-46b2-98ae-e9b7912f167c', // Fontes
+  'a62ff822-0586-4ab4-a249-d464214854b2', // Fontes para PC | Notebook
+]);
+// Filtro extra do plano (por segurança), no nome do produto, sem acento e sem caixa.
+const NOME_DE_APARELHO = /\b(celular(es)?|smartphones?|tablets?|iphones?|redmi|poco|galaxy)\b/;
+const SERIAL_SPECS = ['imei', 'imei1', 'imei2', 'imei_1', 'imei_2', 'serial', 'serial_number'];
+// Categoria do ML que não pode receber anúncio do MdV (nome da folha).
+const CATEGORIA_ML_BLOQUEADA = /^(celulares( e smartphones)?|smartphones?|tablets?|tablets e ipads?|ipads?)$/;
+const FRETE_VENDEDOR_A_PARTIR = 79; // R$: abaixo disso o comprador paga o frete no ML
+const LISTING_TYPES = ['gold_special', 'gold_pro'];
+const LIMITE_PADRAO = 20;
+const LIMITE_MAXIMO = 50;
+
+const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
+const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const semAcento = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const reais = (centavos) => Number((Math.round(Number(centavos)) / 100).toFixed(2));
+const centavos = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.round(n) : 0; };
+const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
+const json = (v, fallback) => { if (v == null) return fallback; if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return fallback; } };
+const mysqlUtc = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+const texto = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/** validGtin de mercadoLivrePreparation.ts. */
+function validGtin(value) {
+  const v = String(value || '').trim();
+  if (!/^(\d{8}|\d{12}|\d{13}|\d{14})$/.test(v)) return false;
+  let sum = 0;
+  for (let i = v.length - 2, weight = 3; i >= 0; i--, weight = weight === 3 ? 1 : 3) sum += Number(v[i]) * weight;
+  return (10 - (sum % 10)) % 10 === Number(v.at(-1));
+}
+
+function fotosDe(row) {
+  const lista = json(row.images, []);
+  const fotos = (Array.isArray(lista) ? lista : []).filter((u) => typeof u === 'string' && https(u));
+  if (!fotos.length && https(row.image_url)) fotos.push(row.image_url);
+  return fotos;
+}
+
+/** Motivo para o produto NÃO virar anúncio (celular, tablet, IMEI...) ou '' se pode.
+ *  ctx = {categorias: Map, unidades: Map, acessorios?: Set de ids de categoria de acessório}. */
+function motivoExclusao(row, { categorias = new Map(), unidades = new Map(), acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
+  if (Number(unidades.get(String(row.id)) || 0) > 0) return 'unidade serializada (IMEI/serial)';
+  const specs = json(row.specs, {}) || {};
+  if (plain(specs) && SERIAL_SPECS.some((k) => String(specs[k] || '').trim())) return 'IMEI/serial no cadastro';
+  const propria = categorias.get(String(row.category_id || ''));
+  let atual = propria; const vistos = new Set(); let acessorio = acessorios.has(String(row.category_id || ''));
+  if (SERIALIZED_DEVICE_CATEGORY_IDS.has(String(row.category_id || ''))) return 'categoria de celular/tablet';
+  while (atual && !vistos.has(atual.id)) {
+    vistos.add(atual.id);
+    if (SERIALIZED_DEVICE_CATEGORY_IDS.has(String(atual.id))) return 'categoria de celular/tablet';
+    if (acessorios.has(String(atual.id))) acessorio = true;
+    atual = atual.parent_id ? categorias.get(String(atual.parent_id)) : null;
+  }
+  const nomeCategoria = String(propria?.name || '').toUpperCase();
+  if (SERIALIZED_CATEGORY_KEYWORDS.some((k) => nomeCategoria.includes(k))) return 'categoria de aparelho serializado';
+  if (!acessorio && NOME_DE_APARELHO.test(semAcento(row.name))) return 'nome de celular/tablet fora de categoria de acessório';
+  return '';
+}
+
+/** Produto vendável (mesma trava do buildPublication) com estoque, foto, preço e custo (custo menor que o preço). */
+function faltaParaAnunciar(row) {
+  if (String(row.status || '') !== 'active') return 'inativo';
+  if (Number(row.is_parent) || Number(row.is_virtual) || Number(row.is_gift) || Number(row.is_combo)) return 'pai, virtual, brinde ou kit';
+  if (!(Number(row.stock_quantity) > 0)) return 'sem estoque';
+  if (!(centavos(row.price_retail) > 0)) return 'sem preço';
+  if (!(centavos(row.price_cost) > 0)) return 'sem custo';
+  // Decisão 07/12 (por segurança; o dono pode mudar): custo >= preço não vira anúncio (cadastro suspeito ou venda no prejuízo).
+  if (Number(row.price_cost) >= Number(row.price_retail)) return 'custo igual ou maior que o preço';
+  if (!fotosDe(row).length) return 'sem foto';
+  return '';
+}
+
+const MARCA_SQL = `COALESCE((SELECT b.name FROM brands b WHERE b.id = p.brand_id LIMIT 1),
+    (SELECT b.name FROM brands b WHERE CAST(b.id AS CHAR) = p.brand OR b.name = p.brand LIMIT 1), NULLIF(p.brand, '')) AS brand_name,
+  (SELECT m.name FROM models m WHERE m.id = p.model_id LIMIT 1) AS model_name`;
+const PRODUTO_SQL = `p.id, p.sku, p.name, p.ean, p.price_retail, p.price_cost, p.stock_quantity, p.status, p.is_parent, p.is_virtual,
+  p.is_gift, p.is_combo, p.category_id, p.images, p.image_url, p.specs, ${MARCA_SQL}`;
+
+function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasAcessorio = ACCESSORY_CATEGORY_IDS } = {}) {
+  const acessorios = new Set([...categoriasAcessorio].map(String));
+  if (!pool || typeof pool.query !== 'function') throw new Error('agent-ml-draft: falta pool');
+  if (typeof request !== 'function') throw new Error('agent-ml-draft: falta request do ML');
+  const consulta = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
+  // Reaproveita o preditor e a ficha da categoria do serviço de publicação, sem o diário (nada é gravado aqui).
+  const publication = createPublicationHandlers({ pool, request, listingRows: () => [],
+    settings: async () => { throw fail('Não usado nas rotas do monitor.', 500); },
+    journal: { read: async () => null, write: async () => { throw fail('Rotas do monitor não gravam.', 500); } } });
+
+  async function seller() {
+    const rows = await consulta('SELECT user_id FROM mercado_livre_settings WHERE id = 1 LIMIT 1');
+    const id = String(rows[0]?.user_id || '');
+    if (!/^\d+$/.test(id)) throw fail('Conecte a conta principal do Mercado Livre.', 409);
+    return id;
+  }
+  async function contexto() {
+    const cats = await consulta('SELECT id, name, parent_id FROM categories');
+    const uni = await consulta('SELECT product_id, COUNT(*) AS n FROM units GROUP BY product_id');
+    return { acessorios, categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])) };
+  }
+  async function vinculos() {
+    const rows = await consulta('SELECT product_id, seller_sku FROM mercado_livre_products');
+    return { ids: new Set(rows.map((r) => String(r.product_id))), skus: new Set(rows.map((r) => String(r.seller_sku || '').trim()).filter(Boolean)) };
+  }
+  const anunciado = (row, links) => links.ids.has(String(row.id)) || (String(row.sku || '').trim() && links.skus.has(String(row.sku).trim()));
+  /** SKU já existe na conta (anúncio sem vínculo, pausado ou encerrado)? Falha do ML = true (na dúvida, fora). */
+  async function skuNoMl(vendedor, sku) {
+    if (!String(sku || '').trim()) return true;
+    try {
+      const r = await request(`/users/${vendedor}/items/search?${new URLSearchParams({ seller_sku: String(sku).trim() })}`);
+      return !Array.isArray(r?.results) || r.results.length > 0;
+    } catch { return true; }
+  }
+
+  async function candidatos(query = {}) {
+    const pedido = Number.parseInt(query.limite, 10);
+    const limite = Number.isFinite(pedido) && pedido > 0 ? Math.min(pedido, LIMITE_MAXIMO) : LIMITE_PADRAO;
+    const ctx = await contexto();
+    const links = await vinculos();
+    const vendas = await consulta(`SELECT si.product_id, SUM(si.quantity) AS qtd FROM sale_items si JOIN sales s ON s.id = si.sale_id
+      WHERE s.created_at >= ? AND s.payment_status = 'paid' GROUP BY si.product_id`, [mysqlUtc(now() - 30 * 86400e3)]);
+    const vendidos = new Map(vendas.map((v) => [String(v.product_id), Math.max(0, Math.round(Number(v.qtd) || 0))]));
+    const rows = await consulta(`SELECT ${PRODUTO_SQL} FROM products p
+      WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0 AND p.stock_quantity > 0`);
+    const aptos = rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx) && !anunciado(r, links))
+      .map((r) => ({ r, vendas30d: vendidos.get(String(r.id)) || 0 }))
+      .sort((a, b) => (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)));
+    if (!aptos.length) return [];
+    const vendedor = await seller();
+    const out = [];
+    for (let i = 0; i < aptos.length && out.length < limite; i += 5) {
+      const lote = aptos.slice(i, i + 5);
+      const noMl = await Promise.all(lote.map(({ r }) => skuNoMl(vendedor, r.sku)));
+      lote.forEach(({ r, vendas30d }, k) => {
+        if (noMl[k] || out.length >= limite) return;
+        const cat = ctx.categorias.get(String(r.category_id || ''));
+        out.push({ productId: String(r.id), sku: String(r.sku), nome: texto(r.name, 300), marca: texto(r.brand_name, 120) || null,
+          modelo: texto(r.model_name, 120) || null, gtin: validGtin(r.ean) ? String(r.ean).trim() : null,
+          preco: reais(r.price_retail), custo: reais(r.price_cost), estoque: Number(r.stock_quantity), fotos: fotosDe(r),
+          vendas30d, categoriaMdv: cat ? String(cat.name) : null });
+      });
+    }
+    return out;
+  }
+
+  async function produtoPorId(productId, extra = '') {
+    const id = String(productId || '').trim();
+    if (!/^[0-9a-z-]{1,36}$/i.test(id)) throw fail('Informe o productId.');
+    const rows = await consulta(`SELECT ${PRODUTO_SQL}${extra} FROM products p WHERE p.id = ?`, [id]);
+    if (!rows.length) throw fail('Produto não encontrado.', 404);
+    return rows[0];
+  }
+
+  /** Rascunho base: os mesmos campos do createDraft (mercadoLivrePreparation.ts), sem custo e sem fontes. */
+  async function base(query = {}) {
+    const row = await produtoPorId(query.productId, `, p.description, p.weight_kg, p.dimensions, p.warranty_type, p.\`condition\`,
+      JSON_UNQUOTE(JSON_EXTRACT(p.specs, '$.color')) AS color,
+      CASE p.warranty_type
+        WHEN 'brand' THEN (SELECT b.warranty_days FROM brands b WHERE CAST(b.id AS CHAR) = p.brand OR b.name = p.brand LIMIT 1)
+        WHEN 'category' THEN (SELECT c.warranty_days FROM categories c WHERE c.id = p.category_id LIMIT 1)
+      END AS warranty_days,
+      JSON_EXTRACT(p.specs, '$.mercado_livre') AS ml_product,
+      (SELECT JSON_EXTRACT(pp.specs, '$.mercado_livre') FROM products pp WHERE pp.id = p.parent_id LIMIT 1) AS ml_parent,
+      (SELECT JSON_EXTRACT(m.template_values, '$.mercado_livre') FROM models m WHERE m.id = p.model_id LIMIT 1) AS ml_model,
+      (SELECT JSON_OBJECT('category_id', JSON_UNQUOTE(JSON_EXTRACT(c.config, '$.mercado_livre.category_id'))) FROM categories c WHERE c.id = p.category_id LIMIT 1) AS ml_category`);
+    const motivo = motivoExclusao(row, await contexto());
+    if (motivo) throw fail(`Produto fora da equipe de anúncios: ${motivo} (celular, tablet e IMEI não são publicados).`, 409);
+    if (anunciado(row, await vinculos())) throw fail('Produto já anunciado no ML (vínculo pelo produto ou pelo SKU).', 409);
+    const falta = faltaParaAnunciar(row);
+    if (falta) throw fail(`Produto ainda não pode virar anúncio: ${falta}.`, 409);
+    const ml = publicProduct({ ...row, alternative_eans: '[]' }).mercado_livre;
+    const dias = row.warranty_days == null ? undefined : Number(row.warranty_days);
+    return {
+      productId: String(row.id), sku: String(row.sku), titulo: texto(row.name, 300), descricao: typeof row.description === 'string' ? row.description : '',
+      fotos: fotosDe(row), preco: reais(row.price_retail), estoque: Number(row.stock_quantity),
+      atributos: { ...(ml?.attributes || {}), ...(texto(row.brand_name) ? { BRAND: texto(row.brand_name, 120) } : {}),
+        ...(texto(row.model_name) ? { MODEL: texto(row.model_name, 120) } : {}), ...(texto(row.color) ? { COLOR: texto(row.color, 120) } : {}) },
+      categoriaId: ml?.categoryId || null,
+      gtin: validGtin(row.ean) ? String(row.ean).trim() : null,
+      condicao: ['new', 'used', 'not_specified'].includes(row.condition) ? row.condition : null,
+      garantia: Number.isSafeInteger(dias) && dias >= 0 ? { tipo: dias === 0 ? 'Sem garantia' : 'Garantia do vendedor', ...(dias > 0 ? { tempo: `${dias} dias` } : {}) } : null,
+      medidas: catalogMeasures(row),
+    };
+  }
+
+  const caminhoDe = (cat) => (Array.isArray(cat?.path_from_root) ? cat.path_from_root.map((n) => String(n?.name || '')).filter(Boolean).join(' > ') : '') || String(cat?.name || '');
+  const bloqueada = (cat) => CATEGORIA_ML_BLOQUEADA.test(semAcento(cat?.name).trim()) || String(cat?.id || '') === 'MLB1055';
+
+  async function categoria(body = {}) {
+    const titulo = texto(body.titulo, 300);
+    const { suggestions } = await publication.discoverCategory({ body: { title: titulo } });
+    if (!suggestions.length) return { sugestoes: [], obrigatorios: [] };
+    const [primeira, ...outras] = suggestions;
+    const ficha = await publication.category({ params: { categoryId: primeira.id } });
+    const demais = await Promise.all(outras.map((s) => request(`/categories/${s.id}`).catch(() => ({ id: s.id, name: s.name }))));
+    const sugestoes = [ficha.category, ...demais].map((cat, i) => ({ id: suggestions[i].id, nome: String(cat?.name || suggestions[i].name),
+      caminho: caminhoDe(cat) || suggestions[i].name, limiteTitulo: Number(cat?.settings?.max_title_length) || 60, bloqueada: bloqueada(cat || suggestions[i]) }));
+    const dados = Array.isArray(body.atributos) ? body.atributos.map((a) => [a?.id, a?.valor ?? a?.value]) : plain(body.atributos) ? Object.entries(body.atributos) : [];
+    const preenchidos = new Set(dados.filter(([id, v]) => typeof id === 'string' && v != null && String(v).trim()).map(([id]) => id));
+    const obrigatorios = (Array.isArray(ficha.attributes) ? ficha.attributes : [])
+      .filter((a) => a?.id && !a.tags?.read_only && (a.tags?.required || a.tags?.catalog_required || a.tags?.new_required))
+      .map((a) => ({ id: String(a.id), nome: String(a.name || a.id), tipo: String(a.value_type || 'string'),
+        ...(Array.isArray(a.values) && a.values.length ? { valores: a.values.slice(0, 100).map((v) => String(v.name)) } : {}),
+        ...(Array.isArray(a.allowed_units) && a.allowed_units.length ? { unidades: a.allowed_units.map((u) => String(u.id)) } : {}),
+        preenchido: preenchidos.has(String(a.id)) }));
+    return { sugestoes, obrigatorios };
+  }
+
+  async function referencia(query = {}) {
+    const q = texto(query.q, 200);
+    if (q.length < 2 || q.length > 120) throw fail('Informe a busca (q) com 2 a 120 caracteres.');
+    const cat = String(query.categoria || '').trim();
+    if (cat && !/^MLB\d+$/.test(cat)) throw fail('Categoria inválida (use MLB...).');
+    const params = new URLSearchParams({ q, ...(cat ? { category: cat } : {}), limit: '10' });
+    const r = await request(`/sites/MLB/search?${params}`);
+    return (Array.isArray(r?.results) ? r.results : []).slice(0, 10).map((it) => ({ itemId: String(it.id), titulo: String(it.title || ''),
+      preco: Number(it.price) || 0, vendidos: Number(it.sold_quantity) || 0, ...(it.catalog_product_id ? { catalogoProductId: String(it.catalog_product_id) } : {}) }));
+  }
+
+  async function custos(body = {}) {
+    const cat = String(body.categoria || '').trim();
+    if (!/^MLB\d+$/.test(cat)) throw fail('Categoria inválida (use MLB...).');
+    const precoCent = Math.round(Number(body.preco) * 100);
+    if (!Number.isSafeInteger(precoCent) || precoCent <= 0) throw fail('Informe o preço em reais (maior que zero).');
+    const listingType = body.listingType == null ? 'gold_special' : String(body.listingType);
+    if (!LISTING_TYPES.includes(listingType)) throw fail('listingType deve ser gold_special ou gold_pro.');
+    let medidas = {};
+    const d = plain(body.dimensoes) ? body.dimensoes : null;
+    const pos = (v) => Number.isFinite(Number(v)) && Number(v) > 0;
+    if (d && pos(d.altura) && pos(d.largura) && pos(d.comprimento) && pos(body.peso)) {
+      medidas = { grams: Math.ceil(Number(body.peso)), height: Math.ceil(Number(d.altura)), width: Math.ceil(Number(d.largura)), length: Math.ceil(Number(d.comprimento)) };
+    } else if (body.productId) {
+      medidas = catalogMeasures(await produtoPorId(body.productId, ', p.weight_kg, p.dimensions'));
+    }
+    const preco = (precoCent / 100).toFixed(2);
+    const resource = `/sites/MLB/listing_prices?${new URLSearchParams({ category_id: cat, price: preco, currency_id: 'BRL', listing_type_id: listingType })}`;
+    const resposta = await request(resource);
+    const taxas = officialFees(resposta, listingType, `https://api.mercadolibre.com${resource}`);
+    const linha = (Array.isArray(resposta) ? resposta : [resposta]).find((r) => r?.listing_type_id === listingType);
+    const fixa = Math.min(taxas.saleFeeCents, Math.ceil(Number(((Number(linha?.sale_fee_details?.fixed_fee) || 0) * 100).toFixed(6))));
+    const avisos = [];
+    let freteCent = 0;
+    if (precoCent < FRETE_VENDEDOR_A_PARTIR * 100) avisos.push(`Abaixo de R$ ${FRETE_VENDEDOR_A_PARTIR} o frete é pago pelo comprador.`);
+    else if (!(medidas.grams && medidas.height && medidas.width && medidas.length)) { freteCent = null; avisos.push('Sem peso e medidas: frete não calculado (o líquido está sem o frete).'); }
+    else {
+      try {
+        const vendedor = await seller();
+        const q = new URLSearchParams({ dimensions: `${medidas.height}x${medidas.width}x${medidas.length},${medidas.grams}`, item_price: preco,
+          listing_type_id: listingType, mode: 'me2', condition: 'new', logistic_type: 'drop_off', verbose: 'true' });
+        const frete = await request(`/users/${vendedor}/shipping_options/free?${q}`);
+        const custo = Number(frete?.coverage?.all_country?.list_cost);
+        if (!Number.isFinite(custo) || custo < 0) throw new Error('sem list_cost');
+        freteCent = Math.round(custo * 100);
+      } catch { freteCent = null; avisos.push('O ML não informou o frete agora (o líquido está sem o frete).'); }
+    }
+    const liquido = precoCent - taxas.saleFeeCents - taxas.listingFeeCents - (freteCent || 0);
+    return { comissao: reais(taxas.saleFeeCents - fixa), taxaFixa: reais(fixa + taxas.listingFeeCents), frete: freteCent == null ? null : reais(freteCent),
+      liquido: reais(liquido), listingType, avisos };
+  }
+
+  const mensagemDo = (code) => `O ML recusou: ${code}.`;
+  async function validar(body = {}) {
+    const payload = body.payload;
+    if (!plain(payload)) throw fail('Envie {payload} com o anúncio a validar.');
+    if (payload.id || payload.item_id) throw fail('Validar é só para anúncio novo (sem id).');
+    const cat = String(payload.category_id || '').trim();
+    if (!/^MLB\d+$/.test(cat)) throw fail('payload.category_id inválido (use MLB...).');
+    const categoriaMl = await request(`/categories/${cat}`);
+    if (bloqueada(categoriaMl)) {
+      return { ok: false, erros: [{ code: 'mdv.celular_tablet_bloqueado', message: `Categoria ${caminhoDe(categoriaMl) || cat}: celular e tablet não são publicados.` }], avisos: [] };
+    }
+    try {
+      const r = await request('/items/validate', { method: 'POST', body: JSON.stringify(payload) });
+      const causas = Array.isArray(r?.cause) ? r.cause : [];
+      const lista = (tipo) => causas.filter((c) => c?.type === tipo).map((c) => ({ code: String(c.code || 'desconhecido'), message: String(c.message || mensagemDo(c.code)) }));
+      const erros = lista('error');
+      return { ok: erros.length === 0, erros, avisos: lista('warning') };
+    } catch (error) {
+      const m = /recusou a validação(?::\s*(.+))?/i.exec(String(error?.message || ''));
+      if (!(error?.statusCode === 400 && m)) throw error;
+      const codes = String(m[1] || '').replace(/\.$/, '').split(',').map((c) => c.trim()).filter((c) => /^[a-z0-9_.-]+$/i.test(c));
+      return { ok: false, erros: (codes.length ? codes : ['validation_error']).map((code) => ({ code, message: mensagemDo(code) })), avisos: [] };
+    }
+  }
+
+  return { candidatos, base, categoria, referencia, custos, validar };
+}
+
+/** request padrão: o mlRequest da conta principal (token do MdV), com timeout. Só GET e /items/validate passam por aqui. */
+function requestPadrao(pool) {
+  return async (resource, options = {}) => {
+    const { mlRequest } = require('./mercadoLivreServer.cjs');
+    const response = await mlRequest(pool, resource, { ...options, signal: AbortSignal.timeout(20000) });
+    return response.status === 204 ? null : response.json();
+  };
+}
+
+function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, categoriasAcessorio } = {}) {
+  if (typeof authorize !== 'function') throw new Error('agent-ml-draft: falta authorize');
+  const api = createAgentMlDraft({ pool, request: request || requestPadrao(pool), now, ...(categoriasAcessorio ? { categoriasAcessorio } : {}) });
+  const rota = (fn, de) => async (req, reply) => {
+    if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
+    try {
+      reply.header('Cache-Control', 'no-store');
+      return await fn(de === 'body' ? (req.body || {}) : (req.query || {}));
+    } catch (error) {
+      if (error?.statusCode) return reply.code(error.statusCode).send({ error: error.message });
+      if (error?.remoteStatus) return reply.code(502).send({ error: `O Mercado Livre não respondeu (status ${Number(error.remoteStatus) || 0}). Tente de novo.` });
+      console.error('[agent-ml-draft] falhou:', String(error?.message || error).slice(0, 200));
+      return reply.code(500).send({ error: 'Falha na rota do monitor ML.' });
+    }
+  };
+  fastify.get('/agent/monitor/ml/candidatos', rota(api.candidatos, 'query'));
+  fastify.get('/agent/monitor/ml/base', rota(api.base, 'query'));
+  fastify.post('/agent/monitor/ml/categoria', rota(api.categoria, 'body'));
+  fastify.get('/agent/monitor/ml/referencia', rota(api.referencia, 'query'));
+  fastify.post('/agent/monitor/ml/custos', rota(api.custos, 'body'));
+  fastify.post('/agent/monitor/ml/validar', rota(api.validar, 'body'));
+  return api;
+}
+
+module.exports = { MARK, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };

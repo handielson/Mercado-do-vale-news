@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.975-agentes-ajustar-parcelas",
-  "date": "2026-12-06",
-  "status": "publicada",
+  "version": "v1.2.976-equipe-anuncios-ml",
+  "date": "2026-12-07",
+  "status": "pendente",
   "branch": "main",
-  "tag": "v1.2.975-agentes-ajustar-parcelas",
+  "tag": "v1.2.976-equipe-anuncios-ml",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "\"agentes ajustar <n>: <pedido>\" no grupo de admin (API + n8n agent-commands-v3): o agente do painel refaz a proposta com o pedido do dono (até 600 caracteres). Rota de produtos do monitor traz parcelas 1x a 12x pela tabela da maquininha (regra do PDV). Sem build de site.",
+  "summary": "Equipe de anúncios do ML, Parte A (só rascunho): rotas do monitor /agent/monitor/ml/* (candidatos, base, categoria, referência, custos, validar) com a chave do monitor. Só GET e /items/validate; nunca publica. Sem celular, tablet ou IMEI; sem custo >= preço. Sem build de site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -47,37 +47,32 @@
     "tiktok_fila_estoque": "Fila de estoque do TikTok parada (retentativas no log); investigar.",
     "miguel_erros_1a_rodada": "Shopee item 23999107036/model 139836549022 'is not mpsku'; Mercado Livre MLB4313691175 não existe mais (tirar o vínculo).",
     "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar).",
-    "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete."
+    "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete.",
+    "custo_maior_igual_preco": "655 produtos ativos com custo >= preço (501 iguais, 395 com estoque) ficam fora da equipe de anúncios; lista em C:\\Users\\Nitro\\Downloads\\cotacao-fornecedores\\custo-igual-preco.csv (07/12). Corrigir o custo no cadastro."
   },
   "site_source_base": "78036a11",
   "changed_files": [
-    "services/agentInstallments.cjs",
-    "services/botMonitorApi.cjs",
-    "scripts/deploy-agent-monitor-parcelas.cjs",
+    "services/agentMercadoLivreDraft.cjs",
+    "scripts/deploy-agent-ml-draft.cjs",
     "deploy-vps-server-only.cjs",
-    "tmp-tests/agent-monitor-parcelas.test.mjs",
-    "scripts/n8n-agent-commands-ajustar.cjs",
-    "scripts/deploy-n8n-agent-commands-ajustar.cjs",
-    "tmp-tests/n8n-agent-commands-ajustar.test.cjs",
-    "tmp-tests/bot-monitor-api.test.cjs",
+    "tmp-tests/agent-ml-draft.test.cjs",
+    "docs/superpowers/specs/2026-12-06-equipe-anuncios-ml-design.md",
+    "docs/superpowers/plans/2026-12-06-equipe-anuncios-ml-parteA.md",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-06-v1.2.975-agentes-ajustar-parcelas.md"
+    "docs/versoes/2026-12-07-v1.2.976-equipe-anuncios-ml.md"
   ],
   "validations": [
-    "PC: agent-monitor-parcelas 8/8",
-    "PC: bot-monitor-api + n8n-agent-commands-ajustar 28 ok, 1 pulado (snapshot do n8n; roda no deploy)",
-    "node --check dos módulos e scripts",
-    "API: --agent-parcelas-check → --agent-parcelas-only; mdv-api online, /status 200, sem erro novo no log",
-    "agent_monitor_commands.target = varchar(600) (SHOW COLUMNS)",
-    "GET /agent/monitor/products?q=C73: Realme C73 8GB/256GB Roxo (R$ 1.389,00) com 12 parcelas; 6x R$ 249,58, 12x R$ 129,52",
-    "n8n: dry run (teste focado + gate de vendas) → --apply; só Controle Bot - Comando Admin; reconferido alreadyApplied ff60ea13…; n8n e runner 1/1, healthz 200"
+    "PC: agent-ml-draft 14/14 (inclui custo >= preço fora)",
+    "PC: bot-monitor-api 27/27, agent-sales-today 11/11, mercado-livre-publication 36/36, mercado-livre-core 8/8, agent-monitor-parcelas 8/8",
+    "mercado-livre-publication-ui: falha antiga (binding nativo do rolldown no Linux)",
+    "node --check do módulo e do deploy"
   ],
   "site_release": {
     "status": "publicada",
     "release": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
     "previous": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
-    "note": "v1.2.975 sem build de site (só API + n8n); site continua na release da v1.2.974."
+    "note": "v1.2.976 sem build de site (só API); site continua na release da v1.2.974."
   },
   "nginx_release": {
     "status": "publicada",
@@ -132,7 +127,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.974-ficha-cadastral publicada (site, 06/12).",
+  "pending_previous": "v1.2.975-agentes-ajustar-parcelas publicada (API + n8n, 06/12).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -172,9 +167,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "pendente",
     "service": "mdv-api",
-    "note": "v1.2.975: agent-monitor-parcelas-v1 + bot-monitor-ajustar-v1 (só módulos; server.js igual). Backup /var/www/mdv-api/backups/agent-parcelas-1796596374052."
+    "note": "v1.2.976: agent-ml-draft-v1 (registro de rotas depois do botMonitorApi; módulo novo)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

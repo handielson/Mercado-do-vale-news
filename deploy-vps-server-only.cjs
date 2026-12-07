@@ -916,6 +916,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // agent-ml-draft-v1: rotas do monitor ML da equipe de anúncios (só leitura e /items/validate; nunca publica)
+  if (process.argv.includes('--agent-ml-draft-only') || process.argv.includes('--agent-ml-draft-check')) {
+    await require('./scripts/deploy-agent-ml-draft.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--agent-ml-draft-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--shopee-g-stock-only') || process.argv.includes('--shopee-g-stock-check')) {
     await require('./scripts/deploy-shopee-g-stock.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--shopee-g-stock-check'),

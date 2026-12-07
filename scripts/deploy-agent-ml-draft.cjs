@@ -1,0 +1,27 @@
+'use strict';
+// agent-ml-draft-v1 (06/12/2026): aprovado pelo dono — rotas do monitor ML para a equipe de anúncios (Parte A, só rascunho):
+// GET candidatos/base/referencia e POST categoria/custos/validar em /agent/monitor/ml/*, chave do monitor (x-agent-key).
+// Nada publica no ML: só GET e /items/validate (tmp-tests/agent-ml-draft.test.cjs).
+// Uso: node deploy-vps-server-only.cjs --agent-ml-draft-only   (ou --agent-ml-draft-check para só conferir)
+// Só ACRESCENTA duas linhas logo depois do registro das rotas do monitor do robô (a mesma âncora do sales-today);
+// nenhuma rota existente muda. Os serviços do ML que ele usa (mercadoLivrePublication.cjs, mercadoLivreServer.cjs) não mudam.
+const openAiFinance = require('./deploy-openai-finance.cjs');
+const MARK = 'agent-ml-draft-v1';
+const ANCHOR = "const botMonitorApiVps = require('./services/botMonitorApi.cjs').registerBotMonitorRoutes(fastify, { pool });";
+const MODULES = ['services/agentMercadoLivreDraft.cjs'];
+
+function patch(source) {
+  const next = String(source).replace(/\r\n/g, '\n');
+  if (next.includes(MARK)) return next;
+  const n = next.split(ANCHOR).length - 1;
+  if (n !== 1) throw Error(`agent ml draft anchor drift (${n})`);
+  return next.replace(ANCHOR, () => `${ANCHOR}
+// ${MARK}: rotas do monitor ML da equipe de anúncios (candidatos, base, categoria, referência, custos, validate), sem publicar e sem dado de cliente.
+require('./services/agentMercadoLivreDraft.cjs').registerAgentMlDraftRoutes(fastify, { pool, authorize: botMonitorApiVps.authorize });`);
+}
+
+function deploy(ctx) {
+  return openAiFinance.deploy({ ...ctx, patchSource: patch, moduleFiles: MODULES, backupSlug: 'agent-ml-draft' });
+}
+
+module.exports = { patch, deploy, MARK, ANCHOR, MODULES };
