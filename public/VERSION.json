@@ -4,7 +4,7 @@
   "status": "publicada",
   "branch": "main",
   "tag": "v1.2.987-card-uma-cor",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Robô n8n (regra do dono): card do aparelho só pergunta a cor com 2+ cores em estoque. Com 1 cor: \"🎨 Cor disponível: X\", foto dela e o mesmo passo de depois da escolha da cor (chamada para separar + pedido em awaiting_purchase_confirmation). Vale para o card de oferta aceita e o card do aparelho em foco (card-single-color-v1). Sem site e sem API.",
   "gestao_mdv_android": {
@@ -57,7 +57,7 @@
     "r158256r_duplicado": "Redmi 15 8/256 Roxo: dois cadastros ativos com o mesmo SKU R158256R (estoque 1 cada). Conferir se é duplicado.",
     "rede_herdada_da_lista": "O filtro de rede (4g) da lista anterior continua indo para a busca de um modelo novo; com a v1.2.985 não derruba mais o modelo 4G, mas um modelo 5G pedido depois de uma lista 4G ainda pode não bater."
   },
-  "site_source_base": "78036a11",
+  "site_source_base": "5e6cb05a",
   "changed_files": [
     "scripts/n8n-card-single-color.cjs",
     "scripts/deploy-n8n-card-single-color.cjs",
@@ -72,9 +72,10 @@
     "Dry-run ok antes do --apply"
   ],
   "site_release": {
-    "status": "pendente",
-    "release": "pendente",
-    "note": "v1.2.986: build do site com o recálculo de lucro."
+    "status": "publicada",
+    "release": "/var/www/mdv-site/releases/20261207-155305",
+    "previous": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
+    "note": "v1.2.986: build numa cópia fora do Synology (git archive + npm install); /VERSION.json público = v1.2.986."
   },
   "nginx_release": {
     "status": "publicada",
