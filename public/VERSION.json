@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1003-cor-variacao",
+  "version": "v1.2.1004-video-existe-azul",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1003-cor-variacao",
+  "tag": "v1.2.1004-video-existe-azul",
   "release_vps": "/var/www/mdv-site/releases/20261207-212858-v1-2-1003-cor-variacao",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Pedido do dono: POCO0002-03 trocado de Azul para Preto ficou com nome sem cor, slug e foto azul e duplicou a Preto 8/256 (POCO0002-02). Cadastro corrigido (uma Preto 8/256 = POCO0002-03 com o aparelho e foto preta; POCO0002-02 inativada; backup na VPS). Código: trocar a cor de uma variação troca nome, slug e foto da cor e bloqueia duplicar a cor na família (API + formulário); página do modelo e lista não mostram variação inativa sem aparelho/estoque.",
+  "summary": "Decisões do dono: POCO0002-02 virou Azul e ativa pelo caminho da v1.2.1003 (família Verde/Azul/Preto 8/256, link azul voltou). Botão VÍDEO do site só aparece com o arquivo confirmado (nova /check-video-url com cache + /check-video por SKU); cadastro e formulário só gravam <SKU>.mp4 se o arquivo existir. 300 produtos (282 ativos) com video_url para arquivo inexistente, nada apagado. Entrada: seletor da família e Trocar sem variações inativas.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -60,34 +60,37 @@
     "ficha_dual_standby": "\"dual standby\" (4 produtos, 2 modelos) mantido: ambíguo.",
     "descricao_type_c_codigo": "COX1 e COX2: \"Hmaston SJX09-3 Type-c\" na descrição ficou (faz parte do código do modelo).",
     "redmi14c_slot": "Modelo \"Redmi 14c\" (sem produtos): Slot para cartão ficou vazio (tinha a GPU). Preencher no cadastro se o modelo for usado.",
-    "poco0002_03_cadastro": "Resolvido na v1.2.1003: POCO0002-03 é a Preto 8/256 (com o aparelho), POCO0002-02 inativada.",
-    "poco_c95_bling": "Poco C95 Pro ainda não está no Bling: cadastrar com SKUs POCO0002-01 (Verde) e POCO0002-03 (Preto); POCO0002-02 está inativa. Depois, abrir cada variação no MdV e Salvar para gravar o vínculo pelo SKU.",
-    "video_url_sem_arquivo": "Edição de produto com has_video no modelo grava video_url <SKU>.mp4 mesmo sem o arquivo (POCO0002-03.mp4 dá 404). Comportamento antigo, fora desta versão."
+    "poco0002_03_cadastro": "Resolvido: -01 Verde, -02 Azul (ativa, estoque 0), -03 Preto (com o aparelho).",
+    "poco_c95_bling": "Poco C95 Pro ainda não está no Bling: cadastrar com SKUs POCO0002-01 (Verde), POCO0002-02 (Azul) e POCO0002-03 (Preto). Depois, abrir cada variação no MdV e Salvar para gravar o vínculo pelo SKU.",
+    "video_url_sem_arquivo": "300 produtos (282 ativos) com video_url para arquivo que não existe (07/12). O site já não mostra o botão; limpar os links ou subir os vídeos é decisão do dono."
   },
-  "site_source_base": "ccd2bd0f",
+  "site_source_base": "pendente",
   "changed_files": [
-    "services/variationColorChange.mjs",
-    "services/variationColorChangeServer.cjs",
-    "scripts/deploy-variation-color-change.cjs",
-    "scripts/deploy-openai-finance.cjs",
+    "utils/productVideoExistence.js",
+    "services/videoUrlCheck.cjs",
+    "scripts/deploy-product-video-exists.cjs",
     "deploy-vps-server-only.cjs",
     "vps_server.js",
     "vps_server.cjs",
+    "pages/store/PublicProductPage.tsx",
+    "services/vpsApiService.ts",
+    "services/products.ts",
     "components/products/ProductForm.tsx",
-    "components/products/ProductList.tsx",
-    "pages/admin/products/ModelProductAggregatorPage.tsx",
-    "tmp-tests/variation-color-change.test.mjs",
+    "components/entrada/variationFamily.js",
+    "pages/admin/entrada/CatalogEntryPage.tsx",
+    "tmp-tests/product-video-existence.test.mjs",
+    "tmp-tests/entrada-family-inactive.test.mjs",
+    "tmp-tests/catalog-pdp-sibling-grouping.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.1003-cor-variacao.md"
+    "docs/versoes/2026-12-07-v1.2.1004-video-existe-azul.md"
   ],
   "validations": [
-    "tmp-tests/variation-color-change.test.mjs 8/8 (falhava antes: regra não existia)",
-    "openai-finance-deploy 5/5, aviso-manutencao 7/7; 51 testes ligados aos arquivos: 6 falhas iguais no HEAD anterior (pré-existentes)",
-    "tsc do projeto: nenhum erro nos arquivos alterados",
-    "API: --variation-color-change-check e --variation-color-change-only; backup /var/www/mdv-api/backups/variation-color-change-1796678490814 (server.js antes bf54cc57…); /status 200; Davi avisado (início e fim); PUT de teste -03 para Verde devolveu 409 sem gravar",
-    "Dados: backup /var/www/mdv-api/backups/poco-c95-preto-2026-12-07T21-11-39-744Z.json; preço, custo, estoque e IMEI iguais",
-    "Site: /VERSION.json com a v1.2.1003; /produto/poco-c95-pro-preto-8gb-256gb mostra POCO0002-03 Preto com foto preta e opções Preto/Verde; busca da API (search/sku) devolve POCO0002-03 Preto e POCO0002-01 Verde"
+    "product-video-existence 9/9 e entrada-family-inactive 4/4 (falhavam antes); entrada-variation-family 4/4; variation-color-change 8/8; catalog-pdp-sibling-grouping ajustado e verde",
+    "Outras falhas dos testes ligados (navegador/n8n etc.) iguais no HEAD anterior",
+    "tsc: nenhum erro nos arquivos alterados",
+    "API: /check-video-url POCO0002-03.mp4 exists=false, RA7P4128A.mp4 exists=true, host de fora 400, CORS do site ok; /status 200; Davi avisado",
+    "Dados: POCO0002-02 Azul ativa, estoque 0, preços iguais; by-slug azul 200"
   ],
   "site_release": {
     "status": "publicada",
@@ -148,7 +151,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.1002-entrada-familia publicada (site).",
+  "pending_previous": "v1.2.1003-cor-variacao publicada (site + API + dados).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -190,7 +193,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.1003: variation-color-change-v1 (deploy --variation-color-change-only, patch por âncora no server.js de produção; backup /var/www/mdv-api/backups/variation-color-change-1796678490814)."
+    "note": "v1.2.1004: product-video-exists-v1 (deploy --product-video-exists-only, patch por âncora; backup /var/www/mdv-api/backups/product-video-exists-1796680008656)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

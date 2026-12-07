@@ -2206,6 +2206,7 @@ function isVpsProxyPublicPath(proxyPath, method = 'GET') {
     pathname === '/catalog/sections' ||
     pathname === '/categories' ||
     pathname === '/check-video' ||
+    pathname === '/check-video-url' || // product-video-exists-v1
     pathname === '/field-presets' ||
     pathname === '/payment-fees' ||
     pathname === '/public/payment-integrations' ||
@@ -40267,6 +40268,7 @@ fastify.delete('/customers/:id/favorites/:productId', { preHandler: requireSyncK
 // ─── Video existence check ───────────────────────────────────────────────────
 // GET /check-video?sku=PI153D
 // Verifica se existe um vídeo no Synology NAS para o SKU informado via FileStation API.
+require('./services/videoUrlCheck.cjs').registerVideoUrlCheck(fastify); // product-video-exists-v1: botão VÍDEO só com arquivo
 fastify.get('/check-video', { config: { rateLimit: { max: 180, timeWindow: '1 minute' } } }, async (req, reply) => {
   reply.header('Cache-Control', 'public, max-age=300');
   const sku = req.query.sku;

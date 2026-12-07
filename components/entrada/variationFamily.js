@@ -62,6 +62,14 @@ export function familyMembers(products, { colors = [], colorHex = undefined } = 
     });
 }
 
+/**
+ * entry-family-active-only-v1: o seletor da família e o "Trocar" mostram só variações ativas.
+ * A variação aberta na tela (currentId) fica, mesmo inativa, para o card não perder a referência.
+ */
+export function selectableFamilyMembers(members, currentId = null) {
+  return (Array.isArray(members) ? members : []).filter(m => m && (m.active || (currentId != null && String(m.id) === String(currentId))));
+}
+
 /** Rótulo da memória: "8GB / 256GB" (só o que existir). */
 export function memoryLabel(specs) {
   const s = specs || {};

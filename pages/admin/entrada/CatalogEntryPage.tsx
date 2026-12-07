@@ -13,7 +13,7 @@ import type { SmartphonePhotoIntake } from '../../../types/smartphone-photo-inta
 import { productService } from '../../../services/products';
 import { colorService, getColorHex } from '../../../services/colors';
 import { EntryFamilyContext, type EntryFamily, type FamilyMember } from '../../../components/entrada/VariationFamilyPicker';
-import { familyMembers, fixedFromMember } from '../../../components/entrada/variationFamily.js';
+import { familyMembers, fixedFromMember, selectableFamilyMembers } from '../../../components/entrada/variationFamily.js';
 import { addLines, applyPreview, commitErrorKind, emptyState, errorText, identityDetails, loadDraft, newBatchId, refreshPhotoLines, removeLine, saveDraft, toItems } from '../../../components/entrada/entryList.js';
 
 const AMBIGUOUS = 'A confirmação pode ter sido gravada. Confira novamente antes de reenviar.';
@@ -128,7 +128,11 @@ export const CatalogEntryPage: React.FC = () => {
             .catch(() => { if (alive) setFamilyLoad(f => ({ parentId: familyParentId, members: f && f.parentId === familyParentId ? f.members : [], loading: false, error: 'Não foi possível carregar as variações da família.' })); });
         return () => { alive = false; };
     }, [familyParentId, successCount]);
-    const family = familyLoad && familyLoad.parentId === familyParentId ? familyLoad : null;
+    // entry-family-active-only-v1: variação inativa não aparece no seletor nem no "Trocar" (a aberta na tela fica).
+    const fixedLoadedId = fixedLoaded?.id ?? null;
+    const family = useMemo(() => (familyLoad && familyLoad.parentId === familyParentId
+        ? { ...familyLoad, members: selectableFamilyMembers(familyLoad.members, fixedLoadedId) as FamilyMember[] }
+        : null), [familyLoad, familyParentId, fixedLoadedId]);
 
     // A variação fixa ganha a bolinha da cor e o estoque da lista da família (para o card e as linhas).
     const fixed: FixedVariation | null = useMemo(() => {

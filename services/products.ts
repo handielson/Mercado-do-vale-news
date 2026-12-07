@@ -5,7 +5,6 @@ import { vpsApiService } from './vpsApiService';
 import { categoryService } from './categories';
 import { modelService } from './models';
 import { brandService } from './brands';
-import { buildProductVideoUrl } from '../utils/video-url';
 import { getCompanyId } from './companyContext';
 import { ensureTag, parseTagsVenda } from '../utils/cross-sell-tags';
 import { shopeeProductService } from './shopeeProducts';
@@ -16,6 +15,7 @@ import { toast } from 'sonner';
 import { isSmartphoneModel, stripModelOwnedSpecs } from './smartphoneModelSpecs.mjs';
 import { resolveProductMeasures } from './productMeasures.mjs';
 import { productImageList } from './productFamilyImages.js';
+import { resolveAutoVideoUrl } from '../utils/productVideoExistence.js';
 
 /**
  * PRODUCT SERVICE — VPS MySQL (fonte exclusiva de verdade)
@@ -487,16 +487,9 @@ async function create(input: ProductInput): Promise<ProductWithPriceAdjustment> 
     }
 
     let finalVideoUrl = input.video_url || null;
+    // product-video-exists-v1: com has_video no modelo, só grava <SKU>.mp4 se o arquivo existir (senão fica sem vídeo).
     if (!finalVideoUrl && modelData?.template_values?.has_video && input.sku) {
-        try {
-            const { companySettingsService } = await import('./companySettingsService');
-            const settings = await companySettingsService.get() as any;
-            const videoBaseUrl = settings?.synology_video_base_url || settings?.synologyVideoBaseUrl;
-            if (videoBaseUrl) {
-                const ext = settings?.synologyVideoExtension || settings?.synology_video_extension || '.mp4';
-                finalVideoUrl = buildProductVideoUrl(videoBaseUrl, input.sku, ext);
-            }
-        } catch (e) { console.error('Failed to auto-generate video URL:', e); }
+        finalVideoUrl = await resolveAutoVideoUrl({ sku: input.sku, check: (sku: string) => vpsApiService.checkVideoBySku(sku, { noCache: true }) });
     }
 
     const companyId = await getCompanyId();
@@ -627,16 +620,9 @@ async function update(id: string, input: ProductInput): Promise<ProductWithPrice
     const weight_kg = measures.weight_kg;
 
     let finalVideoUrl = input.video_url || null;
+    // product-video-exists-v1: com has_video no modelo, só grava <SKU>.mp4 se o arquivo existir (senão fica sem vídeo).
     if (!finalVideoUrl && modelData?.template_values?.has_video && systemSku) {
-        try {
-            const { companySettingsService } = await import('./companySettingsService');
-            const settings = await companySettingsService.get() as any;
-            const videoBaseUrl = settings?.synology_video_base_url || settings?.synologyVideoBaseUrl;
-            if (videoBaseUrl) {
-                const ext = settings?.synologyVideoExtension || settings?.synology_video_extension || '.mp4';
-                finalVideoUrl = buildProductVideoUrl(videoBaseUrl, systemSku, ext);
-            }
-        } catch (e) { console.error('Failed to auto-generate video URL:', e); }
+        finalVideoUrl = await resolveAutoVideoUrl({ sku: systemSku, check: (sku: string) => vpsApiService.checkVideoBySku(sku, { noCache: true }) });
     }
 
     const companyId = await getCompanyId();

@@ -78,15 +78,12 @@ assert.match(
   /isSafeProductVideoSibling\(product, sibling\)/,
   'PDP must use a dedicated safe model-name check before inheriting video from legacy siblings'
 );
+// product-video-exists-v1: a verificação (vídeo próprio e da irmã) foi para utils/productVideoExistence.js
+// (comportamento coberto em tmp-tests/product-video-existence.test.mjs); a PDP passa a checagem da API.
 assert.match(
   pageSource,
-  /checkVideoBySku\(sibling\.sku\.trim\(\)\)/,
+  /resolveDisplayVideoUrl\(\{[\s\S]*?checkVideoBySku\(sku\)/,
   'PDP must verify a sibling video exists before showing it'
-);
-assert.match(
-  pageSource,
-  /if \(verified\?\.exists && verified\.url\)/,
-  'PDP must skip stale sibling video registrations'
 );
 assert.match(pageSource, /const \[videoSiblings, setVideoSiblings\]/);
 assert.match(pageSource, /setVideoSiblings\(normalizedSibs\.filter/);

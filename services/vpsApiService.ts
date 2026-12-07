@@ -582,6 +582,25 @@ class VpsApiService {
     return request;
   }
 
+  /** product-video-exists-v1: confere se um link do CDN de vídeos existe (HEAD com cache na API e aqui). */
+  async checkVideoUrl(url: string): Promise<{ exists: boolean; url?: string } | null> {
+    const clean = String(url || '').trim();
+    if (!clean) return null;
+    const key = `url:${clean}`;
+    const cached = this.videoCheckCache.get(key);
+    if (cached && Date.now() - cached.timestamp <= VIDEO_CHECK_CACHE_DURATION) return cached.data;
+    const inFlight = this.videoCheckInFlight.get(key);
+    if (inFlight) return inFlight;
+    const request = this.fetchSafe<{ exists: boolean; url?: string }>(`/check-video-url?url=${encodeURIComponent(clean)}`)
+      .then((result) => {
+        if (result) this.videoCheckCache.set(key, { data: result, timestamp: Date.now() });
+        return result;
+      })
+      .finally(() => { this.videoCheckInFlight.delete(key); });
+    this.videoCheckInFlight.set(key, request);
+    return request;
+  }
+
   // ── Units (inventário serializado) ────────────────────────────────────
 
   async getUnits(filters: {

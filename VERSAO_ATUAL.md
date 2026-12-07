@@ -1,3 +1,10 @@
+# v1.2.1004-video-existe-azul
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (site + API + dados, 07/12).
+POCO0002-02 virou Azul e ativa (família Verde/Azul/Preto 8/256). Botão "VÍDEO" do site só com o arquivo confirmado; a gravação só põe `<SKU>.mp4` se o arquivo existir (300 links quebrados contados, nada apagado). Entrada sem variação inativa no seletor da família. Registro: `docs/versoes/2026-12-07-v1.2.1004-video-existe-azul.md`.
+
+---
+
 # v1.2.1003-cor-variacao
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (site + API + dados, 07/12).

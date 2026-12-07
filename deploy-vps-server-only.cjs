@@ -829,6 +829,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // product-video-exists-v1: GET /check-video-url (HEAD com cache no CDN de vídeos) para o botão VÍDEO do site
+  if (process.argv.includes('--product-video-exists-only') || process.argv.includes('--product-video-exists-check')) {
+    await require('./scripts/deploy-product-video-exists.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--product-video-exists-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // variation-color-change-v1: trocar a cor de uma variação atualiza nome/slug/fotos e bloqueia a segunda variação igual na família
   if (process.argv.includes('--variation-color-change-only') || process.argv.includes('--variation-color-change-check')) {
     await require('./scripts/deploy-variation-color-change.cjs').deploy({appDir,apiProc,exec,root:__dirname,

@@ -744,10 +744,8 @@ export function ProductForm({ initialData, initialDraft, onSaveDraft, initialPro
                 if (videoCheck?.exists) {
                     setValue('video_url', videoCheck.url || candidateUrl, { shouldDirty: true });
                     toast.info(`🎥 Vídeo vinculado automaticamente pelo SKU.`, { id: 'video-auto-fill' });
-                } else if (!currentVideoUrl) {
-                    // preenche mesmo se não der HTTP 200, pois pode existir na rede interna e a gente assume o formato
-                    setValue('video_url', candidateUrl, { shouldDirty: true });
                 }
+                // product-video-exists-v1: sem o arquivo confirmado não preenche o link (antes gravava <SKU>.mp4 que dava 404).
             } catch {
                 // Silencioso
             }

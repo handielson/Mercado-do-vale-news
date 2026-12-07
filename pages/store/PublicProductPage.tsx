@@ -36,6 +36,7 @@ import { modelService } from '@/services/models';
 import { modelColorImagesService } from '@/services/model-color-images';
 import { colorService } from '@/services/colors';
 import { buildProductVideoPlaylist, isMp4VideoUrl, isSafeProductVideoSibling, orderProductVideoSiblings, resolveProductVideoUrl } from '@/utils/product-video-playlist';
+import { resolveDisplayVideoUrl } from '@/utils/productVideoExistence.js';
 import { getPublicProductName } from './publicProductName.js';
 import { getCatalogTitle } from '../../services/catalogTitle.js';
 import { ProductConditionBadge, ProductConditionNote } from '../../components/catalog/ProductConditionBadge';
@@ -267,45 +268,18 @@ export const PublicProductPage: React.FC = () => {
                 )
                 : [];
 
-            // 1. Usa a mídia própria; se faltar, herda somente de uma variação
-            // validada como pertencente ao mesmo modelo. Prioriza RAM/storage iguais.
-            const ownVideoUrl = resolveProductVideoUrl(product);
-            if (ownVideoUrl) {
-                setEffectiveVideoUrl(ownVideoUrl);
-                return;
-            }
-
-            // Vídeo herdado precisa existir de fato: alguns SKUs antigos possuem
-            // URL salva apontando para um arquivo removido. O proxy valida no CDN/NAS.
-            for (const sibling of product ? orderProductVideoSiblings(product, safeVideoSiblings) : []) {
-                if (!sibling.video_url?.trim() || !sibling.sku?.trim()) continue;
-                try {
-                    const verified = await vpsApiService.checkVideoBySku(sibling.sku.trim());
-                    if (cancelled) return;
-                    if (verified?.exists && verified.url) {
-                        setEffectiveVideoUrl(verified.url);
-                        return;
-                    }
-                } catch {
-                    // Tenta a próxima variação do mesmo modelo.
-                }
-            }
-
-            // 2. Se não há SKU, sem vídeo
-            if (!product?.sku) {
-                setEffectiveVideoUrl(null);
-                return;
-            }
-
-            // 3. Verifica via VPS proxy (evita bloqueio CORS)
-            try {
-                const json = await vpsApiService.checkVideoBySku(product.sku.trim());
-                if (!cancelled) {
-                    setEffectiveVideoUrl(json?.exists ? json.url || null : null);
-                }
-            } catch {
-                if (!cancelled) setEffectiveVideoUrl(null);
-            }
+            // product-video-exists-v1: o botão "VÍDEO" só aparece com o arquivo confirmado (checagem com cache
+            // /check-video, a mesma do painel e do robô). video_url gravado no CDN sem arquivo não conta mais.
+            // Ordem: vídeo próprio → variação irmã do mesmo modelo (RAM/storage iguais primeiro) → SKU.
+            const url = await resolveDisplayVideoUrl({
+                ownUrl: resolveProductVideoUrl(product),
+                sku: product?.sku,
+                siblings: product ? orderProductVideoSiblings(product, safeVideoSiblings) : [],
+                checkUrl: (url: string) => vpsApiService.checkVideoUrl(url),
+                checkSku: (sku: string) => vpsApiService.checkVideoBySku(sku),
+                isCancelled: () => cancelled,
+            });
+            if (!cancelled) setEffectiveVideoUrl(url);
         };
 
         if (product) resolveVideoUrl();
