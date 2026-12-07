@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.989-manutencao-whatsapp",
+  "version": "v1.2.990-indicacao-melhor-aparelho",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.989-manutencao-whatsapp",
+  "tag": "v1.2.990-indicacao-melhor-aparelho",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Aviso de manutenção ao Doutor Davi pelo WhatsApp: \"agentes manutencao n8n 10 deploy\" e \"agentes manutencao fim n8n\" (só admins; API bot-monitor-manutencao-v1 + n8n agent-commands-v4, gate 220/220). Deploys esperam o sistema responder antes do fim (aviso-manutencao-v2); n8n-memory-recovery e pin-n8n-stack-version também avisam. API (só services/botMonitorApi.cjs) e n8n publicados; sem site.",
+  "summary": "Robô n8n (proposta #208, aprovada pelo dono; caso final 9159): \"o melhor que vc tem\", \"o mais completo\", \"o mais top\", \"o top\", \"o mais caro\" indicam UM aparelho em estoque (maior preço à vista; empate RAM, armazenamento) no card do aparelho em foco (\"O mais completo que temos hoje é o X 👇\", memória, cores, PIX e 12x do catálogo atual, foto das cores e o vídeo só dele; 1 cor → \"Cor disponível\" e chamada para separar), em vez da lista geral. \"Me manda a lista\"/\"quero ver todos\" continuam com a lista (sales-recommendation-top-v1). Sem site e sem API.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -59,17 +59,19 @@
   },
   "site_source_base": "5e6cb05a",
   "changed_files": [
-    "scripts/n8n-card-single-color.cjs",
-    "scripts/deploy-n8n-card-single-color.cjs",
+    "scripts/n8n-sales-recommendation-top.cjs",
+    "scripts/deploy-n8n-sales-recommendation-top.cjs",
     "tmp-tests/n8n-real-conversation-regressions.test.cjs",
+    "tmp-tests/fixtures/n8n-real-cases.json",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.987-card-uma-cor.md"
+    "docs/versoes/2026-12-07-v1.2.990-indicacao-melhor-aparelho.md"
   ],
   "validations": [
-    "Gate comercial (candidato exato 17dc002e…): 220/220, 20 arquivos (218 + 2 novos)",
-    "Os 2 casos novos falham no fluxo anterior",
-    "Dry-run ok antes do --apply"
+    "Gate comercial (candidato exato eb450470…): 226/226, 20 arquivos (220 + 6 novos)",
+    "5 casos novos falham no fluxo anterior (45ad461d…); o de não quebrar (lista) passa nos dois",
+    "Dry-run ok antes do --apply; fluxo ativo conferido depois (eb450470…, gate 226/226 no fluxo publicado)",
+    "Aviso ao Doutor Davi: início e fim registrados no painel (n8n respondeu)"
   ],
   "site_release": {
     "status": "publicada",
@@ -130,7 +132,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.986-recalculo-lucro-devolucao publicada.",
+  "pending_previous": "v1.2.989-manutencao-whatsapp publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -140,10 +142,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "17dc002e441e90c391a1abf740843d78832e629cf53de8416d6782c458502c22",
-    "previous_fingerprint": "0ad826fe7d201c0b3c5594b23979329e9dd7c2bd447931432972f275b29a5cdd",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-07T15-49-51-197Z-a1699ceb.aes256gcm.json",
-    "note": "card-single-color-v1: Vendas - Contexto Produtos."
+    "fingerprint": "eb450470c95a00501af737f28250c569557746f7d529f7168b5dbadde9673f6a",
+    "previous_fingerprint": "45ad461d1b5d4b8cf42958a4c3f29a93d35646096aebd995a3cbecfe3f3c93b2",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-07T17-53-35-655Z-ec5d4114.aes256gcm.json",
+    "note": "sales-recommendation-top-v1: Vendas - Preparar Busca, Vendas - Contexto Produtos, Vendas - Catalogo sem IA."
   },
   "db_release": {
     "status": "publicada",

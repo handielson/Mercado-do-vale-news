@@ -1,3 +1,10 @@
+# v1.2.990-indicacao-melhor-aparelho
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).
+"O melhor que vc tem" / "o mais completo" / "o mais top" / "o mais caro" indicam UM aparelho em estoque (o de maior preço à vista) no card do aparelho em foco, com foto e vídeo dele, em vez da lista geral (proposta #208). Sem site e sem API. Registro: `docs/versoes/2026-12-07-v1.2.990-indicacao-melhor-aparelho.md`.
+
+---
+
 # v1.2.989-manutencao-whatsapp
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API e robô n8n, 07/12).

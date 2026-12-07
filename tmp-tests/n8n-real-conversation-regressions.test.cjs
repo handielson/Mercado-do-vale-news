@@ -1100,3 +1100,126 @@ test('v1.2.987: card do aparelho em foco (⭐ Nossa indicação) com 1 cor → "
   const tres = indicacao(foco('Redmi 15'));
   assert.ok(tres.split('\n').some((l) => /^🎨 Cores: /.test(l)), tres);
 });
+
+// ---------- v1.2.990: "O melhor que vc tem" / "o mais completo" → indica UM aparelho, não a lista (proposta #208; sales-recommendation-top-v1) ----------
+// Caso final 9159 (07/12, execução 79706): "Boa tarde" / "Celular xaiomi" / "O melhor que vc tem" → o robô mandou a lista geral dos Xiaomi
+// terminando em "Qual modelo voce quer ver em mais detalhes? 😊", sem indicar nenhum; o cliente teve de perguntar "Qual é o mais completo?".
+// Regra aprovada: pedido de recomendação → UM aparelho em estoque (maior preço à vista; empate RAM, armazenamento), card do aparelho
+// em foco (lista com emoji, preço e 12x do catálogo atual, foto das cores e o vídeo só dele) e a regra da cor (1 cor → "Cor disponível").
+const rt = cases.recommendationTop;
+const rtJid = '5500000000011@s.whatsapp.net';
+const rtCatalogReady = () => {
+  const node = wf().nodes.find((n) => n.name === 'Vendas - Catalogo pronto?');
+  const expr = String(node.parameters.conditions.conditions[0].leftValue).replace(/^=\{\{/, '').replace(/\}\}$/, '');
+  return new Function('$json', 'return (' + expr + ');');
+};
+function rtFluxo(conversation, { classifier = { intencao: 'vendas_produtos', salesSearchQuery: '', salesRequestKind: 'busca' }, products = rt.products,
+  store = {}, messageId = 'RT-1', recentMessages = [] } = {}) {
+  const input = { conversation, classificacaoMensagem: conversation, remoteJid: rtJid, messageId, salesConversationState: { ativo: false }, recentMessages, ...classifier };
+  const prepared = new Function('$', '$json', '$getWorkflowStaticData', '$execution', '$input', code('Vendas - Preparar Busca'))(
+    () => ({ first: () => ({ json: {} }) }), input, () => store, { id: '979706' }, { first: () => ({ json: input }), all: () => [{ json: input }] })[0].json;
+  // a API busca a categoria inteira; busca por texto que não acha nada volta item vazio (como na execução real)
+  const items = prepared.productCategoryId ? JSON.parse(JSON.stringify(products)).filter((p) => p.category_id === prepared.productCategoryId) : [{}];
+  const sources = { 'Vendas - Preparar Busca': prepared, 'Vendas - Buscar Produtos': items, 'switc Mensagens': input };
+  const lookup = (name) => { if (!(name in sources)) throw new Error('sem nó ' + name); const v = Array.isArray(sources[name]) ? sources[name] : [sources[name]];
+    return { first: () => ({ json: v[0] }), all: () => v.map((json) => ({ json })), item: { json: v[0] } }; };
+  const fees = [{ channel: 'presencial', installments: 12, applied_fee_pct: 11.9 }];
+  const ctx = new Function('$json', '$input', '$', '$getWorkflowStaticData', '$execution', '$runIndex', 'helpers', code('Vendas - Contexto Produtos'))(
+    {}, { all: () => fees.map((json) => ({ json })), first: () => ({ json: fees[0] }) }, lookup, () => store, { id: '979706' }, 0, priceCatalogFixture(store, items))[0].json;
+  const ready = rtCatalogReady()(ctx);
+  const composed = ready
+    ? new Function('$json', code('Vendas - Catalogo sem IA'))(ctx)[0].json
+    : new Function('$json', '$', code('Vendas - Compor Resposta IA'))({ output: 'Temos ótimas opções! 😊' },
+      (name) => ({ first: () => ({ json: name === 'Vendas - Contexto Produtos' ? ctx : {} }) }))[0].json;
+  const nodes = {
+    'switc Mensagens': { conversation, messageId, remoteJid: rtJid, Instancia: 'mdv', clienteNome: 'Cliente' },
+    'Controle Bot - Aplicar Controle': { conversation, recentMessages },
+    'Resolver Acao de Conversacao': {}, 'Contato - Resolver': {}, 'Contato - Preparar': {},
+  };
+  const $ = (name) => ({ first: () => { if (!(name in nodes)) throw new Error('sem nó ' + name); return { json: nodes[name] }; } });
+  const sent = new Function('$json', '$', code('Dividir mensagens'))({ ...composed, messageId, clienteNome: 'Cliente' }, $).map((i) => i.json);
+  const texts = sent.filter((m) => m.messageType === 'text').map((m) => m.message);
+  return { prepared, ctx, ready, sent, texts, store };
+}
+const rtCard = (r) => (r.texts.find((t) => /^O mais completo que temos hoje é o /m.test(t)) || '').replace(/\u00a0/g, ' '); // R$ sai com espaço fixo
+const rtX8Pro = () => rt.products.filter((p) => p.model_name === 'Poco X8 Pro 5G' && Number(p.stock_quantity) > 0);
+const rtAssertCard = (r, label) => {
+  const all = r.texts.join('\n');
+  assert.doesNotMatch(all, /Segue a lista atualizada|Qual modelo voce quer ver em mais detalhes/, label + ': mandou a lista geral em vez de indicar: ' + all.slice(0, 300));
+  const card = rtCard(r).split('\n');
+  assert.deepEqual(card.slice(0, 5), ['O mais completo que temos hoje é o Poco X8 Pro 5G 👇', '📱 Poco X8 Pro 5G — 8GB/256GB', '🎨 Cores: Preto ou Amarelo',
+    '💰 R$ 2.660,00 à vista no PIX', '💳 12x de R$ 248,05'], label + ': ' + rtCard(r));
+  const fotos = r.sent.filter((m) => m.messageType === 'image' && m.mediaKind === 'image');
+  const videos = r.sent.filter((m) => m.messageType === 'image' && m.mediaKind === 'video');
+  assert.deepEqual(fotos.map((m) => m.caption).sort(), ['Poco X8 Pro 5G · Amarelo', 'Poco X8 Pro 5G · Preto'], label + ': fotos das cores em estoque');
+  assert.equal(videos.length, 1, label + ': um vídeo');
+  assert.ok(rtX8Pro().some((p) => p.video_url === videos[0].mediaUrl), label + ': o vídeo tem de ser do próprio Poco X8 Pro: ' + videos[0].mediaUrl);
+  const order = r.sent.map((m) => m.messageType === 'text' ? 't' : m.mediaKind[0]).join('');
+  assert.match(order, /^t+i+vt$/, label + ': card, fotos, vídeo e a pergunta da cor: ' + order);
+  assert.match(r.sent[r.sent.length - 1].message, /Me diz a cor que você prefere/, label);
+  const estado = r.store.salesPostList[rtJid];
+  assert.equal(estado.step, 'awaiting_product_choice', label);
+  assert.equal(estado.options.length, 1, label + ': a escolha fica no aparelho indicado');
+};
+
+test('v1.2.990 (#208, 79706): "Boa tarde / Celular xaiomi / O melhor que vc tem" → indica o Poco X8 Pro em card, foto e vídeo; sem a lista geral', { skip }, () => {
+  const r = rtFluxo(rt.burst.join('\n'), { classifier: rt.classifier });
+  rtAssertCard(r, 'conversa real');
+});
+
+test('v1.2.990: "o melhor que vc tem", "qual o mais completo", "o mais top", "o top", "o mais caro" (sem marca) → a mesma indicação', { skip }, () => {
+  for (const phrase of ['o melhor que vc tem', 'qual o mais completo', 'o mais top', 'Qual o top de vocês?', 'Qual é o mais completo?', 'qual o mais caro?']) {
+    for (const classifier of [{ intencao: 'vendas_produtos', salesSearchQuery: '', salesRequestKind: '' },
+      { intencao: 'vendas_produtos', salesSearchQuery: phrase.replace(/[?]/g, ''), salesRequestKind: 'busca' }]) {
+      rtAssertCard(rtFluxo(phrase, { classifier }), phrase + ' / ' + JSON.stringify(classifier.salesSearchQuery));
+    }
+  }
+});
+
+test('v1.2.990 (#208): "Qual é o mais completo?" logo depois da lista já entregue → indica o aparelho (não fica sem resposta nem repete a lista)', { skip }, () => {
+  const store = {};
+  const lista = rtFluxo('Me manda a lista de celulares', { classifier: { intencao: 'vendas_produtos', salesSearchQuery: '', salesRequestKind: 'categoria', salesCategoryId: rt.products[0].category_id }, store, messageId: 'RT-LISTA' });
+  assert.match(lista.texts.join('\n'), /Segue a lista atualizada/);
+  store.catalogDeliveryAcceptedV1 = { [rtJid]: { 'RT-LISTA': Date.now() - 60000 } };
+  rtAssertCard(rtFluxo(rt.followup, { store, messageId: 'RT-2' }), 'depois da lista');
+});
+
+test('v1.2.990: indicação com 1 cor em estoque → "Cor disponível", sem perguntar a cor, chamada para separar e pedido pronto', { skip }, () => {
+  const products = rt.products.map((p) => p.model_name === 'Poco X8 Pro 5G' && p.specs?.color === 'Amarelo' ? { ...p, stock_quantity: '0' } : p);
+  const r = rtFluxo(rt.burst.join('\n'), { classifier: rt.classifier, products });
+  const card = rtCard(r).split('\n');
+  assert.ok(card.includes('🎨 Cor disponível: Preto'), rtCard(r));
+  assert.doesNotMatch(r.texts.join('\n'), /cor que você prefere|Qual cor|🎨 Cores:/);
+  assert.deepEqual(r.sent.filter((m) => m.messageType === 'image' && m.mediaKind === 'image').map((m) => m.caption), ['Poco X8 Pro 5G · Preto']);
+  assert.match(r.sent[r.sent.length - 1].message, /Posso separar o seu\? É só responder \*SIM\* 👇$/);
+  const estado = r.store.salesPostList[rtJid];
+  assert.equal(estado.step, 'awaiting_purchase_confirmation');
+  assert.equal(estado.orderDraft.color, 'Preto');
+  assert.ok(rtX8Pro().some((p) => p.id === estado.orderDraft.productId && p.specs.color === 'Preto'));
+});
+
+test('v1.2.990: preço e estoque do catálogo na hora — X8 Pro esgotado → o próximo do topo; preço novo sai no card', { skip }, () => {
+  const semPro = rt.products.map((p) => p.model_name === 'Poco X8 Pro 5G' ? { ...p, stock_quantity: '0' } : p);
+  const card = rtCard(rtFluxo(rt.burst.join('\n'), { classifier: rt.classifier, products: semPro })).split('\n');
+  assert.equal(card[0], 'O mais completo que temos hoje é o Poco X8 5G 👇');
+  assert.equal(card[1], '📱 Poco X8 5G — 12GB/256GB');
+  assert.match(card[2], /^🎨 Cores: (?=.*Branco)(?=.*Laranja)(?=.*Preto).* ou /);
+  assert.equal(card[3], '💰 R$ 2.264,00 à vista no PIX');
+  const caro = rt.products.map((p) => p.model_name === 'Poco X8 Pro 5G' ? { ...p, price_retail: '279900.00', price_effective: 279900 } : p);
+  assert.ok(rtCard(rtFluxo('qual o mais completo', { products: caro })).split('\n').includes('💰 R$ 2.799,00 à vista no PIX'));
+});
+
+test('v1.2.990 / não quebrar: "Me manda a lista", "quero ver todos", "quais celulares vocês têm?" e "o mais barato" não viram indicação', { skip }, () => {
+  const cat = rt.products[0].category_id;
+  for (const phrase of ['Me manda a lista', 'quero ver todos', 'quais celulares vocês têm?']) {
+    const r = rtFluxo(phrase, { classifier: { intencao: 'vendas_produtos', salesSearchQuery: '', salesRequestKind: 'categoria', salesCategoryId: cat } });
+    const all = r.texts.join('\n');
+    assert.match(all, /Segue a lista atualizada de celulares/, phrase);
+    assert.match(r.texts[r.texts.length - 1], /^(?:Qual modelo voce quer ver em mais detalhes\? 😊|⭐ \*Nossa indicação:\*)/, phrase); // a lista fecha com a pergunta ou com o ⭐ (bot_focus)
+    assert.doesNotMatch(all, /O mais completo que temos/, phrase);
+    assert.equal(r.prepared.salesRecommendationV1, undefined, phrase);
+  }
+  for (const phrase of ['qual o mais barato?', 'qual o melhor preço?', 'qual tem a melhor câmera?', 'não quero o mais caro']) {
+    assert.equal(rtFluxo(phrase).prepared.salesRecommendationV1, undefined, phrase);
+  }
+});
