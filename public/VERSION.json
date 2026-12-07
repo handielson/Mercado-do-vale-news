@@ -1,9 +1,9 @@
 {
-  "version": "v1.2.997-shopee-kit-estoque",
+  "version": "v1.2.998-shopee-kit-estoque",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.997-shopee-kit-estoque",
+  "tag": "v1.2.998-shopee-kit-estoque",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Marta (alerta \"Estoque do Bling não repassado\"): anúncio \"Kit\" da Shopee (tag.kit = true) não aceita update_stock (\"is not mpsku\", code 350700014) porque a Shopee calcula o estoque do kit pelo avulso. O envio de estoque do Bling agora pula kit e registra \"pulado: kit (estoque vem do avulso <SKU>)\" como sucesso (shopee-kit-stock-skip-v1, cache de 6 h; sem a informação de kit segue como antes). Os 39 avisos parados dos 3 kits (CBHDMI15MK2/MK5 na MV e na Gláucia, RCVP2K2/K5/K10 na MV) viraram ignored, sem reenvio. Só API.",
@@ -45,7 +45,7 @@
     "pedidos_sem_produto": "2 pedidos vendidos sem produto: 26120419W716HY, 261120REX3WCHB.",
     "shopee_mv_sem_variacao": "15 vínculos sem variação na Shopee MV (ficam como proposta do Miguel).",
     "tiktok_fila_estoque": "Fila de estoque do TikTok parada (retentativas no log); investigar.",
-    "miguel_erros_1a_rodada": "Mercado Livre MLB4313691175 não existe mais (tirar o vínculo). O 'is not mpsku' da Shopee (23999107036) é kit: o envio do Bling já pula (v1.2.997); se o Miguel propuser acerto de estoque em kit, o update_stock dele também vai falhar (ele não usa o shopee-kit-stock-skip-v1).",
+    "miguel_erros_1a_rodada": "Mercado Livre MLB4313691175 não existe mais (tirar o vínculo). O 'is not mpsku' da Shopee (23999107036) é kit: o envio do Bling já pula (v1.2.998); se o Miguel propuser acerto de estoque em kit, o update_stock dele também vai falhar (ele não usa o shopee-kit-stock-skip-v1).",
     "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar).",
     "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete.",
     "custo_maior_igual_preco": "655 produtos ativos com custo >= preço (501 iguais, 395 com estoque) ficam fora da equipe de anúncios; lista em C:\\Users\\Nitro\\Downloads\\cotacao-fornecedores\\custo-igual-preco.csv (07/12). Corrigir o custo no cadastro.",
@@ -70,7 +70,7 @@
     "tmp-tests/bling-stock-inbox-v2.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.997-shopee-kit-estoque.md"
+    "docs/versoes/2026-12-07-v1.2.998-shopee-kit-estoque.md"
   ],
   "validations": [
     "node --test tmp-tests/shopee-kit-stock-skip.test.cjs: 21/21 (com MDV_VPS_SNAPSHOT = server.js de produção md5 68507e6f…)",
@@ -181,7 +181,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.997: shopee-kit-stock-skip-v1 (deploy --shopee-kit-stock-only, patch por âncora no server.js de produção)."
+    "note": "v1.2.998: shopee-kit-stock-skip-v1 (deploy --shopee-kit-stock-only, patch por âncora no server.js de produção)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

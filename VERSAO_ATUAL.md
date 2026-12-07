@@ -1,7 +1,7 @@
-# v1.2.997-shopee-kit-estoque
+# v1.2.998-shopee-kit-estoque
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
-Alerta da Marta "Estoque do Bling não repassado": anúncio "Kit" da Shopee não aceita update_stock (o estoque vem do avulso); o envio do Bling pula kit e grava "pulado: kit (estoque vem do avulso <SKU>)". 39 avisos parados dos 3 kits viraram `ignored`, sem reenvio. Registro: `docs/versoes/2026-12-07-v1.2.997-shopee-kit-estoque.md`.
+Alerta da Marta "Estoque do Bling não repassado": anúncio "Kit" da Shopee não aceita update_stock (o estoque vem do avulso); o envio do Bling pula kit e grava "pulado: kit (estoque vem do avulso <SKU>)". 39 avisos parados dos 3 kits viraram `ignored`, sem reenvio. Registro: `docs/versoes/2026-12-07-v1.2.998-shopee-kit-estoque.md`.
 
 ---
 
