@@ -1,3 +1,10 @@
+# v1.2.994-vitor-kit-bling
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12; painel do CCE 1.47.0).
+A Estela entende kit: composição do Bling confere a saída nas peças (caso SFKU3XK2P, 2x SFKU3XMVP; `is_combo = 1` também). Venda com problema passa pelo 🕵️ Vítor da Verificação antes do WhatsApp. Registro: `docs/versoes/2026-12-07-v1.2.994-vitor-kit-bling.md`.
+
+---
+
 # v1.2.993-video-anuncios-ml
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12; painel do CCE 1.45.0).

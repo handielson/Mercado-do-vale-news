@@ -820,6 +820,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // vitor-verificacao-v1: Estela confere kit pela composição do Bling e passa pelo Vítor (painel do CCE) antes do WhatsApp
+  if (process.argv.includes('--vitor-only') || process.argv.includes('--vitor-check')) {
+    await require('./scripts/deploy-vitor-verificacao.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--vitor-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // stock-auditor-v1: Estela do Estoque (auditor de estoque, só enxerga e propõe) + grupo próprio no WhatsApp
   if (process.argv.includes('--stock-auditor-only') || process.argv.includes('--stock-auditor-check')) {
     await require('./scripts/deploy-stock-auditor.cjs').deploy({appDir,apiProc,exec,root:__dirname,

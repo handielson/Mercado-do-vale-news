@@ -445,6 +445,7 @@ function checkSaleStock(venda, ctx) {
   const linhas = [];
   const problemas = [];
   const propostas = [];
+  const kits = []; // bling-kit-composition-v1: peças conferidas de cada kit (prova para o Vítor)
   let pending = false;
   const movedByProduct = new Map();
   for (const m of ctx.localMoves || []) movedByProduct.set(m.product_id, (movedByProduct.get(m.product_id) || 0) + num(m.quantity));
@@ -475,15 +476,35 @@ function checkSaleStock(venda, ctx) {
       }
       continue;
     }
-    if (!num(p.track_inventory) || num(p.is_combo)) { linhas.push(`• ${nome}`, `   ${num(p.is_combo) ? 'kit (baixa nos itens)' : 'sem controle de estoque'}`); continue; }
+    // bling-kit-composition-v1 (07/12/2026): composição do Bling (formato "E") confere a saída nas PEÇAS (qtd vendida × qtd da peça).
+    // Por quê: no kit o Bling dá baixa nos componentes, não no kit; pedir "lançar a saída do kit" tirava as peças duas vezes (caso SFKU3XK2P).
+    // ctx.composicao(p): undefined/null = não é kit (ou não lido); { componentes: [{ bling_id, sku, quantidade }] }; { erro } = leitura falhou.
+    const comp = typeof ctx.composicao === 'function' && p.bling_id ? ctx.composicao(p) : null;
+    const pecas = comp && Array.isArray(comp.componentes) && comp.componentes.length ? comp.componentes : null;
+    if (!num(p.track_inventory) || (num(p.is_combo) && !pecas)) { linhas.push(`• ${nome}`, `   ${num(p.is_combo) ? 'kit (baixa nos itens)' : 'sem controle de estoque'}`); continue; }
     let local = '';
     if (venda.canal === 'marketplace') local = 'local segue o Bling';
+    else if (num(p.is_combo)) local = 'local: baixa nos itens'; // kit do MdV (is_combo = 1): a baixa local é nas peças
     else {
       const moved = movedByProduct.get(p.id) || 0;
       local = moved >= qty ? 'local ✅' : `local ❌ (${moved} de ${qty})`;
       if (moved < qty) { problemas.push(`${p.sku || p.name}: baixa local ${moved} de ${qty}.`); }
     }
     let bling = '';
+    if (pecas) {
+      const conta = pecas.map((c) => { const precisa = qty * (num(c.quantidade) || 1); const rotulo = c.sku || `Bling ${c.bling_id}`;
+        return { sku: rotulo, bling_id: String(c.bling_id), precisa, saiu: ctx.take ? ctx.take(c.bling_id, precisa, venda.quando, window) : 0 }; });
+      kits.push({ sku: p.sku || p.name, componentes: conta });
+      const faltam = conta.filter((c) => c.saiu < c.precisa);
+      if (!faltam.length) { linhas.push(`• ${nome}`, `   ${local}`, `   Bling ✅ (${conta.map((c) => `${c.precisa}x ${c.sku}`).join(' + ')})`); continue; }
+      if (!old) { pending = true; linhas.push(`• ${nome}`, `   ${local}`, `   Bling ⏳ (kit: ${conta.map((c) => `${c.precisa}x ${c.sku}`).join(' + ')})`); continue; }
+      linhas.push(`• ${nome}`, `   ${local}`, ...faltam.map((c) => `   Bling ❌ ${c.sku} saída ${c.saiu} de ${c.precisa}`));
+      for (const c of faltam) {
+        problemas.push(`${p.sku || p.name} é kit no Bling: a saída de ${c.sku} não veio (${c.saiu} de ${c.precisa}).`);
+        propostas.push(`Lançar no Bling a saída de ${c.precisa - c.saiu}x ${c.sku} (peça do kit ${p.sku || p.name}); não lançar o kit, ele não tem estoque próprio.`);
+      }
+      continue;
+    }
     if (!p.bling_id) {
       bling = 'Bling ❌ produto sem vínculo';
       problemas.push(`${p.sku || p.name}: produto sem vínculo com o Bling (a nota não sai).`);
@@ -495,6 +516,7 @@ function checkSaleStock(venda, ctx) {
       else {
         bling = `Bling ❌ saída ${got} de ${qty}`;
         problemas.push(`${p.sku || p.name}: o Bling não avisou a saída (${got} de ${qty}).`);
+        if (comp?.erro) problemas.push(`${p.sku || p.name}: composição do Bling não lida (${comp.erro}); se for kit, conferir as peças antes de lançar.`);
         propostas.push(`Lançar no Bling a saída de ${qty - got}x ${p.sku || p.name} (o local segue sozinho).`);
       }
     }
@@ -505,8 +527,8 @@ function checkSaleStock(venda, ctx) {
     problemas.push(`Parece repetição da venda #${String(venda.duplicada_de).slice(0, 8).toUpperCase()} (mesmo cliente, total e itens).`);
     propostas.push(`Conferir e cancelar a repetida sem devolver aparelho que continua vendido na outra.`);
   }
-  if (pending && !old) return { status: 'pending', linhas, problemas, propostas };
-  return { status: problemas.length ? 'problema' : 'ok', linhas, problemas, propostas: [...new Set(propostas)] };
+  if (pending && !old) return { status: 'pending', linhas, problemas, propostas, kits };
+  return { status: problemas.length ? 'problema' : 'ok', linhas, problemas, propostas: [...new Set(propostas)], kits };
 }
 
 const CANAL_LABEL = { pdv: 'PDV', site: 'Site' };
