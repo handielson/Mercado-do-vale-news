@@ -4,7 +4,7 @@
   "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1005-produto-arquivado",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261207-223925",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Produto arquivado (product-archive-v1): status archived no banco; some do site, do robô e da lista padrão; filtro \"Arquivado\" e Arquivar/Desarquivar na página do produto (trava: sem estoque, sem aparelho disponível, sem anúncio); arquivar só muda o status e grava o histórico (sem sync de Bling/marketplaces). API + site + banco.",
   "gestao_mdv_android": {
@@ -64,7 +64,7 @@
     "poco_c95_bling": "Poco C95 Pro ainda não está no Bling: cadastrar com SKUs POCO0002-01 (Verde), POCO0002-02 (Azul) e POCO0002-03 (Preto). Depois, abrir cada variação no MdV e Salvar para gravar o vínculo pelo SKU.",
     "video_url_sem_arquivo": "300 produtos (282 ativos) com video_url para arquivo que não existe (07/12). O site já não mostra o botão; limpar os links ou subir os vídeos é decisão do dono."
   },
-  "site_source_base": "9dd16f5b",
+  "site_source_base": "33ad0f84",
   "changed_files": [
     "services/productArchiveServer.cjs",
     "scripts/deploy-product-archive.cjs",
@@ -95,9 +95,9 @@
     "VM: product-archive-server 5/5 e product-archive-front 6/6 (falhavam antes); 197 vizinhos sem falha nova; tsc sem erro nos arquivos"
   ],
   "site_release": {
-    "status": "pendente",
-    "release": "pendente",
-    "note": "v1.2.1005-produto-arquivado"
+    "status": "publicada",
+    "release": "/var/www/mdv-site/releases/20261207-223925",
+    "note": "v1.2.1005: build numa cópia fora do Synology; /VERSION.json público = v1.2.1005."
   },
   "nginx_release": {
     "status": "publicada",
@@ -192,9 +192,9 @@
     ]
   },
   "api_release": {
-    "status": "pendente",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.1005-produto-arquivado: product-archive-v1 (módulo + âncora + ENUM)."
+    "note": "v1.2.1005: product-archive-v1. Backup API /var/www/mdv-api/backups/product-archive-1796683094515; schema /var/www/mdv-api/backups/product-archive-schema-1796683084431.sql. Davi avisado pelo deploy."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -238,5 +238,12 @@
     "rn15_4g_parent": "5547862c-7152-4138-86ea-76fd9f44bd6c",
     "rn15pro_4g_parent": "018e0bb4-aa8a-4b6c-b8f8-8ff866dc8292",
     "media_backup": "/var/www/mdv-api/backups/familia-pais-midia-2026-12-07T15-09-46-593Z.json"
+  },
+  "redmi_a7_pro_arquivados": {
+    "ids": [
+      "7f328b2f-c1fe-451f-aab6-d8861bc2e1f4",
+      "602599dc-e4f4-45ee-8aaa-d1063c697d7c"
+    ],
+    "backup": "/var/www/mdv-api/backups/arquivar-redmi-a7-pro-2026-12-07T22-39-51-654Z.json"
   }
 }
