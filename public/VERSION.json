@@ -4,7 +4,7 @@
   "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1003-cor-variacao",
-  "release_vps": "/var/www/mdv-site/releases/20261207-181210-v1-2-1002-entrada-familia",
+  "release_vps": "/var/www/mdv-site/releases/20261207-212858-v1-2-1003-cor-variacao",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Pedido do dono: POCO0002-03 trocado de Azul para Preto ficou com nome sem cor, slug e foto azul e duplicou a Preto 8/256 (POCO0002-02). Cadastro corrigido (uma Preto 8/256 = POCO0002-03 com o aparelho e foto preta; POCO0002-02 inativada; backup na VPS). Código: trocar a cor de uma variação troca nome, slug e foto da cor e bloqueia duplicar a cor na família (API + formulário); página do modelo e lista não mostram variação inativa sem aparelho/estoque.",
   "gestao_mdv_android": {
@@ -64,7 +64,7 @@
     "poco_c95_bling": "Poco C95 Pro ainda não está no Bling: cadastrar com SKUs POCO0002-01 (Verde) e POCO0002-03 (Preto); POCO0002-02 está inativa. Depois, abrir cada variação no MdV e Salvar para gravar o vínculo pelo SKU.",
     "video_url_sem_arquivo": "Edição de produto com has_video no modelo grava video_url <SKU>.mp4 mesmo sem o arquivo (POCO0002-03.mp4 dá 404). Comportamento antigo, fora desta versão."
   },
-  "site_source_base": "pendente",
+  "site_source_base": "ccd2bd0f",
   "changed_files": [
     "services/variationColorChange.mjs",
     "services/variationColorChangeServer.cjs",
@@ -86,13 +86,14 @@
     "openai-finance-deploy 5/5, aviso-manutencao 7/7; 51 testes ligados aos arquivos: 6 falhas iguais no HEAD anterior (pré-existentes)",
     "tsc do projeto: nenhum erro nos arquivos alterados",
     "API: --variation-color-change-check e --variation-color-change-only; backup /var/www/mdv-api/backups/variation-color-change-1796678490814 (server.js antes bf54cc57…); /status 200; Davi avisado (início e fim); PUT de teste -03 para Verde devolveu 409 sem gravar",
-    "Dados: backup /var/www/mdv-api/backups/poco-c95-preto-2026-12-07T21-11-39-744Z.json; preço, custo, estoque e IMEI iguais"
+    "Dados: backup /var/www/mdv-api/backups/poco-c95-preto-2026-12-07T21-11-39-744Z.json; preço, custo, estoque e IMEI iguais",
+    "Site: /VERSION.json com a v1.2.1003; /produto/poco-c95-pro-preto-8gb-256gb mostra POCO0002-03 Preto com foto preta e opções Preto/Verde; busca da API (search/sku) devolve POCO0002-03 Preto e POCO0002-01 Verde"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261207-181210-v1-2-1002-entrada-familia",
-    "previous": "/var/www/mdv-site/releases/20261207-174804-v1-2-1000-ficha-ptbr",
-    "note": "v1.2.1002: build numa cópia fora do Synology (git archive + npm install, Linux do Cowork)."
+    "release": "/var/www/mdv-site/releases/20261207-212858-v1-2-1003-cor-variacao",
+    "previous": "/var/www/mdv-site/releases/20261207-181210-v1-2-1002-entrada-familia",
+    "note": "v1.2.1003: build numa cópia fora do Synology (git archive do ccd2bd0f + npm install, Linux do Cowork; prebuild do n8n conferido no commit); VPS_SITE_SKIP_BUILD=1 com esse dist."
   },
   "nginx_release": {
     "status": "publicada",
