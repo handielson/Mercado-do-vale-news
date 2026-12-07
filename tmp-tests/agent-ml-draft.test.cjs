@@ -397,7 +397,7 @@ test('rotas: sem chave → 401; com chave responde sem dado de cliente; erro do 
   const fastify = { get: (u, fn) => { rotas[`GET ${u}`] = fn; }, post: (u, fn) => { rotas[`POST ${u}`] = fn; } };
   const ml = fakeMl();
   registerAgentMlDraftRoutes(fastify, { pool: fakePool(), authorize: (h) => h['x-agent-key'] === 'k', request: ml.request });
-  assert.deepEqual(Object.keys(rotas).sort(), ['GET /agent/monitor/ml/base', 'GET /agent/monitor/ml/candidatos', 'GET /agent/monitor/ml/descricao', 'GET /agent/monitor/ml/mural', 'GET /agent/monitor/ml/publicados', 'GET /agent/monitor/ml/referencia', 'POST /agent/monitor/ml/categoria', 'POST /agent/monitor/ml/custos', 'POST /agent/monitor/ml/validar']);
+  assert.deepEqual(Object.keys(rotas).sort(), ['GET /agent/monitor/ml/base', 'GET /agent/monitor/ml/candidatos', 'GET /agent/monitor/ml/clip', 'GET /agent/monitor/ml/descricao', 'GET /agent/monitor/ml/mural', 'GET /agent/monitor/ml/publicados', 'GET /agent/monitor/ml/referencia', 'GET /agent/monitor/ml/videos', 'POST /agent/monitor/ml/categoria', 'POST /agent/monitor/ml/custos', 'POST /agent/monitor/ml/validar']);
   const reply = () => { const r = { status: 200, headers: {}, body: undefined, code(c) { r.status = c; return r; }, header(k, v) { r.headers[k] = v; return r; }, send(b) { r.body = b; return r; } }; return r; };
   for (const [nome, fn] of Object.entries(rotas)) {
     const r = reply(); const out = await fn({ headers: {}, query: {}, body: {} }, r);

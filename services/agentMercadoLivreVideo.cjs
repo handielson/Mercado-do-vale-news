@@ -75,6 +75,39 @@ function createVideoResolver({ pool, head = headPadrao, now = () => Date.now() }
   return { resolverVideo, configVideos };
 }
 
+/**
+ * agent-ml-video-subir-v1 (07/12/2026, lista "🎬 Vídeos para subir no ML" do painel do CCE): no Brasil o ML NÃO deixa ler nem
+ * enviar clip pela API (GET/POST /marketplace/items/{id}/clips = 403 PolicyAgent; o assistente de Developers do ML confirmou).
+ * Mas a "qualidade do anúncio" (GET /item/{id}/performance, testado em 07/12 com o token da conta) traz a variável UP_SHORTS
+ * ("Crie um vídeo para não perder vendas"): regra UP_HAS_SHORTS COMPLETED = o anúncio TEM vídeo (clip); PENDING = não tem;
+ * regra UP_SHORTS_REJECTED pendente = o ML recusou o vídeo. `calculated_at` = quando o ML recalculou (pode atrasar).
+ * Amostra de 07/12 (52 anúncios ativos): 33 com vídeo, 8 sem, 11 sem nota (404). Só leitura.
+ */
+function clipPelaNota(perf) {
+  const vars = (Array.isArray(perf?.buckets) ? perf.buckets : []).flatMap((b) => (Array.isArray(b?.variables) ? b.variables : []));
+  const v = vars.find((x) => x?.key === 'UP_SHORTS');
+  const calc = (x) => { const t = Date.parse(String(x || '')); return Number.isFinite(t) ? t : null; };
+  if (!v) return { estado: 'desconhecido', calculadoEm: calc(perf?.calculated_at), motivo: 'a nota do anúncio não traz o item de vídeo' };
+  const regras = Array.isArray(v.rules) ? v.rules : [];
+  const st = (r) => String(r?.status || '').toUpperCase();
+  const tem = regras.find((r) => r?.key === 'UP_HAS_SHORTS');
+  const rec = regras.find((r) => r?.key === 'UP_SHORTS_REJECTED');
+  const em = calc(v.calculated_at) ?? calc(perf?.calculated_at);
+  if (rec && st(rec) === 'PENDING') return { estado: 'recusado', calculadoEm: em, motivo: texto(rec?.wordings?.title, 200) || 'o ML recusou o vídeo' };
+  if (tem && st(tem) === 'COMPLETED') return { estado: 'tem', calculadoEm: em };
+  if (tem && st(tem) === 'PENDING') return { estado: 'nao-tem', calculadoEm: em };
+  return { estado: 'desconhecido', calculadoEm: em, motivo: 'a regra de vídeo veio sem status' };
+}
+/** Clip pela nota do anúncio. 429 sobe (quem chama trata); outro erro = desconhecido com o motivo. Só GET. */
+async function clipNoMl(get, itemId) {
+  try { return clipPelaNota(await get(`/item/${itemId}/performance`)); }
+  catch (e) {
+    const st = Number(e?.remoteStatus) || 0;
+    if (st === 429) throw e;
+    return { estado: 'desconhecido', calculadoEm: null, motivo: st === 404 ? 'o ML não tem a nota deste anúncio (404)' : `o ML não respondeu a nota (${st || 'erro'})` };
+  }
+}
+
 /** O que o anúncio já tem no ML. Só GET. get = request do ML que lança {remoteStatus} no erro. */
 async function videoNoMl(get, itemId, videoId = null) {
   const out = { videoId: texto(videoId == null ? '' : String(videoId), 80) || null, clips: null };
@@ -88,7 +121,9 @@ async function videoNoMl(get, itemId, videoId = null) {
     const st = Number(e?.remoteStatus) || 0;
     out.clips = st === 404 ? { acesso: true, total: 0, publicados: 0, status: [] } : { acesso: false, status: st || null };
   }
+  // agent-ml-video-subir-v1: sem acesso aos clips, a nota do anúncio diz se ele tem vídeo
+  if (!out.clips?.acesso) { try { out.nota = await clipNoMl(get, itemId); } catch { out.nota = { estado: 'desconhecido', calculadoEm: null, motivo: 'o ML limitou as chamadas (429)' }; } }
   return out;
 }
 
-module.exports = { MARK, VIDEO_BASE_PADRAO, createVideoResolver, videoNoMl, headPadrao };
+module.exports = { MARK, VIDEO_BASE_PADRAO, createVideoResolver, videoNoMl, headPadrao, clipPelaNota, clipNoMl };

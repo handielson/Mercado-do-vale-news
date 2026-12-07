@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.996-fechamento-indicacao",
+  "version": "v1.2.997-videos-subir-ml",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.996-fechamento-indicacao",
+  "tag": "v1.2.997-videos-subir-ml",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô n8n (proposta #209, pedido do dono): o card do \"mais completo\" fecha, depois das mídias, com \"Qual cor você prefere? / Eu separo o seu 😊\" quando há 2+ cores (antes \"Gostou? 😊 / Me diz a cor que você prefere e eu separo o seu.\"); com 1 cor continua a confirmação \"Posso separar o seu? … SIM\" (sales-recommendation-closing-v1). O \"Sim\" à oferta (offer-accept-card-v1) e o foco externo têm textos próprios e não mudaram. Sem site e sem API.",
+  "summary": "Lista \"🎬 Vídeos para subir no ML\" (painel do CCE 1.49.0, pedido do dono): rotas só de leitura /agent/monitor/ml/videos (ativos da conta com foto, link, vendidos, visitas, vídeo do cadastro e se já tem vídeo no ML) e /agent/monitor/ml/clip (confere depois do \"✅ Subi\"). O ML não deixa enviar clip por API no Brasil; a conferência usa a nota do anúncio (GET /item/{id}/performance, UP_SHORTS). Sem site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -56,23 +56,24 @@
     "oferta_agente_fora_do_estado": "Mensagem aprovada no painel (agente-servidor-aprovado) não grava o aparelho no estado do robô; o \"Sim\" depende do classificador achar o modelo no histórico (v1.2.985 cobre 1 aparelho com memória e pergunta). Gravar o produto ofertado no estado quando o agente envia.",
     "r158256r_duplicado": "Redmi 15 8/256 Roxo: dois cadastros ativos com o mesmo SKU R158256R (estoque 1 cada). Conferir se é duplicado.",
     "rede_herdada_da_lista": "O filtro de rede (4g) da lista anterior continua indo para a busca de um modelo novo; com a v1.2.985 não derruba mais o modelo 4G, mas um modelo 5G pedido depois de uma lista 4G ainda pode não bater.",
-    "ml_clips_403": "O ML nega (403, PolicyAgent) GET /marketplace/items/{id}/clips para a conta principal (07/12). Para a Lia enviar clip na Parte B: pedir/liberar o acesso de clips no DevCenter ou enviar pelo app/Central de vendedores. video_id (YouTube) o ML não aceita mais."
+    "ml_clips_403": "O ML nega (403, PolicyAgent) /marketplace/items/{id}/clips no Brasil e não há API pública de upload (confirmado pelo assistente do ML). Envio de vídeo é manual (app/Central de vendedores) pela lista 🎬 do painel; a conferência usa GET /item/{id}/performance (UP_SHORTS), v1.2.997."
   },
   "site_source_base": "5e6cb05a",
   "changed_files": [
-    "scripts/n8n-sales-recommendation-closing.cjs",
-    "scripts/deploy-n8n-sales-recommendation-closing.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
+    "services/agentMercadoLivreDescricao.cjs",
+    "services/agentMercadoLivreVideo.cjs",
+    "tmp-tests/agent-ml-video-subir.test.cjs",
+    "tmp-tests/agent-ml-video.test.cjs",
+    "tmp-tests/agent-ml-descricao.test.cjs",
+    "tmp-tests/agent-ml-draft.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.996-fechamento-indicacao.md"
+    "docs/versoes/2026-12-07-v1.2.997-videos-subir-ml.md"
   ],
   "validations": [
-    "Gate comercial (candidato exato 2fd37634…): 237/237, 20 arquivos (236 + 1 novo; o fechamento dos casos v1.2.990/995 agora é conferido igual)",
-    "O caso v1.2.996 falha no fluxo anterior (8131048a…); o 1 cor e o \"Sim\" à oferta passam nos dois",
-    "Dry-run ok antes do --apply",
-    "8131048a… → 2fd37634…, backup /root/n8n-backups/meta-attendance-2026-12-07T19-49-42-122Z-c2126564.aes256gcm.json",
-    "Aviso ao Doutor Davi: início pelo deploy, fim mandado à mão (o processo local foi cortado pelo tempo depois de publicar); nenhuma execução interrompida"
+    "node --test (5 arquivos do agent-ml): 47/47",
+    "Sonda só GET em 07/12: /item/{id}/performance responde 200 com UP_SHORTS (33 com vídeo, 8 sem, 11 sem nota em 52 ativos)",
+    "Deploy --agent-ml-draft-check e --agent-ml-draft-only (aviso ao Davi pelo helper)"
   ],
   "site_release": {
     "status": "publicada",
@@ -133,7 +134,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.993-video-anuncios-ml publicada.",
+  "pending_previous": "v1.2.996-fechamento-indicacao publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -175,7 +176,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.994: bling-kit-composition-v1 + vitor-verificacao-v1 (deploy --vitor-only, patch por âncora no server.js de produção)."
+    "note": "v1.2.997: agent-ml-video-subir-v1 (deploy --agent-ml-draft-only: módulos do agent-ml)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

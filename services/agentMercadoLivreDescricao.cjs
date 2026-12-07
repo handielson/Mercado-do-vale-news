@@ -18,9 +18,13 @@
 //   e o ML limita a aplicação inteira (vendas, publicação e agentes usam o mesmo app).
 
 const { motivoExclusao, ACCESSORY_CATEGORY_IDS } = require('./agentMercadoLivreDraft.cjs');
-const { createVideoResolver, videoNoMl } = require('./agentMercadoLivreVideo.cjs');
+const { createVideoResolver, videoNoMl, clipNoMl } = require('./agentMercadoLivreVideo.cjs');
 
 const MARK = 'agent-ml-descricao-v1';
+const MARK_VIDEOS = 'agent-ml-video-subir-v1';
+const CACHE_CLIP_MS = 30 * 60e3;
+const ESPERA_ROTA_VIDEOS_MS = 25000;
+const MAX_VISITAS_VIDEOS = 400;
 const CACHE_DESCRICAO_MS = 24 * 3600e3;
 const CACHE_PUBLICADOS_MS = 6 * 3600e3;
 const CACHE_CATEGORIA_MS = 24 * 3600e3;
@@ -46,7 +50,7 @@ function tituloDeAparelho(titulo) {
   return MEMORIA.test(t) || !NOME_DE_ACESSORIO.test(t);
 }
 
-function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera = dormir, espacoMs = ESPACO_MS, headVideo } = {}) {
+function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera = dormir, espacoMs = ESPACO_MS, headVideo, esperaRotaMs = ESPERA_ROTA_VIDEOS_MS } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error('agent-ml-descricao: falta pool');
   if (typeof request !== 'function') throw new Error('agent-ml-descricao: falta request do ML');
   const consulta = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
@@ -243,7 +247,105 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     return v;
   }
 
-  return { publicados, descricao, chamadas };
+  // ---------- agent-ml-video-subir-v1: lista "🎬 Vídeos para subir no ML" (painel do CCE) ----------
+  // GET /agent/monitor/ml/videos → TODOS os anúncios ATIVOS da conta (celular também: o clip vale para qualquer anúncio),
+  //   com foto, link, vendidos, visitas, SKU, o vídeo do cadastro do MdV (mesma regra da rota base: próprio, kit, variação, <SKU>.mp4)
+  //   e, para quem tem vídeo no MdV, se o anúncio já tem vídeo no ML pela nota do anúncio (clipNoMl). Cache 6 h; a 1ª montagem leva
+  //   alguns minutos (uma chamada ao ML por vez): a rota espera até 25 s e, se não ficou pronta, responde {preparando: true}.
+  // GET /agent/monitor/ml/clip?itemId= → o anúncio tem vídeo no ML agora? (cache 30 min). Para conferir depois do "✅ Subi".
+  // Só GET no ML (tmp-tests/agent-ml-video-subir.test.cjs prova com espião).
+  const cacheVid = { v: null, emCurso: null };
+  const cacheClip = new Map();
+  const httpsDe = (u) => { const s = String(u || '').trim().replace(/^http:\/\//i, 'https://'); return /^https:\/\/[^\s"'<>]+$/.test(s) ? s.slice(0, 300) : null; };
+  async function emLotes(lista, n, fn) {
+    const out = new Array(lista.length);
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(n, lista.length) }, async () => { while (i < lista.length) { const k = i++; out[k] = await fn(lista[k], k); } }));
+    return out;
+  }
+  async function produtosVideo(ids, skus) {
+    const lista = [];
+    for (let i = 0; i < ids.length; i += 400) { const l = ids.slice(i, i + 400); lista.push(...await consulta(`SELECT id, sku, video_url, parent_id, is_combo FROM products WHERE id IN (${l.map(() => '?').join(',')})`, l)); }
+    for (let i = 0; i < skus.length; i += 400) { const l = skus.slice(i, i + 400); lista.push(...await consulta(`SELECT id, sku, video_url, parent_id, is_combo FROM products WHERE sku IN (${l.map(() => '?').join(',')})`, l)); }
+    return { porId: new Map(lista.map((r) => [String(r.id), r])), porSku: new Map(lista.map((r) => [String(r.sku), r])) };
+  }
+  async function montarVideos() {
+    const vendedor = await seller();
+    const ids = [];
+    for (let offset = 0; offset < MAX_PUBLICADOS; offset += 100) {
+      const r = await get(`/users/${vendedor}/items/search?${new URLSearchParams({ status: 'active', limit: '100', offset: String(offset) })}`);
+      const lote = (Array.isArray(r?.results) ? r.results : []).filter((x) => /^MLB\d+$/.test(String(x)));
+      ids.push(...lote);
+      const total = inteiro(r?.paging?.total) || 0;
+      if (!lote.length || offset + 100 >= total) break;
+    }
+    const CAMPOS = 'id,title,sold_quantity,seller_custom_field,attributes,status,seller_id,permalink,thumbnail,secure_thumbnail';
+    const itens = [];
+    let semLer = 0;
+    for (let i = 0; i < ids.length; i += 20) {
+      const lote = ids.slice(i, i + 20); // vírgula LITERAL (com %2C o ML responde 403)
+      let r = null;
+      try { r = await get(`/items?ids=${lote.join(',')}&attributes=${CAMPOS}`); }
+      catch (e) {
+        if (Number(e?.remoteStatus) !== 403) throw e;
+        r = [];
+        for (const id of lote) { try { r.push({ code: 200, body: await get(`/items/${id}?attributes=${CAMPOS}`) }); } catch (e2) { if (Number(e2?.remoteStatus) === 429) throw e2; semLer++; } }
+      }
+      for (const x of Array.isArray(r) ? r : []) if (x?.code === 200 && x.body?.id && String(x.body.seller_id) === vendedor && String(x.body.status || 'active') === 'active') itens.push(x.body);
+    }
+    const links = await consulta('SELECT product_id, item_id FROM mercado_livre_products');
+    const porItem = new Map(links.map((l) => [String(l.item_id), String(l.product_id)]));
+    const pr = await produtosVideo([...new Set(itens.map((it) => porItem.get(String(it.id))).filter(Boolean))], [...new Set(itens.map(skuDoItem).filter(Boolean))]);
+    let semProduto = 0;
+    const base = await emLotes(itens, 6, async (it) => {
+      const sku = skuDoItem(it);
+      const prod = pr.porId.get(porItem.get(String(it.id)) || '') || (sku ? pr.porSku.get(sku) : null) || null;
+      if (!prod) semProduto++;
+      let video = null;
+      try { video = prod ? await videos.resolverVideo(prod) : null; } catch (error) { console.warn('[agent-ml-video-subir] sem vídeo:', String(error?.message || error).slice(0, 120)); }
+      return { itemId: String(it.id), titulo: texto(it.title, 200), thumbnail: httpsDe(it.secure_thumbnail || it.thumbnail),
+        permalink: httpsDe(it.permalink) && /mercadoli(vre|bre)\.com/.test(String(it.permalink)) ? httpsDe(it.permalink) : `https://produto.mercadolivre.com.br/MLB-${String(it.id).slice(3)}`,
+        vendidos: inteiro(it.sold_quantity) || 0, visitas: null, sku: sku || (prod?.sku ? String(prod.sku) : null), productId: prod ? String(prod.id) : null, video, clip: null };
+    });
+    // só quem tem vídeo no MdV precisa de visita (ordem da lista) e da nota (já tem vídeo no ML?): uma chamada por vez, pela fila
+    const comVideo = base.filter((x) => x.video);
+    for (const x of comVideo.slice(0, MAX_VISITAS_VIDEOS)) {
+      try { const v = await get(`/visits/items?ids=${x.itemId}`); if (v && typeof v === 'object' && v[x.itemId] != null) x.visitas = inteiro(v[x.itemId]); }
+      catch (e) { if (Number(e?.remoteStatus) === 429) throw e; }
+      x.clip = await clipNoMl(get, x.itemId);
+      cacheClip.set(x.itemId, { em: now(), v: x.clip });
+    }
+    base.sort((a, b) => (b.vendidos - a.vendidos) || ((b.visitas || 0) - (a.visitas || 0)) || a.itemId.localeCompare(b.itemId));
+    return { atualizadoEm: now(), total: base.length, semLer, semProduto, comVideo: comVideo.length, itens: base };
+  }
+  async function videosAnuncios() {
+    const fresco = cacheVid.v && now() - cacheVid.v.atualizadoEm < CACHE_PUBLICADOS_MS;
+    if (!fresco && !cacheVid.emCurso) {
+      cacheVid.emCurso = montarVideos().then((v) => { cacheVid.v = v; cacheVid.erro = null; return v; })
+        .catch((e) => { cacheVid.erro = String(e?.message || e).slice(0, 160); throw e; })
+        .finally(() => { cacheVid.emCurso = null; });
+      cacheVid.emCurso.catch(() => {});
+    }
+    if (fresco) return { ...cacheVid.v, chamadas: { ...chamadas } };
+    if (cacheVid.v) return { ...cacheVid.v, atualizando: true, chamadas: { ...chamadas } }; // velho: devolve na hora e atualiza por trás
+    const emCurso = cacheVid.emCurso;
+    let t;
+    const pronto = await Promise.race([emCurso.then(() => true), new Promise((ok) => { t = setTimeout(() => ok(false), esperaRotaMs); })]).finally(() => clearTimeout(t));
+    if (pronto && cacheVid.v) return { ...cacheVid.v, chamadas: { ...chamadas } };
+    return { preparando: true, aviso: 'Lendo os anúncios no ML (leva alguns minutos na 1ª vez). Tente de novo em 2 min.', chamadas: { ...chamadas } };
+  }
+  async function clip(query = {}) {
+    const itemId = String(query.itemId || '').trim().toUpperCase().replace(/^MLB-/, 'MLB');
+    if (!/^MLB\d{3,15}$/.test(itemId)) throw fail('Informe o itemId (MLB...).');
+    const c = cacheClip.get(itemId);
+    if (c && now() - c.em < CACHE_CLIP_MS) return { itemId, ...c.v, lidoEm: c.em, cache: true };
+    const v = await clipNoMl(get, itemId);
+    cacheClip.set(itemId, { em: now(), v });
+    if (cacheClip.size > 3000) cacheClip.delete(cacheClip.keys().next().value);
+    return { itemId, ...v, lidoEm: now() };
+  }
+
+  return { publicados, descricao, videos: videosAnuncios, clip, chamadas };
 }
 
 /** request padrão: o mlRequest da conta principal (token do MdV), com timeout. SEMPRE GET (o método é fixo aqui). */
@@ -273,7 +375,9 @@ function registerAgentMlDescricaoRoutes(fastify, { pool, authorize, request, now
   };
   fastify.get('/agent/monitor/ml/publicados', rota(api.publicados));
   fastify.get('/agent/monitor/ml/descricao', rota(api.descricao));
+  fastify.get('/agent/monitor/ml/videos', rota(api.videos)); // agent-ml-video-subir-v1
+  fastify.get('/agent/monitor/ml/clip', rota(api.clip)); // agent-ml-video-subir-v1
   return api;
 }
 
-module.exports = { MARK, CACHE_DESCRICAO_MS, CACHE_PUBLICADOS_MS, BACKOFF_MS, tituloDeAparelho, createAgentMlDescricao, registerAgentMlDescricaoRoutes };
+module.exports = { MARK, MARK_VIDEOS, CACHE_CLIP_MS, CACHE_DESCRICAO_MS, CACHE_PUBLICADOS_MS, BACKOFF_MS, tituloDeAparelho, createAgentMlDescricao, registerAgentMlDescricaoRoutes };

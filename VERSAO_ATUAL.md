@@ -1,3 +1,10 @@
+# v1.2.997-videos-subir-ml
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12; painel do CCE 1.49.0).
+Lista "🎬 Vídeos para subir no ML" (pedido do dono): rotas só de leitura `/agent/monitor/ml/videos` e `/agent/monitor/ml/clip`. O ML não deixa enviar clip por API; a conferência usa a nota do anúncio (`/item/{id}/performance`, `UP_SHORTS`). Registro: `docs/versoes/2026-12-07-v1.2.997-videos-subir-ml.md`.
+
+---
+
 # v1.2.996-fechamento-indicacao
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).

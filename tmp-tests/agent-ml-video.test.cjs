@@ -67,11 +67,12 @@ test('variação usa o vídeo do pai ou de uma irmã; <SKU>.mp4 por HEAD (nome e
 test('videoNoMl: só GET; 403 = sem acesso; 404 = nenhum clip; lista conta os publicados', async () => {
   const chamadas = [];
   const get = (resp) => async (r, op = {}) => { chamadas.push({ r, m: op.method || 'GET' }); if (resp instanceof Error) throw resp; return resp; };
-  assert.deepEqual(await videoNoMl(get(Object.assign(new Error('403'), { remoteStatus: 403 })), 'MLB1', null), { videoId: null, clips: { acesso: false, status: 403 } });
+  assert.deepEqual(await videoNoMl(get(Object.assign(new Error('403'), { remoteStatus: 403 })), 'MLB1', null), { videoId: null, clips: { acesso: false, status: 403 },
+    nota: { estado: 'desconhecido', calculadoEm: null, motivo: 'o ML não respondeu a nota (403)' } }); // agent-ml-video-subir-v1: sem clips, tenta a nota
   assert.deepEqual((await videoNoMl(get(Object.assign(new Error('404'), { remoteStatus: 404 })), 'MLB1', null)).clips, { acesso: true, total: 0, publicados: 0, status: [] });
   const c = await videoNoMl(get([{ moderation_status: 'PUBLISHED' }, { moderation_status: 'UNDER_REVIEW' }]), 'MLB1', 'abc');
   assert.equal(c.videoId, 'abc'); assert.equal(c.clips.total, 2); assert.equal(c.clips.publicados, 1);
-  assert.ok(chamadas.every((x) => x.m === 'GET' && x.r === '/marketplace/items/MLB1/clips'));
+  assert.ok(chamadas.every((x) => x.m === 'GET' && ['/marketplace/items/MLB1/clips', '/item/MLB1/performance'].includes(x.r)));
 });
 
 test('rota base traz o vídeo do rascunho (pool e ML espiões: nada escrito)', async () => {
@@ -97,6 +98,7 @@ test('descrição dos publicados: o que o ML já tem (video_id/clips) e o vídeo
   const request = async (r, op = {}) => {
     calls.push({ r, m: op.method || 'GET', body: op.body });
     if (/\/marketplace\/items\/MLB1001\/clips/.test(r)) throw Object.assign(new Error('403'), { remoteStatus: 403 });
+    if (r === '/item/MLB1001/performance') return { buckets: [{ variables: [{ key: 'UP_SHORTS', calculated_at: '2026-12-07T10:00:00Z', rules: [{ key: 'UP_HAS_SHORTS', status: 'PENDING' }] }] }] };
     if (r.startsWith('/items/MLB1001/description')) return { plain_text: 'Cabo bom.' };
     if (r.startsWith('/items/MLB1001')) return { id: 'MLB1001', title: 'Cabo USB-A para USB-C 1 m', seller_id: 1, category_id: 'MLB1', sold_quantity: 3, status: 'active', seller_custom_field: 'CCRG6100', attributes: [], sale_terms: [], video_id: null };
     if (r === '/categories/MLB1') return { id: 'MLB1', name: 'Cabos', path_from_root: [{ name: 'Cabos' }] };
@@ -115,7 +117,7 @@ test('descrição dos publicados: o que o ML já tem (video_id/clips) e o vídeo
   };
   const api = createAgentMlDescricao({ pool, request, now: () => 1, espera: async () => {}, espacoMs: 0, headVideo: async () => false });
   const d = await api.descricao({ itemId: 'MLB1001' });
-  assert.deepEqual(d.video, { ml: { videoId: null, clips: { acesso: false, status: 403 } }, mdv: { url: V('CCRG6100'), sku: 'CCRG6100', origem: 'produto' } });
+  assert.deepEqual(d.video, { ml: { videoId: null, clips: { acesso: false, status: 403 }, nota: { estado: 'nao-tem', calculadoEm: Date.parse('2026-12-07T10:00:00Z') } }, mdv: { url: V('CCRG6100'), sku: 'CCRG6100', origem: 'produto' } });
   assert.ok(calls.every((c) => c.m === 'GET' && !c.body), 'só GET, sem corpo');
 });
 

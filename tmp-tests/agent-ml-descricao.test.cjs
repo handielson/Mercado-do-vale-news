@@ -125,7 +125,7 @@ test('rotas: sem chave 401; 429 do ML vira 429 sem detalhe; registro pelo módul
   const rotas = {};
   registerAgentMlDescricaoRoutes({ get: (u, fn) => { rotas[u] = fn; }, post: (u) => { throw new Error(`POST ${u}`); } },
     { pool: fakePool(), authorize: (h) => h['x-agent-key'] === 'k', request: async () => { throw Object.assign(new Error('Mercado Livre API 429: {"segredo":"x"}'), { remoteStatus: 429 }); }, now: () => 0 });
-  assert.deepEqual(Object.keys(rotas).sort(), ['/agent/monitor/ml/descricao', '/agent/monitor/ml/publicados']);
+  assert.deepEqual(Object.keys(rotas).sort(), ['/agent/monitor/ml/clip', '/agent/monitor/ml/descricao', '/agent/monitor/ml/publicados', '/agent/monitor/ml/videos'] /* agent-ml-video-subir-v1: + clip e videos */);
   const reply = () => { const r = { status: 200, headers: {}, code(c) { r.status = c; return r; }, header(k, v) { r.headers[k] = v; return r; }, send(b) { r.body = b; return r; } }; return r; };
   const r1 = reply(); await rotas['/agent/monitor/ml/descricao']({ headers: {}, query: { itemId: 'MLB1001' } }, r1); assert.equal(r1.status, 401);
   const src = fs.readFileSync(path.join(__dirname, '../services/agentMercadoLivreDraft.cjs'), 'utf8');
