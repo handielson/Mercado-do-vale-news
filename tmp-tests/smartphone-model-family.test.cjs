@@ -21,8 +21,9 @@ function database(rows=[child('a'),child('b')],patch={}) {
       if(sql.includes('FROM products WHERE id='))return [structuredClone(state.rows.filter(r=>r.id===args[0]))];
       if(sql.includes('FROM products WHERE sku='))return [state.rows.filter(r=>r.sku===args[0]).map(r=>({id:r.id}))];
       if(sql.includes('FROM products WHERE parent_id='))return [structuredClone(state.rows.filter(r=>r.parent_id===args[0]))];
+      if(sql.includes('FROM categories WHERE parent_id='))return [(state.categories||[]).filter(c=>c.parent_id===args[0]).map(c=>({id:c.id}))];
       if(sql.startsWith('INSERT INTO products')){
-        state.writes++;state.rows.push({id:args[0],name:args[1],sku:args[2],model_id:args[3],company_id:args[4],is_parent:1,parent_id:null,price_retail:0,stock_quantity:0,specs:JSON.parse(args[7])});return [{affectedRows:1}];
+        state.writes++;state.rows.push({id:args[0],name:args[1],sku:args[2],model_id:args[3],company_id:args[4],category_id:args[5],is_parent:1,parent_id:null,price_retail:0,stock_quantity:0,specs:JSON.parse(args[7])});return [{affectedRows:1}];
       }
       if(sql.startsWith('UPDATE products SET parent_id=')){
         if(state.failUpdate)throw Error('simulated update failure');
@@ -132,4 +133,26 @@ test('anyCategory cria pai para modelo fora de smartphone; sem a opcao continua 
   await assert.rejects(db.transaction(),/exige um modelo de smartphone/);assert.equal(db.state.writes,0);
   const r=await db.transaction({anyCategory:true});assert.equal(r.created,true);
   assert.equal(db.state.rows.filter(p=>p.is_parent).length,1);
+});
+test('modelo na raiz Celulares cria o pai na subcategoria mais comum das variacoes e avisa a mistura',async()=>{
+  // family-root-category-v1: a trava celulares-category-guard recusa produto na raiz Celulares.
+  const db=database([child('a',{category_id:'smart'}),child('b',{category_id:'smart'}),child('c',{category_id:'outra'})],
+    {category_id:'root',category_name:'Celulares',category_parent_id:null});
+  db.state.categories=[{id:'smart',parent_id:'root'},{id:'outra',parent_id:'root'}];
+  const r=await db.transaction();
+  const parent=db.state.rows.find(p=>p.is_parent);
+  assert.equal(parent.category_id,'smart');assert.equal(r.parent.category_id,'smart');
+  assert.match(r.category_warning,/subcategorias diferentes/);
+  const single=database([child('a',{category_id:'smart'})],{category_id:'root',category_name:'Celulares',category_parent_id:null});
+  single.state.categories=[{id:'smart',parent_id:'root'}];
+  const s=await single.transaction();assert.equal(s.parent.category_id,'smart');assert.equal(s.category_warning,null);
+});
+test('modelo na raiz Celulares sem variacao em subcategoria bloqueia antes de gravar',async()=>{
+  const db=database([child('a',{category_id:'root'})],{category_id:'root',category_name:'Celulares',category_parent_id:null});
+  db.state.categories=[{id:'smart',parent_id:'root'}];
+  await assert.rejects(db.transaction(),e=>e.statusCode===409&&/subcategoria/.test(e.message));assert.equal(db.state.writes,0);
+});
+test('modelo em subcategoria continua usando a categoria do modelo',async()=>{
+  const db=database([child('a',{category_id:'outra'})],{category_id:'cat',category_name:'Smartphones',category_parent_id:'root'});
+  const r=await db.transaction();assert.equal(r.parent.category_id,'cat');assert.equal(r.category_warning,null);
 });

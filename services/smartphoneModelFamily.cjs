@@ -4,6 +4,21 @@ const { randomUUID, createHash } = require('node:crypto');
 const { object, isSmartphoneCategory } = require('./smartphonePriceGroupsCore.cjs');
 const conflict = message => Object.assign(new Error(message), { statusCode: 409 });
 const scope = (value, defaultId) => !value || value === 'default' ? defaultId : String(value);
+const plain = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+// family-root-category-v1: a trava celulares-category-guard (v1.2.890) recusa produto na raiz Celulares.
+// Modelo na raiz: o pai vai para a subcategoria das variações (a mais comum, com aviso se houver mistura).
+async function resolveParentCategory(connection, model, children) {
+  if (model.category_parent_id !== null || plain(model.category_name) !== 'celulares') return { categoryId: model.category_id, warning: null };
+  const [subs] = await connection.query('SELECT id FROM categories WHERE parent_id=?', [model.category_id]);
+  const allowed = new Set(subs.map(row => String(row.id)));
+  const counts = new Map();
+  for (const row of children) if (row.category_id && allowed.has(String(row.category_id))) counts.set(String(row.category_id), (counts.get(String(row.category_id)) || 0) + 1);
+  if (!counts.size) throw conflict('O modelo está na categoria Celulares e nenhuma variação está numa subcategoria (ex.: Smartphones). Ajuste a categoria antes de organizar a família.');
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const warning = ranked.length > 1 ? `Variações em subcategorias diferentes (${ranked.map(([id, n]) => `${id}: ${n}`).join(', ')}); o pai ficou em ${ranked[0][0]}.` : null;
+  return { categoryId: ranked[0][0], warning };
+}
 
 // A transacao pertence ao chamador. A trava do modelo serializa duas confirmacoes
 // antes da consulta/criacao do pai; nenhum estoque, unidade ou preco e alterado aqui.
@@ -13,14 +28,14 @@ async function ensureSmartphoneModelFamily(connection, { modelId, companyId, def
   const [[locked]] = await connection.query('SELECT id FROM models WHERE id=? FOR UPDATE', [modelId]);
   if (!locked) throw conflict('Modelo não encontrado.');
   const [[model]] = await connection.query(`SELECT m.id,m.name,m.category_id,m.company_id,m.template_values,
-    b.name AS brand_name,c.name AS category_name FROM models m
+    b.name AS brand_name,c.name AS category_name,c.parent_id AS category_parent_id FROM models m
     LEFT JOIN brands b ON b.id=m.brand_id LEFT JOIN categories c ON c.id=m.category_id WHERE m.id=?`, [modelId]);
   // anyCategory: a Entrada única organiza também famílias de outros produtos com modelo.
   if ((!anyCategory && !isSmartphoneCategory(model.category_name)) || !String(model.name || '').trim()) {
     throw conflict('A criação automática da família exige um modelo de smartphone com nome e categoria.');
   }
   if (model.company_id && scope(model.company_id, defaultCompanyId) !== company) throw conflict('Modelo pertence a outra empresa.');
-  const [rows] = await connection.query(`SELECT id,model_id,company_id,parent_id,is_parent,is_print3d,is_combo,offer_type,sku,bling_parent_id
+  const [rows] = await connection.query(`SELECT id,model_id,company_id,parent_id,is_parent,is_print3d,is_combo,offer_type,sku,bling_parent_id,category_id
     FROM products WHERE model_id=? ORDER BY id FOR UPDATE`, [modelId]);
   const peers = rows.filter(row => scope(row.company_id, defaultCompanyId) === company);
   const children = peers.filter(row => !Number(row.is_parent) && !Number(row.is_print3d) && !Number(row.is_combo) && !row.offer_type);
@@ -72,6 +87,7 @@ async function ensureSmartphoneModelFamily(connection, { modelId, companyId, def
     peers, existing: existing || null })).digest('hex');
   if (expectedRevision && expectedRevision !== revision) throw conflict('A família mudou desde a conferência. Consulte novamente.');
   const parentId = existing?.id || randomUUID();
+  const parentCategory = existing ? { categoryId: model.category_id, warning: null } : await resolveParentCategory(connection, model, children);
   const sku = existing?.sku || `MODELO-${createHash('sha256').update(`${company}:${modelId}`).digest('hex').slice(0, 20).toUpperCase()}`;
   if (!existing) {
     const [[occupied]] = await connection.query('SELECT id FROM products WHERE sku=? LIMIT 1 FOR UPDATE', [sku]);
@@ -81,7 +97,7 @@ async function ensureSmartphoneModelFamily(connection, { modelId, companyId, def
   for (const key of ['ram', 'ram_fisica', 'physical_ram', 'memoria_ram', 'memoria_ram_fisica', 'memory_ram', 'storage',
     'armazenamento', 'memoria', 'capacity', 'color', 'cor', 'colour', 'color_id', 'imei1', 'imei2', 'imei_1', 'imei_2', 'serial', 'bling_family', 'slug']) delete specs[key];
   const parent = { id: parentId, name: String(model.name).trim(), sku, model_id: modelId, company_id: company,
-    category_id: model.category_id, brand: model.brand_name || null, is_parent: 1, parent_id: null,
+    category_id: parentCategory.categoryId, brand: model.brand_name || null, is_parent: 1, parent_id: null,
     price_retail: 0, price_reseller: 0, price_wholesale: 0, price_cost: null, stock_quantity: 0,
     track_inventory: 0, status: 'active', images: [], specs, slug: `familia-${modelId}` };
   const unlinked = children.filter(row => !row.parent_id);
@@ -97,7 +113,7 @@ async function ensureSmartphoneModelFamily(connection, { modelId, companyId, def
     }
     for (const child of unlinked) await connection.query("UPDATE products SET parent_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND (parent_id IS NULL OR parent_id='')", [parentId, child.id]);
   }
-  return { parent_id: parentId, created: !existing, linked_count: unlinked.length, revision, parent,
+  return { parent_id: parentId, created: !existing, linked_count: unlinked.length, revision, parent, category_warning: parentCategory.warning,
     children: children.map(row => ({ id: row.id, sku: row.sku, parent_id: parentId })), dry_run: dryRun };
 }
 

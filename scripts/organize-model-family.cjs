@@ -50,7 +50,8 @@ async function organize(db, modelId, apply) {
     });
     const summary = {
       mode: apply ? 'apply' : 'dry-run', model: model.name, parent_id: result.parent_id, parent_created: result.created,
-      parent_name: result.parent?.name, variations: result.children.length, variations_to_link: result.linked_count,
+      parent_name: result.parent?.name, parent_category_id: result.created ? result.parent?.category_id : undefined, category_warning: result.category_warning || null,
+      variations: result.children.length, variations_to_link: result.linked_count,
     };
     if (!apply) { await db.rollback(); return summary; }
     const [after] = await db.query('SELECT * FROM products WHERE model_id=? ORDER BY id', [modelId]);

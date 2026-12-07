@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.981-cancelado-nao-enviar",
+  "version": "v1.2.982-familia-raiz-celulares",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.981-cancelado-nao-enviar",
+  "tag": "v1.2.982-familia-raiz-celulares",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Pedido de marketplace (ML, Shopee M/G, TikTok) cancelado depois da etiqueta impressa: aviso CANCELADO — NÃO ENVIAR na Comprovante (Lenovo) e via na ZJ, Marta no grupo de vendas (uma vez por pedido) e, se o estoque não voltar sozinho, proposta da Estela (devolver_estoque_cancelamento). API (cancel-after-print-v1) + impressao-mdv/zj-comprovantes no CCE; sem build de site.",
+  "summary": "Família de modelo na raiz Celulares (family-root-category-v1): o pai nasce na subcategoria das variações (a trava celulares-category-guard recusava). Famílias Redmi Note 15 4G e Note 15 Pró 4G organizadas; pais com marca, fotos, vídeo e medidas. Só API (módulo); sem build de site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -50,23 +50,22 @@
     "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete.",
     "custo_maior_igual_preco": "655 produtos ativos com custo >= preço (501 iguais, 395 com estoque) ficam fora da equipe de anúncios; lista em C:\\Users\\Nitro\\Downloads\\cotacao-fornecedores\\custo-igual-preco.csv (07/12). Corrigir o custo no cadastro.",
     "ml_preco_terceiros": "O ML nega (403) o preço de anúncios de outros vendedores para o app (/products/{id}/items, /items/{id}, /items?ids=) em 07/12: a referência sai vazia com aviso e o Paulo calcula só pela margem. Reavaliar quando o ML liberar ou pedir acesso no DevCenter.",
-    "ml_perguntas_403": "O ML nega (403, PolicyAgent) /questions/search e /my/received_questions/search para o app (07/12): o mural mostra \"sem dado agora\" nas perguntas e o alerta de pergunta > 12 h não dispara. Liberar a permissão de perguntas no DevCenter e reautorizar."
+    "ml_perguntas_403": "O ML nega (403, PolicyAgent) /questions/search e /my/received_questions/search para o app (07/12): o mural mostra \"sem dado agora\" nas perguntas e o alerta de pergunta > 12 h não dispara. Liberar a permissão de perguntas no DevCenter e reautorizar.",
+    "sku_rn158256_azul": "RN158256V Azul (fec1d233) usa SKU, EAN e bling_id do Verde. No Bling o Azul já existe (RN158256A, id 16598706140, EAN 6932554483333) com saldo 1, mas a unidade Azul do MdV foi vendida. Acertar o saldo no Bling antes de religar, senão o MdV ganha 1 de estoque fantasma.",
+    "rn15pro_duplicados": "Redmi Note 15 Pró 4G: RN15P8256P e RN15P8256T têm dois cadastros cada (mesma cor, mesmo bling_id), todos com aparelho vendido. Não são SKU errado de cor: é cadastro duplicado. Decidir se arquiva um de cada par."
   },
   "site_source_base": "78036a11",
   "changed_files": [
-    "services/agentMercadoLivreMural.cjs",
-    "services/agentMercadoLivreDraft.cjs",
-    "scripts/deploy-agent-ml-draft.cjs",
-    "tmp-tests/agent-ml-mural.test.cjs",
-    "tmp-tests/agent-ml-draft.test.cjs",
+    "services/smartphoneModelFamily.cjs",
+    "scripts/organize-model-family.cjs",
+    "tmp-tests/smartphone-model-family.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.980-mural-ml.md"
+    "docs/versoes/2026-12-07-v1.2.982-familia-raiz-celulares.md"
   ],
   "validations": [
-    "VM: agent-ml-mural 8/8, agent-ml-draft 21/21, bot-monitor-api 27/27, mercado-livre-core 8/8, mercado-livre-publication 36/36, agent-sales-today 11/11",
-    "API: --agent-ml-draft-check (só os 2 módulos) → --agent-ml-draft-only; sha256 igual; mdv-api online; /status 200; mural sem chave 401",
-    "Chamada real (CCE): 621 ativos, 182 pausados, 3 fechados, 160 sem estoque; reputação verde 5/5; perguntas 403 no ML"
+    "VM: smartphone-model-family 19/19 (3 novos falhavam antes); catalog-entry-*, photo-intake-*, smartphone-photo-intake-*, stock-entry-only, unit-location-routes verdes",
+    "VPS: prévia com ROLLBACK nos modelos da raiz Celulares (Redmi A4 5G, Poco M7 → Smartphones)"
   ],
   "site_release": {
     "status": "publicada",
@@ -127,7 +126,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.979-preco-marca-ml publicada (API, 07/12).",
+  "pending_previous": "v1.2.981-cancelado-nao-enviar publicada (API + CCE, 07/12).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -169,7 +168,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.980: agent-ml-mural-v1 (módulo novo + registro no da equipe). Backup /var/www/mdv-api/backups/agent-ml-draft-1796648943803."
+    "note": "v1.2.982: family-root-category-v1 (services/smartphoneModelFamily.cjs + scripts/organize-model-family.cjs). Backup em /var/www/mdv-api/backups/familia-raiz-celulares-*."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -208,5 +207,10 @@
       "whatsapp_automation_logs_hoje": 0,
       "cron": "crontab 0 11 e 0 22 UTC (08h e 19h de Recife)"
     }
+  },
+  "family_root_category": {
+    "rn15_4g_parent": "5547862c-7152-4138-86ea-76fd9f44bd6c",
+    "rn15pro_4g_parent": "018e0bb4-aa8a-4b6c-b8f8-8ff866dc8292",
+    "media_backup": "/var/www/mdv-api/backups/familia-pais-midia-2026-12-07T15-09-46-593Z.json"
   }
 }

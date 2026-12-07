@@ -1,3 +1,10 @@
+# v1.2.982-familia-raiz-celulares
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
+Família de modelo na raiz Celulares: o pai nasce na subcategoria das variações (antes a trava da v1.2.890 recusava). Famílias Redmi Note 15 4G e Note 15 Pró 4G organizadas, pais com marca, fotos, vídeo e medidas. Sem build de site. Registro: `docs/versoes/2026-12-07-v1.2.982-familia-raiz-celulares.md`.
+
+---
+
 # v1.2.981-cancelado-nao-enviar
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + CCE, 07/12).
