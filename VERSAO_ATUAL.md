@@ -1,3 +1,10 @@
+# v1.2.999-videos-subir-nota-todos
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12; painel do CCE 1.49.0).
+Lista 🎬: a nota do anúncio (já tem vídeo no ML?) vale para todos os anúncios com vídeo (antes parava em 400). Registro: `docs/versoes/2026-12-07-v1.2.999-videos-subir-nota-todos.md`.
+
+---
+
 # v1.2.998-shopee-kit-estoque
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).

@@ -111,3 +111,9 @@ test('videoNoMl: clips 403 → usa a nota do anúncio (só GET)', async () => {
   assert.equal(v.nota.estado, 'tem');
   assert.deepEqual(calls, ['/marketplace/items/MLB1002/clips', '/item/MLB1002/performance']);
 });
+
+test('videos: a nota (clip) vale para todos com vídeo, mesmo depois dos 400 primeiros (v1.2.999)', async () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../services/agentMercadoLivreDescricao.cjs'), 'utf8');
+  assert.doesNotMatch(src, /comVideo\.slice\(0, MAX_VISITAS_VIDEOS\)/, 'o corte de 400 é só da visita');
+  assert.match(src, /if \(k < MAX_VISITAS_VIDEOS\)/);
+});

@@ -309,9 +309,12 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     });
     // só quem tem vídeo no MdV precisa de visita (ordem da lista) e da nota (já tem vídeo no ML?): uma chamada por vez, pela fila
     const comVideo = base.filter((x) => x.video);
-    for (const x of comVideo.slice(0, MAX_VISITAS_VIDEOS)) {
-      try { const v = await get(`/visits/items?ids=${x.itemId}`); if (v && typeof v === 'object' && v[x.itemId] != null) x.visitas = inteiro(v[x.itemId]); }
-      catch (e) { if (Number(e?.remoteStatus) === 429) throw e; }
+    // v1.2.999: a nota (clip) vale para TODOS com vídeo (antes parava nos 400 primeiros e 206 anúncios ficavam sem saber); visita só nos 400 primeiros
+    for (const [k, x] of comVideo.entries()) {
+      if (k < MAX_VISITAS_VIDEOS) {
+        try { const v = await get(`/visits/items?ids=${x.itemId}`); if (v && typeof v === 'object' && v[x.itemId] != null) x.visitas = inteiro(v[x.itemId]); }
+        catch (e) { if (Number(e?.remoteStatus) === 429) throw e; }
+      }
       x.clip = await clipNoMl(get, x.itemId);
       cacheClip.set(x.itemId, { em: now(), v: x.clip });
     }
