@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.977-referencia-ml",
+  "version": "v1.2.978-validate-family-name",
   "date": "2026-12-07",
-  "status": "publicada",
+  "status": "publicando",
   "branch": "main",
-  "tag": "v1.2.977-referencia-ml",
+  "tag": "v1.2.978-validate-family-name",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Equipe de anúncios do ML: referência de mercado sem a busca pública (403). GET /agent/monitor/ml/referencia usa o catálogo (/products/search + /products/{id}/items) e os mais vendidos da categoria (/highlights + /items?ids=); se nada der preço, responde 200 com {itens: [], aviso} em vez de 502. Só API; sem build de site.",
+  "summary": "Equipe de anúncios do ML: POST /agent/monitor/ml/validar manda family_name no lugar do title quando a conta está no modelo novo (tag user_product_seller), como a publicação já faz (modeOf). Antes o ML respondia body.required_fields e a Regina devolvia o rascunho. Só API; sem build de site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -57,14 +57,12 @@
     "tmp-tests/agent-ml-draft.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.977-referencia-ml.md"
+    "docs/versoes/2026-12-07-v1.2.978-validate-family-name.md"
   ],
   "validations": [
-    "VM: agent-ml-draft 17/17 (referência pelo catálogo, mais vendidos, produto de catálogo nos mais vendidos e 200 com aviso quando tudo falha)",
-    "VM: bot-monitor-api 27/27, agent-sales-today 11/11, mercado-livre-publication 36/36, mercado-livre-core 8/8, agent-monitor-parcelas 8/8",
-    "node --check do módulo",
-    "Chamada real só de leitura na VPS (módulo novo em cópia temporária): 3 buscas → 200 {itens: [], aviso} em 0,3–1,7 s; só GET em /products/search, /highlights e /products/{id}/items",
-    "API: --agent-ml-draft-check (só o módulo) → --agent-ml-draft-only; sha256 do módulo na VPS = repo; mdv-api online; /status 200 (local e público); sem chave 401; referencia com a chave do painel 200 {itens: [], aviso} em 0,6 s; log só com erros antigos"
+    "VM: agent-ml-draft 18/18 (modelo novo → family_name; conta antiga → title)",
+    "VM: bot-monitor-api, mercado-livre-publication e mercado-livre-core verdes",
+    "Chamada real na VPS (módulo novo em cópia temporária): validar do rascunho real da película → ok:true, só 2 avisos de frete; chamadas: GET /categories, GET /users/me, POST /items/validate"
   ],
   "site_release": {
     "status": "publicada",
@@ -125,7 +123,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.976-equipe-anuncios-ml publicada (API, 07/12).",
+  "pending_previous": "v1.2.977-referencia-ml publicada (API, 07/12).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -165,9 +163,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "publicando",
     "service": "mdv-api",
-    "note": "v1.2.977: agent-ml-draft-v2 (só o módulo; server.js sem mudança). Backup /var/www/mdv-api/backups/agent-ml-draft-1796643564933."
+    "note": "v1.2.978: agent-ml-draft-v3 (só o módulo)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

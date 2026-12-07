@@ -372,8 +372,15 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     if (bloqueada(categoriaMl)) {
       return { ok: false, erros: [{ code: 'mdv.celular_tablet_bloqueado', message: `Categoria ${caminhoDe(categoriaMl) || cat}: celular e tablet não são publicados.` }], avisos: [] };
     }
+    // agent-ml-draft-v3 (07/12): Correção: conta no modelo novo do ML (tag user_product_seller) valida com family_name no lugar do title.
+    // Por quê: nessa conta o ML responde body.required_fields sem family_name e body.invalid_fields com title (mesma regra do modeOf da publicação).
+    let enviar = payload;
+    if (typeof payload.title === 'string' && payload.family_name == null) {
+      const eu = await request('/users/me').catch(() => null);
+      if (Array.isArray(eu?.tags) && eu.tags.includes('user_product_seller')) { const { title, ...resto } = payload; enviar = { ...resto, family_name: title }; }
+    }
     try {
-      const r = await request('/items/validate', { method: 'POST', body: JSON.stringify(payload) });
+      const r = await request('/items/validate', { method: 'POST', body: JSON.stringify(enviar) });
       const causas = Array.isArray(r?.cause) ? r.cause : [];
       const lista = (tipo) => causas.filter((c) => c?.type === tipo).map((c) => ({ code: String(c.code || 'desconhecido'), message: String(c.message || mensagemDo(c.code)) }));
       const erros = lista('error');

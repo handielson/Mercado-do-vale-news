@@ -292,6 +292,23 @@ test('validar: chama só /items/validate e nunca POST /items; categoria de celul
   await assert.rejects(api.validar({ payload: { ...payload, id: 'MLB1' } }), (e) => e.statusCode === 400, 'payload de anúncio existente não');
 });
 
+test('validar: conta no modelo novo (user_product_seller) manda family_name no lugar do title; conta antiga mantém title', async () => {
+  const PAY = { title: 'Película 3D Redmi Note 12', category_id: 'MLB12953', price: 12.9, currency_id: 'BRL', available_quantity: 1, buying_mode: 'buy_it_now', condition: 'new', listing_type_id: 'gold_special', pictures: [{ source: 'https://img.x/a.png' }], attributes: [{ id: 'BRAND', value_name: 'Genérica' }] };
+  const cat = { id: 'MLB12953', name: 'Películas Protetoras', path_from_root: [{ name: 'Celulares e Telefones' }, { name: 'Películas Protetoras' }] };
+  const aviso = { cause: [{ type: 'warning', code: 'shipping.free_shipping.cost_exceeded', message: 'Free shipping costs exceeds sale' }] };
+  const novo = fakeMl({ '/categories/': cat, '/users/me': { id: 416389239, tags: ['normal', 'user_product_seller'] }, '/items/validate': aviso });
+  const r = await createAgentMlDraft({ pool: fakePool(), request: novo.request }).validar({ payload: PAY });
+  const enviado = JSON.parse(novo.calls.find((c) => c.resource === '/items/validate').body);
+  assert.equal(enviado.family_name, 'Película 3D Redmi Note 12');
+  assert.equal(enviado.title, undefined, 'o ML recusa title no modelo novo (body.invalid_fields)');
+  assert.deepEqual(r, { ok: true, erros: [], avisos: [{ code: 'shipping.free_shipping.cost_exceeded', message: 'Free shipping costs exceeds sale' }] });
+  const antiga = fakeMl({ '/categories/': cat, '/users/me': { id: 1, tags: ['normal'] }, '/items/validate': aviso });
+  await createAgentMlDraft({ pool: fakePool(), request: antiga.request }).validar({ payload: PAY });
+  const env2 = JSON.parse(antiga.calls.find((c) => c.resource === '/items/validate').body);
+  assert.equal(env2.title, 'Película 3D Redmi Note 12'); assert.equal(env2.family_name, undefined);
+  assert.ok([...novo.calls, ...antiga.calls].every((c) => c.method === 'GET' || c.resource === '/items/validate'));
+});
+
 test('validar: erros e avisos do ML viram {code, message}', async () => {
   const cat = { '/categories/MLB5672': { id: 'MLB5672', name: 'Cabos', path_from_root: [] } };
   const avisos = fakeMl({ ...cat, '/items/validate': { error: 'validation_error', cause: [{ type: 'warning', code: 'item.attributes.missing_catalog_required', message: 'Faltam atributos' }] } });

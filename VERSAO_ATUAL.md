@@ -1,3 +1,10 @@
+# v1.2.978-validate-family-name
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
+Validar da equipe de anúncios do ML com `family_name` na conta do modelo novo (antes: `body.required_fields`). Sem build de site. Registro: `docs/versoes/2026-12-07-v1.2.978-validate-family-name.md`.
+
+---
+
 # v1.2.977-referencia-ml
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
