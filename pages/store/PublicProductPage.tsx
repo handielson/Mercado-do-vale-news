@@ -2205,6 +2205,8 @@ export const PublicProductPage: React.FC = () => {
 
                                         // ── 3. CAMPOS EXTRAS ──
                                         for (const [key, value] of Object.entries(publicSpecs)) {
+                                            // ficha-ptbr-v1: campo interno/oculto nem passa pelo mapa (o log de rótulos sem tradução fica só com o que o cliente veria).
+                                            if (isInternalSpecKey(key) || HIDDEN_KEYS.has(normalizePdpSpecText(key)) || !isPublicSpecValue(value)) continue;
                                             const label = resolveSpecLabel(key, publicSpecLabels[key]);
                                             tryAddItem(key, label, value);
                                         }

@@ -46,6 +46,8 @@ test('página do produto, card do catálogo e comparação usam o mapa', () => {
   assert.doesNotMatch(pdp, /key\.replace\(\/_\/g, ' '\)/, 'sem rótulo cru na ficha');
   // Largura/Altura/Profundidade não podem ser escondidas pelo rótulo traduzido (bug do "DIMENSIONS.WIDTH CM").
   assert.match(pdp, /PUBLIC_DIMENSION_KEYS\.has\(key\)/);
+  // Log só com campos que o cliente veria: interno/oculto sai antes do mapa.
+  assert.match(pdp, /if \(isInternalSpecKey\(key\) \|\| HIDDEN_KEYS\.has\(normalizePdpSpecText\(key\)\) \|\| !isPublicSpecValue\(value\)\) continue;\n\s+const label = resolveSpecLabel\(key, publicSpecLabels\[key\]\);/);
   for (const file of ['components/catalog/ProductDetailsModal.tsx', 'components/catalog/CompareModal.tsx']) {
     const s = read(file);
     assert.match(s, /from '@\/utils\/specLabelsPtBr\.js'/, file);
