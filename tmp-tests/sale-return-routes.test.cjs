@@ -320,3 +320,30 @@ test('devolução sem dinheiro não prende o caixa fechado', async () => {
   await run(db, deps(db), { items: [{ sale_item_id: cup.id, quantity: 1 }], reason: 'x', refund_mode: 'other', amount_cents: 2386, refunds: [{ method: 'pix', amount_cents: 2386 }], cash_session_id: 'cx-fechado' });
   assert.equal(db.s.returns[0][8], null);
 });
+
+// return-fee-margin-v1: caso real (venda 61d062e9, 31/07/2026) — devolução completa no crédito leva o lucro a 0,
+// incluindo a margem da taxa do cartão (cliente 9,33%, operadora 8,33%).
+test('devolução completa no crédito zera o lucro, inclusive a margem da taxa do cartão', async () => {
+  const payments = [{ method: 'credit', amount: 147000, installments: 8, fee_percentage: 9.33, fee_amount: 13715,
+    operator_fee_percentage: 8.33, operator_fee_amount: 12245, total_with_fee: 160715 }];
+  const db = fakeDb({ sale: { total: 160715, payment_methods: JSON.stringify(payments), profit: 20720 } });
+  db.s.items = [{ id: 'it-phone', sale_id: SALE, product_id: 'p-azul', product_name: 'Redmi Note 15 4G Azul', product_sku: 'RN158256A',
+    quantity: 1, unit_price: 147000, total: 147000, subtotal: 147000, unit_cost: 127750, serialized_unit_id: null }];
+  const d = deps(db);
+  const r = await run(db, d, { items: [{ sale_item_id: 'it-phone', quantity: 1 }], reason: 'estorno completo', refund_mode: 'same' });
+  assert.equal(r.refunds.reduce((a, x) => a + x.refund_cents, 0), 160715);
+  const upd = db.s.saleUpdates.at(-1);
+  assert.match(upd.sql, /profit = profit - \?/);
+  assert.equal(upd.p[1], 20720); // 147000 − 127750 + (13715 − 12245) → lucro final 0
+});
+
+test('devolução parcial no crédito tira a margem da taxa na proporção do valor devolvido', async () => {
+  const payments = [{ method: 'credit', amount: 100000, fee_amount: 10000, operator_fee_amount: 8000, total_with_fee: 110000 }];
+  const db = fakeDb({ sale: { total: 110000, payment_methods: JSON.stringify(payments), profit: 22000 } });
+  db.s.items = [
+    { id: 'a', sale_id: SALE, product_id: 'pa', product_name: 'A', product_sku: 'A', quantity: 1, unit_price: 50000, total: 50000, subtotal: 50000, unit_cost: 40000, serialized_unit_id: null },
+    { id: 'b', sale_id: SALE, product_id: 'pb', product_name: 'B', product_sku: 'B', quantity: 1, unit_price: 50000, total: 50000, subtotal: 50000, unit_cost: 40000, serialized_unit_id: null }];
+  const d = deps(db);
+  await run(db, d, { items: [{ sale_item_id: 'a', quantity: 1 }], reason: 'parcial', refund_mode: 'same' });
+  assert.equal(db.s.saleUpdates.at(-1).p[1], 11000); // 50000 − 40000 + (5000 − 4000)
+});

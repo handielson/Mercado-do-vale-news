@@ -136,7 +136,23 @@ function amountInWords(value) {
   return parts.join(' e ') || 'zero reais';
 }
 
+// return-fee-margin-v1: margem da taxa do cartão (taxa cobrada do cliente − taxa da operadora) que sai do lucro
+// junto com o estorno. Proporcional à parte da taxa devolvida em cada forma; estorno completo tira a margem inteira.
+function feeMarginOf(payments, plan) {
+  let margin = 0;
+  for (const r of plan || []) {
+    const p = r.payment_index == null ? null : (payments || [])[r.payment_index];
+    if (!p) continue;
+    const customerFee = feeOf(p);
+    const feeRefunded = Math.min(customerFee, Math.max(0, cents(r.refund_cents) - cents(r.goods_cents)));
+    if (!customerFee || !feeRefunded) continue;
+    const operatorFee = Math.max(0, cents(p.operator_fee_amount ?? p.operator_fee_cents ?? 0));
+    margin += feeRefunded - Math.round(operatorFee * feeRefunded / customerFee);
+  }
+  return margin;
+}
+
 module.exports = {
   itemPaidValues, returnableItems, planSameMethodRefund, validateOtherRefunds,
-  requiredProofs, returnStatusOf, amountInWords, paymentsOf,
+  requiredProofs, returnStatusOf, amountInWords, paymentsOf, feeMarginOf,
 };

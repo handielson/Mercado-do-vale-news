@@ -194,11 +194,13 @@ async function createSaleReturn({ db, saleId, body = {}, actor, request, deps })
 
     const fullyReturned = returnable.every(r => r.returnableQuantity === (chosen.find(c => c.row.saleItemId === r.saleItemId)?.qty || 0));
     const costBack = chosen.reduce((a, c) => a + Math.round(Number(items.find(i => String(i.id) === c.row.saleItemId)?.unit_cost || 0)) * c.qty, 0);
+    // return-fee-margin-v1: a margem da taxa do cartão estornada também sai do lucro (estorno completo → lucro 0).
+    const feeMargin = core.feeMarginOf(payments, plan);
     await db.query(`UPDATE sales SET ${fullyReturned ? "payment_status = 'cancelled', " : ''}return_status = ?,
         profit_before_returns = COALESCE(profit_before_returns, profit), profit = profit - ?,
         returned_cents = COALESCE(returned_cents, 0) + ?, returned_cost_cents = COALESCE(returned_cost_cents, 0) + ?,
         updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-      [fullyReturned ? 'full' : 'partial', amount - costBack, amount, costBack, saleId]);
+      [fullyReturned ? 'full' : 'partial', amount - costBack + feeMargin, amount, costBack, saleId]);
     if (cashSessionId) {
       for (const r of plan) {
         await deps.recordCashEvent(db, request, { sessionId: cashSessionId, eventType: 'sale_refund', amountCents: r.refund_cents,

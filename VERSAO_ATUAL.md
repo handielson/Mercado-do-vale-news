@@ -1,3 +1,10 @@
+# v1.2.984-estorno-margem-taxa
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
+Devolução no cartão tira também a margem da taxa do lucro (estorno completo → lucro 0; parcial proporcional). Venda 61d062e9 com lucro 0. Sem build de site. Registro: `docs/versoes/2026-12-07-v1.2.984-estorno-margem-taxa.md`.
+
+---
+
 # v1.2.983-esgotado-lista-sem-reposicao
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).

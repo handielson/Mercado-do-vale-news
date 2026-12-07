@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.983-esgotado-lista-sem-reposicao",
+  "version": "v1.2.984-estorno-margem-taxa",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.983-esgotado-lista-sem-reposicao",
+  "tag": "v1.2.984-estorno-margem-taxa",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô n8n: modelo esgotado (requested_model_not_confirmed_after_catalog) sai em lista com quebras de linha e \"está esgotado no momento\", sem prometer reposição (sold-out-list-no-restock-v1); Agente Geral também proibido de falar em reposição. Sem site e sem API.",
+  "summary": "Devolução de itens (return-fee-margin-v1): o lucro desconta também a margem da taxa do cartão estornada (taxa do cliente − taxa da operadora). Estorno completo → lucro 0; parcial proporcional. Venda 61d062e9 corrigida para lucro 0. Só API (módulo); sem build de site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -51,23 +51,21 @@
     "custo_maior_igual_preco": "655 produtos ativos com custo >= preço (501 iguais, 395 com estoque) ficam fora da equipe de anúncios; lista em C:\\Users\\Nitro\\Downloads\\cotacao-fornecedores\\custo-igual-preco.csv (07/12). Corrigir o custo no cadastro.",
     "ml_preco_terceiros": "O ML nega (403) o preço de anúncios de outros vendedores para o app (/products/{id}/items, /items/{id}, /items?ids=) em 07/12: a referência sai vazia com aviso e o Paulo calcula só pela margem. Reavaliar quando o ML liberar ou pedir acesso no DevCenter.",
     "ml_perguntas_403": "O ML nega (403, PolicyAgent) /questions/search e /my/received_questions/search para o app (07/12): o mural mostra \"sem dado agora\" nas perguntas e o alerta de pergunta > 12 h não dispara. Liberar a permissão de perguntas no DevCenter e reautorizar.",
-    "sku_rn158256_azul": "RN158256V Azul (fec1d233) usa SKU, EAN e bling_id do Verde. No Bling o Azul já existe (RN158256A, id 16598706140, EAN 6932554483333) com saldo 1, mas a unidade Azul do MdV foi vendida. Acertar o saldo no Bling antes de religar, senão o MdV ganha 1 de estoque fantasma.",
     "rn15pro_duplicados": "Redmi Note 15 Pró 4G: RN15P8256P e RN15P8256T têm dois cadastros cada (mesma cor, mesmo bling_id), todos com aparelho vendido. Não são SKU errado de cor: é cadastro duplicado. Decidir se arquiva um de cada par.",
     "autoresponder_legado_reposicao": "vps_server.cjs/vps_server.js (autoresponder legado da API, parado desde 26/06/2026) ainda tem \"acabou todo estoque no momento e estamos aguardando reposicao\" (buildAutoresponderUnavailableDeviceReply). Não está no robô n8n; trocar se o legado voltar a ser usado."
   },
   "site_source_base": "78036a11",
   "changed_files": [
-    "scripts/n8n-model-out-of-stock-wording.cjs",
-    "tmp-tests/n8n-model-out-of-stock-wording.test.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
+    "services/saleReturnCore.cjs",
+    "services/saleReturnServer.cjs",
+    "tmp-tests/sale-return-routes.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.983-esgotado-lista-sem-reposicao.md"
+    "docs/versoes/2026-12-07-v1.2.984-estorno-margem-taxa.md"
   ],
   "validations": [
-    "gate comercial n8n (n8n-sales-regression-gate, candidato exato): 214/214, 20 arquivos",
-    "2 casos novos v1.2.983 falham no workflow antigo e passam no novo",
-    "dry-run do deploy-n8n-model-out-of-stock-wording ok antes do --apply"
+    "VM: sale-return-core 13/13, sale-return-routes 33/33 (2 novos falhavam antes), sale-return-quantity 4/4, sale-return-ui-static 1/1",
+    "Estáticos de PDV/vendas com falha antiga: iguais sem a mudança"
   ],
   "site_release": {
     "status": "publicada",
@@ -128,7 +126,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.982-familia-raiz-celulares publicada (API, 07/12).",
+  "pending_previous": "v1.2.983-esgotado-lista-sem-reposicao publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -170,7 +168,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.982: family-root-category-v1 (services/smartphoneModelFamily.cjs + scripts/organize-model-family.cjs). Backup em /var/www/mdv-api/backups/familia-raiz-celulares-*."
+    "note": "v1.2.984: return-fee-margin-v1 (services/saleReturnCore.cjs + services/saleReturnServer.cjs). Backup em /var/www/mdv-api/backups/estorno-margem-taxa-*."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
