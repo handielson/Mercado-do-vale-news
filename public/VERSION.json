@@ -1,7 +1,7 @@
 {
   "version": "v1.2.976-equipe-anuncios-ml",
   "date": "2026-12-07",
-  "status": "pendente",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.976-equipe-anuncios-ml",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
@@ -48,7 +48,8 @@
     "miguel_erros_1a_rodada": "Shopee item 23999107036/model 139836549022 'is not mpsku'; Mercado Livre MLB4313691175 não existe mais (tirar o vínculo).",
     "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar).",
     "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete.",
-    "custo_maior_igual_preco": "655 produtos ativos com custo >= preço (501 iguais, 395 com estoque) ficam fora da equipe de anúncios; lista em C:\\Users\\Nitro\\Downloads\\cotacao-fornecedores\\custo-igual-preco.csv (07/12). Corrigir o custo no cadastro."
+    "custo_maior_igual_preco": "655 produtos ativos com custo >= preço (501 iguais, 395 com estoque) ficam fora da equipe de anúncios; lista em C:\\Users\\Nitro\\Downloads\\cotacao-fornecedores\\custo-igual-preco.csv (07/12). Corrigir o custo no cadastro.",
+    "ml_referencia_403": "Busca pública do ML (/sites/MLB/search) responde 403 com e sem token (07/12): GET /agent/monitor/ml/referencia devolve 502 e a Renata para o rascunho. Trocar por /products/search + itens do catálogo ou /highlights."
   },
   "site_source_base": "78036a11",
   "changed_files": [
@@ -66,7 +67,10 @@
     "PC: agent-ml-draft 14/14 (inclui custo >= preço fora)",
     "PC: bot-monitor-api 27/27, agent-sales-today 11/11, mercado-livre-publication 36/36, mercado-livre-core 8/8, agent-monitor-parcelas 8/8",
     "mercado-livre-publication-ui: falha antiga (binding nativo do rolldown no Linux)",
-    "node --check do módulo e do deploy"
+    "node --check do módulo e do deploy",
+    "API: --agent-ml-draft-check → --agent-ml-draft-only; mdv-api online, /status 200 (local e público), sem chave 401, sem erro novo no log",
+    "GET /agent/monitor/ml/candidatos?limite=5 (chave do painel): 200, 5 acessórios (películas e cabo), nenhum celular, nenhum custo >= preço, sem dado de cliente",
+    "Painel 1.35.0: 1ª rodada da Sabrina falhou na Renata (referência: ML /sites/MLB/search 403 para todos); nenhuma proposta; anúncios ativos 621 antes e depois"
   ],
   "site_release": {
     "status": "publicada",
@@ -167,9 +171,9 @@
     ]
   },
   "api_release": {
-    "status": "pendente",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.976: agent-ml-draft-v1 (registro de rotas depois do botMonitorApi; módulo novo)."
+    "note": "v1.2.976: agent-ml-draft-v1 (módulo novo + 2 linhas depois do botMonitorApi). Backup /var/www/mdv-api/backups/agent-ml-draft-1796642321389."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

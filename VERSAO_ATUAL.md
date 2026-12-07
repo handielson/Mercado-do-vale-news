@@ -1,6 +1,6 @@
 # v1.2.976-equipe-anuncios-ml
 
-Data: 07/12/2026. Branch: `main`. Status: **pendente** (API).
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12 ~08h20).
 Equipe de anúncios do ML, Parte A (só rascunho): rotas do monitor `/agent/monitor/ml/*` (candidatos, base, categoria, referência, custos, validar). Só GET e `/items/validate`; nunca publica. Sem celular, tablet, IMEI e sem custo >= preço. Sem build de site. Registro: `docs/versoes/2026-12-07-v1.2.976-equipe-anuncios-ml.md`.
 
 ---
