@@ -117,7 +117,7 @@ test('rota: sem chave 401; com chave 200 no-store; nunca POST', async () => {
 });
 
 test('deploy: o script da equipe leva também o módulo do mural', () => {
-  assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs']);
+  assert.deepEqual(MODULES.slice(0, 2), ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs']);
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'services', 'agentMercadoLivreDraft.cjs'), 'utf8');
   assert.match(src, /registerMuralMlRoutes\(fastify/);
 });

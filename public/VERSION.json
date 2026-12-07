@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.990-indicacao-melhor-aparelho",
+  "version": "v1.2.991-debora-descricao",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.990-indicacao-melhor-aparelho",
+  "tag": "v1.2.991-debora-descricao",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô n8n (proposta #208, aprovada pelo dono; caso final 9159): \"o melhor que vc tem\", \"o mais completo\", \"o mais top\", \"o top\", \"o mais caro\" indicam UM aparelho em estoque (maior preço à vista; empate RAM, armazenamento) no card do aparelho em foco (\"O mais completo que temos hoje é o X 👇\", memória, cores, PIX e 12x do catálogo atual, foto das cores e o vídeo só dele; 1 cor → \"Cor disponível\" e chamada para separar), em vez da lista geral. \"Me manda a lista\"/\"quero ver todos\" continuam com a lista (sales-recommendation-top-v1). Sem site e sem API.",
+  "summary": "Rotas só de leitura para a Débora da Descrição (painel do CCE 1.43.0): GET /agent/monitor/ml/publicados (anúncios ativos com vendidos/visitas, sem celular/tablet/IMEI) e GET /agent/monitor/ml/descricao (descrição atual do anúncio, atributos e garantia). Só GET, backoff no 429, cache de 24 h (agent-ml-descricao-v1). Só API, sem site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -59,19 +59,22 @@
   },
   "site_source_base": "5e6cb05a",
   "changed_files": [
-    "scripts/n8n-sales-recommendation-top.cjs",
-    "scripts/deploy-n8n-sales-recommendation-top.cjs",
-    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
-    "tmp-tests/fixtures/n8n-real-cases.json",
+    "services/agentMercadoLivreDescricao.cjs",
+    "services/agentMercadoLivreDraft.cjs",
+    "scripts/deploy-agent-ml-draft.cjs",
+    "tmp-tests/agent-ml-descricao.test.cjs",
+    "tmp-tests/agent-ml-draft.test.cjs",
+    "tmp-tests/agent-ml-mural.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.990-indicacao-melhor-aparelho.md"
+    "docs/versoes/2026-12-07-v1.2.991-debora-descricao.md"
   ],
   "validations": [
-    "Gate comercial (candidato exato eb450470…): 226/226, 20 arquivos (220 + 6 novos)",
-    "5 casos novos falham no fluxo anterior (45ad461d…); o de não quebrar (lista) passa nos dois",
-    "Dry-run ok antes do --apply; fluxo ativo conferido depois (eb450470…, gate 226/226 no fluxo publicado)",
-    "Aviso ao Doutor Davi: início e fim registrados no painel (n8n respondeu)"
+    "agent-ml-descricao 6/6, agent-ml-draft 21/21, agent-ml-mural 8/8, agent-sales-today 11/11",
+    "bot-monitor-api + mercado-livre-core + mercado-livre-publication 72/72",
+    "--agent-ml-draft-check: só os 2 módulos mudam; --agent-ml-draft-only: backup /var/www/mdv-api/backups/agent-ml-draft-1796667554143",
+    "Chamada real (CCE): publicados 621 ativos, 45 fora (celular/tablet/IMEI), 576 no rodízio, ~100 s na 1ª leitura (depois cache 6 h); descricao 200 (MLB4282518399); nada escrito no ML (621 ativos antes e depois)",
+    "Aviso ao Doutor Davi: início e fim registrados (API respondeu)"
   ],
   "site_release": {
     "status": "publicada",
@@ -132,7 +135,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.989-manutencao-whatsapp publicada.",
+  "pending_previous": "v1.2.990-indicacao-melhor-aparelho publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -174,7 +177,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.984: return-fee-margin-v1 (services/saleReturnCore.cjs + services/saleReturnServer.cjs). Backup em /var/www/mdv-api/backups/estorno-margem-taxa-*."
+    "note": "v1.2.991: agent-ml-descricao-v1 (services/agentMercadoLivreDescricao.cjs, registrado pelo agentMercadoLivreDraft.cjs). Backup /var/www/mdv-api/backups/agent-ml-draft-1796667554143."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

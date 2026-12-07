@@ -1,3 +1,10 @@
+# v1.2.991-debora-descricao
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
+Rotas só de leitura para a Débora da Descrição (painel do CCE 1.43.0): `/agent/monitor/ml/publicados` e `/agent/monitor/ml/descricao` (descrição atual do anúncio do ML). Só GET; nada muda no ML. Registro: `docs/versoes/2026-12-07-v1.2.991-debora-descricao.md`.
+
+---
+
 # v1.2.990-indicacao-melhor-aparelho
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).

@@ -468,6 +468,8 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   fastify.post('/agent/monitor/ml/validar', rota(api.validar, 'body'));
   // agent-ml-mural-v1 (07/12): mural do ML no escritório (só leitura, cache 10 min). Fica no mesmo registro para o deploy da equipe levar junto.
   require('./agentMercadoLivreMural.cjs').registerMuralMlRoutes(fastify, { pool, authorize, ...(request ? { request } : {}), now });
+  // agent-ml-descricao-v1 (07/12): Débora da Descrição (painel 1.43.0): publicados e descrição atual, só GET. Mesmo registro: o deploy da equipe leva junto.
+  require('./agentMercadoLivreDescricao.cjs').registerAgentMlDescricaoRoutes(fastify, { pool, authorize, ...(request ? { request } : {}), now });
   return api;
 }
 

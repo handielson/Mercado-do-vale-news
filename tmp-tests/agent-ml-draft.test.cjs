@@ -397,7 +397,7 @@ test('rotas: sem chave → 401; com chave responde sem dado de cliente; erro do 
   const fastify = { get: (u, fn) => { rotas[`GET ${u}`] = fn; }, post: (u, fn) => { rotas[`POST ${u}`] = fn; } };
   const ml = fakeMl();
   registerAgentMlDraftRoutes(fastify, { pool: fakePool(), authorize: (h) => h['x-agent-key'] === 'k', request: ml.request });
-  assert.deepEqual(Object.keys(rotas).sort(), ['GET /agent/monitor/ml/base', 'GET /agent/monitor/ml/candidatos', 'GET /agent/monitor/ml/mural', 'GET /agent/monitor/ml/referencia', 'POST /agent/monitor/ml/categoria', 'POST /agent/monitor/ml/custos', 'POST /agent/monitor/ml/validar']);
+  assert.deepEqual(Object.keys(rotas).sort(), ['GET /agent/monitor/ml/base', 'GET /agent/monitor/ml/candidatos', 'GET /agent/monitor/ml/descricao', 'GET /agent/monitor/ml/mural', 'GET /agent/monitor/ml/publicados', 'GET /agent/monitor/ml/referencia', 'POST /agent/monitor/ml/categoria', 'POST /agent/monitor/ml/custos', 'POST /agent/monitor/ml/validar']);
   const reply = () => { const r = { status: 200, headers: {}, body: undefined, code(c) { r.status = c; return r; }, header(k, v) { r.headers[k] = v; return r; }, send(b) { r.body = b; return r; } }; return r; };
   for (const [nome, fn] of Object.entries(rotas)) {
     const r = reply(); const out = await fn({ headers: {}, query: {}, body: {} }, r);
@@ -428,5 +428,5 @@ test('deploy: só acrescenta a linha depois do registro do monitor, idempotente,
   assert.equal(out.replace(/\n\/\/ agent-ml-draft-v1[^\n]*\nrequire\('\.\/services\/agentMercadoLivreDraft\.cjs'\)[^\n]*/, ''), src);
   assert.throws(() => patch('sem âncora'), /anchor/);
   assert.throws(() => patch(`${ANCHOR}\n${ANCHOR}`), /anchor/);
-  assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs']); // agent-ml-mural-v1
+  assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs']); // agent-ml-mural-v1 + agent-ml-descricao-v1
 });
