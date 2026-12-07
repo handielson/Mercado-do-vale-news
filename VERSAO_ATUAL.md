@@ -1,3 +1,10 @@
+# v1.2.979-preco-marca-ml
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
+Equipe de anúncios do ML: custos em lote com cache (o Paulo testa até 10 preços), atributos de compatibilidade na categoria e `original` na base. Sem build de site. Registro: `docs/versoes/2026-12-07-v1.2.979-preco-marca-ml.md`.
+
+---
+
 # v1.2.978-validate-family-name
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).

@@ -9,6 +9,11 @@
 //   sem preço nenhum → 200 com {itens: [], aviso} (agent-ml-draft-v2)
 // - POST /agent/monitor/ml/custos              → comissão, taxa fixa, frete do vendedor e líquido
 // - POST /agent/monitor/ml/validar             → só /items/validate (nunca publica)
+// agent-ml-draft-v4 (07/12/2026, decisões do dono):
+// - custos aceita {precos: [...]} (até 12) e responde {opcoes, limites, listingType}; cache de 10 min por preço na rota.
+//   Por quê: o Paulo testa vários preços (subir R$ 1 pode mudar a faixa do ML) sem martelar o ML.
+// - categoria traz `compatibilidade` (atributos COMPATIBLE_* opcionais e editáveis). Por quê: a marca do aparelho vai lá, não na marca do produto.
+// - base traz `original` (specs.original no cadastro). Por quê: marca famosa no atributo Marca só com o produto marcado como original.
 // Regras do dono:
 // - Conta: a principal (a de mercado_livre_settings, a mesma das vendas).
 // - Nada é publicado: este módulo só faz GET e POST /items/validate. Nunca POST /items (tmp-tests/agent-ml-draft.test.cjs prova).
@@ -65,6 +70,11 @@ const SERIAL_SPECS = ['imei', 'imei1', 'imei2', 'imei_1', 'imei_2', 'serial', 's
 // Categoria do ML que não pode receber anúncio do MdV (nome da folha).
 const CATEGORIA_ML_BLOQUEADA = /^(celulares( e smartphones)?|smartphones?|tablets?|tablets e ipads?|ipads?)$/;
 const FRETE_VENDEDOR_A_PARTIR = 79; // R$: abaixo disso o comprador paga o frete no ML
+// agent-ml-draft-v4: limites de preço conhecidos do ML (faixas da taxa fixa e o frete do vendedor a partir de R$ 79).
+// O Paulo testa os 2 lados de cada um. Mudou a regra do ML? Acrescente aqui (o painel lê da resposta).
+const LIMITES_PRECO = [12.5, 29, 50, FRETE_VENDEDOR_A_PARTIR];
+const MAX_PRECOS_LOTE = 12;
+const CACHE_CUSTOS_MS = 10 * 60e3;
 const LISTING_TYPES = ['gold_special', 'gold_pro'];
 const LIMITE_PADRAO = 20;
 const LIMITE_MAXIMO = 50;
@@ -78,6 +88,8 @@ const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:
 const json = (v, fallback) => { if (v == null) return fallback; if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return fallback; } };
 const mysqlUtc = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 const texto = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+/** agent-ml-draft-v4: produto marcado como original no cadastro (specs.original: true, 1 ou "sim"). */
+const originalDe = (row) => { const v = json(row?.specs, {})?.original; return v === true || v === 1 || /^(sim|true|1|s)$/i.test(String(v ?? '').trim()); };
 
 /** validGtin de mercadoLivrePreparation.ts. */
 function validGtin(value) {
@@ -144,6 +156,16 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
   const publication = createPublicationHandlers({ pool, request, listingRows: () => [],
     settings: async () => { throw fail('Não usado nas rotas do monitor.', 500); },
     journal: { read: async () => null, write: async () => { throw fail('Rotas do monitor não gravam.', 500); } } });
+
+  const cacheCustos = new Map(); // chave → { em, v } (10 min; no máx. 500)
+  const doCache = async (chave, fn) => {
+    const c = cacheCustos.get(chave);
+    if (c && now() - c.em < CACHE_CUSTOS_MS) return c.v;
+    const v = await fn();
+    if (cacheCustos.size >= 500) cacheCustos.delete(cacheCustos.keys().next().value);
+    cacheCustos.set(chave, { em: now(), v });
+    return v;
+  };
 
   async function seller() {
     const rows = await consulta('SELECT user_id FROM mercado_livre_settings WHERE id = 1 LIMIT 1');
@@ -238,6 +260,7 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
       condicao: ['new', 'used', 'not_specified'].includes(row.condition) ? row.condition : null,
       garantia: Number.isSafeInteger(dias) && dias >= 0 ? { tipo: dias === 0 ? 'Sem garantia' : 'Garantia do vendedor', ...(dias > 0 ? { tempo: `${dias} dias` } : {}) } : null,
       medidas: catalogMeasures(row),
+      original: originalDe(row),
     };
   }
 
@@ -261,7 +284,11 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
         ...(Array.isArray(a.values) && a.values.length ? { valores: a.values.slice(0, 100).map((v) => String(v.name)) } : {}),
         ...(Array.isArray(a.allowed_units) && a.allowed_units.length ? { unidades: a.allowed_units.map((u) => String(u.id)) } : {}),
         preenchido: preenchidos.has(String(a.id)) }));
-    return { sugestoes, obrigatorios };
+    // agent-ml-draft-v4: compatibilidade (opcional, editável): onde vai a marca/modelo do aparelho
+    const compatibilidade = (Array.isArray(ficha.attributes) ? ficha.attributes : [])
+      .filter((a) => /^COMPATIBLE_/.test(String(a?.id || '')) && !a.tags?.read_only && !(a.tags?.required || a.tags?.catalog_required || a.tags?.new_required))
+      .map((a) => ({ id: String(a.id), nome: String(a.name || a.id), multivalor: !!a.tags?.multivalued }));
+    return { sugestoes, obrigatorios, compatibilidade };
   }
 
   // agent-ml-draft-v2 (07/12/2026): o ML fechou a busca pública /sites/MLB/search (403 para todos, com e sem token).
@@ -320,24 +347,10 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     return { itens: [], aviso: `Sem referência de mercado: o ML não liberou preço de anúncios parecidos${st.length ? ` (status ${st.join(', ')})` : ''}. O preço sai só pela margem.` };
   }
 
-  async function custos(body = {}) {
-    const cat = String(body.categoria || '').trim();
-    if (!/^MLB\d+$/.test(cat)) throw fail('Categoria inválida (use MLB...).');
-    const precoCent = Math.round(Number(body.preco) * 100);
-    if (!Number.isSafeInteger(precoCent) || precoCent <= 0) throw fail('Informe o preço em reais (maior que zero).');
-    const listingType = body.listingType == null ? 'gold_special' : String(body.listingType);
-    if (!LISTING_TYPES.includes(listingType)) throw fail('listingType deve ser gold_special ou gold_pro.');
-    let medidas = {};
-    const d = plain(body.dimensoes) ? body.dimensoes : null;
-    const pos = (v) => Number.isFinite(Number(v)) && Number(v) > 0;
-    if (d && pos(d.altura) && pos(d.largura) && pos(d.comprimento) && pos(body.peso)) {
-      medidas = { grams: Math.ceil(Number(body.peso)), height: Math.ceil(Number(d.altura)), width: Math.ceil(Number(d.largura)), length: Math.ceil(Number(d.comprimento)) };
-    } else if (body.productId) {
-      medidas = catalogMeasures(await produtoPorId(body.productId, ', p.weight_kg, p.dimensions'));
-    }
+  async function custoUm({ cat, precoCent, listingType, medidas }) {
     const preco = (precoCent / 100).toFixed(2);
     const resource = `/sites/MLB/listing_prices?${new URLSearchParams({ category_id: cat, price: preco, currency_id: 'BRL', listing_type_id: listingType })}`;
-    const resposta = await request(resource);
+    const resposta = await doCache(`lp|${cat}|${listingType}|${precoCent}`, () => request(resource));
     const taxas = officialFees(resposta, listingType, `https://api.mercadolibre.com${resource}`);
     const linha = (Array.isArray(resposta) ? resposta : [resposta]).find((r) => r?.listing_type_id === listingType);
     const fixa = Math.min(taxas.saleFeeCents, Math.ceil(Number(((Number(linha?.sale_fee_details?.fixed_fee) || 0) * 100).toFixed(6))));
@@ -347,18 +360,45 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     else if (!(medidas.grams && medidas.height && medidas.width && medidas.length)) { freteCent = null; avisos.push('Sem peso e medidas: frete não calculado (o líquido está sem o frete).'); }
     else {
       try {
-        const vendedor = await seller();
-        const q = new URLSearchParams({ dimensions: `${medidas.height}x${medidas.width}x${medidas.length},${medidas.grams}`, item_price: preco,
-          listing_type_id: listingType, mode: 'me2', condition: 'new', logistic_type: 'drop_off', verbose: 'true' });
-        const frete = await request(`/users/${vendedor}/shipping_options/free?${q}`);
-        const custo = Number(frete?.coverage?.all_country?.list_cost);
-        if (!Number.isFinite(custo) || custo < 0) throw new Error('sem list_cost');
-        freteCent = Math.round(custo * 100);
+        const dims = `${medidas.height}x${medidas.width}x${medidas.length},${medidas.grams}`;
+        freteCent = await doCache(`fr|${dims}|${listingType}|${precoCent}`, async () => {
+          const vendedor = await seller();
+          const q = new URLSearchParams({ dimensions: dims, item_price: preco,
+            listing_type_id: listingType, mode: 'me2', condition: 'new', logistic_type: 'drop_off', verbose: 'true' });
+          const frete = await request(`/users/${vendedor}/shipping_options/free?${q}`);
+          const custo = Number(frete?.coverage?.all_country?.list_cost);
+          if (!Number.isFinite(custo) || custo < 0) throw new Error('sem list_cost');
+          return Math.round(custo * 100);
+        });
       } catch { freteCent = null; avisos.push('O ML não informou o frete agora (o líquido está sem o frete).'); }
     }
     const liquido = precoCent - taxas.saleFeeCents - taxas.listingFeeCents - (freteCent || 0);
     return { comissao: reais(taxas.saleFeeCents - fixa), taxaFixa: reais(fixa + taxas.listingFeeCents), frete: freteCent == null ? null : reais(freteCent),
-      liquido: reais(liquido), listingType, avisos };
+      liquido: reais(liquido), avisos };
+  }
+
+  async function custos(body = {}) {
+    const cat = String(body.categoria || '').trim();
+    if (!/^MLB\d+$/.test(cat)) throw fail('Categoria inválida (use MLB...).');
+    const lote = Array.isArray(body.precos);
+    const lista = lote ? body.precos : [body.preco];
+    if (lote && (!lista.length || lista.length > MAX_PRECOS_LOTE)) throw fail(`Envie de 1 a ${MAX_PRECOS_LOTE} preços.`);
+    const cents = [...new Set(lista.map((v) => Math.round(Number(v) * 100)))];
+    if (cents.some((c) => !Number.isSafeInteger(c) || c <= 0)) throw fail('Informe o preço em reais (maior que zero).');
+    const listingType = body.listingType == null ? 'gold_special' : String(body.listingType);
+    if (!LISTING_TYPES.includes(listingType)) throw fail('listingType deve ser gold_special ou gold_pro.');
+    let medidas = {};
+    const d = plain(body.dimensoes) ? body.dimensoes : null;
+    const pos = (v) => Number.isFinite(Number(v)) && Number(v) > 0;
+    if (d && pos(d.altura) && pos(d.largura) && pos(d.comprimento) && pos(body.peso)) {
+      medidas = { grams: Math.ceil(Number(body.peso)), height: Math.ceil(Number(d.altura)), width: Math.ceil(Number(d.largura)), length: Math.ceil(Number(d.comprimento)) };
+    } else if (body.productId && cents.some((c) => c >= FRETE_VENDEDOR_A_PARTIR * 100)) {
+      medidas = catalogMeasures(await produtoPorId(body.productId, ', p.weight_kg, p.dimensions'));
+    }
+    if (!lote) return { ...(await custoUm({ cat, precoCent: cents[0], listingType, medidas })), listingType };
+    const opcoes = [];
+    for (const precoCent of cents.sort((a, b) => a - b)) opcoes.push({ preco: reais(precoCent), ...(await custoUm({ cat, precoCent, listingType, medidas })) });
+    return { opcoes, limites: LIMITES_PRECO, listingType };
   }
 
   const mensagemDo = (code) => `O ML recusou: ${code}.`;
@@ -429,4 +469,4 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   return api;
 }
 
-module.exports = { MARK, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };
+module.exports = { LIMITES_PRECO, MARK, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };

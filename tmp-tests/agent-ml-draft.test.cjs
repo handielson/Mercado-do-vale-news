@@ -277,6 +277,68 @@ test('custos: comissão e taxa fixa do listing_prices, frete do vendedor a parti
   await assert.rejects(api.custos({ categoria: 'MLB5672', preco: 0 }), (e) => e.statusCode === 400);
 });
 
+// agent-ml-draft-v4 (07/12, decisão do dono): o Paulo testa vários preços para achar o mais vantajoso.
+// Correção: custos aceita {precos: [...]} (até 12) e responde {opcoes, limites}; cache de 10 min na rota.
+// Por quê: subir R$ 1 pode mudar a faixa do ML (taxa fixa, frete grátis a partir de R$ 79) e o Paulo não pode martelar o ML.
+test('custos em lote: uma resposta por preço (sem repetir), limites conhecidos do ML e cache na rota', async () => {
+  let nFees = 0;
+  const fees = (resource) => { nFees++; const u = new URL(`https://x${resource}`); const price = Number(u.searchParams.get('price')); const fixa = price < 12.5 ? Number((price / 2).toFixed(2)) : 0; return [{ listing_type_id: u.searchParams.get('listing_type_id'), currency_id: 'BRL', sale_fee_amount: Number((price * 0.13 + fixa).toFixed(2)), listing_fee_amount: 0, sale_fee_details: { fixed_fee: fixa } }]; };
+  const ml = fakeMl({ '/sites/MLB/listing_prices': fees, '/users/416389239/shipping_options/free': { coverage: { all_country: { list_cost: 21.45 } } } });
+  const api = createAgentMlDraft({ pool: fakePool(), request: ml.request });
+  const out = await api.custos({ categoria: 'MLB12953', precos: [12.9, 11.9, 12.9, 79.9, 78.9], productId: 'a1' });
+  assert.deepEqual(out.opcoes.map((o) => o.preco), [11.9, 12.9, 78.9, 79.9], 'em ordem, sem repetir');
+  const o119 = out.opcoes[0], o129 = out.opcoes[1];
+  assert.equal(o119.taxaFixa, 5.95); assert.equal(o129.taxaFixa, 0);
+  assert.ok(o129.liquido > o119.liquido + 5, 'a R$ 12,90 sobra muito mais que a R$ 11,90');
+  assert.equal(out.opcoes[2].frete, 0); assert.equal(out.opcoes[3].frete, 21.45, 'a partir de R$ 79 o vendedor paga o frete');
+  for (const o of out.opcoes) assert.deepEqual(Object.keys(o).sort(), ['avisos', 'comissao', 'frete', 'liquido', 'preco', 'taxaFixa']);
+  assert.deepEqual(out.limites, [12.5, 29, 50, 79]);
+  assert.equal(out.listingType, 'gold_special');
+  assert.equal(nFees, 4);
+  await api.custos({ categoria: 'MLB12953', precos: [11.9, 12.9], productId: 'a1' });
+  await api.custos({ categoria: 'MLB12953', preco: 12.9 });
+  assert.equal(nFees, 4, 'mesmo preço, categoria e tipo dentro de 10 min: vem do cache');
+  await assert.rejects(api.custos({ categoria: 'MLB12953', precos: Array.from({ length: 13 }, (_, i) => 10 + i) }), (e) => e.statusCode === 400 && /12/.test(e.message));
+  await assert.rejects(api.custos({ categoria: 'MLB12953', precos: [0] }), (e) => e.statusCode === 400);
+  assert.ok(ml.calls.every((c) => c.method === 'GET'));
+});
+
+// agent-ml-draft-v4: a categoria traz os atributos de compatibilidade (ex.: COMPATIBLE_CELLPHONE_TABLET_AND_GPS_MODELS nas películas).
+// Por quê: a marca do aparelho vai no atributo de compatibilidade, e não como marca do produto (risco de "produto pirata").
+test('categoria: atributos de compatibilidade opcionais (sem read_only) vêm em compatibilidade, com multivalor', async () => {
+  const ml = fakeMl({
+    '/sites/MLB/domain_discovery/search': [{ category_id: 'MLB12953', category_name: 'Películas Protetoras' }],
+    '/categories/MLB12953/attributes': [
+      { id: 'BRAND', name: 'Marca da película de tela', value_type: 'string', tags: { required: true } },
+      { id: 'COMPATIBLE_CELLPHONE_TABLET_AND_GPS_BRANDS', name: 'Marcas de celulares, tablets e GPS compatíveis', value_type: 'string', tags: { multivalued: true } },
+      { id: 'COMPATIBLE_CELLPHONE_TABLET_AND_GPS_MODELS', name: 'Modelos de celulares, tablets e GPS compatíveis', value_type: 'string', tags: { multivalued: true } },
+      { id: 'COMPATIBLE_CELLPHONE_MODELS', name: 'Modelos compatíveis', value_type: 'string', tags: { hidden: true, multivalued: true, read_only: true } },
+      { id: 'HAS_COMPATIBILITIES', name: 'Tem compatibilidades', value_type: 'boolean', tags: { hidden: true, read_only: true } },
+    ],
+    '/categories/MLB12953': { id: 'MLB12953', name: 'Películas Protetoras', settings: { max_title_length: 60 }, path_from_root: [{ name: 'Celulares e Telefones' }, { name: 'Películas Protetoras' }] },
+  });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).categoria({ titulo: 'Película 3D Compatível com Redmi Note 12' });
+  assert.deepEqual(out.obrigatorios.map((o) => o.id), ['BRAND']);
+  assert.deepEqual(out.compatibilidade, [
+    { id: 'COMPATIBLE_CELLPHONE_TABLET_AND_GPS_BRANDS', nome: 'Marcas de celulares, tablets e GPS compatíveis', multivalor: true },
+    { id: 'COMPATIBLE_CELLPHONE_TABLET_AND_GPS_MODELS', nome: 'Modelos de celulares, tablets e GPS compatíveis', multivalor: true },
+  ]);
+});
+
+// agent-ml-draft-v4: base diz se o produto está marcado como original no cadastro (specs.original).
+// Por quê: a Regina só deixa marca famosa no atributo Marca com o produto marcado como original (e mesmo assim vai como "precisa de ajuda").
+test('base: original vem de specs.original (true, 1 ou "sim"); sem marcação = false', async () => {
+  const sem = await createAgentMlDraft({ pool: fakePool(), request: fakeMl().request }).base({ productId: 'a2' });
+  assert.equal(sem.original, false);
+  const i = PRODUTOS.findIndex((p) => p.id === 'a2');
+  const antes = PRODUTOS[i];
+  for (const v of ['{"original":true}', '{"original":"sim"}', '{"original":1}']) {
+    PRODUTOS[i] = { ...antes, specs: v };
+    try { assert.equal((await createAgentMlDraft({ pool: fakePool(), request: fakeMl().request }).base({ productId: 'a2' })).original, true, v); }
+    finally { PRODUTOS[i] = antes; }
+  }
+});
+
 test('validar: chama só /items/validate e nunca POST /items; categoria de celular nem vai ao ML', async () => {
   const ml = fakeMl({ '/items/validate': null, '/categories/MLB5672': { id: 'MLB5672', name: 'Cabos', path_from_root: [{ name: 'Informática' }, { name: 'Cabos' }] }, '/categories/MLB1055': { id: 'MLB1055', name: 'Celulares e Smartphones', path_from_root: [{ name: 'Celulares e Telefones' }, { name: 'Celulares e Smartphones' }] } });
   const api = createAgentMlDraft({ pool: fakePool(), request: ml.request });

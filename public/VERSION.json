@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.978-validate-family-name",
+  "version": "v1.2.979-preco-marca-ml",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.978-validate-family-name",
+  "tag": "v1.2.979-preco-marca-ml",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Equipe de anúncios do ML: POST /agent/monitor/ml/validar manda family_name no lugar do title quando a conta está no modelo novo (tag user_product_seller), como a publicação já faz (modeOf). Antes o ML respondia body.required_fields e a Regina devolvia o rascunho. Só API; sem build de site.",
+  "summary": "Equipe de anúncios do ML: custos em lote ({precos} → {opcoes, limites}) com cache de 10 min; categoria traz os atributos de compatibilidade (COMPATIBLE_*); base traz original (specs.original). Para o painel 1.36.0 (preço mais vantajoso e título seguro contra produto pirata). Só API; sem build de site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -57,19 +57,19 @@
     "tmp-tests/agent-ml-draft.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.978-validate-family-name.md"
+    "docs/versoes/2026-12-07-v1.2.979-preco-marca-ml.md"
   ],
   "validations": [
-    "VM: agent-ml-draft 18/18 (modelo novo → family_name; conta antiga → title)",
-    "VM: bot-monitor-api, mercado-livre-publication e mercado-livre-core verdes",
-    "Chamada real na VPS (módulo novo em cópia temporária): validar do rascunho real da película → ok:true, só 2 avisos de frete; chamadas: GET /categories, GET /users/me, POST /items/validate",
-    "API: --agent-ml-draft-check (só o módulo) → --agent-ml-draft-only; sha256 igual ao repo; mdv-api online; /status 200 local e público; sem chave 401; sem erro novo no log"
+    "VM: agent-ml-draft 21/21 (lote + cache, compatibilidade, original)",
+    "VM: bot-monitor-api 27/27, mercado-livre-core 8/8, mercado-livre-publication 36/36",
+    "API: --agent-ml-draft-check (só o módulo) → --agent-ml-draft-only; sha256 igual ao repo; mdv-api online; /status 200 público; sem chave 401",
+    "Chamada real (CCE, pasta temporária): custos em lote e validate da película com modelos compatíveis em values → ok:true"
   ],
   "site_release": {
     "status": "publicada",
     "release": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
     "previous": "/var/www/mdv-site/releases/20261206-112547-v1-2-972-pix-parcela-sem-taxa",
-    "note": "v1.2.976 sem build de site (só API); site continua na release da v1.2.974."
+    "note": "v1.2.976 a v1.2.979 sem build de site (só API); site continua na release da v1.2.974."
   },
   "nginx_release": {
     "status": "publicada",
@@ -124,7 +124,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.977-referencia-ml publicada (API, 07/12).",
+  "pending_previous": "v1.2.978-validate-family-name publicada (API, 07/12).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -166,7 +166,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.978: agent-ml-draft-v3 (só o módulo). Backup /var/www/mdv-api/backups/agent-ml-draft-1796644466671."
+    "note": "v1.2.979: agent-ml-draft-v4 (só o módulo). Backup /var/www/mdv-api/backups/agent-ml-draft-1796646390587."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
