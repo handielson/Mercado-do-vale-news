@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.992-foco-externo",
+  "version": "v1.2.993-video-anuncios-ml",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.992-foco-externo",
+  "tag": "v1.2.993-video-anuncios-ml",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Oferta de UM aparelho por fora do fluxo do robô (Vera pelo painel, card do coordenador, equipe à mão) vira o aparelho em foco no estado do robô (conversation_state.salesPostList, bot-focus-offer-v1 na API: foco opcional no /agent/monitor/send e detecção determinística do texto); no n8n, resposta curta ao foco (cor → passo de depois da cor; sim → pergunta a cor; cor sem estoque → cores disponíveis; sales-external-focus-v1). Painel do CCE 1.44.1 manda o foco da Vera. API + n8n, sem site.",
+  "summary": "Vídeo do produto nos rascunhos do ML da equipe de anúncios (painel do CCE 1.45.0): a rota base traz video {url, sku, origem} (próprio, kit de um produto, variação ou <SKU>.mp4 por HEAD) e a rota descricao traz o que o anúncio publicado já tem no ML (video_id/clips, só GET) e o vídeo do MdV para a Parte B (agent-ml-video-v1, services/agentMercadoLivreVideo.cjs). Só leitura: nada enviado ao ML. API, sem site.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -55,26 +55,24 @@
     "autoresponder_legado_reposicao": "vps_server.cjs/vps_server.js (autoresponder legado da API, parado desde 26/06/2026) ainda tem \"acabou todo estoque no momento e estamos aguardando reposicao\" (buildAutoresponderUnavailableDeviceReply). Não está no robô n8n; trocar se o legado voltar a ser usado.",
     "oferta_agente_fora_do_estado": "Mensagem aprovada no painel (agente-servidor-aprovado) não grava o aparelho no estado do robô; o \"Sim\" depende do classificador achar o modelo no histórico (v1.2.985 cobre 1 aparelho com memória e pergunta). Gravar o produto ofertado no estado quando o agente envia.",
     "r158256r_duplicado": "Redmi 15 8/256 Roxo: dois cadastros ativos com o mesmo SKU R158256R (estoque 1 cada). Conferir se é duplicado.",
-    "rede_herdada_da_lista": "O filtro de rede (4g) da lista anterior continua indo para a busca de um modelo novo; com a v1.2.985 não derruba mais o modelo 4G, mas um modelo 5G pedido depois de uma lista 4G ainda pode não bater."
+    "rede_herdada_da_lista": "O filtro de rede (4g) da lista anterior continua indo para a busca de um modelo novo; com a v1.2.985 não derruba mais o modelo 4G, mas um modelo 5G pedido depois de uma lista 4G ainda pode não bater.",
+    "ml_clips_403": "O ML nega (403, PolicyAgent) GET /marketplace/items/{id}/clips para a conta principal (07/12). Para a Lia enviar clip na Parte B: pedir/liberar o acesso de clips no DevCenter ou enviar pelo app/Central de vendedores. video_id (YouTube) o ML não aceita mais."
   },
   "site_source_base": "5e6cb05a",
   "changed_files": [
-    "services/agentMercadoLivreDescricao.cjs",
+    "services/agentMercadoLivreVideo.cjs",
     "services/agentMercadoLivreDraft.cjs",
+    "services/agentMercadoLivreDescricao.cjs",
     "scripts/deploy-agent-ml-draft.cjs",
-    "tmp-tests/agent-ml-descricao.test.cjs",
+    "tmp-tests/agent-ml-video.test.cjs",
     "tmp-tests/agent-ml-draft.test.cjs",
-    "tmp-tests/agent-ml-mural.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.991-debora-descricao.md"
+    "docs/versoes/2026-12-07-v1.2.993-video-anuncios-ml.md"
   ],
   "validations": [
-    "agent-ml-descricao 6/6, agent-ml-draft 21/21, agent-ml-mural 8/8, agent-sales-today 11/11",
-    "bot-monitor-api + mercado-livre-core + mercado-livre-publication 72/72",
-    "--agent-ml-draft-check: só os 2 módulos mudam; --agent-ml-draft-only: backup /var/www/mdv-api/backups/agent-ml-draft-1796667554143",
-    "Chamada real (CCE): publicados 621 ativos, 45 fora (celular/tablet/IMEI), 576 no rodízio, ~100 s na 1ª leitura (depois cache 6 h); descricao 200 (MLB4282518399); nada escrito no ML (621 ativos antes e depois)",
-    "Aviso ao Doutor Davi: início e fim registrados (API respondeu)"
+    "agent-ml-video 7/7, agent-ml-draft 21/21, agent-ml-descricao 6/6 (34/34)",
+    "espião: só SELECT no banco, HEAD só em videos.mercadodovale.com.br, só GET no ML (nenhum upload de clip)"
   ],
   "site_release": {
     "status": "publicada",
@@ -135,7 +133,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.990-indicacao-melhor-aparelho publicada.",
+  "pending_previous": "v1.2.992-foco-externo publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -177,7 +175,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.991: agent-ml-descricao-v1 (services/agentMercadoLivreDescricao.cjs, registrado pelo agentMercadoLivreDraft.cjs). Backup /var/www/mdv-api/backups/agent-ml-draft-1796667554143."
+    "note": "v1.2.993: agent-ml-video-v1 (services/agentMercadoLivreVideo.cjs, levado pelo deploy-agent-ml-draft)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

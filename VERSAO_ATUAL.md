@@ -1,3 +1,10 @@
+# v1.2.993-video-anuncios-ml
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12; painel do CCE 1.45.0).
+Vídeo do produto nos rascunhos do ML (pedido do dono: "nos anúncios estou sentindo falta dos vídeos"): a rota `base` traz `video` (próprio, kit de um produto, variação ou `<SKU>.mp4`) e a `descricao` diz o que o anúncio já tem no ML e o vídeo do MdV para a Parte B. Só leitura; nada enviado ao ML. Registro: `docs/versoes/2026-12-07-v1.2.993-video-anuncios-ml.md`.
+
+---
+
 # v1.2.992-foco-externo
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + robô n8n, 07/12; painel do CCE 1.44.1).

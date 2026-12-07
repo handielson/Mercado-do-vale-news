@@ -146,7 +146,7 @@ test('custo igual ou maior que o preço fica fora dos candidatos e da base (deci
   assert.equal(faltaParaAnunciar(P('x', { price_cost: '2990.00' })), 'custo igual ou maior que o preço');
   assert.equal(faltaParaAnunciar(P('x', { price_cost: '2990.01' })), 'custo igual ou maior que o preço');
   assert.equal(faltaParaAnunciar(P('x', { price_cost: '2989.99' })), '');
-  const api = createAgentMlDraft({ pool: fakePool(), request: fakeMl().request });
+  const api = createAgentMlDraft({ pool: fakePool(), request: fakeMl().request, headVideo: async () => false });
   const ids = (await api.candidatos({ limite: '50' })).map((c) => c.productId);
   assert.ok(!ids.includes('ce') && !ids.includes('cm'), ids.join(','));
   await assert.rejects(api.base({ productId: 'ce' }), (e) => e.statusCode === 409 && /custo igual ou maior que o preço/.test(e.message));
@@ -154,12 +154,12 @@ test('custo igual ou maior que o preço fica fora dos candidatos e da base (deci
 
 test('candidatos: se o ML não responde para um SKU, na dúvida o produto fica fora', async () => {
   const ml = fakeMl({ '/users/416389239/items/search': (r) => { if (/SKU-a3/.test(r)) throw new Error('timeout'); return { results: /SKU-REMOTO/.test(r) ? ['MLB123'] : [] }; } });
-  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).candidatos({});
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).candidatos({});
   assert.deepEqual(out.map((c) => c.productId), ['a2', 'a1', 'nm']);
 });
 
 test('base: rascunho do cadastro (porta do createDraft) e recusa celular ou já anunciado', async () => {
-  const api = createAgentMlDraft({ pool: fakePool(), request: fakeMl().request });
+  const api = createAgentMlDraft({ pool: fakePool(), request: fakeMl().request, headVideo: async () => false });
   const b = await api.base({ productId: 'a2' });
   assert.equal(b.productId, 'a2'); assert.equal(b.sku, 'SKU-a2'); assert.equal(b.titulo, 'Carregador Turbo 33W');
   assert.equal(b.descricao, 'Cabo bom'); assert.deepEqual(b.fotos, ['https://img.example/a.png']); assert.equal(b.gtin, '7891234567895');
@@ -186,7 +186,7 @@ test('categoria: preditor do ML, caminho, limite do título e obrigatórios; cat
     '/categories/MLB1055/attributes': [],
     '/categories/MLB1055': { id: 'MLB1055', name: 'Celulares e Smartphones', settings: { max_title_length: 60 }, path_from_root: [{ name: 'Celulares e Telefones' }, { name: 'Celulares e Smartphones' }] },
   });
-  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).categoria({ titulo: 'Cabo HDMI 2 metros 4K', atributos: [{ id: 'BRAND', valor: 'Lcx' }] });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).categoria({ titulo: 'Cabo HDMI 2 metros 4K', atributos: [{ id: 'BRAND', valor: 'Lcx' }] });
   assert.deepEqual(out.sugestoes, [
     { id: 'MLB5672', nome: 'Cabos', caminho: 'Informática > Cabos', limiteTitulo: 60, bloqueada: false },
     { id: 'MLB1055', nome: 'Celulares e Smartphones', caminho: 'Celulares e Telefones > Celulares e Smartphones', limiteTitulo: 60, bloqueada: true },
@@ -198,7 +198,7 @@ test('categoria: preditor do ML, caminho, limite do título e obrigatórios; cat
     { id: 'CONNECTOR', nome: 'Conector', tipo: 'list', valores: ['HDMI', 'USB-C'], preenchido: false },
   ]);
   assert.ok(ml.calls.every((c) => c.method === 'GET'));
-  await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request }).categoria({ titulo: 'x' }), (e) => e.statusCode === 400);
+  await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).categoria({ titulo: 'x' }), (e) => e.statusCode === 400);
 });
 
 // agent-ml-draft-v2 (07/12): a busca pública /sites/MLB/search dá 403 para todos; a referência vem do catálogo e dos mais vendidos.
@@ -209,7 +209,7 @@ const proibido = () => { throw Object.assign(new Error('Mercado Livre API 403: f
 
 test('referencia: catálogo (/products/search + itens do produto), nunca a busca pública', async () => {
   const ml = fakeMl({ '/products/search': PROD_SEARCH, '/products/': prodItems, '/sites/MLB/search': proibido });
-  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo hdmi' });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).referencia({ q: 'cabo hdmi' });
   assert.ok(Array.isArray(out));
   assert.deepEqual(out, [
     { itemId: 'MLB9001', titulo: 'Cabo HDMI 2m 4K', preco: 29.9, catalogoProductId: 'MLB111' },
@@ -229,7 +229,7 @@ test('referencia: com categoria soma os mais vendidos (/highlights + /items?ids)
     '/items?ids=': (resource) => new URL(`https://x${resource}`).searchParams.get('ids').split(',').map((id, i) => (i === 1 ? { code: 403, body: { id, error: 'access_denied' } }
       : { code: 200, body: { id, title: `Cabo ${id}`, price: 20 + i, sold_quantity: 5 * i, catalog_product_id: i === 0 ? 'MLB555' : null, seller_id: 1 } })),
   });
-  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo hdmi', categoria: 'MLB5672' });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).referencia({ q: 'cabo hdmi', categoria: 'MLB5672' });
   assert.equal(out.length, 10);
   assert.deepEqual(out[0], { itemId: 'MLB9003', titulo: 'Cabo HDMI 3m', preco: 35.5, catalogoProductId: 'MLB222' });
   assert.deepEqual(out[1], { itemId: 'MLB700', titulo: 'Cabo MLB700', preco: 20, vendidos: 0, catalogoProductId: 'MLB555' });
@@ -239,32 +239,32 @@ test('referencia: com categoria soma os mais vendidos (/highlights + /items?ids)
   assert.match(ids.resource, /attributes=id%2Ctitle%2Cprice%2Csold_quantity%2Ccatalog_product_id/);
   assert.ok(new URL(`https://x${ids.resource}`).searchParams.get('ids').split(',').length <= 20);
   assert.ok(ml.calls.every((c) => c.method === 'GET'));
-  await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo', categoria: 'XYZ' }), (e) => e.statusCode === 400);
-  await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'x' }), (e) => e.statusCode === 400);
+  await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).referencia({ q: 'cabo', categoria: 'XYZ' }), (e) => e.statusCode === 400);
+  await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).referencia({ q: 'x' }), (e) => e.statusCode === 400);
 });
 
 test('referencia: produto de catálogo entre os mais vendidos entra com o nome do produto', async () => {
   const ml = fakeMl({ '/products/search': { results: [] }, '/highlights/MLB/category/MLB5672': { content: [{ id: 'MLB111', type: 'PRODUCT' }, { id: 'MLBU9', type: 'USER_PRODUCT' }] },
     '/products/MLB111/items': prodItems, '/products/MLB111': { id: 'MLB111', name: 'Cabo HDMI 2m 4K' } });
-  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo hdmi', categoria: 'MLB5672' });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).referencia({ q: 'cabo hdmi', categoria: 'MLB5672' });
   assert.deepEqual(out.map((x) => [x.itemId, x.titulo, x.catalogoProductId]), [['MLB9001', 'Cabo HDMI 2m 4K', 'MLB111'], ['MLB9002', 'Cabo HDMI 2m 4K', 'MLB111']]);
 });
 
 test('referencia: se tudo falhar (403/500 ou sem preço) responde lista vazia com aviso, sem detalhe do ML', async () => {
   const quebra = () => { throw Object.assign(new Error('Mercado Livre API 403: {"segredo":"abc"}'), { remoteStatus: 403 }); };
   const ml = fakeMl({ '/products/search': PROD_SEARCH, '/products/': quebra, '/highlights/': quebra, '/items?ids=': quebra });
-  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).referencia({ q: 'cabo hdmi', categoria: 'MLB5672' });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).referencia({ q: 'cabo hdmi', categoria: 'MLB5672' });
   assert.deepEqual(out.itens, []);
   assert.match(out.aviso, /sem referência de mercado/i);
   assert.doesNotMatch(JSON.stringify(out), /segredo|abc/);
-  const vazio = await createAgentMlDraft({ pool: fakePool(), request: fakeMl({ '/products/search': quebra }).request }).referencia({ q: 'cabo hdmi' });
+  const vazio = await createAgentMlDraft({ pool: fakePool(), request: fakeMl({ '/products/search': quebra, headVideo: async () => false }).request }).referencia({ q: 'cabo hdmi' });
   assert.deepEqual(vazio.itens, []); assert.match(vazio.aviso, /sem referência de mercado/i);
 });
 
 test('custos: comissão e taxa fixa do listing_prices, frete do vendedor a partir de R$ 79', async () => {
   const fees = (resource) => { const u = new URL(`https://x${resource}`); const price = Number(u.searchParams.get('price')); return [{ listing_type_id: u.searchParams.get('listing_type_id'), currency_id: 'BRL', sale_fee_amount: Number((price * 0.14 + (price < 79 ? 6.25 : 0)).toFixed(2)), listing_fee_amount: 0, sale_fee_details: { fixed_fee: price < 79 ? 6.25 : 0 } }]; };
   const ml = fakeMl({ '/sites/MLB/listing_prices': fees, '/users/416389239/shipping_options/free': { coverage: { all_country: { list_cost: 21.45 } } } });
-  const api = createAgentMlDraft({ pool: fakePool(), request: ml.request });
+  const api = createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false });
   assert.deepEqual(await api.custos({ categoria: 'MLB5672', preco: 29.9 }), { comissao: 4.19, taxaFixa: 6.25, frete: 0, liquido: 19.46, listingType: 'gold_special', avisos: ['Abaixo de R$ 79 o frete é pago pelo comprador.'] });
   const caro = await api.custos({ categoria: 'MLB5672', preco: 100, listingType: 'gold_pro', peso: 300, dimensoes: { altura: 5, largura: 10, comprimento: 20 } });
   assert.deepEqual(caro, { comissao: 14, taxaFixa: 0, frete: 21.45, liquido: 64.55, listingType: 'gold_pro', avisos: [] });
@@ -284,7 +284,7 @@ test('custos em lote: uma resposta por preço (sem repetir), limites conhecidos 
   let nFees = 0;
   const fees = (resource) => { nFees++; const u = new URL(`https://x${resource}`); const price = Number(u.searchParams.get('price')); const fixa = price < 12.5 ? Number((price / 2).toFixed(2)) : 0; return [{ listing_type_id: u.searchParams.get('listing_type_id'), currency_id: 'BRL', sale_fee_amount: Number((price * 0.13 + fixa).toFixed(2)), listing_fee_amount: 0, sale_fee_details: { fixed_fee: fixa } }]; };
   const ml = fakeMl({ '/sites/MLB/listing_prices': fees, '/users/416389239/shipping_options/free': { coverage: { all_country: { list_cost: 21.45 } } } });
-  const api = createAgentMlDraft({ pool: fakePool(), request: ml.request });
+  const api = createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false });
   const out = await api.custos({ categoria: 'MLB12953', precos: [12.9, 11.9, 12.9, 79.9, 78.9], productId: 'a1' });
   assert.deepEqual(out.opcoes.map((o) => o.preco), [11.9, 12.9, 78.9, 79.9], 'em ordem, sem repetir');
   const o119 = out.opcoes[0], o129 = out.opcoes[1];
@@ -317,7 +317,7 @@ test('categoria: atributos de compatibilidade opcionais (sem read_only) vêm em 
     ],
     '/categories/MLB12953': { id: 'MLB12953', name: 'Películas Protetoras', settings: { max_title_length: 60 }, path_from_root: [{ name: 'Celulares e Telefones' }, { name: 'Películas Protetoras' }] },
   });
-  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request }).categoria({ titulo: 'Película 3D Compatível com Redmi Note 12' });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).categoria({ titulo: 'Película 3D Compatível com Redmi Note 12' });
   assert.deepEqual(out.obrigatorios.map((o) => o.id), ['BRAND']);
   assert.deepEqual(out.compatibilidade, [
     { id: 'COMPATIBLE_CELLPHONE_TABLET_AND_GPS_BRANDS', nome: 'Marcas de celulares, tablets e GPS compatíveis', multivalor: true },
@@ -328,20 +328,20 @@ test('categoria: atributos de compatibilidade opcionais (sem read_only) vêm em 
 // agent-ml-draft-v4: base diz se o produto está marcado como original no cadastro (specs.original).
 // Por quê: a Regina só deixa marca famosa no atributo Marca com o produto marcado como original (e mesmo assim vai como "precisa de ajuda").
 test('base: original vem de specs.original (true, 1 ou "sim"); sem marcação = false', async () => {
-  const sem = await createAgentMlDraft({ pool: fakePool(), request: fakeMl().request }).base({ productId: 'a2' });
+  const sem = await createAgentMlDraft({ pool: fakePool(), request: fakeMl().request, headVideo: async () => false }).base({ productId: 'a2' });
   assert.equal(sem.original, false);
   const i = PRODUTOS.findIndex((p) => p.id === 'a2');
   const antes = PRODUTOS[i];
   for (const v of ['{"original":true}', '{"original":"sim"}', '{"original":1}']) {
     PRODUTOS[i] = { ...antes, specs: v };
-    try { assert.equal((await createAgentMlDraft({ pool: fakePool(), request: fakeMl().request }).base({ productId: 'a2' })).original, true, v); }
+    try { assert.equal((await createAgentMlDraft({ pool: fakePool(), request: fakeMl().request, headVideo: async () => false }).base({ productId: 'a2' })).original, true, v); }
     finally { PRODUTOS[i] = antes; }
   }
 });
 
 test('validar: chama só /items/validate e nunca POST /items; categoria de celular nem vai ao ML', async () => {
   const ml = fakeMl({ '/items/validate': null, '/categories/MLB5672': { id: 'MLB5672', name: 'Cabos', path_from_root: [{ name: 'Informática' }, { name: 'Cabos' }] }, '/categories/MLB1055': { id: 'MLB1055', name: 'Celulares e Smartphones', path_from_root: [{ name: 'Celulares e Telefones' }, { name: 'Celulares e Smartphones' }] } });
-  const api = createAgentMlDraft({ pool: fakePool(), request: ml.request });
+  const api = createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false });
   const payload = { title: 'Cabo HDMI 2m', category_id: 'MLB5672', price: 29.9, currency_id: 'BRL', available_quantity: 1, buying_mode: 'buy_it_now', listing_type_id: 'gold_special', condition: 'new', pictures: [{ source: 'https://img.example/a.png' }] };
   assert.deepEqual(await api.validar({ payload }), { ok: true, erros: [], avisos: [] });
   const validate = ml.calls.filter((c) => c.method === 'POST');
@@ -359,13 +359,13 @@ test('validar: conta no modelo novo (user_product_seller) manda family_name no l
   const cat = { id: 'MLB12953', name: 'Películas Protetoras', path_from_root: [{ name: 'Celulares e Telefones' }, { name: 'Películas Protetoras' }] };
   const aviso = { cause: [{ type: 'warning', code: 'shipping.free_shipping.cost_exceeded', message: 'Free shipping costs exceeds sale' }] };
   const novo = fakeMl({ '/categories/': cat, '/users/me': { id: 416389239, tags: ['normal', 'user_product_seller'] }, '/items/validate': aviso });
-  const r = await createAgentMlDraft({ pool: fakePool(), request: novo.request }).validar({ payload: PAY });
+  const r = await createAgentMlDraft({ pool: fakePool(), request: novo.request, headVideo: async () => false }).validar({ payload: PAY });
   const enviado = JSON.parse(novo.calls.find((c) => c.resource === '/items/validate').body);
   assert.equal(enviado.family_name, 'Película 3D Redmi Note 12');
   assert.equal(enviado.title, undefined, 'o ML recusa title no modelo novo (body.invalid_fields)');
   assert.deepEqual(r, { ok: true, erros: [], avisos: [{ code: 'shipping.free_shipping.cost_exceeded', message: 'Free shipping costs exceeds sale' }] });
   const antiga = fakeMl({ '/categories/': cat, '/users/me': { id: 1, tags: ['normal'] }, '/items/validate': aviso });
-  await createAgentMlDraft({ pool: fakePool(), request: antiga.request }).validar({ payload: PAY });
+  await createAgentMlDraft({ pool: fakePool(), request: antiga.request, headVideo: async () => false }).validar({ payload: PAY });
   const env2 = JSON.parse(antiga.calls.find((c) => c.resource === '/items/validate').body);
   assert.equal(env2.title, 'Película 3D Redmi Note 12'); assert.equal(env2.family_name, undefined);
   assert.ok([...novo.calls, ...antiga.calls].every((c) => c.method === 'GET' || c.resource === '/items/validate'));
@@ -374,10 +374,10 @@ test('validar: conta no modelo novo (user_product_seller) manda family_name no l
 test('validar: erros e avisos do ML viram {code, message}', async () => {
   const cat = { '/categories/MLB5672': { id: 'MLB5672', name: 'Cabos', path_from_root: [] } };
   const avisos = fakeMl({ ...cat, '/items/validate': { error: 'validation_error', cause: [{ type: 'warning', code: 'item.attributes.missing_catalog_required', message: 'Faltam atributos' }] } });
-  assert.deepEqual(await createAgentMlDraft({ pool: fakePool(), request: avisos.request }).validar({ payload: { category_id: 'MLB5672' } }),
+  assert.deepEqual(await createAgentMlDraft({ pool: fakePool(), request: avisos.request, headVideo: async () => false }).validar({ payload: { category_id: 'MLB5672' } }),
     { ok: true, erros: [], avisos: [{ code: 'item.attributes.missing_catalog_required', message: 'Faltam atributos' }] });
   const recusa = fakeMl({ ...cat, '/items/validate': () => { throw Object.assign(new Error('Mercado Livre recusou a validação: item.title.length_invalid, item.price.invalid'), { statusCode: 400, remoteStatus: 400 }); } });
-  const out = await createAgentMlDraft({ pool: fakePool(), request: recusa.request }).validar({ payload: { category_id: 'MLB5672' } });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: recusa.request, headVideo: async () => false }).validar({ payload: { category_id: 'MLB5672' } });
   assert.equal(out.ok, false); assert.deepEqual(out.erros.map((e) => e.code), ['item.title.length_invalid', 'item.price.invalid']);
   assert.ok(out.erros.every((e) => typeof e.message === 'string' && e.message.length));
 });
@@ -428,5 +428,5 @@ test('deploy: só acrescenta a linha depois do registro do monitor, idempotente,
   assert.equal(out.replace(/\n\/\/ agent-ml-draft-v1[^\n]*\nrequire\('\.\/services\/agentMercadoLivreDraft\.cjs'\)[^\n]*/, ''), src);
   assert.throws(() => patch('sem âncora'), /anchor/);
   assert.throws(() => patch(`${ANCHOR}\n${ANCHOR}`), /anchor/);
-  assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs']); // agent-ml-mural-v1 + agent-ml-descricao-v1
+  assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs', 'services/agentMercadoLivreVideo.cjs']); // agent-ml-mural-v1 + agent-ml-descricao-v1 + agent-ml-video-v1
 });

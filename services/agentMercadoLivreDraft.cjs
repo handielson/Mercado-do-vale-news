@@ -14,6 +14,7 @@
 //   Por quê: o Paulo testa vários preços (subir R$ 1 pode mudar a faixa do ML) sem martelar o ML.
 // - categoria traz `compatibilidade` (atributos COMPATIBLE_* opcionais e editáveis). Por quê: a marca do aparelho vai lá, não na marca do produto.
 // - base traz `original` (specs.original no cadastro). Por quê: marca famosa no atributo Marca só com o produto marcado como original.
+// agent-ml-video-v1 (07/12/2026): base traz `video` ({url, sku, origem} ou null) pelo agentMercadoLivreVideo.cjs (só leitura).
 // Regras do dono:
 // - Conta: a principal (a de mercado_livre_settings, a mesma das vendas).
 // - Nada é publicado: este módulo só faz GET e POST /items/validate. Nunca POST /items (tmp-tests/agent-ml-draft.test.cjs prova).
@@ -27,6 +28,7 @@
 // - Dinheiro: o banco guarda centavos; as rotas recebem e devolvem reais (número, 2 casas).
 
 const { publicProduct, catalogMeasures, officialFees, createPublicationHandlers } = require('./mercadoLivrePublication.cjs');
+const { createVideoResolver } = require('./agentMercadoLivreVideo.cjs');
 
 const MARK = 'agent-ml-draft-v1';
 // Aparelhos vendidos por unidade (IMEI/serial). Igual a components/products/productCardStatus.js (tablet-as-phone-v1).
@@ -147,11 +149,12 @@ const MARCA_SQL = `COALESCE((SELECT b.name FROM brands b WHERE b.id = p.brand_id
 const PRODUTO_SQL = `p.id, p.sku, p.name, p.ean, p.price_retail, p.price_cost, p.stock_quantity, p.status, p.is_parent, p.is_virtual,
   p.is_gift, p.is_combo, p.category_id, p.images, p.image_url, p.specs, ${MARCA_SQL}`;
 
-function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasAcessorio = ACCESSORY_CATEGORY_IDS } = {}) {
+function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasAcessorio = ACCESSORY_CATEGORY_IDS, headVideo } = {}) {
   const acessorios = new Set([...categoriasAcessorio].map(String));
   if (!pool || typeof pool.query !== 'function') throw new Error('agent-ml-draft: falta pool');
   if (typeof request !== 'function') throw new Error('agent-ml-draft: falta request do ML');
   const consulta = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
+  const videos = createVideoResolver({ pool, now, ...(headVideo ? { head: headVideo } : {}) }); // agent-ml-video-v1
   // Reaproveita o preditor e a ficha da categoria do serviço de publicação, sem o diário (nada é gravado aqui).
   const publication = createPublicationHandlers({ pool, request, listingRows: () => [],
     settings: async () => { throw fail('Não usado nas rotas do monitor.', 500); },
@@ -233,7 +236,7 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
 
   /** Rascunho base: os mesmos campos do createDraft (mercadoLivrePreparation.ts), sem custo e sem fontes. */
   async function base(query = {}) {
-    const row = await produtoPorId(query.productId, `, p.description, p.weight_kg, p.dimensions, p.warranty_type, p.\`condition\`,
+    const row = await produtoPorId(query.productId, `, p.description, p.video_url, p.parent_id, p.weight_kg, p.dimensions, p.warranty_type, p.\`condition\`,
       JSON_UNQUOTE(JSON_EXTRACT(p.specs, '$.color')) AS color,
       CASE p.warranty_type
         WHEN 'brand' THEN (SELECT b.warranty_days FROM brands b WHERE CAST(b.id AS CHAR) = p.brand OR b.name = p.brand LIMIT 1)
@@ -250,6 +253,10 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     if (falta) throw fail(`Produto ainda não pode virar anúncio: ${falta}.`, 409);
     const ml = publicProduct({ ...row, alternative_eans: '[]' }).mercado_livre;
     const dias = row.warranty_days == null ? undefined : Number(row.warranty_days);
+    // agent-ml-video-v1 (07/12): o vídeo do produto (próprio, kit de um produto, variação ou <SKU>.mp4). Só leitura.
+    // Por quê: o dono sentiu falta dos vídeos nos anúncios; o painel mostra no card e a Lia envia o clip na Parte B.
+    let video = null;
+    try { video = await videos.resolverVideo(row); } catch (error) { console.warn('[agent-ml-video] base sem vídeo:', String(error?.message || error).slice(0, 120)); }
     return {
       productId: String(row.id), sku: String(row.sku), titulo: texto(row.name, 300), descricao: typeof row.description === 'string' ? row.description : '',
       fotos: fotosDe(row), preco: reais(row.price_retail), estoque: Number(row.stock_quantity),
@@ -261,6 +268,7 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
       garantia: Number.isSafeInteger(dias) && dias >= 0 ? { tipo: dias === 0 ? 'Sem garantia' : 'Garantia do vendedor', ...(dias > 0 ? { tempo: `${dias} dias` } : {}) } : null,
       medidas: catalogMeasures(row),
       original: originalDe(row),
+      video,
     };
   }
 
@@ -445,9 +453,9 @@ function requestPadrao(pool) {
   };
 }
 
-function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, categoriasAcessorio } = {}) {
+function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, categoriasAcessorio, headVideo } = {}) {
   if (typeof authorize !== 'function') throw new Error('agent-ml-draft: falta authorize');
-  const api = createAgentMlDraft({ pool, request: request || requestPadrao(pool), now, ...(categoriasAcessorio ? { categoriasAcessorio } : {}) });
+  const api = createAgentMlDraft({ pool, request: request || requestPadrao(pool), now, ...(categoriasAcessorio ? { categoriasAcessorio } : {}), ...(headVideo ? { headVideo } : {}) });
   const rota = (fn, de) => async (req, reply) => {
     if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
     try {
@@ -469,7 +477,7 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   // agent-ml-mural-v1 (07/12): mural do ML no escritório (só leitura, cache 10 min). Fica no mesmo registro para o deploy da equipe levar junto.
   require('./agentMercadoLivreMural.cjs').registerMuralMlRoutes(fastify, { pool, authorize, ...(request ? { request } : {}), now });
   // agent-ml-descricao-v1 (07/12): Débora da Descrição (painel 1.43.0): publicados e descrição atual, só GET. Mesmo registro: o deploy da equipe leva junto.
-  require('./agentMercadoLivreDescricao.cjs').registerAgentMlDescricaoRoutes(fastify, { pool, authorize, ...(request ? { request } : {}), now });
+  require('./agentMercadoLivreDescricao.cjs').registerAgentMlDescricaoRoutes(fastify, { pool, authorize, ...(request ? { request } : {}), now, ...(headVideo ? { headVideo } : {}) });
   return api;
 }
 

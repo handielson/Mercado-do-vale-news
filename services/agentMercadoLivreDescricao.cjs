@@ -8,6 +8,8 @@
 // - GET /agent/monitor/ml/descricao?itemId=MLB… → descrição atual (GET /items/{id}/description, texto simples), título,
 //   categoria, atributos do anúncio, vendidos, garantia do anúncio (sale_terms) e do cadastro, SKU e productId.
 //   Anúncio de outra conta → 404. Celular/tablet/IMEI → 409.
+//   agent-ml-video-v1 (07/12): também `video: { ml: {videoId, clips}, mdv: {url, sku, origem} | null }`: se o anúncio já tem vídeo/clip
+//   no ML e se o MdV tem um para enviar na Parte B (Lia). Só GET (clips: GET /marketplace/items/{id}/clips).
 // Regras:
 // - Conta: a principal (mercado_livre_settings), o mesmo token das vendas.
 // - Sem dado de cliente: só anúncio e produto.
@@ -16,6 +18,7 @@
 //   e o ML limita a aplicação inteira (vendas, publicação e agentes usam o mesmo app).
 
 const { motivoExclusao, ACCESSORY_CATEGORY_IDS } = require('./agentMercadoLivreDraft.cjs');
+const { createVideoResolver, videoNoMl } = require('./agentMercadoLivreVideo.cjs');
 
 const MARK = 'agent-ml-descricao-v1';
 const CACHE_DESCRICAO_MS = 24 * 3600e3;
@@ -43,7 +46,7 @@ function tituloDeAparelho(titulo) {
   return MEMORIA.test(t) || !NOME_DE_ACESSORIO.test(t);
 }
 
-function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera = dormir, espacoMs = ESPACO_MS } = {}) {
+function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera = dormir, espacoMs = ESPACO_MS, headVideo } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error('agent-ml-descricao: falta pool');
   if (typeof request !== 'function') throw new Error('agent-ml-descricao: falta request do ML');
   const consulta = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
@@ -70,6 +73,7 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     return vez;
   };
 
+  const videos = createVideoResolver({ pool, now, ...(headVideo ? { head: headVideo } : {}) }); // agent-ml-video-v1
   const cacheDesc = new Map(); // itemId → { em, v }
   const cacheCat = new Map(); // categoryId → { em, v }
   let cachePub = null;
@@ -193,13 +197,22 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     return Number.isSafeInteger(d) && d >= 0 ? { dias: d, tipo: texto(rows[0]?.warranty_type, 30) || null } : null;
   }
 
+  /** agent-ml-video-v1: vídeo do cadastro do produto ligado ao anúncio (só leitura; falha = null). */
+  async function videoDoProduto(prod) {
+    if (!prod?.id) return null;
+    try {
+      const [row] = await consulta('SELECT id, sku, video_url, parent_id, is_combo FROM products WHERE id = ? LIMIT 1', [String(prod.id)]);
+      return row ? await videos.resolverVideo(row) : null;
+    } catch (error) { console.warn('[agent-ml-video] descrição sem vídeo:', String(error?.message || error).slice(0, 120)); return null; }
+  }
+
   async function descricao(query = {}) {
     const itemId = String(query.itemId || '').trim().toUpperCase().replace(/^MLB-/, 'MLB');
     if (!/^MLB\d{3,15}$/.test(itemId)) throw fail('Informe o itemId (MLB...).');
     const c = cacheDesc.get(itemId);
     if (c && now() - c.em < CACHE_DESCRICAO_MS) return { ...c.v, cache: true };
     const vendedor = await seller();
-    const it = await get(`/items/${itemId}?attributes=id,title,seller_id,category_id,attributes,sold_quantity,sale_terms,status,seller_custom_field,permalink`);
+    const it = await get(`/items/${itemId}?attributes=id,title,seller_id,category_id,attributes,sold_quantity,sale_terms,status,seller_custom_field,permalink,video_id`);
     if (!it?.id || String(it.seller_id) !== vendedor) throw fail('Anúncio não é da conta principal.', 404);
     const ctx = await contexto();
     const sku = skuDoItem(it);
@@ -222,6 +235,7 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
       garantiaAnuncio: { tipo: termo('WARRANTY_TYPE'), tempo: termo('WARRANTY_TIME') },
       garantiaCadastro: await garantiaCadastro(prod ? String(prod.id) : null),
       sku: sku || null, productId: prod ? String(prod.id) : null,
+      video: { ml: await videoNoMl(get, itemId, it.video_id), mdv: await videoDoProduto(prod) }, // agent-ml-video-v1
       lidoEm: now(),
     };
     cacheDesc.set(itemId, { em: now(), v });
@@ -241,9 +255,9 @@ function requestPadrao(pool) {
   };
 }
 
-function registerAgentMlDescricaoRoutes(fastify, { pool, authorize, request, now } = {}) {
+function registerAgentMlDescricaoRoutes(fastify, { pool, authorize, request, now, headVideo } = {}) {
   if (typeof authorize !== 'function') throw new Error('agent-ml-descricao: falta authorize');
-  const api = createAgentMlDescricao({ pool, request: request || requestPadrao(pool), now });
+  const api = createAgentMlDescricao({ pool, request: request || requestPadrao(pool), now, ...(headVideo ? { headVideo } : {}) });
   const rota = (fn) => async (req, reply) => {
     if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
     try {
