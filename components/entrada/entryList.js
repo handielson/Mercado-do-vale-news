@@ -1,5 +1,7 @@
 // Regra da Lista de entrada (JS puro, sem React): linhas, prévia, confirmação e rascunho.
 
+import { lineVariation } from './variationFamily.js';
+
 export const DRAFT_KEY = 'mdv-entrada-rascunho-v1';
 
 let counter = 0;
@@ -90,7 +92,10 @@ export function identityDetails(line) {
 export function createShortcutLine(variation, fields) {
   const item = { ...(fields || {}), source: 'atalho', product_id: String(variation.id) };
   const label = [nameWithSku(variation.name || 'Item', variation.sku), identitySuffix(item)].filter(Boolean).join(' · ');
-  return { key: newKey(), source: 'atalho', item, label };
+  // entry-family-picker-v1: cada linha guarda a própria variação (memória, cor, SKU) para a lista mostrar.
+  // Fica fora do item: o servidor continua recebendo só o product_id.
+  const v = lineVariation(variation);
+  return v ? { key: newKey(), source: 'atalho', item, label, variation: v } : { key: newKey(), source: 'atalho', item, label };
 }
 
 export function addLines(state, lines) {

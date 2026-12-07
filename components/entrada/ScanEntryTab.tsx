@@ -7,6 +7,7 @@ import { createLine, createShortcutLine, hasIdentity, isValidImei, nameWithSku }
 import { loadModelProfile, useCostLocation, EntryLocationOptions, useEntryLocations, type ModelRef, type SharedCostLocation } from './EntryLockFields';
 import { CONDITIONS, RAM_OPTIONS, STORAGE_OPTIONS } from './ManualEntryTab';
 import { FixedVariationCard, type FixedVariation } from './FixedVariationCard';
+import { EntryFamilyPicker } from './VariationFamilyPicker';
 import type { EntryLine, EntryState } from './EntryListPanel';
 
 export interface ScanEntryTabProps {
@@ -268,6 +269,8 @@ export const ScanEntryTab: React.FC<ScanEntryTabProps> = ({ onAddLines, existing
                     <p className="text-sm font-medium text-slate-800">{lockLabel}</p>
                     <button type="button" onClick={() => setScanning(false)} className="text-sm text-blue-600 underline">Alterar configuração</button>
                 </div>
+                {/* entry-family-picker-v1: outra cor/memória da família sem sair da leitura (volta para conferir o custo). */}
+                {fixed && <EntryFamilyPicker />}
                 <p className="text-xs text-slate-600">
                     Bipe o Serial, o IMEI 1 e o IMEI 2: o cursor avança sozinho e, depois do IMEI 2, o aparelho entra na lista.
                     Sem IMEI 2 (alguns tablets): toque em <strong>+</strong> ou aperte Enter no campo vazio.

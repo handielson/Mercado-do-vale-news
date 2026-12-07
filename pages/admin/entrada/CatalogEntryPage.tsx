@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { catalogEntries, EntryItem } from '../../../services/catalogEntries';
 import { ScanEntryTab } from '../../../components/entrada/ScanEntryTab';
@@ -10,6 +10,10 @@ import { BarcodeProductLookup } from '../../../components/entrada/BarcodeProduct
 import { EntryListPanel, EntryLine, EntryResult, EntryState } from '../../../components/entrada/EntryListPanel';
 import { EMPTY_COST_LOCATION, type CostLocation } from '../../../components/entrada/EntryLockFields';
 import type { SmartphonePhotoIntake } from '../../../types/smartphone-photo-intake';
+import { productService } from '../../../services/products';
+import { colorService, getColorHex } from '../../../services/colors';
+import { EntryFamilyContext, type EntryFamily, type FamilyMember } from '../../../components/entrada/VariationFamilyPicker';
+import { familyMembers, fixedFromMember } from '../../../components/entrada/variationFamily.js';
 import { addLines, applyPreview, commitErrorKind, emptyState, errorText, identityDetails, loadDraft, newBatchId, refreshPhotoLines, removeLine, saveDraft, toItems } from '../../../components/entrada/entryList.js';
 
 const AMBIGUOUS = 'A confirmação pode ter sido gravada. Confira novamente antes de reenviar.';
@@ -41,8 +45,12 @@ export const CatalogEntryPage: React.FC = () => {
 
     // Atalho ?variacao=: a página carrega o produto uma vez e entrega a variação fixa às abas.
     const [fixedLoad, setFixedLoad] = useState<FixedLoad | null>(null);
+    // entry-family-picker-v1: variações da família montadas a partir da lista da família (troca na hora).
+    const variationCache = useRef<Map<string, FixedVariation>>(new Map());
     useEffect(() => {
         if (!variacaoParam) { setFixedLoad(null); return; }
+        const cached = variationCache.current.get(variacaoParam);
+        if (cached) { setFixedLoad({ id: variacaoParam, status: 'ok', variation: cached }); return; }
         let alive = true;
         setFixedLoad({ id: variacaoParam, status: 'loading' });
         loadFixedVariation(variacaoParam)
@@ -51,15 +59,19 @@ export const CatalogEntryPage: React.FC = () => {
         return () => { alive = false; };
     }, [variacaoParam]);
     // Antes do efeito rodar para um id novo, o estado ainda é do anterior: conta como carregando.
+    // Variação da família já conhecida: troca sem passar por "Carregando" (a aba não é desmontada).
+    const cachedVariation = variacaoParam ? variationCache.current.get(variacaoParam) : undefined;
     const fixedCurrent: FixedLoad | null = variacaoParam
-        ? (fixedLoad && fixedLoad.id === variacaoParam ? fixedLoad : { id: variacaoParam, status: 'loading' })
+        ? (fixedLoad && fixedLoad.id === variacaoParam ? fixedLoad
+            : cachedVariation ? { id: variacaoParam, status: 'ok', variation: cachedVariation }
+            : { id: variacaoParam, status: 'loading' })
         : null;
-    const fixed = fixedCurrent?.status === 'ok' ? fixedCurrent.variation : null;
+    const fixedLoaded = fixedCurrent?.status === 'ok' ? fixedCurrent.variation : null;
     const fixedLoading = fixedCurrent?.status === 'loading';
     const fixedError = fixedCurrent?.status === 'error' ? fixedCurrent.message : null;
 
     // ?aba= explícita vence; com variação fixa, celular vai para Bipar e o resto para Manual.
-    const tab: EntryTab = explicitTab ?? (fixed?.isPhone ? 'bipar' : 'manual');
+    const tab: EntryTab = explicitTab ?? (fixedLoaded?.isPhone ? 'bipar' : 'manual');
 
     const [state, setState] = useState<EntryState>(() => {
         const storage = safeStorage();
@@ -98,6 +110,42 @@ export const CatalogEntryPage: React.FC = () => {
     // Custo e local de Manual e Bipar ficam na página: trocar de variação desmonta a aba enquanto carrega.
     const [manualCostLocation, setManualCostLocation] = useState<CostLocation>(EMPTY_COST_LOCATION);
     const [scanCostLocation, setScanCostLocation] = useState<CostLocation>(EMPTY_COST_LOCATION);
+
+    // entry-family-picker-v1: todas as variações da família (mesmo pai), com estoque e custo padrão.
+    // Recarrega depois de cada confirmação gravada (o estoque mudou).
+    const familyParentId = fixedLoaded?.parentId || '';
+    const [familyLoad, setFamilyLoad] = useState<{ parentId: string; members: FamilyMember[]; loading: boolean; error: string | null } | null>(null);
+    useEffect(() => {
+        if (!familyParentId) { setFamilyLoad(null); return; }
+        let alive = true;
+        setFamilyLoad(f => (f && f.parentId === familyParentId ? { ...f, loading: true, error: null } : { parentId: familyParentId, members: [], loading: true, error: null }));
+        Promise.all([productService.listChildren(familyParentId), colorService.list().catch(() => [])])
+            .then(([children, colors]) => {
+                if (!alive) return;
+                const members = familyMembers(children, { colors, colorHex: getColorHex }) as FamilyMember[];
+                setFamilyLoad({ parentId: familyParentId, members, loading: false, error: null });
+            })
+            .catch(() => { if (alive) setFamilyLoad(f => ({ parentId: familyParentId, members: f && f.parentId === familyParentId ? f.members : [], loading: false, error: 'Não foi possível carregar as variações da família.' })); });
+        return () => { alive = false; };
+    }, [familyParentId, successCount]);
+    const family = familyLoad && familyLoad.parentId === familyParentId ? familyLoad : null;
+
+    // A variação fixa ganha a bolinha da cor e o estoque da lista da família (para o card e as linhas).
+    const fixed: FixedVariation | null = useMemo(() => {
+        if (!fixedLoaded) return null;
+        const member = family?.members.find(m => m.id === fixedLoaded.id);
+        if (!member) return fixedLoaded;
+        return { ...fixedLoaded, colorHex: fixedLoaded.colorHex ?? member.colorHex, stock: member.stock };
+    }, [fixedLoaded, family]);
+
+    // Custo padrão da variação (pode mudar por memória): ao escolher uma variação que tem, ele é sugerido.
+    // Sem custo padrão, fica o custo digitado. O local não muda.
+    const suggestedCost = fixedLoaded?.costCents || 0;
+    useEffect(() => {
+        if (!fixedLoaded || suggestedCost <= 0) return;
+        setManualCostLocation(c => (c.cost === suggestedCost ? c : { ...c, cost: suggestedCost }));
+        setScanCostLocation(c => (c.cost === suggestedCost ? c : { ...c, cost: suggestedCost }));
+    }, [fixedLoaded?.id]);
 
     // A fila de foto carregou ou mudou: rótulo e identidades das linhas de foto acompanham o pré-cadastro.
     const onPhotoQueueLoaded = useCallback((items: SmartphonePhotoIntake[]) => {
@@ -210,6 +258,30 @@ export const CatalogEntryPage: React.FC = () => {
     };
     const usesFixed = tab === 'manual' || tab === 'bipar';
 
+    // Um toque numa variação da família: troca na hora, sem sair da Entrada e sem mexer na lista.
+    // A URL acompanha (?variacao=) para recarregar no mesmo ponto.
+    const pickFamilyMember = useCallback((member: FamilyMember) => {
+        if (busy || !fixed || member.id === fixed.id) return;
+        const instant = fixedFromMember(member, fixed) as FixedVariation | null;
+        if (instant) variationCache.current.set(member.id, instant);
+        // Troca dentro da família não é "entrada anterior": não repete o aviso do rascunho.
+        noticedVariations.current.add(member.id);
+        const next = new URLSearchParams(params);
+        next.set('variacao', member.id);
+        next.set('aba', tab);
+        setParams(next, { replace: true });
+    }, [busy, fixed, params, setParams, tab]);
+
+    const familyContext: EntryFamily | null = fixed && fixed.parentId && family ? {
+        members: family.members,
+        loading: family.loading,
+        error: family.error,
+        currentId: fixed.id,
+        busy,
+        onPick: pickFamilyMember,
+        search: <BarcodeProductLookup disabled={busy} />,
+    } : null;
+
     return (
         <div className="space-y-4 max-w-5xl mx-auto">
             <h1 className="text-2xl font-bold text-gray-800">Entrada</h1>
@@ -244,12 +316,12 @@ export const CatalogEntryPage: React.FC = () => {
                     {usesFixed && fixedLoading ? (
                         <p role="status" className="text-sm text-slate-600">Carregando variação…</p>
                     ) : (
-                        <>
+                        <EntryFamilyContext.Provider value={familyContext}>
                             {tab === 'manual' && <ManualEntryTab onAddLines={onAddLines} busy={busy} prefill={modeloParam ? { model_id: modeloParam } : undefined}
                                 fixed={fixed} onClearFixed={clearFixed} costLocation={{ value: manualCostLocation, onChange: setManualCostLocation }} />}
                             {tab === 'bipar' && <ScanEntryTab onAddLines={onAddLines} busy={busy} existingState={state} fixed={fixed} onClearFixed={clearFixed}
                                 costLocation={{ value: scanCostLocation, onChange: setScanCostLocation }} confirmCount={successCount} />}
-                        </>
+                        </EntryFamilyContext.Provider>
                     )}
                     {tab === 'planilha' && <SpreadsheetEntryTab onAddLines={onAddLines} busy={busy} existingState={state} />}
                     {tab === 'foto' && <PhotoEntryTab onAddLines={onAddLines} busy={busy} existingState={state} confirmCount={confirmCount} onQueueLoaded={onPhotoQueueLoaded} />}

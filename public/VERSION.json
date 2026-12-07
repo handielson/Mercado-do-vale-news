@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1001-descricao-tipo-c",
+  "version": "v1.2.1002-entrada-familia",
   "date": "2026-12-07",
-  "status": "publicada",
+  "status": "pendente",
   "branch": "main",
-  "tag": "v1.2.1001-descricao-tipo-c",
-  "release_vps": "/var/www/mdv-site/releases/20261207-174804-v1-2-1000-ficha-ptbr",
+  "tag": "v1.2.1002-entrada-familia",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Decisão do dono sobre a v1.2.1000: na descrição longa \"Type-C\" (e Type C, type-c, TypeC, USB Type-C) vira \"Tipo-C\" (só esse termo): 102 trocas em 40 produtos e 7 modelos; link, atributo HTML e código de modelo ficam (COX1/COX2: \"Hmaston SJX09-3 Type-c\"). Na origem a descrição de produto e modelo grava pelo mesmo dicionário (API). Slot para cartão do modelo \"Redmi 14c\" tinha \"Mali-G52 MC2\" (GPU): ficou vazio. Cores em inglês ficam como estão (decisão do dono). Site sem mudança.",
+  "summary": "Entrada (pedido do dono, caso Poco C95 Pro POCO0002-01): com ?variacao= de uma família, todas as variações aparecem logo abaixo da escolhida, agrupadas por memória, cor em chips com bolinha, SKU e estoque; um toque troca na hora (sem recarregar, URL acompanha). O \"Trocar\" mostra a família primeiro e depois a busca geral. A lista não se perde e cada item guarda e mostra a própria variação. Ao trocar limpa só IMEI/serial/bateria/observação; local fica; custo fica, ou vira o custo padrão da variação nova quando ela tem. Sem família, \"Trocar\" igual a antes. Sem mudança de API, estoque, Bling, IMEI ou gravação.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -59,31 +59,37 @@
     "ml_clips_403": "O ML nega (403, PolicyAgent) /marketplace/items/{id}/clips no Brasil e não há API pública de upload (confirmado pelo assistente do ML). Envio de vídeo é manual (app/Central de vendedores) pela lista 🎬 do painel; a conferência usa GET /item/{id}/performance (UP_SHORTS), v1.2.997.",
     "ficha_dual_standby": "\"dual standby\" (4 produtos, 2 modelos) mantido: ambíguo.",
     "descricao_type_c_codigo": "COX1 e COX2: \"Hmaston SJX09-3 Type-c\" na descrição ficou (faz parte do código do modelo).",
-    "redmi14c_slot": "Modelo \"Redmi 14c\" (sem produtos): Slot para cartão ficou vazio (tinha a GPU). Preencher no cadastro se o modelo for usado."
+    "redmi14c_slot": "Modelo \"Redmi 14c\" (sem produtos): Slot para cartão ficou vazio (tinha a GPU). Preencher no cadastro se o modelo for usado.",
+    "poco0002_03_cadastro": "POCO0002-03 (Poco C95 Pro) estava Azul às 20:55 e às 21:08 de 07/12 aparecia como Preto e com nome curto \"Poco C95 Pro\": a família ficou com duas variações Preto 8/256 (POCO0002-02 e -03). Conferir o cadastro com o dono."
   },
-  "site_source_base": "1a24346d",
+  "site_source_base": "pendente",
   "changed_files": [
-    "services/fichaPtBr.cjs",
-    "scripts/deploy-ficha-ptbr-descricao.cjs",
-    "scripts/ficha-ptbr-aplicar.cjs",
-    "deploy-vps-server-only.cjs",
-    "vps_server.js",
-    "vps_server.cjs",
-    "tmp-tests/ficha-ptbr.test.cjs",
+    "components/entrada/variationFamily.js",
+    "components/entrada/VariationFamilyPicker.tsx",
+    "components/entrada/FixedVariationCard.tsx",
+    "components/entrada/ScanEntryTab.tsx",
+    "components/entrada/entryList.js",
+    "components/entrada/EntryListPanel.tsx",
+    "pages/admin/entrada/CatalogEntryPage.tsx",
+    "tmp-tests/entrada-fixtures.mjs",
+    "tmp-tests/entrada-family-browser.test.mjs",
+    "tmp-tests/entrada-variation-family.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.1001-descricao-tipo-c.md"
+    "docs/versoes/2026-12-07-v1.2.1002-entrada-familia.md"
   ],
   "validations": [
-    "tmp-tests/ficha-ptbr.test.cjs 13/13 (variações viram Tipo-C; link/atributo/código ficam; resto do dicionário não vale na descrição; gravação passa pelo dicionário)",
-    "API: --ficha-ptbr-descricao-check e depois --ficha-ptbr-descricao-only; backup /var/www/mdv-api/backups/ficha-ptbr-descricao-1796677023926 (server.js antigo cd940232…); /status 200; Davi avisado pelo deploy (início e fim)",
-    "Dados: simulação 40/7 e 102 trocas, aplicado 47 linhas, nova simulação 0; slot-gpu 1 modelo; updated_at preservado"
+    "tmp-tests/entrada-variation-family.test.mjs 4/4 (agrupa por memória, tira pai/combo/oferta, troca na hora só celular do mesmo modelo, variação fica na linha e fora do item)",
+    "tmp-tests/entrada-family-browser.test.mjs 9/9 (seletor lista a família; trocar mantém a lista; cada item com a sua variação; custo sugerido; Bipar; Trocar mostra família e depois busca; sem família igual a antes; falha da família; 390 px sem rolagem e chips >= 44 px)",
+    "Testes da Entrada todos verdes: entrada-* (15 arquivos), entry-shortcuts, catalog-entry-* (7 arquivos)",
+    "tsc dos arquivos alterados sem erro novo (utils/excel.ts já falhava)",
+    "Prints Playwright (nuvem) com a família real do POCO0002, desktop 1280 e iPhone 13: Claude outputs/entrada-familia-*.png"
   ],
   "site_release": {
-    "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261207-174804-v1-2-1000-ficha-ptbr",
-    "previous": "/var/www/mdv-site/releases/20261207-174549-v1-2-1000-ficha-ptbr",
-    "note": "v1.2.1000: build numa cópia fora do Synology (git archive + npm install). Antes da v1.2.1000 o site estava em /var/www/mdv-site/releases/20261207-155305 (voltar para lá desfaz o site). Cloudflare: página, /VERSION.json e API em cf-cache-status DYNAMIC, sem purge."
+    "status": "pendente",
+    "release": "pendente",
+    "previous": "/var/www/mdv-site/releases/20261207-174804-v1-2-1000-ficha-ptbr",
+    "note": "v1.2.1002: build numa cópia fora do Synology (git archive + npm install, Linux do Cowork)."
   },
   "nginx_release": {
     "status": "publicada",
@@ -138,7 +144,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.1000-ficha-ptbr publicada.",
+  "pending_previous": "v1.2.1001-descricao-tipo-c publicada (API + dados).",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",

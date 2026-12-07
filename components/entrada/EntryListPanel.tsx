@@ -1,9 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { canConfirm, identityDetails, lineStatus } from './entryList.js';
+import { lineVariationText } from './variationFamily.js';
 
 /** `identities`: só na linha de foto (IMEI/serial do pré-cadastro, para "já está na lista"); não vai ao servidor. */
-export interface EntryLine { key: string; source: string; item: Record<string, unknown>; label: string; identities?: { imei1: string | null; imei2: string | null; serial: string | null } }
+export interface EntryLine { key: string; source: string; item: Record<string, unknown>; label: string; identities?: { imei1: string | null; imei2: string | null; serial: string | null }; variation?: LineVariation | null }
+/** Variação da linha (entry-family-picker-v1): fica na linha, fora do item; não vai ao servidor. */
+export interface LineVariation { sku: string | null; ram: string; storage: string; color: string; colorHex: string | null }
 export interface EntryState { lines: EntryLine[]; plan: unknown[] | null; hash: string | null; previewedSignature: string | null; previewOk?: boolean; clientBatchId: string }
 
 export type EntryResult =
@@ -31,6 +34,18 @@ const IdentityRow: React.FC<{ fields?: { label: string; value: string }[] }> = (
         </p>
     ) : null
 );
+
+/** Memória, cor e SKU da variação da linha, com a bolinha da cor quando houver. */
+const VariationRow: React.FC<{ variation?: LineVariation | null }> = ({ variation }) => {
+    const text = lineVariationText(variation);
+    if (!variation || !text) return null;
+    return (
+        <p className="text-xs text-gray-700 flex items-center gap-1.5" data-testid="entry-line-variation">
+            {variation.colorHex && <span aria-hidden="true" className="h-2.5 w-2.5 flex-none rounded-full border border-gray-300" style={{ backgroundColor: variation.colorHex }} />}
+            <span><span className="text-gray-500">Variação:</span> {text}</span>
+        </p>
+    );
+};
 
 const SOURCE_LABEL: Record<string, string> = { manual: 'Manual', bipar: 'Bipar', planilha: 'Planilha', foto: 'Foto' };
 
@@ -109,6 +124,7 @@ export const EntryListPanel: React.FC<Props> = ({ state, onRemove, onEdit, onPre
                                             <span key={b} className="text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">{b}</span>
                                         ))}
                                     </div>
+                                    <VariationRow variation={line.variation} />
                                     <IdentityRow fields={identityDetails(line)} />
                                     {st.errors.map(err => (
                                         <p key={err} className="text-xs text-red-600">{err}</p>

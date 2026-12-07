@@ -14,6 +14,12 @@ export const serviceStubs = {
         const byEan = all.filter(p => p.ean === code || (p.alternative_eans || []).includes(code));
         return byEan.length ? byEan : all.filter(p => p.sku === code);
     },
+    // entry-family-picker-v1: variações da família (GET /products?parent_id=). Chamadas em window.familyCalls.
+    listChildren: async parentId => {
+        (window.familyCalls ||= []).push(parentId);
+        if (window.familyFail) throw new Error('rede');
+        return Object.values(window.fixtures.products || {}).filter(p => p.parent_id === parentId);
+    },
 }; export default productService;`,
     stockLocationService: `const s = { listLocations: async () => window.fixtures.locations, listDeposits: async () => window.fixtures.deposits || [] }; export const stockLocationService = s; export default s;`,
     units: `export const unitService = { listByProduct: async id => window.fixtures.units?.[id] || [] };`,
@@ -68,7 +74,7 @@ export const defaultFixtures = {
         { id: 'm2', name: 'Capa Silicone', category_id: 'c2', active: true },
     ],
     categories: { c1: { id: 'c1', name: 'Celulares' }, c2: { id: 'c2', name: 'Acessórios' } },
-    colors: [{ id: 'k1', name: 'Verde', active: true }, { id: 'k2', name: 'Preto', active: true }, { id: 'k3', name: 'Rosa', active: true }],
+    colors: [{ id: 'k1', name: 'Verde', active: true, hex_code: '#2E7D32' }, { id: 'k2', name: 'Preto', active: true, hex_code: '#111111' }, { id: 'k3', name: 'Rosa', active: true }],
     modelColors: [
         { id: 'r1', model_id: 'm1', color_id: 'k1', images: ['a.jpg'] },
         { id: 'r2', model_id: 'm1', color_id: 'k2', images: ['b.jpg'] },
@@ -85,6 +91,13 @@ export const defaultFixtures = {
         // Combo e oferta (kit): não recebem estoque.
         p8: { id: 'p8', name: 'Combo Capa + Película', sku: 'COMBO-1', category_id: 'c2', is_combo: 1, offer_type: null, specs: {} },
         p9: { id: 'p9', name: 'Kit 2 Capas', sku: 'KIT-2', category_id: 'c2', is_combo: 0, offer_type: 'quantity_kit', specs: {} },
+        // Família Poco C95 Pro (entry-family-picker-v1): pai f0 e três variações (cor e memória).
+        f0: { id: 'f0', name: 'Poco C95 Pro - POCO0002', sku: 'POCO0002', model_id: 'm3', category_id: 'c1', is_parent: 1, specs: {} },
+        f1: { id: 'f1', name: 'Poco C95 Pro - Verde / 8GB / 256GB - POCO0002-01', sku: 'POCO0002-01', model_id: 'm3', category_id: 'c1', parent_id: 'f0', stock_quantity: '1', price_cost: 90000, images: ['f1.jpg'], specs: { ram: '8GB', storage: '256GB', color: 'Verde' } },
+        f2: { id: 'f2', name: 'Poco C95 Pro - Preto / 8GB / 256GB - POCO0002-02', sku: 'POCO0002-02', model_id: 'm3', category_id: 'c1', parent_id: 'f0', stock_quantity: '0', specs: { ram: '8GB', storage: '256GB', color: 'Preto' } },
+        f3: { id: 'f3', name: 'Poco C95 Pro - Azul / 12GB / 512GB - POCO0002-03', sku: 'POCO0002-03', model_id: 'm3', category_id: 'c1', parent_id: 'f0', stock_quantity: 2, price_cost: 120000, specs: { ram: '12GB', storage: '512GB', color: 'Azul' } },
+        // Combo pendurado na família: não aparece no seletor.
+        f4: { id: 'f4', name: 'Poco C95 Pro + Capa', sku: 'POCO0002-K', model_id: 'm3', category_id: 'c1', parent_id: 'f0', is_combo: 1, specs: { ram: '8GB', storage: '256GB', color: 'Verde' } },
         p2: { id: 'p2', name: 'Poco X8', alternative_eans: ['7899999999999'], model_id: 'm3', category_id: 'c1', specs: { ram: '12GB', storage: '512GB', color: 'Preto', version: 'India', condition: 'seminovo' } },
     },
     units: { p7: [{ id: 'u1', product_id: 'p7', serial: 'ABC123' }] },
