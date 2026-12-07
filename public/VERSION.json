@@ -1,10 +1,10 @@
 {
   "version": "v1.2.1002-entrada-familia",
   "date": "2026-12-07",
-  "status": "pendente",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1002-entrada-familia",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261207-181210-v1-2-1002-entrada-familia",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Entrada (pedido do dono, caso Poco C95 Pro POCO0002-01): com ?variacao= de uma família, todas as variações aparecem logo abaixo da escolhida, agrupadas por memória, cor em chips com bolinha, SKU e estoque; um toque troca na hora (sem recarregar, URL acompanha). O \"Trocar\" mostra a família primeiro e depois a busca geral. A lista não se perde e cada item guarda e mostra a própria variação. Ao trocar limpa só IMEI/serial/bateria/observação; local fica; custo fica, ou vira o custo padrão da variação nova quando ela tem. Sem família, \"Trocar\" igual a antes. Sem mudança de API, estoque, Bling, IMEI ou gravação.",
   "gestao_mdv_android": {
@@ -62,7 +62,7 @@
     "redmi14c_slot": "Modelo \"Redmi 14c\" (sem produtos): Slot para cartão ficou vazio (tinha a GPU). Preencher no cadastro se o modelo for usado.",
     "poco0002_03_cadastro": "POCO0002-03 (Poco C95 Pro) estava Azul às 20:55 e às 21:08 de 07/12 aparecia como Preto e com nome curto \"Poco C95 Pro\": a família ficou com duas variações Preto 8/256 (POCO0002-02 e -03). Conferir o cadastro com o dono."
   },
-  "site_source_base": "pendente",
+  "site_source_base": "397a000d",
   "changed_files": [
     "components/entrada/variationFamily.js",
     "components/entrada/VariationFamilyPicker.tsx",
@@ -86,8 +86,8 @@
     "Prints Playwright (nuvem) com a família real do POCO0002, desktop 1280 e iPhone 13: Claude outputs/entrada-familia-*.png"
   ],
   "site_release": {
-    "status": "pendente",
-    "release": "pendente",
+    "status": "publicada",
+    "release": "/var/www/mdv-site/releases/20261207-181210-v1-2-1002-entrada-familia",
     "previous": "/var/www/mdv-site/releases/20261207-174804-v1-2-1000-ficha-ptbr",
     "note": "v1.2.1002: build numa cópia fora do Synology (git archive + npm install, Linux do Cowork)."
   },

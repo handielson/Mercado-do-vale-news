@@ -1,6 +1,6 @@
 # v1.2.1002-entrada-familia
 
-Data: 07/12/2026. Branch: `main`. Status: **pendente** (site).
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (site, 07/12).
 Entrada: com a variação de uma família, todas as variações (memória, cor, SKU, estoque) ficam logo abaixo e um toque troca sem sair da tela; a lista não se perde e cada item mostra a sua variação. Registro: `docs/versoes/2026-12-07-v1.2.1002-entrada-familia.md`.
 
 ---
