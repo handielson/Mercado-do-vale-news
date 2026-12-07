@@ -1,3 +1,10 @@
+# v1.2.995-indicacao-ficha
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12; painel do CCE 1.48.0).
+Proposta #209 (aprovada pelo dono; caso final 9159): a indicação do "mais completo" traz a ficha do cadastro (câmera/selfie, bateria/carregamento, tela, chip · 5G · NFC · IP) e sai numa mensagem só, com uma linha em branco entre os blocos (`[[BR]][[BR]]`). "Gb, câmera, bateria" / "No geral" junto do pedido também viram indicação. Sem site e sem API. Registro: `docs/versoes/2026-12-07-v1.2.995-indicacao-ficha.md`.
+
+---
+
 # v1.2.994-vitor-kit-bling
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12; painel do CCE 1.47.0).

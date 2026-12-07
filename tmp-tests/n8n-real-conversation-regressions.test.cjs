@@ -1141,14 +1141,20 @@ function rtFluxo(conversation, { classifier = { intencao: 'vendas_produtos', sal
   const texts = sent.filter((m) => m.messageType === 'text').map((m) => m.message);
   return { prepared, ctx, ready, sent, texts, store };
 }
+// v1.2.995 (#209): o card aprovado pelo dono (sem a saudação, que depende da hora, e sem o fechamento, que vem depois das mídias)
+const RT_CARD_X8PRO = [
+  ['O mais completo que temos hoje é o Poco X8 Pro 5G 👇'],
+  ['📱 Poco X8 Pro 5G — 8GB/256GB', '📸 Câmera 50 MP / Selfie 20 MP', '🔋 Bateria 6500 mAh, carregamento 100W HyperCharge', '🖥️ Tela 6,59" AMOLED 120Hz',
+    '⚙️ Chip Dimensity 8500-Ultra · 5G · NFC · IP68'],
+  ['🎨 Cores: Preto ou Amarelo', '💰 R$ 2.660,00 à vista no PIX', '💳 12x de R$ 248,05'],
+];
 const rtCard = (r) => (r.texts.find((t) => /^O mais completo que temos hoje é o /m.test(t)) || '').replace(/\u00a0/g, ' '); // R$ sai com espaço fixo
 const rtX8Pro = () => rt.products.filter((p) => p.model_name === 'Poco X8 Pro 5G' && Number(p.stock_quantity) > 0);
 const rtAssertCard = (r, label) => {
   const all = r.texts.join('\n');
   assert.doesNotMatch(all, /Segue a lista atualizada|Qual modelo voce quer ver em mais detalhes/, label + ': mandou a lista geral em vez de indicar: ' + all.slice(0, 300));
-  const card = rtCard(r).split('\n');
-  assert.deepEqual(card.slice(0, 5), ['O mais completo que temos hoje é o Poco X8 Pro 5G 👇', '📱 Poco X8 Pro 5G — 8GB/256GB', '🎨 Cores: Preto ou Amarelo',
-    '💰 R$ 2.660,00 à vista no PIX', '💳 12x de R$ 248,05'], label + ': ' + rtCard(r));
+  // v1.2.995 (#209, decisão do dono): card numa mensagem só, com a ficha do cadastro e uma linha em branco entre os blocos
+  assert.deepEqual(rtCard(r).split('\n\n').map((b) => b.split('\n')), RT_CARD_X8PRO, label + ': ' + rtCard(r));
   const fotos = r.sent.filter((m) => m.messageType === 'image' && m.mediaKind === 'image');
   const videos = r.sent.filter((m) => m.messageType === 'image' && m.mediaKind === 'video');
   assert.deepEqual(fotos.map((m) => m.caption).sort(), ['Poco X8 Pro 5G · Amarelo', 'Poco X8 Pro 5G · Preto'], label + ': fotos das cores em estoque');
@@ -1200,11 +1206,12 @@ test('v1.2.990: indicação com 1 cor em estoque → "Cor disponível", sem perg
 
 test('v1.2.990: preço e estoque do catálogo na hora — X8 Pro esgotado → o próximo do topo; preço novo sai no card', { skip }, () => {
   const semPro = rt.products.map((p) => p.model_name === 'Poco X8 Pro 5G' ? { ...p, stock_quantity: '0' } : p);
-  const card = rtCard(rtFluxo(rt.burst.join('\n'), { classifier: rt.classifier, products: semPro })).split('\n');
-  assert.equal(card[0], 'O mais completo que temos hoje é o Poco X8 5G 👇');
-  assert.equal(card[1], '📱 Poco X8 5G — 12GB/256GB');
-  assert.match(card[2], /^🎨 Cores: (?=.*Branco)(?=.*Laranja)(?=.*Preto).* ou /);
-  assert.equal(card[3], '💰 R$ 2.264,00 à vista no PIX');
+  const blocos = rtCard(rtFluxo(rt.burst.join('\n'), { classifier: rt.classifier, products: semPro })).split('\n\n').map((b) => b.split('\n'));
+  assert.deepEqual(blocos[0], ['O mais completo que temos hoje é o Poco X8 5G 👇']);
+  assert.equal(blocos[1][0], '📱 Poco X8 5G — 12GB/256GB');
+  assert.ok(blocos[1].slice(1).every((l) => /^(?:📸|🔋|🖥️|⚙️) /u.test(l)) && blocos[1].length > 1, 'a ficha do próprio X8 5G: ' + blocos[1].join(' | '));
+  assert.match(blocos[2][0], /^🎨 Cores: (?=.*Branco)(?=.*Laranja)(?=.*Preto).* ou /);
+  assert.equal(blocos[2][1], '💰 R$ 2.264,00 à vista no PIX');
   const caro = rt.products.map((p) => p.model_name === 'Poco X8 Pro 5G' ? { ...p, price_retail: '279900.00', price_effective: 279900 } : p);
   assert.ok(rtCard(rtFluxo('qual o mais completo', { products: caro })).split('\n').includes('💰 R$ 2.799,00 à vista no PIX'));
 });
@@ -1222,6 +1229,52 @@ test('v1.2.990 / não quebrar: "Me manda a lista", "quero ver todos", "quais cel
   for (const phrase of ['qual o mais barato?', 'qual o melhor preço?', 'qual tem a melhor câmera?', 'não quero o mais caro']) {
     assert.equal(rtFluxo(phrase).prepared.salesRecommendationV1, undefined, phrase);
   }
+});
+
+// ---------- v1.2.995: indicação com a ficha do cadastro, numa mensagem só (proposta #209; sales-recommendation-specs-v1) ----------
+// Caso final 9159 (07/12, 13:43): "Qual é o mais completo?" / "Gb, câmera, bateria" / "No geral" → o robô indicou o Poco X8 Pro só com
+// memória, cor e preço. Regra aprovada pelo dono: o card traz a ficha do cadastro (câmera, selfie, bateria, carregamento, tela,
+// chip · 5G · NFC · IP; só o que existir) e sai numa mensagem só, com uma linha em branco entre os blocos ([[BR]][[BR]]).
+const RT_209 = ['Qual é o mais completo?', 'Gb, câmera, bateria', 'No geral'];
+const rtRecent = (texts, ateSeg = 20) => texts.map((text, i) => ({ direction: 'inbound', text, message_text: text,
+  created_at: new Date(Date.now() - (ateSeg + (texts.length - i) * 2) * 1000).toISOString() }));
+const rt209Classifier = { intencao: 'vendas_produtos', salesSearchQuery: '', salesRequestKind: '' };
+
+test('v1.2.995 (#209, 9159): "Qual é o mais completo?" / "Gb, câmera, bateria" / "No geral" → card com a ficha do cadastro (rajada e cada mensagem sozinha)', { skip }, () => {
+  rtAssertCard(rtFluxo(RT_209.join('\n'), { classifier: rt209Classifier }), 'rajada real #209');
+  rtAssertCard(rtFluxo(RT_209.join('\n'), { classifier: { intencao: 'vendas_produtos', salesSearchQuery: 'camera bateria', salesRequestKind: 'busca' } }), 'rajada real #209 / busca');
+  rtAssertCard(rtFluxo('Gb, câmera, bateria', { classifier: rt209Classifier, recentMessages: rtRecent(['Qual é o mais completo?']) }), '"Gb, câmera, bateria" logo depois do pedido');
+  rtAssertCard(rtFluxo('No geral', { classifier: rt209Classifier, recentMessages: rtRecent(['Qual é o mais completo?', 'Gb, câmera, bateria']) }), '"No geral" logo depois');
+});
+
+test('v1.2.995 (#209): quebras — o card sai numa mensagem só, cada linha na sua linha e uma linha em branco ([[BR]][[BR]]) entre os blocos', { skip }, () => {
+  const r = rtFluxo(RT_209.join('\n'), { classifier: rt209Classifier });
+  const comCard = r.texts.filter((t) => /📱 |📸 |💰 /u.test(t));
+  assert.equal(comCard.length, 1, 'card numa mensagem só: ' + JSON.stringify(r.texts));
+  const card = rtCard(r);
+  assert.equal(comCard[0].replace(/\u00a0/g, ' '), card);
+  assert.doesNotMatch(card, /\n\n\n|\[\[BR\]\]|\[\[MSG\]\]|\|\|/, 'sem marcador sobrando e no máximo 1 linha em branco');
+  assert.match(card, /👇\n\n📱 /u);
+  assert.match(card, /IP68\n\n🎨 /u);
+  for (const l of card.split('\n')) assert.ok((l.match(/📱|📸|🔋|🖥️|⚙️|🎨|💰|💳/gu) || []).length <= 1, 'linha grudada: ' + l);
+});
+
+test('v1.2.995: a ficha é só a do cadastro (campo que falta não sai) e o "mais completo" sem ficha pedida também mostra a ficha', { skip }, () => {
+  const semBateria = rt.products.map((p) => p.model_name === 'Poco X8 Pro 5G' ? { ...p, specs: { ...p.specs, battery_mah: null, carregamento: '', cam_selfie_mpx: null } } : p);
+  const ficha = rtCard(rtFluxo('qual o mais completo', { products: semBateria })).split('\n\n')[1];
+  assert.equal(ficha, '📱 Poco X8 Pro 5G — 8GB/256GB\n📸 Câmera 50 MP\n🖥️ Tela 6,59" AMOLED 120Hz\n⚙️ Chip Dimensity 8500-Ultra · 5G · NFC · IP68');
+  const semFicha = rt.products.map((p) => p.model_name === 'Poco X8 Pro 5G' ? { ...p, specs: { ram: p.specs.ram, storage: p.specs.storage, color: p.specs.color } } : p);
+  const blocos = rtCard(rtFluxo('qual o mais completo', { products: semFicha })).split('\n\n');
+  assert.deepEqual(blocos.map((b) => b.split('\n')[0]), ['O mais completo que temos hoje é o Poco X8 Pro 5G 👇', '📱 Poco X8 Pro 5G — 8GB/256GB', '🎨 Cores: Preto ou Amarelo']);
+});
+
+test('v1.2.995 / não quebrar: "qual tem a melhor câmera?", "câmera" e "bateria" sem pedido de indicação não viram indicação', { skip }, () => {
+  for (const phrase of ['qual tem a melhor câmera?', 'câmera', 'Gb, câmera, bateria', 'No geral', 'bateria boa']) {
+    const r = rtFluxo(phrase, { classifier: rt209Classifier });
+    assert.equal(r.prepared.salesRecommendationV1, undefined, phrase);
+  }
+  // pedido antigo (mais de 15 min) não vale
+  assert.equal(rtFluxo('Gb, câmera, bateria', { classifier: rt209Classifier, recentMessages: rtRecent(['Qual é o mais completo?'], 20 * 60) }).prepared.salesRecommendationV1, undefined);
 });
 
 // ---------- v1.2.992: oferta de UM aparelho por fora do fluxo vira o aparelho em foco do robô (pedido do dono 07/12; sales-external-focus-v1 + bot-focus-offer-v1) ----------

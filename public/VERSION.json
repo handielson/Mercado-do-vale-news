@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.994-vitor-kit-bling",
+  "version": "v1.2.995-indicacao-ficha",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.994-vitor-kit-bling",
+  "tag": "v1.2.995-indicacao-ficha",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Estela entende kit: produto com composição no Bling (formato E) confere a saída nas peças (caso SFKU3XK2P = 2x SFKU3XMVP; is_combo=1 também), e a venda com problema passa pelo 🕵️ Vítor da Verificação (painel do CCE 1.47.0) antes do WhatsApp; rotas só leitura /agent/monitor/verificacao/* (bling-kit-composition-v1, vitor-verificacao-v1). Nada muda no Bling nem no is_combo. API, sem site.",
+  "summary": "Robô n8n (proposta #209, aprovada pelo dono; caso final 9159): a indicação do \"mais completo\" traz a ficha do cadastro (📸 câmera/selfie, 🔋 bateria/carregamento, 🖥️ tela, ⚙️ chip · 5G · NFC · IP; só o que existir) e sai numa mensagem só, com uma linha em branco entre os blocos ([[BR]][[BR]]); \"Gb, câmera, bateria\" / \"No geral\" junto do pedido (ou logo depois, até 15 min) também viram indicação (sales-recommendation-specs-v1). Mídias e regra da cor como na v1.2.990. Sem site e sem API.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -60,21 +60,19 @@
   },
   "site_source_base": "5e6cb05a",
   "changed_files": [
-    "services/stockAuditCore.cjs",
-    "services/stockAuditServer.cjs",
-    "services/vitorGate.cjs",
-    "scripts/deploy-vitor-verificacao.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/estela-kit-bling.test.cjs",
-    "tmp-tests/vitor-gate.test.cjs",
-    "tmp-tests/texto-curto.test.cjs",
+    "scripts/n8n-sales-recommendation-specs.cjs",
+    "scripts/deploy-n8n-sales-recommendation-specs.cjs",
+    "tmp-tests/n8n-real-conversation-regressions.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.994-vitor-kit-bling.md"
+    "docs/versoes/2026-12-07-v1.2.995-indicacao-ficha.md"
   ],
   "validations": [
-    "estela-kit-bling 10/10, vitor-gate 10/10, stock-auditor 24/24 e os testes da Estela/Marta/Miguel",
-    "espião: só SELECT no banco e só GET no Bling (lista BLING_LEITURAS)"
+    "Gate comercial (candidato exato 8131048a…): 236/236, 20 arquivos (232 + 4 novos; 5 casos v1.2.990 atualizados para o card novo)",
+    "7 casos v1.2.990/995 falham no fluxo anterior (2d421e89…); os de não quebrar passam nos dois",
+    "Dry-run ok antes do --apply",
+    "2d421e89… → 8131048a…, backup /root/n8n-backups/meta-attendance-2026-12-07T19-23-00-715Z-59209166.aes256gcm.json",
+    "Aviso ao Doutor Davi (aviso-manutencao) início e fim; replay de mensagens interrompidas: 0 candidatos"
   ],
   "site_release": {
     "status": "publicada",
