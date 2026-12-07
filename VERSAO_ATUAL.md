@@ -1,3 +1,10 @@
+# v1.2.989-manutencao-whatsapp
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API e robô n8n, 07/12).
+"agentes manutencao n8n 10 deploy" / "agentes manutencao fim n8n" pelo WhatsApp (só admins) avisam o Doutor Davi; deploys esperam o sistema responder antes do fim; memory-recovery e pin do n8n também avisam. Registro: `docs/versoes/2026-12-07-v1.2.989-manutencao-whatsapp.md`.
+
+---
+
 # v1.2.988-aviso-manutencao
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (só scripts, 07/12).

@@ -40,11 +40,12 @@ test('ssh com erro (CCE fora) não derruba o deploy: devolve ok:false e escreve 
 
 test('comManutencao: início uma vez, fim no finally (também quando o deploy lança)', async () => {
   const chamadas = [];
-  const deps = { ...semChavePadrao, env: { MDV_CCE_SSH_KEY: '/k/id' }, spawn: (_c, args) => { chamadas.push(args.at(-1)); return { status: 0, stdout: 'ok' }; } };
+  const deps = { ...semChavePadrao, env: { MDV_CCE_SSH_KEY: '/k/id' }, spawn: (_c, args) => { chamadas.push(args.at(-1)); return { status: 0, stdout: 'ok' }; }, esperar: (sis) => { chamadas.push(`esperou ${sis}`); return { ok: true }; } };
   await assert.rejects(aviso.comManutencao('mdv-api', { quem: 'Pedro', motivo: 'deploy da API' }, async () => { aviso.iniciarAteSair('mdv-api', {}, deps); throw new Error('falhou no meio'); }, deps), /falhou no meio/);
-  assert.equal(chamadas.length, 2, 'um início (o segundo pedido é o mesmo) e um fim');
+  assert.equal(chamadas.length, 3, 'um início (o segundo pedido é o mesmo), a espera e um fim');
   assert.match(chamadas[0], /inicio 'mdv-api' 10 'Pedro' 'deploy da API'$/);
-  assert.match(chamadas[1], /fim 'mdv-api'$/);
+  assert.equal(chamadas[1], 'esperou mdv-api', 'espera a API responder ANTES do fim');
+  assert.match(chamadas[2], /fim 'mdv-api'$/);
   assert.equal(aviso._ativos.size, 0);
 });
 
@@ -72,4 +73,41 @@ test('deploys usam o aviso: n8n (callRemote, scale para 0) e API (antes de todo 
       assert.match(antes, /iniciarAteSair\('mdv-api'/, `${f}:${i + 1} reinicia a API sem avisar o Davi antes`);
     });
   }
+});
+
+test('scripts que param o n8n fora dos deploy-n8n: aviso antes do primeiro scale para 0 e fim no finally', () => {
+  const raiz = path.join(__dirname, '..');
+  for (const f of ['n8n-memory-recovery.cjs', 'pin-n8n-stack-version.cjs']) {
+    const t = fs.readFileSync(path.join(raiz, 'scripts', f), 'utf8');
+    assert.match(t, /require\('\.\/lib\/aviso-manutencao\.cjs'\)/, f);
+    const aviso = t.indexOf("avisoManutencao.iniciarAteSair('n8n'");
+    const parar = t.search(/scale\(conn, MAIN, 0\)|service scale \$\{RUNNER_SERVICE\}=0/);
+    assert.ok(aviso > 0 && parar > 0 && aviso < parar, `${f}: o aviso tem de vir antes de parar o n8n`);
+    assert.match(t, /\} finally \{\n\s+avisoManutencao\.encerrar\('n8n'\);/, `${f}: o fim tem de estar no finally`);
+  }
+});
+
+test('espera o sistema responder antes do fim (até 60 s): health certo por sistema; sem resposta manda o fim assim mesmo', () => {
+  assert.equal(aviso.SAUDE.n8n, 'https://n8n.mercadodovale.com.br/healthz');
+  assert.equal(aviso.SAUDE['mdv-api'], 'https://api.xiaomipetrolina.com.br/status');
+  const vistos = [];
+  const ok = aviso.esperarNoAr('mdv-api', { spawn: (cmd, args, o) => { vistos.push({ cmd, args, o }); return { status: 0 }; } });
+  assert.equal(ok.ok, true);
+  assert.equal(vistos[0].cmd, process.execPath);
+  assert.deepEqual(vistos[0].args.slice(-2), ['https://api.xiaomipetrolina.com.br/status', '60000']);
+  assert.ok(vistos[0].o.timeout >= 60000);
+  assert.equal(aviso.esperarNoAr('n8n', { spawn: () => ({ status: 1 }) }).ok, false, 'não voltou: ok false, mas não lança');
+  assert.equal(aviso.esperarNoAr('cotacao', { spawn: () => { throw new Error('não devia chamar'); } }).ok, true, 'sem health: não espera');
+  // o código da espera roda de verdade: URL que não responde dá saída 1 dentro do prazo curto
+  const { spawnSync } = require('node:child_process');
+  const r = aviso.esperarNoAr('n8n', { timeoutMs: 1500, spawn: (c, a, o) => spawnSync(c, [...a.slice(0, -2), 'http://127.0.0.1:9/', '1500'], o) });
+  assert.equal(r.ok, false);
+});
+
+test('início que não chegou ao CCE: não espera nem manda fim', async () => {
+  let esperou = 0;
+  const deps = { ...semChavePadrao, env: { MDV_CCE_SSH_KEY: '/k/id' }, spawn: () => ({ status: 255 }), esperar: () => { esperou++; return { ok: true }; } };
+  await aviso.comManutencao('evolution', {}, async () => 1, deps);
+  assert.equal(esperou, 0);
+  assert.equal(aviso._ativos.size, 0);
 });

@@ -87,6 +87,31 @@ function avisar(acao, sistema, opcoes = {}, deps = {}) {
   }
 }
 
+// aviso-manutencao-v2 (07/12/2026): antes do "fim", espera o sistema responder (até 60 s).
+// Caso real 07/12 13:40: o deploy da API mandou o fim 6 s depois do pm2 restart, o Davi conferiu na hora, viu "Fora"
+// e alertou "continua fora depois da manutenção"; a API voltou 13 s depois. O painel 1.41.1 também dá 90 s de carência.
+const SAUDE = {
+  n8n: 'https://n8n.mercadodovale.com.br/healthz',
+  'mdv-api': 'https://api.xiaomipetrolina.com.br/status',
+  api: 'https://api.xiaomipetrolina.com.br/status',
+  site: 'https://api.xiaomipetrolina.com.br/status',
+};
+const ESPERA_MS = 60000;
+// síncrono (roda também dentro do process.on('exit')): um node filho tenta a cada 3 s até responder 2xx ou estourar o prazo
+const CODIGO_ESPERA = "const [u,t]=process.argv.slice(1);const fim=Date.now()+Number(t);(async()=>{while(Date.now()<fim){try{const r=await fetch(u,{signal:AbortSignal.timeout(5000)});if(r.ok)process.exit(0);}catch{}await new Promise(r=>setTimeout(r,3000));}process.exit(1);})();";
+function esperarNoAr(sistema, { timeoutMs = ESPERA_MS, spawn = spawnSync } = {}) {
+  const url = SAUDE[sistema];
+  if (!url) return { ok: true, motivo: 'sem health check' };
+  const t0 = Date.now();
+  try {
+    const r = spawn(process.execPath, ['-e', CODIGO_ESPERA, url, String(timeoutMs)], { timeout: timeoutMs + 10000, windowsHide: true, stdio: 'ignore' });
+    const seg = Math.round((Date.now() - t0) / 1000);
+    if (r.status === 0) { log(`${sistema} respondeu (${seg} s); mandando o fim.`); return { ok: true, seg }; }
+    log(`${sistema} não respondeu em ${Math.round(timeoutMs / 1000)} s; mando o fim assim mesmo (o Davi confere e alerta se continuar fora).`);
+    return { ok: false, seg };
+  } catch (e) { log(`não consegui conferir ${sistema} (${e.message}); mando o fim.`); return { ok: false }; }
+}
+
 // estado do processo: um aviso por sistema; o "fim" sai no máximo uma vez
 const ativos = new Map();
 let ganchoSaida = false;
@@ -103,6 +128,7 @@ function iniciarAteSair(sistema, opcoes = {}, deps = {}) {
   const quem = opcoes.quem || (deps.env || process.env).MDV_AGENTE || `deploy ${scriptAtual()}`;
   const motivo = opcoes.motivo || `deploy (${scriptAtual()})`;
   const r = avisar('inicio', sistema, { minutos: opcoes.minutos || PADRAO_MIN, quem, motivo }, deps);
+  if (!r.ok) return r; // início não chegou ao CCE (fora, teste, desligado): não há fim para mandar nem por que esperar
   ativos.set(sistema, { deps, r });
   instalarGancho();
   return r;
@@ -113,6 +139,7 @@ function encerrar(sistema) {
   const a = ativos.get(sistema);
   if (!a) return { ok: false, motivo: 'sem início neste processo' };
   ativos.delete(sistema);
+  (a.deps.esperar || esperarNoAr)(sistema, {});
   return avisar('fim', sistema, {}, a.deps);
 }
 
@@ -122,4 +149,4 @@ async function comManutencao(sistema, opcoes, fn, deps = {}) {
   try { return await fn(); } finally { encerrar(sistema); }
 }
 
-module.exports = { comandoRemoto, montarComando, avisar, iniciarAteSair, encerrar, comManutencao, CHAVE_PADRAO, PADRAO_MIN, MAX_MIN, _ativos: ativos };
+module.exports = { comandoRemoto, montarComando, avisar, iniciarAteSair, encerrar, comManutencao, esperarNoAr, SAUDE, CHAVE_PADRAO, PADRAO_MIN, MAX_MIN, _ativos: ativos };

@@ -56,6 +56,9 @@ ssh servidor 'node ~/painel-servidor/scripts/manutencao.js fim <sistema>'
 - Os scripts de deploy ja fazem isso sozinhos com `scripts/lib/aviso-manutencao.cjs` (aviso-manutencao-v1): todo `scale` do n8n para 0 pelo `callRemote` de `scripts/deploy-n8n-meta-attendance.cjs` e todo `pm2 restart mdv-api` dos `scripts/deploy-*.cjs` e do `deploy-vps-server-only.cjs`. Script novo que reinicie sistema: chame `avisoManutencao.iniciarAteSair('<sistema>')` antes (o fim sai sozinho no fim do processo, tambem com erro) ou use `comManutencao` (try/finally). Guarda: `tmp-tests/aviso-manutencao.test.cjs`.
 - Chave: `MDV_CCE_SSH_KEY`; sem ela, o atalho `ssh servidor` do Nitro; sem ele, `C:\Users\Nitro\mdv-claude-ssh\id_ed25519`. CCE fora = uma linha no log e o deploy segue. Desligar: `MDV_AVISO_MANUTENCAO=0`.
 - O deploy do site (`npm.cmd run deploy:vps-site`) so troca o symlink da release: nao derruba nada que o Davi confere, entao nao precisa de aviso.
+- Antes do `fim`, o helper espera o sistema responder (ate 60 s: n8n `/healthz`, API `/status`). E o painel (1.41.1) da 90 s de carencia depois do fim: se voltar nesse tempo, so registra "voltou" (aviso-manutencao-v2).
+- `n8n-memory-recovery.cjs` e `pin-n8n-stack-version.cjs` tambem avisam (inicio antes de parar o n8n, fim no `finally`).
+- Pelo WhatsApp (so numeros de admin, `n8n_bot_admin_numbers`): `agentes manutencao n8n 10 deploy` e `agentes manutencao fim n8n` (bot-monitor-manutencao-v1 na API + agent-commands-v4 no n8n).
 
 ## Regra De Versao
 

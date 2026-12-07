@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { Client } = require('ssh2');
 const { control: inspectIngress } = require('./n8n-upgrade-ingress-control.cjs');
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de parar o n8n
 
 require('dotenv').config({ path: path.join(__dirname, '..', '.env.vps.local'), quiet: true });
 require('dotenv').config({ path: path.join(__dirname, '..', '.env.local'), quiet: true });
@@ -84,6 +85,7 @@ async function main() {
       throw new Error(`Existem execucoes em andamento nao autorizadas: ${runningIds.join(',')}`);
     }
     staleNeedsClosure = runningIds.length > 0;
+    avisoManutencao.iniciarAteSair('n8n', { minutos: 30, motivo: `troca de versão do n8n para ${VERSION} (pin-n8n-stack-version.cjs)` });
     stopped = true;
     await run(conn, `docker service scale ${RUNNER_SERVICE}=0 >/dev/null`);
     await waitReplicas(conn, RUNNER_SERVICE, 0);
@@ -131,6 +133,7 @@ async function main() {
     }
     throw error;
   } finally {
+    avisoManutencao.encerrar('n8n'); // fim do aviso: n8n de volta (ou rollback feito); o Davi confere na hora
     conn.end();
   }
 }

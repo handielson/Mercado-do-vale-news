@@ -137,6 +137,18 @@ test('comando "agentes ..." do admin: reconhece ações e ignora o resto', () =>
   assert.equal(parseAgentCommand('pausar'), null);
 });
 
+// bot-monitor-manutencao-v1 (07/12/2026): "agentes manutencao n8n 10 deploy" / "agentes manutencao fim n8n" vão para o painel
+// (aviso de manutenção ao Doutor Davi); o motivo mantém maiúsculas; "manutenção" com acento vira a mesma ação.
+test('comando "agentes manutencao": sistema, minutos e motivo; fim; com acento; texto livre não vira comando', () => {
+  assert.deepEqual(parseAgentCommand('agentes manutencao n8n 2 teste'), { action: 'manutencao', target: 'n8n 2 teste' });
+  assert.deepEqual(parseAgentCommand('Agentes manutenção n8n 10 Deploy do Workflow'), { action: 'manutencao', target: 'n8n 10 Deploy do Workflow' });
+  assert.deepEqual(parseAgentCommand('agentes manutencao fim n8n'), { action: 'manutencao', target: 'fim n8n' });
+  assert.deepEqual(parseAgentCommand('agentes manutencao'), { action: 'manutencao', target: '' });
+  assert.equal(parseAgentCommand('a manutenção do n8n acabou?'), null);
+  assert.equal(parseAgentCommand('manutencao n8n 10'), null, 'sem "agentes" não é comando');
+  assert.equal(parseAgentCommand(`agentes manutencao n8n 10 ${'x'.repeat(400)}`).target.length, 200, 'motivo cortado em 200');
+});
+
 test('fila de comandos: grava, entrega uma vez e marca como lido', async () => {
   const sqls = [];
   const pool = { async query(sql, params) {

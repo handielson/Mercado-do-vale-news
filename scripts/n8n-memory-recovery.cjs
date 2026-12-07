@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { Client } = require('ssh2');
 const { getVpsSshConfig } = require('../tmp-tests/vps-ssh-config.cjs');
+const avisoManutencao = require('./lib/aviso-manutencao.cjs'); // aviso-manutencao-v1: avisa o Doutor Davi (CCE) antes de parar o n8n
 
 const WORKFLOW_ID = 'SkrkB4vyKVDnQ68t';
 const MAIN = 'n8n_n8n';
@@ -254,6 +255,7 @@ async function main() {
     await writeSecure(conn, `${backupPath}/main-service.json`, originalMain);
     await writeSecure(conn, `${backupPath}/runner-service.json`, originalRunner);
     await assertNoRunning(conn, db);
+    avisoManutencao.iniciarAteSair('n8n', { minutos: 15, motivo: 'memória do n8n (n8n-memory-recovery.cjs)' });
     stopped = true; // Also recover if graceful stop itself times out.
     await scale(conn, MAIN, 0);
     await scale(conn, RUNNER, 0);
@@ -311,7 +313,10 @@ async function main() {
     // AssertionError diffs can contain full nodes/env; emit only the explicit first-line label.
     console.error(JSON.stringify({ apply, failed: true, message: String(error.message).split('\n')[0].slice(0,240), backupPath: backupPath || null, rollbackAttempted: stopped, rollbackErrors }, null, 2));
     process.exitCode = 1;
-  } finally { conn.end(); }
+  } finally {
+    avisoManutencao.encerrar('n8n'); // fim do aviso: n8n de volta (ou rollback feito); o Davi confere na hora
+    conn.end();
+  }
 }
 
 module.exports = { TARGETS, HEAP_MB, patchWorkflow, assertPatchScope, heapOptions, validateMemory, casSql, serviceReplicas };

@@ -19,9 +19,11 @@
 // Comando do admin no WhatsApp para os agentes: "agentes", "agentes pausar alertas", "agentes aprovar 1"...
 // bot-monitor-ajustar-v1 (06/12/2026): "agentes ajustar 183: calcule a parcela de 6x" — o painel do servidor (CCE) manda o
 // agente refazer a proposta com o pedido do dono; o texto vai inteiro (até 600), com maiúsculas e minúsculas.
-const AGENT_COMMAND = /^agentes?(?:\s+(status|pausar|reativar|rodar|aprovar|recusar|reprovar|ajustar|ajuda)(?:\s+([\s\S]{1,600}))?)?\s*$/i;
-const TARGET_LIMIT = { ajustar: 600 };
-const KEEP_CASE = new Set(['aprovar', 'recusar', 'reprovar', 'ajustar']);
+// bot-monitor-manutencao-v1 (07/12/2026): "agentes manutencao n8n 10 deploy" / "agentes manutencao fim n8n" — aviso de
+// manutenção ao Doutor Davi (painel 1.41.1); "manutenção" com acento é a mesma ação; o motivo mantém maiúsculas (até 200).
+const AGENT_COMMAND = /^agentes?(?:\s+(status|pausar|reativar|rodar|aprovar|recusar|reprovar|ajustar|manuten[cç][aã]o|ajuda)(?:\s+([\s\S]{1,600}))?)?\s*$/i;
+const TARGET_LIMIT = { ajustar: 600, manutencao: 200 };
+const KEEP_CASE = new Set(['aprovar', 'recusar', 'reprovar', 'ajustar', 'manutencao']);
 // bot-monitor-commands-v2: formas curtas do admin — "17 aprovar", "aprovar 17", "16 reprovar, motivo…", "#16 recusa".
 const DECISAO = '(aprovar|aprova|aprovo|aprovado|aprovada|recusar|recusa|recuso|recusado|recusada|reprovar|reprova|reprovo|reprovado|reprovada)';
 const SHORT_NUM_FIRST = new RegExp(`^#?(\\d{1,4})\\s*[-:,.]?\\s*${DECISAO}\\b[\\s,.:;-]*([\\s\\S]{0,300})$`, 'i');
@@ -31,7 +33,7 @@ function parseAgentCommand(value) {
   const text = String(value || '').trim();
   const m = text.match(AGENT_COMMAND);
   if (m) {
-    const action = (m[1] || 'status').toLowerCase();
+    const action = /^manuten/i.test(m[1] || '') ? 'manutencao' : (m[1] || 'status').toLowerCase();
     const target = clean(m[2] || '', TARGET_LIMIT[action] || 300);
     return { action: action === 'reprovar' ? 'recusar' : action, target: KEEP_CASE.has(action) ? target : target.toLowerCase() };
   }
