@@ -4,7 +4,7 @@
   "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1000-ficha-ptbr",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261207-174804-v1-2-1000-ficha-ptbr",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Ficha do produto 100% em pt-BR (pedido do dono, caso Redmi 17 5G): rótulos pelo mapa utils/specLabelsPtBr.js (Logística mostra Largura/Altura/Profundidade (cm), chave sem mapa não sai crua e vai para o log); textos em inglês da ficha traduzidos com o dicionário services/fichaPtBr.cjs (80 produtos e 34 modelos, 225 campos, 54 termos; backup /var/www/mdv-api/backups/ficha-ptbr-2026-12-07T20-33-41-374Z.json); na origem a IA de cadastro pede pt-BR e toda gravação de modelo/produto passa pelo dicionário (API).",
   "gestao_mdv_android": {
@@ -62,7 +62,7 @@
     "ficha_dual_standby": "\"dual standby\" (4 produtos, 2 modelos) mantido: ambíguo.",
     "slot_com_gpu": "Um modelo tem \"Mali-G52 MC2\" no campo Slot para cartão (dado errado no cadastro)."
   },
-  "site_source_base": "pendente",
+  "site_source_base": "1a24346d",
   "changed_files": [
     "utils/specLabelsPtBr.js",
     "pages/store/PublicProductPage.tsx",
@@ -87,13 +87,14 @@
     "Testes da PDP relacionados ok; product-page-critical-render já falhava antes (procura setProduct(formattedProduct…), que não existe no HEAD)",
     "API: --ficha-ptbr-check e depois --ficha-ptbr-only; backup /var/www/mdv-api/backups/ficha-ptbr-1796675588187 (md5 do server.js antigo ab064e48…); /status 200; Davi avisado pelo deploy (início e fim)",
     "Dados: simulação 80/34, aplicado 114 linhas, nova simulação 0; updated_at preservado",
-    "Robô: rota /products?include_model_specs=true sem termos do dicionário em 500 produtos ativos"
+    "Robô: rota /products?include_model_specs=true sem termos do dicionário em 500 produtos ativos",
+    "Página do Redmi 17 5G (desktop e celular, Playwright): Logística \"Largura (cm) / Altura (cm) / Profundidade (cm) / Peso (g)\", Itens que acompanham em português; nenhum termo do caso no texto da página; print em Claude outputs/ficha-ptbr-redmi17.png"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261207-155305",
-    "previous": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
-    "note": "v1.2.986: build numa cópia fora do Synology (git archive + npm install); /VERSION.json público = v1.2.986."
+    "release": "/var/www/mdv-site/releases/20261207-174804-v1-2-1000-ficha-ptbr",
+    "previous": "/var/www/mdv-site/releases/20261207-174549-v1-2-1000-ficha-ptbr",
+    "note": "v1.2.1000: build numa cópia fora do Synology (git archive + npm install). Antes da v1.2.1000 o site estava em /var/www/mdv-site/releases/20261207-155305 (voltar para lá desfaz o site). Cloudflare: página, /VERSION.json e API em cf-cache-status DYNAMIC, sem purge."
   },
   "nginx_release": {
     "status": "publicada",
@@ -190,7 +191,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.999: agent-ml-video-subir-v1 (nota para todos com vídeo)."
+    "note": "v1.2.1000: ficha-ptbr-v1 (deploy --ficha-ptbr-only, patch por âncora no server.js de produção; backup /var/www/mdv-api/backups/ficha-ptbr-1796675588187)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
