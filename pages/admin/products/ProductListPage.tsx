@@ -17,6 +17,7 @@ import { buildProductFamilyGroups, paginateProductFamilyGroups } from '../../../
 import { getFamilyChildState } from '../../../services/productClonePrefill.js';
 import { entryNewVariationPath } from '../../../services/entryShortcuts.js';
 import { mercadoLivreService } from '../../../services/mercadoLivreService';
+import { visibleProductsForStatusFilter } from '../../../utils/productArchive.mjs';
 import {
     TIKTOK_PRODUCT_LINKS_UPDATED_EVENT,
     TIKTOK_PRODUCT_LINKS_UPDATED_STORAGE_KEY,
@@ -80,9 +81,14 @@ export const ProductListPage: React.FC = () => {
         channelLoading,
         channelError,
     } = useProducts();
+    // product-archive-v1: o card da família só mostra variação arquivada no filtro "Arquivado".
+    const familySourceProducts = useMemo(
+        () => visibleProductsForStatusFilter(allProducts, filters.status === 'archived' ? 'archived' : 'all') as typeof allProducts,
+        [allProducts, filters.status],
+    );
     const familyGroups = useMemo(
-        () => buildProductFamilyGroups(familyFilteredProducts, allProducts) as ProductFamilyGroup[],
-        [familyFilteredProducts, allProducts],
+        () => buildProductFamilyGroups(familyFilteredProducts, familySourceProducts) as ProductFamilyGroup[],
+        [familyFilteredProducts, familySourceProducts],
     );
     const familyPagination = useMemo(
         () => paginateProductFamilyGroups(familyGroups, currentPage, itemsPerPage) as { currentPage: number; totalPages: number; groups: ProductFamilyGroup[] },

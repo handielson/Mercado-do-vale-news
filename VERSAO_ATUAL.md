@@ -1,3 +1,10 @@
+# v1.2.1005-produto-arquivado
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + site + banco, 07/12).
+Status "Arquivado" de produto: some do site, do robô e da lista padrão; filtro e botão Arquivar/Desarquivar no admin; arquivar não toca estoque, preço, Bling nem marketplaces. Registro: `docs/versoes/2026-12-07-v1.2.1005-produto-arquivado.md`.
+
+---
+
 # v1.2.1004-video-existe-azul
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (site + API + dados, 07/12).

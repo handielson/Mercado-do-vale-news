@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1004-video-existe-azul",
+  "version": "v1.2.1005-produto-arquivado",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1004-video-existe-azul",
-  "release_vps": "/var/www/mdv-site/releases/20261207-214919-v1-2-1004-video-existe-azul",
+  "tag": "v1.2.1005-produto-arquivado",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Decisões do dono: POCO0002-02 virou Azul e ativa pelo caminho da v1.2.1003 (família Verde/Azul/Preto 8/256, link azul voltou). Botão VÍDEO do site só aparece com o arquivo confirmado (nova /check-video-url com cache + /check-video por SKU); cadastro e formulário só gravam <SKU>.mp4 se o arquivo existir. 300 produtos (282 ativos) com video_url para arquivo inexistente, nada apagado. Entrada: seletor da família e Trocar sem variações inativas.",
+  "summary": "Produto arquivado (product-archive-v1): status archived no banco; some do site, do robô e da lista padrão; filtro \"Arquivado\" e Arquivar/Desarquivar na página do produto (trava: sem estoque, sem aparelho disponível, sem anúncio); arquivar só muda o status e grava o histórico (sem sync de Bling/marketplaces). API + site + banco.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -66,38 +66,38 @@
   },
   "site_source_base": "9dd16f5b",
   "changed_files": [
-    "utils/productVideoExistence.js",
-    "services/videoUrlCheck.cjs",
-    "scripts/deploy-product-video-exists.cjs",
+    "services/productArchiveServer.cjs",
+    "scripts/deploy-product-archive.cjs",
     "deploy-vps-server-only.cjs",
-    "vps_server.js",
-    "vps_server.cjs",
+    "utils/productArchive.mjs",
+    "utils/field-standards.ts",
+    "hooks/adminProductFilters.ts",
+    "pages/admin/products/ProductListPage.tsx",
+    "pages/admin/products/ProductDetailPage.tsx",
+    "components/products/ProductArchivePanel.tsx",
+    "services/productArchiveService.ts",
+    "components/products/ProductFilters.tsx",
+    "components/products/ProductList.tsx",
+    "components/products/ProductCard.tsx",
+    "components/products/productCardStatus.js",
     "pages/store/PublicProductPage.tsx",
-    "services/vpsApiService.ts",
-    "services/products.ts",
-    "components/products/ProductForm.tsx",
-    "components/entrada/variationFamily.js",
-    "pages/admin/entrada/CatalogEntryPage.tsx",
-    "tmp-tests/product-video-existence.test.mjs",
-    "tmp-tests/entrada-family-inactive.test.mjs",
-    "tmp-tests/catalog-pdp-sibling-grouping.test.mjs",
+    "utils/catalogMessageGenerator.ts",
+    "services/blingService.ts",
+    "tmp-tests/product-archive-server.test.cjs",
+    "tmp-tests/product-archive-front.test.mjs",
+    "tmp-tests/catalog-message-family.test.mjs",
+    "tmp-tests/product-family-card-render.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.1004-video-existe-azul.md"
+    "docs/versoes/2026-12-07-v1.2.1005-produto-arquivado.md"
   ],
   "validations": [
-    "product-video-existence 9/9 e entrada-family-inactive 4/4 (falhavam antes); entrada-variation-family 4/4; variation-color-change 8/8; catalog-pdp-sibling-grouping ajustado e verde",
-    "Outras falhas dos testes ligados (navegador/n8n etc.) iguais no HEAD anterior",
-    "tsc: nenhum erro nos arquivos alterados",
-    "API: /check-video-url POCO0002-03.mp4 exists=false, RA7P4128A.mp4 exists=true, host de fora 400, CORS do site ok; /status 200; Davi avisado",
-    "Dados: POCO0002-02 Azul ativa, estoque 0, preços iguais; by-slug azul 200",
-    "Site: /VERSION.json v1.2.1004; POCO0002-03 sem botão VÍDEO; poco-c71 (vídeo existe) com o botão; /produto/poco-c95-pro-azul-8gb-256gb abre a POCO0002-02 (fora de estoque)"
+    "VM: product-archive-server 5/5 e product-archive-front 6/6 (falhavam antes); 197 vizinhos sem falha nova; tsc sem erro nos arquivos"
   ],
   "site_release": {
-    "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261207-214919-v1-2-1004-video-existe-azul",
-    "previous": "/var/www/mdv-site/releases/20261207-212858-v1-2-1003-cor-variacao",
-    "note": "v1.2.1004: build numa cópia fora do Synology (git archive do 9dd16f5b + npm install, Linux do Cowork); VPS_SITE_SKIP_BUILD=1 com esse dist."
+    "status": "pendente",
+    "release": "pendente",
+    "note": "v1.2.1005-produto-arquivado"
   },
   "nginx_release": {
     "status": "publicada",
@@ -152,7 +152,7 @@
       "note": "Publicação confirmada pelo operador e registrada sem reenvio. ID histórico não recuperado; nenhuma identificação fictícia gravada."
     }
   },
-  "pending_previous": "v1.2.1003-cor-variacao publicada (site + API + dados).",
+  "pending_previous": "v1.2.1004-video-existe-azul publicada.",
   "print_agent_release": {
     "status": "publicada",
     "host": "CCE cotacao-servidor",
@@ -192,9 +192,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "pendente",
     "service": "mdv-api",
-    "note": "v1.2.1004: product-video-exists-v1 (deploy --product-video-exists-only, patch por âncora; backup /var/www/mdv-api/backups/product-video-exists-1796680008656)."
+    "note": "v1.2.1005-produto-arquivado: product-archive-v1 (módulo + âncora + ENUM)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

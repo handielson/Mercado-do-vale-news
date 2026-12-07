@@ -168,6 +168,7 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({ onFilterChange, 
                         <option value={ProductStatus.INACTIVE}>Inativo</option>
                         <option value={ProductStatus.OUT_OF_STOCK}>Sem estoque</option>
                         <option value={ProductStatus.DISCONTINUED}>Descontinuado</option>
+                        <option value={ProductStatus.ARCHIVED}>Arquivado</option>
                     </select>
                 </label>
 

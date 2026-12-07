@@ -4,6 +4,7 @@ import ts from 'typescript';
 import * as grouping from '../services/productGroupingCore.js';
 import * as formatting from '../utils/sharedMessageFormatting.js';
 import { buildCatalogQuoteProduct } from '../components/catalog/modernProductCardState.js';
+import * as productArchive from '../utils/productArchive.mjs';
 
 // Keep the real grouping, memory, formatting and price logic; no API access.
 function loadTypeScript(path, dependencies = {}) {
@@ -29,6 +30,7 @@ const { generateCatalogMessage, splitCatalogMessageForWhatsApp, generateProductS
     '@/utils/productSpecUtils': loadTypeScript('utils/productSpecUtils.ts'),
     '@/services/installmentCalculator': loadTypeScript('services/installmentCalculator.ts', { './payment-fees': { paymentFeesService: {} } }),
     '@/services/catalogService': { catalogService: {} },
+    '@/utils/productArchive.mjs': productArchive,
     '@/services/vpsApiService': { vpsApiService: {} },
     '@/services/publicCompanySettings': { publicCompanySettingsService: {} },
     '@/services/payment-fees': { paymentFeesService: {} },

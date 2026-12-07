@@ -650,6 +650,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
 
     const handleToggleStatus = async (e: React.MouseEvent) => {
         e.stopPropagation();
+        // product-archive-v1: arquivado só sai pelo Desarquivar da página do produto (volta como inativo).
+        if (currentStatus === ProductStatus.ARCHIVED) { toast.info('Produto arquivado: use Desarquivar na página do produto.'); return; }
         const newStatus = currentStatus === ProductStatus.ACTIVE ? ProductStatus.INACTIVE : ProductStatus.ACTIVE;
         setIsTogglingStatus(true);
         try {

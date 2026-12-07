@@ -17,6 +17,7 @@ export enum ProductStatus {
   INACTIVE = 'inactive',
   OUT_OF_STOCK = 'out_of_stock',
   DISCONTINUED = 'discontinued',
+  ARCHIVED = 'archived', // product-archive-v1
 }
 
 export enum PaymentMethods {

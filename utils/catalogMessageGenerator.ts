@@ -11,6 +11,7 @@ import {
     stripSharedProductColorVariation,
 } from '@/utils/sharedMessageFormatting';
 import { catalogService } from '@/services/catalogService';
+import { isUnavailableProductStatus } from '@/utils/productArchive.mjs';
 import { generateCatalogGroupKey, getCatalogFamilyName } from '@/services/productGroupingCore.js';
 
 export type CustomerType = 'retail' | 'wholesale' | 'resale';
@@ -317,7 +318,7 @@ export function generateProductShareMessage(options: {
     const unique = Array.from(new Map(candidates.map(row => [String(row.id), row])).values());
     const available = unique.filter(row =>
         Number(row.is_parent) !== 1 && !row.hide_from_catalog &&
-        !['inactive', 'Inativo'].includes(String(row.status)) &&
+        !isUnavailableProductStatus(row.status) &&
         !(row.offer_type && row.offer_visibility === 'hidden') &&
         (row.track_inventory === false || Number(row.stock_quantity || 0) > 0)
     );

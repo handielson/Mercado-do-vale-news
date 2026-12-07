@@ -829,6 +829,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // product-archive-v1: status 'archived' (ENUM) + rotas Arquivar/Desarquivar de produto
+  if (process.argv.includes('--product-archive-only') || process.argv.includes('--product-archive-check')) {
+    await require('./scripts/deploy-product-archive.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--product-archive-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // product-video-exists-v1: GET /check-video-url (HEAD com cache no CDN de vídeos) para o botão VÍDEO do site
   if (process.argv.includes('--product-video-exists-only') || process.argv.includes('--product-video-exists-check')) {
     await require('./scripts/deploy-product-video-exists.cjs').deploy({appDir,apiProc,exec,root:__dirname,

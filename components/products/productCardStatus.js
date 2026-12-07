@@ -4,6 +4,7 @@ const PRODUCT_STATUS = {
   OUT_OF_STOCK: 'out_of_stock',
   DISCONTINUED: 'discontinued',
   SOLD: 'sold',
+  ARCHIVED: 'archived',
 };
 
 // Aparelhos vendidos por unidade (IMEI/serial): Smartphones e, pelo tablet-as-phone-v1, Tablet e Tablets.
@@ -29,6 +30,10 @@ const STATUS_VIEW = {
   [PRODUCT_STATUS.DISCONTINUED]: {
     label: 'Descontinuado',
     color: 'bg-gray-100 text-gray-800 border-gray-200',
+  },
+  [PRODUCT_STATUS.ARCHIVED]: {
+    label: 'Arquivado',
+    color: 'bg-slate-200 text-slate-700 border-slate-300',
   },
   [PRODUCT_STATUS.SOLD]: {
     label: 'Vendido',

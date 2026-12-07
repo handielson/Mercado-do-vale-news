@@ -11,6 +11,7 @@ import { ProductCard } from './ProductCard';
 import { LazyLabelPrintModal } from './LazyLabelPrintModal';
 import { getProductVariationSpecs } from '../../services/modelProductAggregator.js';
 import { entryAddUnitsPath } from '../../services/entryShortcuts.js';
+import { isArchivedProduct } from '../../utils/productArchive.mjs';
 
 interface ProductListProps {
     products: Product[];
@@ -55,6 +56,7 @@ function FamilyCard({ group, onEditProduct, onDeleteProduct, selectionMode, sele
     for (const product of variants) {
         // variation-color-change-v1: variação inativa sem estoque (ex.: Preto duplicada inativada) não aparece como "Preto (0 un.)".
         if (String(product.status || '').toLowerCase() === 'inactive' && !(Number(product.stock_quantity) > 0)) continue;
+        if (isArchivedProduct(product)) continue; // product-archive-v1
         const { ram, storage } = getProductVariationSpecs(product);
         const key = JSON.stringify([memoryValue(ram), memoryValue(storage)]);
         const title = [ram && `${ram} RAM`, storage && `${storage} armazenamento`].filter(Boolean).join(' · ');

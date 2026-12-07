@@ -27,6 +27,7 @@ import { toTitleCase } from '@/utils/stringFormatters';
 import { shippingService } from '@/services/shippingService';
 import { getCacheBustedUrl } from '@/utils/cache-buster';
 import { normalizeProduct } from '@/services/productNormalizer';
+import { isUnavailableProductStatus } from '@/utils/productArchive.mjs';
 import { productImageList, resolveProductFamilyImages } from '@/services/productFamilyImages.js';
 import { trackViewItem } from '@/utils/analytics';
 import { catalogConfigService } from '@/services/catalogConfigService';
@@ -393,7 +394,7 @@ export const PublicProductPage: React.FC = () => {
                     return;
                 }
 
-                if (!data || data.error || data.status === 'inactive') {
+                if (!data || data.error || isUnavailableProductStatus(data.status)) {
                     console.error('Produto não encontrado ou inativo na VPS:', slug);
                     toast.error('Produto não encontrado');
                     navigate('/');
@@ -858,7 +859,7 @@ export const PublicProductPage: React.FC = () => {
     // Monta o grupo completo de variacoes e evita desaparecimento ao trocar variante
     const allVariants = [product as CatalogProduct, ...siblings].filter(item =>
         Number(item.is_parent) !== 1 && !item.hide_from_catalog &&
-        item.status !== 'inactive' && item.status !== 'Inativo'
+        !isUnavailableProductStatus(item.status)
     );
     const variantsById = new Map<string, CatalogProduct>();
     allVariants.forEach((item) => {

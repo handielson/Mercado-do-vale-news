@@ -1807,6 +1807,8 @@ export async function importBlingProducts(
                 // NOTA: specs (cor, ram, storage) é INCLUÍDO para que mudanças de variação
                 // no Bling (ex: "vinho escuro" → "vinho") sejam refletidas ao reimportar.
                 const { company_id, bling_id, stock_quantity, track_inventory, is_gift, warranty_type, ...updateFields } = dbRow;
+                // product-archive-v1: arquivado não volta pela importação (o bling_id pode ser o mesmo de um cadastro ativo).
+                if (existing.status === 'archived') delete (updateFields as any).status;
                 await updateWithColumnFallback(existing.id, stripBlingNameFieldsWhenLocalManaged(existing, updateFields));
                 result.updated++;
                 vpsRows.push({ ...dbRow, id: existing.id });

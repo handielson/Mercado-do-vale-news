@@ -17,6 +17,7 @@ import { InmetroWidget } from '../../../components/admin/InmetroWidget';
 import { getFamilyChildState } from '../../../services/productClonePrefill.js';
 import { entryAddUnitsPath, entryNewVariationPath } from '../../../services/entryShortcuts.js';
 import { isLocalCatalogPreviewRuntime } from '../../../services/localCatalogPreview';
+import { ProductArchivePanel } from '../../../components/products/ProductArchivePanel';
 
 type TabType = 'product' | 'family' | 'inventory' | 'extras';
 
@@ -426,6 +427,7 @@ export const ProductDetailPage: React.FC = () => {
                 {/* Tab Content */}
                 <div className="w-full min-w-0 space-y-6">
                     <div className={activeTab === 'product' ? '' : 'hidden'}>
+                        {!isLocalCatalogPreviewRuntime() && <div className="mb-4"><ProductArchivePanel productId={product.id} onChanged={() => void fetchProduct()} /></div>}
                         <ProductForm key={`${product.id}-${print3dEntry}`} initialData={formProduct} onSubmit={handleProductSubmit} onCancel={handleCancel} isLoading={isSaving} />
                     </div>
                     {Number(product.is_parent) === 1 && <div className={activeTab === 'family' ? '' : 'hidden'}><ProductFamilyInheritance parent={product} /></div>}

@@ -19,6 +19,7 @@ vm.runInNewContext(compiled, { exports: mod.exports, module: mod, require(name) 
   if (name === './CatalogTitleEditor') return { CatalogTitleEditor: () => null };
   if (name === './ProductCard') return { ProductCard: props => React.createElement('section', { 'data-product': props.product.id }, props.product.name, props.familyStockSummary, props.familyVariants) };
   if (name === '../catalog/ProductConditionBadge') return { ProductConditionBadge: () => null };
+  if (name.includes('productArchive.mjs')) return require('../utils/productArchive.mjs');
   if (name.includes('entryShortcuts')) return { entryAddUnitsPath: id => `/admin/entrada?variacao=${encodeURIComponent(id)}`, entryNewVariationPath: () => null };
   if (name.includes('modelProductAggregator')) return { getProductVariationSpecs: p => ({ color: p.specs.color, ram: p.specs.ram || '', storage: p.specs.storage || '' }) };
   throw new Error(`Unexpected dependency: ${name}`);

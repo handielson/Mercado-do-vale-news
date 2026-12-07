@@ -1,6 +1,6 @@
 import { Product } from '../types/product';
 import { ProductFiltersState } from '../components/products/ProductFilters';
-import { isArchivedProductRecord } from '../utils/localProductVisibility';
+import { visibleProductsForStatusFilter } from '../utils/productArchive.mjs';
 
 export function mergeProductsById(current: Product[], incoming: Product[]): Product[] {
     const byId = new Map(current.map(product => [product.id, product]));
@@ -168,7 +168,8 @@ function collectSerializedSearchValues(product: Product): string[] {
 }
 
 export function filterAdminProducts(products: Product[], filters: ProductFiltersState, channelIds: ReadonlySet<string> | null = null): Product[] {
-    let filtered = products.filter(product => !isArchivedProductRecord(product));
+    // product-archive-v1: "Todos" esconde arquivado; o filtro "Arquivado" mostra só eles.
+    let filtered = visibleProductsForStatusFilter(products, filters.status === 'archived' ? 'archived' : 'all') as Product[];
 
     const hasShopeeStoreLink = (product: Product, store: 'M' | 'G'): boolean => {
         const storeCodes = Array.isArray(product.shopee_store_codes) ? product.shopee_store_codes : [];
@@ -208,8 +209,8 @@ export function filterAdminProducts(products: Product[], filters: ProductFilters
         });
     }
 
-    if (filters.status !== 'all') {
-        filtered = filtered.filter(product => product.status === filters.status);
+    if (filters.status !== 'all' && filters.status !== 'archived') {
+        filtered = visibleProductsForStatusFilter(filtered, filters.status) as Product[];
     }
 
     if (filters.imageStatus === 'with_image') {
