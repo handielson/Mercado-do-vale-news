@@ -1,3 +1,10 @@
+# v1.2.1007-sku-entrada
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (site + API + dados, 07/12).
+Poco C85: Verde 6/128 virou PC856128V; varredura trocou 4 SKUs automáticos (sem Bling/marketplace); PC858256V repetido arquivado; 6/128 a 949,00 nas três cores. Entrada: variação nova sem SKU segue o padrão da família. Registro: `docs/versoes/2026-12-07-v1.2.1007-sku-entrada.md`.
+
+---
+
 # v1.2.1006-sku-familia
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (site, 07/12).

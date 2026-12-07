@@ -829,6 +829,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // entry-family-sku-v1: Entrada usa o padrão de SKU da família (módulos, sem patch no server.js)
+  if (process.argv.includes('--entry-family-sku-only') || process.argv.includes('--entry-family-sku-check')) {
+    await require('./scripts/deploy-entry-family-sku.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--entry-family-sku-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // product-archive-v1: status 'archived' (ENUM) + rotas Arquivar/Desarquivar de produto
   if (process.argv.includes('--product-archive-only') || process.argv.includes('--product-archive-check')) {
     await require('./scripts/deploy-product-archive.cjs').deploy({appDir,apiProc,exec,root:__dirname,

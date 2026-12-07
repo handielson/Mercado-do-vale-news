@@ -194,6 +194,17 @@ async function nextSku(conn, { name, parentSku }) {
   }
 }
 
+// entry-family-sku-v1: variação nova segue o padrão de SKU da família (mesmo gerador da tela da família,
+// services/familySkuPattern.mjs). Sem padrão, ou com o SKU já usado em qualquer produto, volta ao "SKU do pai-NN".
+async function familyPatternSku(conn, children, { baseName, color, ram, storage }) {
+  const { suggestFamilyPatternSku, familyVariationName } = await import('./familySkuPattern.mjs');
+  const sku = suggestFamilyPatternSku(children, { color, ram, storage });
+  if (!sku) return null;
+  const [taken] = await conn.query('SELECT id FROM products WHERE sku=? LIMIT 1', [sku]);
+  if (taken.length) return null;
+  return { sku, name: familyVariationName(baseName, { color, ram, storage }, sku) };
+}
+
 // Características da variação. Celular segue o cadastro por foto: versão padrão 'Global'
 // e a rede financeira congelada em _price_group_network (do item ou do modelo).
 function variantSpecs(item, template, phone) {
@@ -333,7 +344,8 @@ async function resolveFamily(ctx, item, line, phone) {
   } else {
     const price = phone ? await phonePrices(conn, item, priceModel, probe, rows) : itemPrices(item);
     const baseName = String(model.name).trim();
-    const { sku, name } = await nextSku(conn, { name: baseName, parentSku: parent.sku });
+    const { sku, name } = await familyPatternSku(conn, children, { baseName, color: item.color, ram: specs.ram, storage: specs.storage })
+      || await nextSku(conn, { name: baseName, parentSku: parent.sku });
     Object.assign(line, { variation: 'new', price_source: price.source, sku });
     const photos = await colorImages(conn, model.id, company, item.color);
     if (photos.color_id) specs.color_id = photos.color_id;

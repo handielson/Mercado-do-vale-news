@@ -1,6 +1,7 @@
 import { productCondition } from '../../utils/productCondition.js';
 import { buildProductVariationPrefill } from '../../services/productClonePrefill.js';
 import { DEFAULT_PRODUCT_VERSION } from '../../services/smartphoneModelSpecs.mjs';
+import { suggestFamilyPatternSku as suggestPatternSkuFromProducts } from '../../services/familySkuPattern.mjs';
 
 export const FAMILY_VARIATION_ATTRIBUTES = Object.freeze([
   { key: 'color', label: 'Cor' },
@@ -139,31 +140,9 @@ export function validateFamilyIdentifiers(parent, rows) {
   }
 }
 
-// family-sku-pattern-v1: famílias antigas usam SKU "prefixo + RAM + armazenamento + letra da cor"
-// (Poco C85: PC856128P, PC858256V). A configuração nova segue o mesmo padrão quando a família já mostra
-// o prefixo e a letra da cor; senão fica vazio e o servidor reserva "SKU do pai-NN" como antes.
-const capacityDigits = value => (String(value || '').match(/\d+/g) || []).join('');
-export function suggestFamilyPatternSku(rows, { color, ram, storage }) {
-  const colorKey = value => String(value || '').trim().toLocaleLowerCase('pt-BR');
-  const prefixes = new Map();
-  const letters = new Map();
-  const used = new Set(rows.map(row => familySkuKey(row.data?.sku)).filter(Boolean));
-  for (const row of rows) {
-    const specs = row.data?.specs || {};
-    const sku = familySkuKey(row.data?.sku);
-    const memory = capacityDigits(specs.ram_fisica || specs.ram) + capacityDigits(specs.storage);
-    if (!row.data?.id || !sku || memory.length < 3 || !specs.color) continue;
-    const match = sku.match(new RegExp(`^([A-Z][A-Z0-9]*?)${memory}([A-Z]{1,3})$`));
-    if (!match) continue;
-    prefixes.set(match[1], (prefixes.get(match[1]) || 0) + 1);
-    if (!letters.has(colorKey(specs.color))) letters.set(colorKey(specs.color), match[2]);
-  }
-  const prefix = [...prefixes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const letter = letters.get(colorKey(color));
-  const memory = capacityDigits(ram) + capacityDigits(storage);
-  if (!prefix || !letter || memory.length < 3) return '';
-  const sku = `${prefix}${memory}${letter}`;
-  return used.has(sku) ? '' : sku;
+// family-sku-pattern-v1: a regra mora em services/familySkuPattern.mjs (a Entrada e a varredura usam a mesma).
+export function suggestFamilyPatternSku(rows, configuration) {
+  return suggestPatternSkuFromProducts(rows.map(row => row.data || {}), configuration);
 }
 
 export function buildAttributeVariationDraft(parent, attributes, rows = [], identifiers = {}) {
