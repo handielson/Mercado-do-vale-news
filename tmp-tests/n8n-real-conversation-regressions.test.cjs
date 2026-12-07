@@ -1148,6 +1148,8 @@ const RT_CARD_X8PRO = [
     '⚙️ Chip Dimensity 8500-Ultra · 5G · NFC · IP68'],
   ['🎨 Cores: Preto ou Amarelo', '💰 R$ 2.660,00 à vista no PIX', '💳 12x de R$ 248,05'],
 ];
+// v1.2.996 (#209): fechamento aprovado pelo dono, depois das mídias, quando há 2+ cores
+const RT_FECHO_209 = 'Qual cor você prefere?\nEu separo o seu 😊';
 const rtCard = (r) => (r.texts.find((t) => /^O mais completo que temos hoje é o /m.test(t)) || '').replace(/\u00a0/g, ' '); // R$ sai com espaço fixo
 const rtX8Pro = () => rt.products.filter((p) => p.model_name === 'Poco X8 Pro 5G' && Number(p.stock_quantity) > 0);
 const rtAssertCard = (r, label) => {
@@ -1162,7 +1164,7 @@ const rtAssertCard = (r, label) => {
   assert.ok(rtX8Pro().some((p) => p.video_url === videos[0].mediaUrl), label + ': o vídeo tem de ser do próprio Poco X8 Pro: ' + videos[0].mediaUrl);
   const order = r.sent.map((m) => m.messageType === 'text' ? 't' : m.mediaKind[0]).join('');
   assert.match(order, /^t+i+vt$/, label + ': card, fotos, vídeo e a pergunta da cor: ' + order);
-  assert.match(r.sent[r.sent.length - 1].message, /Me diz a cor que você prefere/, label);
+  assert.equal(r.sent[r.sent.length - 1].message, RT_FECHO_209, label + ': fechamento aprovado pelo dono na #209 (v1.2.996)');
   const estado = r.store.salesPostList[rtJid];
   assert.equal(estado.step, 'awaiting_product_choice', label);
   assert.equal(estado.options.length, 1, label + ': a escolha fica no aparelho indicado');
@@ -1275,6 +1277,23 @@ test('v1.2.995 / não quebrar: "qual tem a melhor câmera?", "câmera" e "bateri
   }
   // pedido antigo (mais de 15 min) não vale
   assert.equal(rtFluxo('Gb, câmera, bateria', { classifier: rt209Classifier, recentMessages: rtRecent(['Qual é o mais completo?'], 20 * 60) }).prepared.salesRecommendationV1, undefined);
+});
+
+// ---------- v1.2.996: fechamento do card do "mais completo" = texto aprovado pelo dono na #209 (sales-recommendation-closing-v1) ----------
+// 2+ cores: "Qual cor você prefere?" / "Eu separo o seu 😊" (antes "Gostou? 😊 / Me diz a cor que você prefere e eu separo o seu.").
+// 1 cor: continua a confirmação ("Posso separar o seu? É só responder *SIM* 👇"). O "Sim" à oferta (offer-accept-card-v1) e o foco externo não mudam.
+test('v1.2.996 (#209): o card do "mais completo" fecha com "Qual cor você prefere?" / "Eu separo o seu 😊" (2+ cores), sem o "Gostou?" antigo', { skip }, () => {
+  for (const [conversa, opcoes] of [[RT_209.join('\n'), { classifier: rt209Classifier }], ['qual o mais completo', {}], [rt.burst.join('\n'), { classifier: rt.classifier }]]) {
+    const r = rtFluxo(conversa, opcoes);
+    const ultima = r.sent[r.sent.length - 1];
+    assert.equal(ultima.messageType, 'text', conversa);
+    assert.equal(ultima.message, RT_FECHO_209, conversa);
+    assert.doesNotMatch(r.texts.join('\n'), /Gostou\?|Me diz a cor que você prefere/, conversa);
+  }
+  const umaCor = rt.products.map((p) => p.model_name === 'Poco X8 Pro 5G' && p.specs?.color === 'Amarelo' ? { ...p, stock_quantity: '0' } : p);
+  const r1 = rtFluxo(RT_209.join('\n'), { classifier: rt209Classifier, products: umaCor });
+  assert.match(r1.sent[r1.sent.length - 1].message, /Posso separar o seu\? É só responder \*SIM\* 👇$/, '1 cor: confirmação de hoje');
+  assert.doesNotMatch(r1.texts.join('\n'), /Qual cor você prefere/);
 });
 
 // ---------- v1.2.992: oferta de UM aparelho por fora do fluxo vira o aparelho em foco do robô (pedido do dono 07/12; sales-external-focus-v1 + bot-focus-offer-v1) ----------

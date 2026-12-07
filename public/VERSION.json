@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.995-indicacao-ficha",
+  "version": "v1.2.996-fechamento-indicacao",
   "date": "2026-12-07",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.995-indicacao-ficha",
+  "tag": "v1.2.996-fechamento-indicacao",
   "release_vps": "/var/www/mdv-site/releases/20261207-155305",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô n8n (proposta #209, aprovada pelo dono; caso final 9159): a indicação do \"mais completo\" traz a ficha do cadastro (📸 câmera/selfie, 🔋 bateria/carregamento, 🖥️ tela, ⚙️ chip · 5G · NFC · IP; só o que existir) e sai numa mensagem só, com uma linha em branco entre os blocos ([[BR]][[BR]]); \"Gb, câmera, bateria\" / \"No geral\" junto do pedido (ou logo depois, até 15 min) também viram indicação (sales-recommendation-specs-v1). Mídias e regra da cor como na v1.2.990. Sem site e sem API.",
+  "summary": "Robô n8n (proposta #209, pedido do dono): o card do \"mais completo\" fecha, depois das mídias, com \"Qual cor você prefere? / Eu separo o seu 😊\" quando há 2+ cores (antes \"Gostou? 😊 / Me diz a cor que você prefere e eu separo o seu.\"); com 1 cor continua a confirmação \"Posso separar o seu? … SIM\" (sales-recommendation-closing-v1). O \"Sim\" à oferta (offer-accept-card-v1) e o foco externo têm textos próprios e não mudaram. Sem site e sem API.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -60,19 +60,19 @@
   },
   "site_source_base": "5e6cb05a",
   "changed_files": [
-    "scripts/n8n-sales-recommendation-specs.cjs",
-    "scripts/deploy-n8n-sales-recommendation-specs.cjs",
+    "scripts/n8n-sales-recommendation-closing.cjs",
+    "scripts/deploy-n8n-sales-recommendation-closing.cjs",
     "tmp-tests/n8n-real-conversation-regressions.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.995-indicacao-ficha.md"
+    "docs/versoes/2026-12-07-v1.2.996-fechamento-indicacao.md"
   ],
   "validations": [
-    "Gate comercial (candidato exato 8131048a…): 236/236, 20 arquivos (232 + 4 novos; 5 casos v1.2.990 atualizados para o card novo)",
-    "7 casos v1.2.990/995 falham no fluxo anterior (2d421e89…); os de não quebrar passam nos dois",
+    "Gate comercial (candidato exato 2fd37634…): 237/237, 20 arquivos (236 + 1 novo; o fechamento dos casos v1.2.990/995 agora é conferido igual)",
+    "O caso v1.2.996 falha no fluxo anterior (8131048a…); o 1 cor e o \"Sim\" à oferta passam nos dois",
     "Dry-run ok antes do --apply",
-    "2d421e89… → 8131048a…, backup /root/n8n-backups/meta-attendance-2026-12-07T19-23-00-715Z-59209166.aes256gcm.json",
-    "Aviso ao Doutor Davi (aviso-manutencao) início e fim; replay de mensagens interrompidas: 0 candidatos"
+    "8131048a… → 2fd37634…, backup /root/n8n-backups/meta-attendance-2026-12-07T19-49-42-122Z-c2126564.aes256gcm.json",
+    "Aviso ao Doutor Davi: início pelo deploy, fim mandado à mão (o processo local foi cortado pelo tempo depois de publicar); nenhuma execução interrompida"
   ],
   "site_release": {
     "status": "publicada",

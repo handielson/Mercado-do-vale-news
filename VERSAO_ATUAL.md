@@ -1,3 +1,10 @@
+# v1.2.996-fechamento-indicacao
+
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12).
+Proposta #209 (pedido do dono): o card do "mais completo" fecha com "Qual cor você prefere? / Eu separo o seu 😊" quando há 2+ cores; com 1 cor continua a confirmação. Sem site e sem API. Registro: `docs/versoes/2026-12-07-v1.2.996-fechamento-indicacao.md`.
+
+---
+
 # v1.2.995-indicacao-ficha
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (robô n8n, 07/12; painel do CCE 1.48.0).
