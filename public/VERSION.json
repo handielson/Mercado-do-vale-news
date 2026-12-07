@@ -1,7 +1,7 @@
 {
   "version": "v1.2.977-referencia-ml",
   "date": "2026-12-07",
-  "status": "publicando",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.977-referencia-ml",
   "release_vps": "/var/www/mdv-site/releases/20261206-141951-v1-2-974-ficha-cadastral",
@@ -63,7 +63,8 @@
     "VM: agent-ml-draft 17/17 (referência pelo catálogo, mais vendidos, produto de catálogo nos mais vendidos e 200 com aviso quando tudo falha)",
     "VM: bot-monitor-api 27/27, agent-sales-today 11/11, mercado-livre-publication 36/36, mercado-livre-core 8/8, agent-monitor-parcelas 8/8",
     "node --check do módulo",
-    "Chamada real só de leitura na VPS (módulo novo em cópia temporária): 3 buscas → 200 {itens: [], aviso} em 0,3–1,7 s; só GET em /products/search, /highlights e /products/{id}/items"
+    "Chamada real só de leitura na VPS (módulo novo em cópia temporária): 3 buscas → 200 {itens: [], aviso} em 0,3–1,7 s; só GET em /products/search, /highlights e /products/{id}/items",
+    "API: --agent-ml-draft-check (só o módulo) → --agent-ml-draft-only; sha256 do módulo na VPS = repo; mdv-api online; /status 200 (local e público); sem chave 401; referencia com a chave do painel 200 {itens: [], aviso} em 0,6 s; log só com erros antigos"
   ],
   "site_release": {
     "status": "publicada",
@@ -164,9 +165,9 @@
     ]
   },
   "api_release": {
-    "status": "publicando",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "v1.2.977: agent-ml-draft-v2 (só o módulo services/agentMercadoLivreDraft.cjs; server.js sem mudança)."
+    "note": "v1.2.977: agent-ml-draft-v2 (só o módulo; server.js sem mudança). Backup /var/www/mdv-api/backups/agent-ml-draft-1796643564933."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
