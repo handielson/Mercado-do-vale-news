@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1028-imagens-complementares",
+  "version": "v1.2.1029-conferencia-celulares",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1028-imagens-complementares",
+  "tag": "v1.2.1029-conferencia-celulares",
   "release_vps": "/var/www/mdv-site/releases/20261208-163000-v1-2-1028-imagens-complementares",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Imagens complementares dos anúncios do ML (admin > Produtos & Estoque > Imagens complementares dos anúncios): vagas USB-C (Tipo C), Micro USB (V8), Lightning (iPhone), USB-A e \"+ Nova imagem\"; enviar/trocar foto com versão e histórico (nada se apaga), ativar/desativar, ordem, validação JPG/PNG/WEBP com 500 px. Rota GET /agent/monitor/imagens-complementares. Insumos: nome e medidas C×L×A editáveis na linha, tipo Envelope, folga por lado e caixa automática pelo tamanho do produto (menor caixa onde cabe, girando as medidas).",
+  "summary": "Lista de conferência de celulares da Estela: rota só leitura GET /agent/monitor/estoque/celulares-conferencia (JSON ou PDF A4) com a mesma regra do \"Relatório para conferência\" do admin (só unidades disponíveis de Smartphones/Celulares/Tablets, ordem modelo > memória > cor > IMEI, IMEI só com os 6 últimos). O painel do CCE 1.58.0 imprime na Epson L395 toda segunda 08:00 (agendamento DESLIGADO até o dono aprovar o formato).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -76,35 +76,25 @@
     "insumos_custos_reais": "Custos dos insumos, imposto %, gasolina da viagem e pacotes por viagem estão zerados: o dono preenche em Insumos e envio.",
     "insumos_lucro_venda": "Custo de envio estimado ainda não entra no lucro da venda do MdV (marketplaceSaleFinancials): próximo passo, usando custoEm (histórico) da data da venda.",
     "insumos_tiktok_saiu": "Baixa de estoque de insumos usa status SHIPPED/TO_CONFIRM_RECEIVE/COMPLETED/IN_TRANSIT/DELIVERED e shipment_status do ML; conferir os status reais do TikTok no cache quando o estoque for ligado.",
-    "note70_4x128": "Realme Note 70 4/128 (RN704128D/P, sem estoque) ficou com R$ 1.179/1.149/1.100, que é o preço do 4/256 (salvo na config errada em 07/12 23:02). Dono informa o preço certo."
+    "note70_4x128": "Realme Note 70 4/128 (RN704128D/P, sem estoque) ficou com R$ 1.179/1.149/1.100, que é o preço do 4/256 (salvo na config errada em 07/12 23:02). Dono informa o preço certo.",
+    "conferencia_celulares_ligar": "Agendamento da conferência de celulares DESLIGADO: depois que o dono aprovar o formato, ligar em ~/painel-servidor/data/agentes-config.json → conferenciaCelulares.ligado = true (vale sem reiniciar).",
+    "epson_l395_ip": "Epson L395 pega IP por DHCP (era .140, hoje .196); a fila usa dnssd e acha sozinha, mas o card de online da página de impressoras usa o IP: reservar o IP no roteador."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/imagensComplementares.cjs",
-    "services/insumosEnvio.cjs",
-    "scripts/deploy-imagens-complementares.cjs",
+    "services/conferenciaCelulares.cjs",
+    "utils/inventoryCategoryReport.mjs",
+    "scripts/deploy-conferencia-celulares.cjs",
     "deploy-vps-server-only.cjs",
-    "pages/admin/settings/ImagensComplementaresPage.tsx",
-    "components/imagensComplementares/imagensComplementaresApi.ts",
-    "pages/admin/settings/InsumosPage.tsx",
-    "components/insumos/insumosApi.ts",
-    "components/insumos/EnvioProdutoBlock.tsx",
-    "routes/index.tsx",
-    "layouts/AdminLayout.tsx",
-    "infra/nginx/mdv-site-production.conf",
-    "infra/nginx/mdv-site-staging.conf",
-    "tmp-tests/imagens-complementares.test.cjs",
-    "tmp-tests/imagens-complementares-ui-static.test.mjs",
-    "tmp-tests/insumos-envio.test.cjs",
-    "tmp-tests/sale-shipping-supplies.test.cjs",
+    "tmp-tests/conferencia-celulares.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1028-imagens-complementares.md"
+    "docs/versoes/2026-12-08-v1.2.1029-conferencia-celulares.md"
   ],
   "validations": [
-    "imagens-complementares 8/8, insumos-envio 17/17 (nome, medidas, giro, menor volume, sem medida, nada cabe, regra manual vence, cabe deitado), sale-shipping-supplies 8/8, UI estática ok, sync-nginx-spa-routes e seo-soft-404 ok",
-    "tsc dos arquivos novos sem erro; vite build ok (clone fora do Synology)",
-    "painel 1.57.0: node --test test/*.test.js verde"
+    "conferencia-celulares 5/5, inventory-category-report 9/9",
+    "rota real 200 (91 aparelhos, 4 páginas A4) e 401 sem chave",
+    "painel 1.58.0: node --test test/*.test.js verde (0 falhas)"
   ],
   "site_release": {
     "status": "publicada",
@@ -207,7 +197,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "imagens-complementares-v1 + insumos-nome-v1 + insumos-medidas-v1: --imagens-complementares-only (server.js com o bloco depois do insumosEnvioVps.start()). Backup /var/www/mdv-api/backups/imagens-complementares-<ts>."
+    "note": "conferencia-celulares-v1: --conferencia-celulares-only (bloco depois do agentSalesToday). Backup /var/www/mdv-api/backups/conferencia-celulares-1796758717211; utils/inventoryCategoryReport.mjs com cópia .antes-conferencia-celulares-v1-<ts>."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -288,8 +278,8 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.56.0",
-    "backup": "~/backups/painel-antes-1.56.0-20261208-1155.tgz",
-    "note": "custos do MdV na conta do Paulo; POST de custos local responde 410."
+    "version": "1.58.0",
+    "backup": "~/backups/painel-antes-1.58.0-20261208-1644.tgz",
+    "note": "conferência de celulares da Estela (Epson_L395, segunda 08:00, DESLIGADA até aprovar) + sudo avisado pela manutenção do cce não alerta."
   }
 }

@@ -1,3 +1,10 @@
+# v1.2.1029-conferencia-celulares
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Lista de conferência de celulares da Estela (rota só leitura, JSON/PDF A4) para o painel do CCE imprimir na Epson L395 toda segunda 08:00. Registro: `docs/versoes/2026-12-08-v1.2.1029-conferencia-celulares.md`.
+
+---
+
 # v1.2.1028-imagens-complementares
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site, 08/12).

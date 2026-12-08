@@ -1009,6 +1009,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // conferencia-celulares-v1: lista de conferência de celulares/tablets da Estela (GET /agent/monitor/estoque/celulares-conferencia, só leitura)
+  if (process.argv.includes('--conferencia-celulares-only') || process.argv.includes('--conferencia-celulares-check')) {
+    await require('./scripts/deploy-conferencia-celulares.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--conferencia-celulares-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // insumos-envio-v1: insumos e custo de envio no MdV (/admin/insumos*, /agent/monitor/insumos)
   if (process.argv.includes('--insumos-envio-only') || process.argv.includes('--insumos-envio-check')) {
     await require('./scripts/deploy-insumos-envio.cjs').deploy({appDir,apiProc,exec,root:__dirname,
