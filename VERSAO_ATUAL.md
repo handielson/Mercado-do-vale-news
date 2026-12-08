@@ -1,3 +1,10 @@
+# v1.2.1019-qr-mercadolivre
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 08/12).
+Etiqueta do Mercado Livre: QR + código entre o 2º código de barras e o destinatário. Registro: `docs/versoes/2026-12-08-v1.2.1019-qr-mercadolivre.md`.
+
+---
+
 # v1.2.1018-qr-remetente
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 08/12).

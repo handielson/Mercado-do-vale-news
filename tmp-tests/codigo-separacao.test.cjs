@@ -227,3 +227,21 @@ test('v4 (dono, 08/12): Shopee com QR vai para o branco à direita do REMETENTE;
   const cheio = await carimbarEtiqueta(await etiqueta({ remetenteAte: 95 }), 'SG W7N2', { canal: 'shopee-g', pedido: '2612054YCHE948' });
   assert.ok(!cheio.carimbado || !(cheio.espaco.yMm >= zy0 && cheio.espaco.yMm < zy1 && cheio.espaco.xMm >= zx0), 'não carimba em cima do remetente');
 });
+
+test('v4: Mercado Livre com QR vai para o branco entre o 2º código de barras e o destinatário', { skip: !temGs && 'sem ghostscript' }, async () => {
+  const { PDFDocument, rgb } = require('pdf-lib');
+  const { LAYOUTS } = require('../scripts/codigo-separacao.cjs');
+  const mm = 72 / 25.4;
+  // medidas da etiqueta real ML-48711141438 (J&T): topo até o nº do 2º código de barras em ~98 mm, linha do destinatário em 115,3 mm
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([100 * mm, 150 * mm]);
+  const H = page.getHeight();
+  const faixa = (x0, y0, x1, y1) => page.drawRectangle({ x: x0 * mm, y: H - y1 * mm, width: (x1 - x0) * mm, height: (y1 - y0) * mm, color: rgb(0, 0, 0) });
+  faixa(3, 3, 97, 98); faixa(3, 115, 97, 116); faixa(3, 117, 97, 147);
+  const r = await carimbarEtiqueta(Buffer.from(await doc.save()), 'ML 41438', { canal: 'mercado-livre', pedido: '2000010048711143' });
+  assert.equal(r.carimbado, true); assert.equal(r.qr, true); assert.deepEqual([r.espaco.wMm, r.espaco.hMm], [34, 12]);
+  const [zx0, zy0, zx1, zy1] = LAYOUTS['mercado-livre'].preferida.zona;
+  const e = r.espaco;
+  assert.ok(e.xMm >= zx0 && e.xMm + 34 <= zx1 && e.yMm >= zy0 && e.yMm + 12 <= zy1, `entre o código e o destinatário (${e.xMm.toFixed(1)}, ${e.yMm.toFixed(1)})`);
+  assert.ok(e.yMm >= 98 + 1.4 && e.yMm + 12 <= 115 - 1.4, 'não encosta no código de barras nem na linha do destinatário');
+});

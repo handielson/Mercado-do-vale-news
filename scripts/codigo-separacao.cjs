@@ -80,7 +80,8 @@ const LAYOUTS = {
     // Jadlog/TikTok 105 x 148: células do destinatário (nome/endereço/recebedor e nome+QR) de 15,5 a 58,4 mm, até x = 66 mm
     tiktok: { paginaMm: [105.2, 148.3], proibidas: [[0, 12, 70, 61]] },
     // Mercado Livre 100 x 150: bloco do destinatário embaixo, da linha de 115,3 mm até o fim (nome, endereço, CEP, cidade, QR)
-    'mercado-livre': { paginaMm: [100, 150], proibidas: [[0, 111, 100, 150]] },
+    // v4 (08/12): ML com QR vai para o branco grande entre o 2º código de barras e a linha do destinatário (115,3 mm)
+    'mercado-livre': { paginaMm: [100, 150], proibidas: [[0, 111, 100, 150]], preferida: { zona: [3, 98.5, 97, 114.5], folgas: [2, 1.5] } },
     // Shopee 101,6 x 152,4: recebedor/assinatura (59-67 mm) + DESTINATÁRIO até a linha do remetente (100,6-106,2 mm)
     // codigo-separacao-v4 (dono, 08/12/2026, marcou na etiqueta): QR + código no branco à direita do REMETENTE
     // (entre o endereço do remetente e o nº embaixo dele). Só lá, com folga de 1,5/1 mm; sem espaço, volta para a regra de antes.

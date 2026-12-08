@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1018-qr-remetente",
+  "version": "v1.2.1019-qr-mercadolivre",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1018-qr-remetente",
+  "tag": "v1.2.1019-qr-mercadolivre",
   "release_vps": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Etiqueta da Shopee: QR + código de separação no branco à direita do REMETENTE (lugar que o dono marcou), 34 x 12 mm; carimbo com QR sem moldura preta (a moldura tirava a zona branca do QR e ele não era lido).",
+  "summary": "Etiqueta do Mercado Livre: QR + código de separação (34 x 12 mm) no branco entre o 2º código de barras e o bloco do destinatário. Antes: só QR 14 x 14 no canto ou só o código, conforme a etiqueta.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -76,11 +76,11 @@
     "tmp-tests/codigo-separacao.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1018-qr-remetente.md"
+    "docs/versoes/2026-12-08-v1.2.1019-qr-mercadolivre.md"
   ],
   "validations": [
-    "codigo-separacao 13/13 no CCE (ghostscript), 9/9 no PC (4 pulados sem gs); comprovante-conferencia 8/8, zj-comprovantes 7/7, mercado-livre-print-agent 12/12",
-    "Etiquetas reais Shopee G 2612054YCHE948 e 26120781BNYJBX: carimbo em x 49,8 / y 102,6 mm (34 x 12), QR lido a 203 dpi (zxing) na etiqueta inteira e no recorte"
+    "codigo-separacao 14/14 no CCE (ghostscript), 9/9 no PC",
+    "5 etiquetas reais do ML (J&T, 01-03/12): carimbo em x 5,6 / y 100,6 mm (34 x 12) em todas; QR lido a 203 dpi"
   ],
   "site_release": {
     "status": "publicada",
