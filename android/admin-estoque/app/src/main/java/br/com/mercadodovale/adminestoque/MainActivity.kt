@@ -14,7 +14,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -26,9 +28,11 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -46,6 +50,18 @@ import androidx.core.content.FileProvider
 import br.com.mercadodovale.adminestoque.data.SalesCache
 import br.com.mercadodovale.adminestoque.data.VpsApiClient
 import br.com.mercadodovale.adminestoque.domain.LabelSize
+import br.com.mercadodovale.adminestoque.domain.LocationStockItem
+import br.com.mercadodovale.adminestoque.domain.LocationTransferRules
+import br.com.mercadodovale.adminestoque.domain.MarketplaceReturnRules
+import br.com.mercadodovale.adminestoque.domain.ReturnItem
+import br.com.mercadodovale.adminestoque.domain.ReturnOnTheWay
+import br.com.mercadodovale.adminestoque.domain.ReturnOrder
+import br.com.mercadodovale.adminestoque.domain.ReturnRecent
+import br.com.mercadodovale.adminestoque.domain.SerializedUnit
+import br.com.mercadodovale.adminestoque.domain.TransferCartLine
+import br.com.mercadodovale.adminestoque.domain.TransferHistoryEntry
+import br.com.mercadodovale.adminestoque.domain.TransferLineKind
+import br.com.mercadodovale.adminestoque.domain.TransferLineResult
 import br.com.mercadodovale.adminestoque.domain.MarketingCampaignInsight
 import br.com.mercadodovale.adminestoque.domain.MarketingCampaignReport
 import br.com.mercadodovale.adminestoque.domain.MarketingApproval
@@ -68,10 +84,13 @@ import br.com.mercadodovale.adminestoque.printing.PrinterProfile
 import br.com.mercadodovale.adminestoque.push.PushRegistration
 import br.com.mercadodovale.adminestoque.push.SalesNotificationContract
 import br.com.mercadodovale.adminestoque.push.SalesSoundSettings
+import br.com.mercadodovale.adminestoque.ui.MdvPalette
+import br.com.mercadodovale.adminestoque.ui.MdvShapes
 import br.com.mercadodovale.adminestoque.ui.PrinterStatusView
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -113,6 +132,8 @@ class MainActivity : Activity() {
     private var stockTransferFromSearch = false
     private var currentSalesChannel: SalesChannel? = null
     private var currentSaleId: String? = null
+    // 0.16.0: devolução aberta (o que foi lido/digitado) para voltar a ela se a tela for recriada
+    private var currentReturnQuery: String? = null
     private var currentSalesFilter: SaleStatusGroup = SaleStatusGroup.TO_SHIP
     private var currentShopeeConversationId: String = ""
     private var currentShopeeBuyerId: String = ""
@@ -120,6 +141,16 @@ class MainActivity : Activity() {
     private var currentCustomLabelText: String = ""
     private var currentCustomLabelFontPercent: Int = 90
     private val syncingSalesChannels = mutableSetOf<SalesChannel>()
+    private var moveOrigin: StockLocationBox? = null
+    private var moveDestination: StockLocationBox? = null
+    private var moveLines: List<TransferCartLine> = emptyList()
+    private var moveLastResult: List<TransferCartLine> = emptyList()
+    private var moveLocations: List<StockLocationBox> = emptyList()
+    private var moveOriginItems: List<LocationStockItem> = emptyList()
+    private var moveOriginLoaded = false
+    private var moveDestinationQuantities: Map<String, Int> = emptyMap()
+    private val moveSerializedProducts = mutableSetOf<String>()
+    private val moveQuantityProducts = mutableSetOf<String>()
     private var saleReceiverRegistered = false
     private var labelPreview: ImageView? = null
     private var printerIndicator: PrinterStatusView? = null
@@ -137,8 +168,8 @@ class MainActivity : Activity() {
             PrinterProfile.MARKLIFE_P50 -> p50PrinterClient
             PrinterProfile.GENERIC_ESC_POS -> genericPrinterClient
         }
-    private val green = Color.rgb(11, 107, 58)
-    private val blue = Color.rgb(37, 99, 235)
+    private val green: Int get() = pal.primary
+    private val blue: Int get() = pal.info
     private val salePushReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val channel = SalesChannel.fromApiKey(
@@ -184,6 +215,7 @@ class MainActivity : Activity() {
             savedInstanceState?.getString(STATE_SALES_CHANNEL),
         )
         currentSaleId = savedInstanceState?.getString(STATE_SALE_ID)
+        currentReturnQuery = savedInstanceState?.getString(STATE_RETURN_QUERY)
         currentSalesFilter = savedInstanceState
             ?.getString(STATE_SALES_FILTER)
             ?.let { value -> SaleStatusGroup.entries.firstOrNull { it.name == value } }
@@ -196,6 +228,9 @@ class MainActivity : Activity() {
             ?.getInt(STATE_CUSTOM_LABEL_FONT_PERCENT, 90)
             ?.coerceIn(40, 100)
             ?: 90
+        moveOrigin = savedInstanceState?.getString(STATE_MOVE_ORIGIN)?.let(::locationFromState)
+        moveDestination = savedInstanceState?.getString(STATE_MOVE_DESTINATION)?.let(::locationFromState)
+        moveLines = TransferCartLine.listFromJson(savedInstanceState?.getString(STATE_MOVE_LINES))
         if (token.isNullOrBlank()) {
             showLogin()
         } else if (handleSaleIntent(intent)) {
@@ -237,6 +272,9 @@ class MainActivity : Activity() {
                     }
                 }
                 SCREEN_STOCK_BATCH_BUILD -> showStockBatchBuilder()
+                SCREEN_LOCATION_TRANSFER -> showLocationTransfer()
+                SCREEN_RETURNS -> showReturns()
+                SCREEN_RETURN_ORDER -> currentReturnQuery?.let { openReturnSearch(it) } ?: showReturns()
                 SCREEN_STOCK -> showStockLocations()
                 SCREEN_PERMISSIONS -> showPermissions()
                 else -> showDashboard()
@@ -252,12 +290,16 @@ class MainActivity : Activity() {
         outState.putString(STATE_TRANSFER_TARGET_ID, currentTransferTargetId)
         outState.putString(STATE_SALES_CHANNEL, currentSalesChannel?.apiKey)
         outState.putString(STATE_SALE_ID, currentSaleId)
+        outState.putString(STATE_RETURN_QUERY, currentReturnQuery)
         outState.putString(STATE_SALES_FILTER, currentSalesFilter.name)
         outState.putString(STATE_SHOPEE_CONVERSATION_ID, currentShopeeConversationId)
         outState.putString(STATE_SHOPEE_BUYER_ID, currentShopeeBuyerId)
         outState.putString(STATE_SHOPEE_BUYER_NAME, currentShopeeBuyerName)
         outState.putString(STATE_CUSTOM_LABEL_TEXT, currentCustomLabelText)
         outState.putInt(STATE_CUSTOM_LABEL_FONT_PERCENT, currentCustomLabelFontPercent)
+        moveOrigin?.let { outState.putString(STATE_MOVE_ORIGIN, locationToState(it)) }
+        moveDestination?.let { outState.putString(STATE_MOVE_DESTINATION, locationToState(it)) }
+        if (moveLines.isNotEmpty()) outState.putString(STATE_MOVE_LINES, TransferCartLine.listToJson(moveLines))
         currentLabelProduct?.let { outState.putString(STATE_LABEL_PRODUCT, it.toStateJson()) }
         if (currentTransferLines.isNotEmpty()) {
             outState.putString(
@@ -315,10 +357,10 @@ class MainActivity : Activity() {
                 text = message
                 setTextColor(
                     when (state) {
-                        PrinterConnectionState.CONNECTED -> Color.rgb(21, 128, 61)
+                        PrinterConnectionState.CONNECTED -> pal.success
                         PrinterConnectionState.PRINTING -> blue
-                        PrinterConnectionState.ERROR -> Color.rgb(185, 28, 28)
-                        else -> Color.DKGRAY
+                        PrinterConnectionState.ERROR -> pal.danger
+                        else -> pal.muted
                     }
                 )
             }
@@ -339,10 +381,10 @@ class MainActivity : Activity() {
 
     private fun screen(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(24), dp(20), dp(24), dp(32))
-        setBackgroundColor(Color.rgb(248, 250, 248))
+        setPadding(dp(16), dp(12), dp(16), dp(32))
+        setBackgroundColor(pal.bg)
         setOnApplyWindowInsetsListener { view, insets ->
-            view.setPadding(dp(24), systemBarTop(insets) + dp(20), dp(24), dp(32))
+            view.setPadding(dp(16), systemBarTop(insets) + dp(12), dp(16), dp(32) + systemBarBottom(insets))
             insets
         }
     }
@@ -354,6 +396,7 @@ class MainActivity : Activity() {
         labelPreview = null
         setContentView(ScrollView(this).apply {
             isFillViewport = true
+            setBackgroundColor(pal.bg)
             addView(root)
         })
     }
@@ -361,14 +404,27 @@ class MainActivity : Activity() {
     private fun showLogin() {
         currentScreen = SCREEN_LOGIN
         val root = screen()
-        root.addView(text("Gestão MDV", 30, green))
-        root.addView(text("Entre com uma conta administrativa da VPS.", 16, Color.DKGRAY))
+        root.gravity = Gravity.CENTER_VERTICAL
+        root.addView(
+            iconBadge(R.drawable.ic_store_outline, MdvPalette.Tone.PRIMARY, 64).apply {
+                (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(16)
+            },
+        )
+        root.addView(text("Mercado do Vale", 13, pal.primary).apply {
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            letterSpacing = 0.06f
+            setPadding(0, 0, 0, dp(2))
+        })
+        root.addView(text("Gestão MDV", 30, pal.text))
+        root.addView(text("Entre com uma conta administrativa da VPS.", 16, pal.muted))
+        val form = sectionCard()
         val user = field("E-mail ou CPF")
         val password = field("Senha", true)
-        val status = text("", 14, Color.DKGRAY)
-        root.addView(user)
-        root.addView(password)
-        root.addView(button("Entrar") {
+        val status = text("", 14, pal.muted)
+        form.addView(user)
+        form.addView(password)
+        root.addView(form)
+        root.addView(primaryButton("Entrar") {
             status.text = "Autenticando…"
             runAsync {
                 val result = VpsApiClient.login(user.text.toString(), password.text.toString())
@@ -394,29 +450,160 @@ class MainActivity : Activity() {
     private fun showDashboard() {
         currentScreen = SCREEN_DASHBOARD
         val root = screen()
-        root.addView(text("Gestão MDV", 30, green))
-        root.addView(text("Escolha uma operação", 16, Color.DKGRAY))
+        val pendingSales = SalesChannel.entries.sumOf { SalesCache.pendingIds(applicationContext, it).size }
+        val permissionsOk = listOf(
+            hasCameraPermission(),
+            hasBluetoothPermission(),
+            hasSalesNotificationPermission(),
+        ).count { it }
+
+        root.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(2), dp(4), 0, dp(8))
+                addView(
+                    LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(text("Mercado do Vale", 13, pal.primary).apply {
+                            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                            letterSpacing = 0.06f
+                            setPadding(0, 0, 0, dp(2))
+                        })
+                        addView(text("Gestão MDV", 30, pal.text))
+                        addView(text("Escolha uma operação", 15, pal.muted).apply { setPadding(0, 0, 0, 0) })
+                    },
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                addView(
+                    iconBadge(R.drawable.ic_store_outline, MdvPalette.Tone.PRIMARY, 52),
+                )
+            },
+        )
+
+        root.addView(sectionTitle("Vendas"))
+        root.addView(
+            tileGrid(
+                listOf(
+                    dashboardTile(
+                        R.drawable.ic_cart_outline,
+                        "Vendas e notificações",
+                        "Online, PDV, Shopee, TikTok e Mercado Livre.",
+                        MdvPalette.Tone.PRIMARY,
+                        badge = if (pendingSales > 0) "$pendingSales nova(s)" else null,
+                        badgeTone = MdvPalette.Tone.DANGER,
+                    ) { showSalesOverview() },
+                    dashboardTile(
+                        R.drawable.ic_star_outline,
+                        "Atendimento Shopee",
+                        "Avaliações dos produtos e do comprador.",
+                        MdvPalette.Tone.SHOPEE,
+                    ) { showShopeeSupport() },
+                ),
+            ),
+        )
+        // 0.16.0: devolução de marketplace pela etiqueta (QR do carimbo), com o contador dos pedidos a caminho
+        val returnsCard = card(
+            "Devoluções",
+            "Ler o QR da etiqueta e destinar os itens.",
+            R.drawable.ic_keyboard_return,
+            MdvPalette.Tone.WARNING,
+        ) { showReturns() }
+        root.addView(returnsCard)
+        loadReturnsOnTheWayCount(returnsCard)
+
+        root.addView(sectionTitle("Estoque"))
         root.addView(
             card(
-                "Vendas e notificações",
-                "Online, PDV, Shopee, TikTok e Mercado Livre com detalhes e avisos automáticos.",
-            ) { showSalesOverview() },
-        )
-        root.addView(card("Movimentar estoque", "Consultar caixas e os produtos guardados em cada local.") { showStockLocations() })
-        root.addView(
-            card(
-                "Imprimir etiquetas",
-                "Visualizar a etiqueta e imprimir na P50 ou em uma impressora Bluetooth genérica.",
-            ) { showLabels() },
+                "Transferir entre locais",
+                "Origem, destino e itens numa tela só.",
+                R.drawable.ic_swap_horizontal_bold,
+            ) { showLocationTransfer() },
         )
         root.addView(
-            card(
-                "Campanhas Instagram",
-                "Acompanhe vendas, conversas, gasto, alcance, cliques e todos os indicadores explicados.",
-            ) { showMarketingCampaigns() },
+            tileGrid(
+                listOf(
+                    dashboardTile(
+                        R.drawable.ic_package_variant_closed,
+                        "Movimentar estoque",
+                        "Caixas, produtos e locais.",
+                        MdvPalette.Tone.PRIMARY,
+                    ) { showStockLocations() },
+                    dashboardTile(
+                        R.drawable.ic_archive_outline,
+                        "Transferência em lote",
+                        "Vários produtos, várias origens.",
+                        MdvPalette.Tone.INFO,
+                    ) {
+                        currentTransferLines = emptyList()
+                        currentTransferTargetId = null
+                        showStockBatchBuilder()
+                    },
+                ),
+            ),
         )
-        root.addView(card("Permissões do celular", permissionSummary()) { showPermissions() })
-        root.addView(button("Sair") {
+
+        root.addView(sectionTitle("Etiquetas"))
+        root.addView(
+            tileGrid(
+                listOf(
+                    dashboardTile(
+                        R.drawable.ic_printer_outline,
+                        "Imprimir etiquetas",
+                        "Visualizar e imprimir na P50 ou genérica.",
+                        MdvPalette.Tone.VIOLET,
+                    ) { showLabels() },
+                    dashboardTile(
+                        R.drawable.ic_tag_text_outline,
+                        "Etiqueta avulsa",
+                        "Texto livre com prévia.",
+                        MdvPalette.Tone.VIOLET,
+                    ) { showCustomLabel() },
+                ),
+            ),
+        )
+
+        root.addView(sectionTitle("Marketing"))
+        root.addView(
+            tileGrid(
+                listOf(
+                    dashboardTile(
+                        R.drawable.ic_instagram,
+                        "Campanhas Instagram",
+                        "Vendas, conversas, gasto e alcance.",
+                        MdvPalette.Tone.INFO,
+                    ) { showMarketingCampaigns() },
+                    dashboardTile(
+                        R.drawable.ic_check_decagram_outline,
+                        "Central de Aprovações",
+                        "Aprovar ou rejeitar ações.",
+                        MdvPalette.Tone.WARNING,
+                    ) { showMarketingCampaigns() },
+                ),
+            ),
+        )
+
+        root.addView(sectionTitle("Celular"))
+        root.addView(
+            tileGrid(
+                listOf(
+                    dashboardTile(
+                        R.drawable.ic_shield_check_outline,
+                        "Permissões do celular",
+                        if (permissionsOk == 3) "Tudo autorizado." else "${3 - permissionsOk} pendente(s).",
+                        if (permissionsOk == 3) MdvPalette.Tone.SUCCESS else MdvPalette.Tone.WARNING,
+                        badge = "$permissionsOk/3",
+                    ) { showPermissions() },
+                    dashboardTile(
+                        R.drawable.ic_volume_high,
+                        "Som das vendas",
+                        "Toque, volume e horário.",
+                        MdvPalette.Tone.NEUTRAL,
+                    ) { showSalesSoundSettings() },
+                ),
+            ),
+        )
+        root.addView(outlinedButton("Sair") {
             val accessToken = token.orEmpty()
             PushRegistration.unregister(applicationContext, accessToken)
             token = null
@@ -428,6 +615,11 @@ class MainActivity : Activity() {
             SalesCache.clearAll(applicationContext)
             printerClient.close()
             showLogin()
+        }.apply {
+            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_logout, 0, 0, 0)
+            compoundDrawablePadding = dp(8)
+            compoundDrawableTintList = ColorStateList.valueOf(pal.muted)
+            (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8)
         })
         root.addView(appVersionText())
         showContent(root)
@@ -437,28 +629,24 @@ class MainActivity : Activity() {
         currentScreen = SCREEN_MARKETING
         val root = screen()
         root.addView(back("Campanhas Instagram") { showDashboard() })
-        root.addView(text("Campanhas Instagram", 28, green))
         root.addView(
-            text(
-                "Indicadores oficiais da Meta organizados por resultado, investimento, intenção e interação. Cada item explica o que representa.",
-                15,
-                Color.DKGRAY,
+            header(
+                "Campanhas Instagram",
+                "Indicadores oficiais da Meta.\nCada item explica o que representa.",
             ),
         )
-        val approvalStatus = text("Carregando aprovações…", 15, Color.DKGRAY)
+        val approvalStatus = text("Carregando aprovações…", 15, pal.muted)
         val approvalContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(text("Central de Aprovações", 22, Color.rgb(30, 64, 175)))
-        root.addView(
-            text(
-                "Revise alvo, impacto financeiro, critério de sucesso e reversão. Aprovar aqui tem o mesmo efeito da Central do Gestão MV web.",
-                14,
-                Color.DKGRAY,
-            ),
+        val approvalsCard = sectionCard(
+            "Central de Aprovações",
+            "Revise alvo, impacto, critério de sucesso e reversão.\nAprovar aqui = aprovar no Gestão MV web.",
+            MdvPalette.Tone.INFO,
         )
-        root.addView(button("Atualizar aprovações") {
+        approvalsCard.addView(button("Atualizar aprovações") {
             loadMarketingApprovals(approvalStatus, approvalContent)
         })
-        root.addView(approvalStatus)
+        approvalsCard.addView(approvalStatus)
+        root.addView(approvalsCard)
         root.addView(approvalContent)
         val periodLabels = MARKETING_PERIODS.map { it.second }
         val periodSpinner = Spinner(this).apply {
@@ -469,15 +657,16 @@ class MainActivity : Activity() {
             )
             setSelection(MARKETING_PERIODS.indexOfFirst { it.first == initialPreset }.coerceAtLeast(0))
         }
-        val status = text("Carregando indicadores…", 15, Color.DKGRAY)
+        val status = text("Carregando indicadores…", 15, pal.muted)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(text("Período", 14, Color.DKGRAY))
-        root.addView(periodSpinner)
-        root.addView(button("Atualizar indicadores") {
+        val periodCard = sectionCard("Indicadores", "Escolha o período.")
+        periodCard.addView(periodSpinner)
+        periodCard.addView(button("Atualizar indicadores") {
             val preset = MARKETING_PERIODS.getOrNull(periodSpinner.selectedItemPosition)?.first ?: "last_7d"
             loadMarketingCampaigns(preset, status, content)
         })
-        root.addView(status)
+        periodCard.addView(status)
+        root.addView(periodCard)
         root.addView(content)
         showContent(root)
         loadMarketingApprovals(approvalStatus, approvalContent)
@@ -513,7 +702,7 @@ class MainActivity : Activity() {
                                 }
                                 content.removeAllViews()
                                 if (active.isNotEmpty()) {
-                                    content.addView(text("Ações atuais", 18, Color.rgb(30, 64, 175)))
+                                    content.addView(sectionTitle("Ações atuais"))
                                 }
                                 active.forEach { approval ->
                                     content.addView(
@@ -523,12 +712,12 @@ class MainActivity : Activity() {
                                     )
                                 }
                                 if (recentDecisions.isNotEmpty()) {
-                                    content.addView(text("Últimas decisões e resultados", 18, Color.rgb(22, 101, 52)))
+                                    content.addView(sectionTitle("Últimas decisões e resultados"))
                                     content.addView(
                                         text(
                                             "Estes comprovantes permanecem na tela. Aprovação de criativo não significa anúncio em veiculação.",
                                             14,
-                                            Color.DKGRAY,
+                                            pal.muted,
                                         ),
                                     )
                                 }
@@ -540,12 +729,12 @@ class MainActivity : Activity() {
                                     )
                                 }
                                 if (recentFailures.isNotEmpty()) {
-                                    content.addView(text("Histórico recente", 18, Color.rgb(71, 85, 105)))
+                                    content.addView(sectionTitle("Histórico recente"))
                                     content.addView(
                                         text(
                                             "Tentativas encerradas ficam aqui apenas para consulta e não representam falha atual.",
                                             14,
-                                            Color.DKGRAY,
+                                            pal.muted,
                                         ),
                                     )
                                 }
@@ -585,35 +774,30 @@ class MainActivity : Activity() {
         review: () -> Unit,
     ) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(16), dp(18), dp(16))
-        setBackgroundColor(
-            when (approval.status) {
-                "pending" -> Color.rgb(255, 251, 235)
-                "failed" -> if (superseded) Color.rgb(248, 250, 252) else Color.rgb(255, 247, 237)
-                else -> Color.rgb(239, 246, 255)
-            },
-        )
+        setPadding(dp(16), dp(16), dp(16), dp(8))
+        surface(pal.surface)
         val displayStatus = when {
             superseded -> "Tentativa antiga — substituída com sucesso"
             else -> approval.persistentStatusLabel()
         }
-        val statusColor = when {
-            superseded -> Color.rgb(22, 101, 52)
-            approval.status == "succeeded" -> Color.rgb(22, 101, 52)
-            approval.status in setOf("rejected", "cancelled", "expired", "failed") -> Color.rgb(180, 83, 9)
-            else -> Color.rgb(30, 64, 175)
+        val statusTone = when {
+            superseded -> MdvPalette.Tone.SUCCESS
+            approval.status == "succeeded" -> MdvPalette.Tone.SUCCESS
+            approval.status == "pending" -> MdvPalette.Tone.WARNING
+            approval.status in setOf("rejected", "cancelled", "expired", "failed") -> MdvPalette.Tone.DANGER
+            else -> MdvPalette.Tone.INFO
         }
-        addView(text(displayStatus, 14, statusColor))
-        addView(text(approval.title, 19, Color.rgb(15, 23, 42)))
-        addView(text(approval.campaignSummary(), 14, Color.DKGRAY))
-        addView(text(approval.publicationExplanation(), 14, Color.rgb(51, 65, 85)))
-        addView(text(approval.financialSummary(), 14, Color.rgb(71, 85, 105)))
+        addView(chipRow(chip(displayStatus, statusTone)))
+        addView(text(approval.title, 18, pal.text))
+        addView(text(approval.campaignSummary(), 14, pal.muted))
+        addView(text(approval.publicationExplanation(), 14, pal.muted))
+        addView(text(approval.financialSummary(), 14, pal.muted))
         approval.creativeCards().takeIf { it.isNotEmpty() }?.let { cards ->
-            addView(text("Prévia dos criativos", 15, Color.rgb(91, 33, 182)))
+            addView(text("Prévia dos criativos", 15, pal.violet))
             addView(marketingCreativeGallery(cards.take(4)))
         }
         if (approval.lastError.isNotBlank()) {
-            addView(text("Motivo desta tentativa: ${approval.errorExplanation()}", 14, Color.rgb(71, 85, 105)))
+            addView(text("Motivo desta tentativa: ${approval.errorExplanation()}", 14, pal.muted))
         }
         addView(
             button(
@@ -623,12 +807,17 @@ class MainActivity : Activity() {
                     else -> "Ver detalhes"
                 },
                 review,
-            ),
+            ).apply {
+                if (approval.status == "pending") {
+                    setBackgroundResource(R.drawable.bg_button_primary)
+                    setTextColor(pal.onPrimary)
+                }
+            },
         )
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
-        ).apply { bottomMargin = dp(14) }
+        ).apply { bottomMargin = dp(12) }
     }
 
     private fun showMarketingApprovalReview(
@@ -640,9 +829,9 @@ class MainActivity : Activity() {
         val reviewContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(12))
-            addView(text(approval.reviewText(superseded), 15, Color.rgb(51, 65, 85)))
+            addView(text(approval.reviewText(superseded), 15, pal.muted))
             approval.creativeCards().takeIf { it.isNotEmpty() }?.let { cards ->
-                addView(text("Criativos que você está aprovando", 18, Color.rgb(91, 33, 182)))
+                addView(text("Criativos que você está aprovando", 18, pal.violet))
                 addView(marketingCreativeGallery(cards))
             }
         }
@@ -668,20 +857,20 @@ class MainActivity : Activity() {
                 LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.HORIZONTAL
                     setPadding(dp(10), dp(10), dp(10), dp(10))
-                    setBackgroundColor(Color.rgb(248, 250, 252))
+                    surface(pal.surfaceVariant)
                     val photo = ImageView(this@MainActivity).apply {
                         scaleType = ImageView.ScaleType.FIT_CENTER
-                        setBackgroundColor(Color.WHITE)
+                        surface(pal.surface)
                     }
                     addView(photo, LinearLayout.LayoutParams(dp(96), dp(96)).apply { marginEnd = dp(12) })
                     addView(
                         LinearLayout(this@MainActivity).apply {
                             orientation = LinearLayout.VERTICAL
                             val price = NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(card.priceCents / 100.0)
-                            addView(text(card.name, 15, Color.rgb(15, 23, 42)))
-                            addView(text(price, 17, Color.rgb(5, 150, 105)))
-                            addView(text("Código: ${card.sku} · estoque ${card.stock}", 12, Color.DKGRAY))
-                            if (card.whatsappMessage.isNotBlank()) addView(text(card.whatsappMessage, 12, Color.rgb(22, 101, 52)))
+                            addView(text(card.name, 15, pal.text))
+                            addView(text(price, 17, pal.success))
+                            addView(text("Código: ${card.sku} · estoque ${card.stock}", 12, pal.muted))
+                            if (card.whatsappMessage.isNotBlank()) addView(text(card.whatsappMessage, 12, pal.success))
                         },
                         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
                     )
@@ -816,7 +1005,7 @@ class MainActivity : Activity() {
             text(
                 "Comparação: ${report.previousSince} até ${report.previousUntil}. ${report.attribution}",
                 13,
-                Color.GRAY,
+                pal.subtle,
             ),
         )
         report.campaigns.forEach { campaign ->
@@ -831,20 +1020,20 @@ class MainActivity : Activity() {
             text(
                 "Atenção: conversa, compra, receita ou ROAS zerados podem indicar mensuração incompleta entre anúncio, WhatsApp, bot e fechamento — não necessariamente ausência de venda.",
                 14,
-                Color.rgb(146, 64, 14),
+                pal.warning,
             ),
         )
     }
 
     private fun marketingOverview(totals: MarketingMetricValues) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(16), dp(18), dp(16))
-        setBackgroundColor(Color.rgb(238, 242, 255))
-        addView(text("Resumo do período", 20, Color.rgb(49, 46, 129)))
-        addView(text("Gasto: ${formatMarketingMetric(totals.spend, MarketingMetricFormat.CURRENCY, false)}", 17, Color.rgb(15, 23, 42)))
-        addView(text("Conversas atribuídas: ${formatMarketingMetric(totals.conversations, MarketingMetricFormat.INTEGER, totals.conversations == 0.0)}", 16, Color.rgb(15, 23, 42)))
-        addView(text("Compras atribuídas: ${formatMarketingMetric(totals.purchases, MarketingMetricFormat.INTEGER, totals.purchases == 0.0)}", 16, Color.rgb(15, 23, 42)))
-        addView(text("ROAS: ${formatMarketingMetric(totals.roas, MarketingMetricFormat.RATIO, totals.roas == 0.0)}", 16, Color.rgb(15, 23, 42)))
+        setPadding(dp(16), dp(16), dp(16), dp(8))
+        surface(pal.infoContainer)
+        addView(text("Resumo do período", 18, pal.info))
+        addView(text("Gasto: ${formatMarketingMetric(totals.spend, MarketingMetricFormat.CURRENCY, false)}", 17, pal.text))
+        addView(text("Conversas atribuídas: ${formatMarketingMetric(totals.conversations, MarketingMetricFormat.INTEGER, totals.conversations == 0.0)}", 16, pal.text))
+        addView(text("Compras atribuídas: ${formatMarketingMetric(totals.purchases, MarketingMetricFormat.INTEGER, totals.purchases == 0.0)}", 16, pal.text))
+        addView(text("ROAS: ${formatMarketingMetric(totals.roas, MarketingMetricFormat.RATIO, totals.roas == 0.0)}", 16, pal.text))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = dp(16)
         }
@@ -855,25 +1044,26 @@ class MainActivity : Activity() {
         previous: MarketingCampaignInsight?,
     ) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(18), dp(18), dp(18))
-        setBackgroundColor(Color.WHITE)
-        addView(text(campaign.name, 21, green))
+        setPadding(dp(16), dp(16), dp(16), dp(10))
+        surface(pal.surface)
+        addView(text(campaign.name, 19, pal.text))
         addView(
-            text(
-                when (campaign.status) {
-                    "ACTIVE" -> "● Em veiculação"
-                    "PAUSED" -> "● Pausada — sem veiculação"
-                    "ARCHIVED" -> "● Arquivada — sem veiculação"
-                    else -> "Status da Meta: ${campaign.status}"
-                },
-                14,
-                if (campaign.status == "ACTIVE") Color.rgb(21, 128, 61) else Color.DKGRAY,
+            chipRow(
+                chip(
+                    when (campaign.status) {
+                        "ACTIVE" -> "● Em veiculação"
+                        "PAUSED" -> "● Pausada — sem veiculação"
+                        "ARCHIVED" -> "● Arquivada — sem veiculação"
+                        else -> "Status da Meta: ${campaign.status}"
+                    },
+                    if (campaign.status == "ACTIVE") MdvPalette.Tone.SUCCESS else MdvPalette.Tone.NEUTRAL,
+                ),
             ),
         )
         campaign.followers?.let { addView(marketingFollowerView(it)) }
         MARKETING_METRIC_SECTIONS.forEach { section ->
-            addView(text(section.title, 18, Color.rgb(30, 41, 59)))
-            addView(text(section.subtitle, 13, Color.GRAY))
+            addView(text(section.title, 17, pal.text).apply { setPadding(0, dp(10), 0, dp(2)) })
+            addView(text(section.subtitle, 13, pal.subtle))
             section.metrics.forEach { definition ->
                 addView(
                     marketingMetricView(
@@ -891,17 +1081,17 @@ class MainActivity : Activity() {
 
     private fun marketingFollowerView(followers: br.com.mercadodovale.adminestoque.domain.MarketingFollowerTracking) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(14), dp(14), dp(14))
-        setBackgroundColor(Color.rgb(236, 253, 245))
-        addView(text("Crescimento de seguidores durante a campanha", 17, Color.rgb(6, 95, 70)))
-        addView(text("Seguidores no início: ${followers.baselineFollowers?.let(MARKETING_INTEGER::format) ?: "será registrado ao ativar"}", 15, Color.rgb(15, 23, 42)))
-        addView(text("Seguidores atuais: ${followers.currentFollowers?.let(MARKETING_INTEGER::format) ?: "indisponível"}", 15, Color.rgb(15, 23, 42)))
+        setPadding(dp(14), dp(14), dp(14), dp(6))
+        surface(pal.successContainer, 12)
+        addView(text("Crescimento de seguidores durante a campanha", 17, pal.success))
+        addView(text("Seguidores no início: ${followers.baselineFollowers?.let(MARKETING_INTEGER::format) ?: "será registrado ao ativar"}", 15, pal.text))
+        addView(text("Seguidores atuais: ${followers.currentFollowers?.let(MARKETING_INTEGER::format) ?: "indisponível"}", 15, pal.text))
         val gained = followers.gainedFollowers
-        addView(text("Aumento observado: ${gained?.let { "${if (it >= 0) "+" else ""}${MARKETING_INTEGER.format(it)}" } ?: "a calcular"}", 15, Color.rgb(15, 23, 42)))
+        addView(text("Aumento observado: ${gained?.let { "${if (it >= 0) "+" else ""}${MARKETING_INTEGER.format(it)}" } ?: "a calcular"}", 15, pal.text))
         val growth = followers.growthPercent
-        addView(text("Crescimento: ${growth?.let { "${if (it >= 0) "+" else ""}${MARKETING_DECIMAL.format(it)}%" } ?: "a calcular"}", 15, Color.rgb(15, 23, 42)))
-        addView(text(followers.explanation, 13, Color.rgb(6, 78, 59)))
-        addView(text("Indicador auxiliar da conta; vendas e conversas qualificadas continuam sendo o objetivo principal.", 13, Color.rgb(71, 85, 105)))
+        addView(text("Crescimento: ${growth?.let { "${if (it >= 0) "+" else ""}${MARKETING_DECIMAL.format(it)}%" } ?: "a calcular"}", 15, pal.text))
+        addView(text(followers.explanation, 13, pal.success))
+        addView(text("Indicador auxiliar da conta; vendas e conversas qualificadas continuam sendo o objetivo principal.", 13, pal.muted))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(10)
             bottomMargin = dp(12)
@@ -914,17 +1104,17 @@ class MainActivity : Activity() {
         previous: Double,
     ) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(12), dp(14), dp(12))
-        setBackgroundColor(Color.rgb(248, 250, 252))
+        setPadding(dp(14), dp(12), dp(14), dp(4))
+        surface(pal.surfaceVariant, 12)
         val unavailable = definition.zeroCanMeanUnmeasured && current == 0.0
-        addView(text(definition.label, 15, Color.rgb(71, 85, 105)))
-        addView(text(formatMarketingMetric(current, definition.format, unavailable), 20, Color.rgb(15, 23, 42)))
+        addView(text(definition.label, 15, pal.muted))
+        addView(text(formatMarketingMetric(current, definition.format, unavailable), 20, pal.text))
         if (!unavailable && previous != 0.0) {
             val change = (current - previous) / kotlin.math.abs(previous) * 100.0
-            addView(text("${if (change >= 0) "+" else ""}${MARKETING_DECIMAL.format(change)}% vs. período anterior", 12, Color.GRAY))
+            addView(text("${if (change >= 0) "+" else ""}${MARKETING_DECIMAL.format(change)}% vs. período anterior", 12, pal.subtle))
         }
-        addView(text("O que representa: ${definition.explanation}", 13, Color.DKGRAY))
-        addView(text("Como interpretar: ${definition.interpretation}", 13, Color.rgb(71, 85, 105)))
+        addView(text("O que representa: ${definition.explanation}", 13, pal.muted))
+        addView(text("Como interpretar: ${definition.interpretation}", 13, pal.muted))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = dp(10)
         }
@@ -951,25 +1141,23 @@ class MainActivity : Activity() {
         currentSaleId = null
         val root = screen()
         root.addView(back("Vendas") { showDashboard() })
-        root.addView(text("Vendas", 28, green))
-        root.addView(
-            text(
-                "Escolha uma origem. Ao tocar em uma notificação, esta área abre diretamente nos detalhes da venda.",
-                15,
-                Color.DKGRAY,
-            ),
-        )
+        root.addView(header("Vendas", "Escolha uma origem.\nA notificação abre direto na venda."))
+        root.addView(sectionTitle("Origens"))
         root.addView(salesChannelRow(SalesChannel.ONLINE, SalesChannel.PDV))
         root.addView(salesChannelRow(SalesChannel.SHOPEE, SalesChannel.TIKTOK))
         root.addView(salesChannelCard(SalesChannel.MERCADO_LIVRE), LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(130),
-        ).apply { bottomMargin = dp(14) })
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(12) })
         root.addView(
             card(
                 "Atendimento Shopee",
                 "Leia e responda avaliações de produtos.",
+                R.drawable.ic_star_outline,
+                MdvPalette.Tone.SHOPEE,
             ) { showShopeeSupport() },
         )
+        root.addView(sectionTitle("Avisos neste celular"))
+        val pushCard = sectionCard()
 
         val pushStatus = text(
             if (hasSalesNotificationPermission()) {
@@ -978,15 +1166,15 @@ class MainActivity : Activity() {
                 "Autorize as notificações para receber novas vendas com o aplicativo fechado."
             },
             14,
-            if (hasSalesNotificationPermission()) Color.rgb(21, 128, 61) else Color.rgb(185, 28, 28),
+            if (hasSalesNotificationPermission()) pal.success else pal.danger,
         )
-        root.addView(pushStatus)
+        pushCard.addView(pushStatus)
         if (!hasSalesNotificationPermission()) {
-            root.addView(button("Ativar notificações de vendas") {
+            pushCard.addView(primaryButton("Ativar notificações de vendas") {
                 requestSalesNotificationPermission()
             })
         }
-        root.addView(button("Atualizar registro deste celular") {
+        pushCard.addView(button("Atualizar registro deste celular") {
             pushStatus.text = "Registrando este celular…"
             PushRegistration.refresh(applicationContext) { result ->
                 runOnUiThread {
@@ -997,7 +1185,8 @@ class MainActivity : Activity() {
                 }
             }
         })
-        root.addView(button("Configurar som das vendas") { showSalesSoundSettings() })
+        pushCard.addView(button("Configurar som das vendas") { showSalesSoundSettings() })
+        root.addView(pushCard)
         showContent(root)
     }
 
@@ -1008,21 +1197,27 @@ class MainActivity : Activity() {
         currentShopeeBuyerName = ""
         val root = screen()
         root.addView(back("Atendimento Shopee") { showSalesOverview() })
-        root.addView(text("Atendimento Shopee", 28, Color.rgb(238, 77, 45)))
-        root.addView(text("As respostas são enviadas pela integração oficial da loja.", 15, Color.DKGRAY))
-        // shopee-token-keeper-v1: a Shopee fechou a API de chat para apps de terceiros em 18/11/2024.
-        root.addView(text("Chat da Shopee indisponível pela API desde 2024.", 14, Color.DKGRAY))
-        root.addView(text("Responda os compradores pelo app ou Central do Vendedor da Shopee.", 14, Color.DKGRAY))
-        root.addView(card("Avaliações dos produtos", "Confira estrelas e comentários e publique a resposta da loja.") {
+        root.addView(header("Atendimento Shopee", "Respostas pela integração oficial da loja.", pal.shopee))
+        root.addView(card(
+            "Avaliações dos produtos",
+            "Estrelas, comentários e resposta da loja.",
+            R.drawable.ic_star_outline,
+            MdvPalette.Tone.SHOPEE,
+        ) {
             showShopeeProductReviews()
         })
-        root.addView(
+        val shopeeInfo = sectionCard("Bom saber")
+        // shopee-token-keeper-v1: a Shopee fechou a API de chat para apps de terceiros em 18/11/2024.
+        shopeeInfo.addView(text("Chat da Shopee indisponível pela API desde 2024.", 14, pal.muted))
+        shopeeInfo.addView(text("Responda os compradores pelo app ou Central do Vendedor da Shopee.", 14, pal.muted))
+        shopeeInfo.addView(
             text(
-                "Para avaliar o comprador, abra uma venda Shopee concluída. O aplicativo copia o texto padrão e abre os pedidos concluídos.",
+                "Avaliar comprador: abra uma venda Shopee concluída.\nO app copia o texto padrão e abre os pedidos concluídos.",
                 14,
-                Color.DKGRAY,
+                pal.muted,
             ),
         )
+        root.addView(shopeeInfo)
         showContent(root)
     }
 
@@ -1030,8 +1225,8 @@ class MainActivity : Activity() {
         currentScreen = SCREEN_SHOPEE_REVIEWS
         val root = screen()
         root.addView(back("Avaliações Shopee") { showShopeeSupport() })
-        root.addView(text("Avaliações dos produtos", 27, Color.rgb(238, 77, 45)))
-        val status = text("Carregando avaliações…", 15, Color.DKGRAY)
+        root.addView(header("Avaliações dos produtos", null, pal.shopee))
+        val status = text("Carregando avaliações…", 15, pal.muted)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(button("Atualizar avaliações") { showShopeeProductReviews() })
         root.addView(status)
@@ -1060,13 +1255,19 @@ class MainActivity : Activity() {
 
     private fun shopeeReviewCard(review: ShopeeProductReview, pageStatus: TextView) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        setBackgroundColor(Color.WHITE)
-        addView(text("${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}  ${review.buyerName}", 18, Color.rgb(15, 23, 42)))
-        addView(text(review.itemName, 16, green))
-        if (review.modelName.isNotBlank()) addView(text(review.modelName, 14, Color.DKGRAY))
-        addView(text(review.comment.ifBlank { "O comprador avaliou sem escrever comentário." }, 16, Color.rgb(15, 23, 42)))
-        if (review.orderSn.isNotBlank()) addView(text("Pedido #${review.orderSn}", 13, Color.GRAY))
+        setPadding(dp(16), dp(16), dp(16), dp(8))
+        surface(pal.surface)
+        addView(
+            chipRow(
+                chip("${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}", if (review.rating >= 4) MdvPalette.Tone.SUCCESS else if (review.rating == 3) MdvPalette.Tone.WARNING else MdvPalette.Tone.DANGER),
+                chip(if (review.answered) "Respondida" else "Sem resposta", if (review.answered) MdvPalette.Tone.NEUTRAL else MdvPalette.Tone.SHOPEE),
+            ),
+        )
+        addView(text(review.buyerName, 17, pal.text))
+        addView(text(review.itemName, 14, green))
+        if (review.modelName.isNotBlank()) addView(text(review.modelName, 14, pal.muted))
+        addView(text(review.comment.ifBlank { "O comprador avaliou sem escrever comentário." }, 16, pal.text))
+        if (review.orderSn.isNotBlank()) addView(text("Pedido #${review.orderSn}", 13, pal.subtle))
         if (review.answered) {
             addView(saleDetailSection("Resposta da loja", review.reply))
         } else {
@@ -1119,35 +1320,32 @@ class MainActivity : Activity() {
         val config = SalesSoundSettings.load(applicationContext)
         val root = screen()
         root.addView(back("Som das vendas") { showSalesOverview() })
-        root.addView(text("Som das notificações", 28, green))
-        root.addView(
-            text(
-                "Escolha o áudio, o volume e em quais horários uma nova venda pode tocar.",
-                15,
-                Color.DKGRAY,
-            ),
-        )
-
-        root.addView(CheckBox(this).apply {
+        root.addView(header("Som das notificações", "Áudio, volume e horário."))
+        val soundCard = sectionCard("Som")
+        root.addView(soundCard)
+        val volumeCard = sectionCard("Volume")
+        val scheduleCard = sectionCard("Horário")
+        soundCard.addView(CheckBox(this).apply {
             text = "Tocar som ao receber nova venda"
             isChecked = config.enabled
             setOnCheckedChangeListener { _, checked ->
                 SalesSoundSettings.setEnabled(applicationContext, checked)
             }
         })
-        root.addView(
+        soundCard.addView(
             text(
                 "Som selecionado: ${SalesSoundSettings.selectedSoundLabel(applicationContext, config)}",
                 16,
-                Color.rgb(15, 23, 42),
+                pal.text,
             ),
         )
-        root.addView(button("Escolher toque do sistema") { openSystemSoundPicker() })
-        root.addView(button("Importar arquivo de áudio") { openCustomSoundPicker() })
+        soundCard.addView(button("Escolher toque do sistema") { openSystemSoundPicker() })
+        soundCard.addView(button("Importar arquivo de áudio") { openCustomSoundPicker() })
 
-        val volumeLabel = text("Volume: ${config.volumePercent}%", 16, Color.DKGRAY)
-        root.addView(volumeLabel)
-        root.addView(SeekBar(this).apply {
+        val volumeLabel = text("Volume: ${config.volumePercent}%", 16, pal.muted)
+        root.addView(volumeCard)
+        volumeCard.addView(volumeLabel)
+        volumeCard.addView(SeekBar(this).apply {
             max = 100
             progress = config.volumePercent
             contentDescription = "Volume do som de vendas"
@@ -1162,7 +1360,8 @@ class MainActivity : Activity() {
             })
         })
 
-        root.addView(CheckBox(this).apply {
+        root.addView(scheduleCard)
+        scheduleCard.addView(CheckBox(this).apply {
             text = "Tocar somente no horário programado"
             isChecked = config.scheduleEnabled
             setOnCheckedChangeListener { _, checked ->
@@ -1171,25 +1370,25 @@ class MainActivity : Activity() {
             }
         })
         if (config.scheduleEnabled) {
-            root.addView(
+            scheduleCard.addView(
                 button("Início: ${SalesSoundSettings.formatMinutes(config.startMinutes)}") {
                     chooseSalesSoundTime(isStart = true)
                 },
             )
-            root.addView(
+            scheduleCard.addView(
                 button("Fim: ${SalesSoundSettings.formatMinutes(config.endMinutes)}") {
                     chooseSalesSoundTime(isStart = false)
                 },
             )
-            root.addView(
+            scheduleCard.addView(
                 text(
                     "Se o horário final for menor que o inicial, o período atravessa a meia-noite.",
                     13,
-                    Color.GRAY,
+                    pal.subtle,
                 ),
             )
         }
-        root.addView(button("Testar som agora") {
+        root.addView(primaryButton("Testar som agora") {
             val played = SalesSoundSettings.play(applicationContext, ignoreSchedule = true)
             Toast.makeText(
                 this,
@@ -1201,7 +1400,7 @@ class MainActivity : Activity() {
             text(
                 "O volume definido é relativo ao volume de notificações do aparelho. O modo silencioso e o Não Perturbe continuam sendo respeitados.",
                 13,
-                Color.GRAY,
+                pal.subtle,
             ),
         )
         showContent(root)
@@ -1259,31 +1458,50 @@ class MainActivity : Activity() {
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             weightSum = 2f
-            addView(salesChannelCard(left), LinearLayout.LayoutParams(0, dp(150), 1f).apply {
-                marginEnd = dp(7)
-                bottomMargin = dp(14)
+            addView(salesChannelCard(left), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginEnd = dp(6)
+                bottomMargin = dp(12)
             })
-            addView(salesChannelCard(right), LinearLayout.LayoutParams(0, dp(150), 1f).apply {
-                marginStart = dp(7)
-                bottomMargin = dp(14)
+            addView(salesChannelCard(right), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                marginStart = dp(6)
+                bottomMargin = dp(12)
             })
         }
 
     private fun salesChannelCard(channel: SalesChannel) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-        setBackgroundColor(Color.WHITE)
-        isClickable = true
-        isFocusable = true
+        setPadding(dp(14), dp(14), dp(14), dp(12))
+        minimumHeight = dp(132)
         contentDescription = "Abrir vendas ${channel.label}"
-        setOnClickListener {
+        clickableSurface(pal.surface, 18) {
             currentSalesFilter = defaultSalesFilter(channel)
             showSalesList(channel)
         }
-        addView(text(channel.label, 22, salesChannelColor(channel)))
-        addView(text(channel.subtitle, 14, Color.DKGRAY))
-        addView(text("Toque para abrir  ›", 13, blue))
+        val pending = SalesCache.pendingIds(applicationContext, channel).size
+        addView(
+            LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    ImageView(this@MainActivity).apply {
+                        setImageResource(if (channel == SalesChannel.PDV) R.drawable.ic_cash_register else R.drawable.ic_cart_outline)
+                        imageTintList = ColorStateList.valueOf(salesChannelColor(channel))
+                        background = MdvShapes.rounded(pal.surfaceVariant, dp(12).toFloat())
+                        setPadding(dp(9), dp(9), dp(9), dp(9))
+                    },
+                    LinearLayout.LayoutParams(dp(40), dp(40)),
+                )
+                addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+                if (pending > 0) addView(chip("$pending nova(s)", MdvPalette.Tone.DANGER).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
+                })
+            },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            },
+        )
+        addView(text(channel.label, 18, salesChannelColor(channel)).apply { setPadding(0, 0, 0, dp(2)) })
+        addView(text(channel.subtitle, 13, pal.muted).apply { setPadding(0, 0, 0, 0) })
     }
 
     private fun defaultSalesFilter(channel: SalesChannel): SaleStatusGroup =
@@ -1294,11 +1512,11 @@ class MainActivity : Activity() {
         }
 
     private fun salesChannelColor(channel: SalesChannel): Int = when (channel) {
-        SalesChannel.ONLINE -> Color.rgb(37, 99, 235)
+        SalesChannel.ONLINE -> pal.info
         SalesChannel.PDV -> green
-        SalesChannel.SHOPEE -> Color.rgb(238, 77, 45)
-        SalesChannel.TIKTOK -> Color.rgb(15, 23, 42)
-        SalesChannel.MERCADO_LIVRE -> Color.rgb(133, 100, 4)
+        SalesChannel.SHOPEE -> pal.shopee
+        SalesChannel.TIKTOK -> if (pal.isDark) Color.rgb(37, 244, 238) else Color.rgb(15, 23, 42)
+        SalesChannel.MERCADO_LIVRE -> Color.rgb(133, 100, 4).takeUnless { pal.isDark } ?: Color.rgb(255, 230, 0)
     }
 
     private fun showSalesList(channel: SalesChannel) {
@@ -1307,9 +1525,8 @@ class MainActivity : Activity() {
         currentSaleId = null
         val root = screen()
         root.addView(back("Vendas ${channel.label}") { showSalesOverview() })
-        root.addView(text(channel.label, 28, salesChannelColor(channel)))
-        root.addView(text(channel.subtitle, 15, Color.DKGRAY))
-        val status = text("Abrindo vendas salvas…", 14, Color.DKGRAY)
+        root.addView(header(channel.label, channel.subtitle, salesChannelColor(channel)))
+        val status = text("Abrindo vendas salvas…", 14, pal.muted)
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val filters = SaleStatusGroup.entries
         val filterSpinner = Spinner(this).apply {
@@ -1320,12 +1537,13 @@ class MainActivity : Activity() {
             )
             setSelection(filters.indexOf(currentSalesFilter).coerceAtLeast(0))
         }
-        root.addView(text("Filtrar por situação", 15, Color.DKGRAY))
-        root.addView(filterSpinner)
-        root.addView(button("Atualizar tudo") {
+        val filterCard = sectionCard("Filtrar por situação")
+        filterCard.addView(filterSpinner)
+        filterCard.addView(button("Atualizar tudo") {
             refreshAllSales(channel, currentSalesFilter, status, list)
         })
-        root.addView(status)
+        filterCard.addView(status)
+        root.addView(filterCard)
         root.addView(list)
         showContent(root)
         filterSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -1440,23 +1658,50 @@ class MainActivity : Activity() {
 
     private fun saleListCard(sale: SaleSummary) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        setBackgroundColor(Color.WHITE)
-        isClickable = true
-        isFocusable = true
+        setPadding(dp(16), dp(14), dp(16), dp(8))
         contentDescription = "Abrir venda ${sale.shortId}"
-        setOnClickListener { showSaleDetails(sale) }
-        addView(text("${sale.formattedTotal}  •  ${sale.customerName}", 18, green))
-        addView(text("#${sale.shortId}  •  ${formatSaleDate(sale.occurredAt)}", 14, Color.DKGRAY))
+        clickableSurface(pal.surface) { showSaleDetails(sale) }
+        addView(
+            LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    text(sale.customerName, 17, pal.text).apply {
+                        setPadding(0, 0, 0, 0)
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    },
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                addView(text(sale.formattedTotal, 17, green).apply {
+                    setPadding(dp(8), 0, 0, 0)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                })
+            },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(4)
+            },
+        )
+        addView(text("#${sale.shortId}  •  ${formatSaleDate(sale.occurredAt)}", 13, pal.muted).apply { setPadding(0, 0, 0, dp(8)) })
         val itemSummary = sale.items.take(2).joinToString("\n") {
             "${it.quantity}x ${it.name}${it.sku.takeIf(String::isNotBlank)?.let { sku -> " • $sku" }.orEmpty()}"
         }
-        if (itemSummary.isNotBlank()) addView(text(itemSummary, 14, Color.rgb(15, 23, 42)))
-        addView(text("${sale.localizedStatus}  ›", 13, blue))
+        if (itemSummary.isNotBlank()) addView(text(itemSummary, 14, pal.text))
+        addView(chipRow(chip("${sale.localizedStatus}  ›", saleStatusTone(sale.statusGroup))))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply { bottomMargin = dp(12) }
+    }
+
+    private fun saleStatusTone(group: SaleStatusGroup): MdvPalette.Tone = when (group) {
+        SaleStatusGroup.NEW -> MdvPalette.Tone.INFO
+        SaleStatusGroup.TO_SHIP -> MdvPalette.Tone.WARNING
+        SaleStatusGroup.READY_TO_SEND -> MdvPalette.Tone.VIOLET
+        SaleStatusGroup.SHIPPED -> MdvPalette.Tone.INFO
+        SaleStatusGroup.COMPLETED -> MdvPalette.Tone.SUCCESS
+        SaleStatusGroup.CANCELLED, SaleStatusGroup.RETURNS -> MdvPalette.Tone.DANGER
+        else -> MdvPalette.Tone.NEUTRAL
     }
 
     private fun showSaleDetailsFromApi(channel: SalesChannel, saleId: String) {
@@ -1465,7 +1710,7 @@ class MainActivity : Activity() {
         currentSaleId = saleId
         val root = screen()
         root.addView(back("Detalhes da venda") { showSalesList(channel) })
-        val status = text("Carregando a venda #${saleId.take(12).uppercase()}…", 16, Color.DKGRAY)
+        val status = text("Carregando a venda #${saleId.take(12).uppercase()}…", 16, pal.muted)
         root.addView(status)
         showContent(root)
 
@@ -1500,10 +1745,15 @@ class MainActivity : Activity() {
         currentSaleId = sale.externalId
         val root = screen()
         root.addView(back("Detalhes da venda") { showSalesList(sale.channel) })
-        root.addView(text(sale.channel.label, 17, salesChannelColor(sale.channel)))
-        root.addView(text(sale.formattedTotal, 32, green))
-        root.addView(text("Venda #${sale.shortId}", 18, Color.rgb(15, 23, 42)))
-        root.addView(text(formatSaleDate(sale.occurredAt), 15, Color.DKGRAY))
+        val hero = sectionCard()
+        hero.addView(chipRow(
+            chip(sale.channel.label, MdvPalette.Tone.NEUTRAL).apply { setTextColor(salesChannelColor(sale.channel)) },
+            chip(sale.localizedStatus, saleStatusTone(sale.statusGroup)),
+        ))
+        hero.addView(text(sale.formattedTotal, 32, green))
+        hero.addView(text("Venda #${sale.shortId}", 18, pal.text))
+        hero.addView(text(formatSaleDate(sale.occurredAt), 15, pal.muted))
+        root.addView(hero)
         root.addView(saleDetailSection("Status", sale.localizedStatus))
         root.addView(saleDetailSection("Cliente", buildString {
             append(sale.customerName)
@@ -1524,9 +1774,9 @@ class MainActivity : Activity() {
                 ),
             )
         }
-        root.addView(text("Itens", 21, Color.rgb(15, 23, 42)))
+        root.addView(sectionTitle("Itens"))
         if (sale.items.isEmpty()) {
-            root.addView(text("A origem não retornou os itens desta venda.", 14, Color.DKGRAY))
+            root.addView(text("A origem não retornou os itens desta venda.", 14, pal.muted))
         } else {
             sale.items.forEach { item ->
                 root.addView(
@@ -1553,14 +1803,14 @@ class MainActivity : Activity() {
 
     private fun shopeeBuyerRatingSection(sale: SaleSummary) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        setBackgroundColor(Color.rgb(255, 247, 237))
-        addView(text("Avaliar comprador na Shopee", 18, Color.rgb(154, 52, 18)))
+        setPadding(dp(16), dp(16), dp(16), dp(8))
+        surface(pal.shopeeContainer)
+        addView(text("Avaliar comprador na Shopee", 18, pal.shopee))
         addView(
             text(
                 "A Shopee não informa pela API se esta avaliação está pendente. O botão copia o texto e abre os pedidos concluídos para você escolher as estrelas e colar.",
                 14,
-                Color.DKGRAY,
+                pal.muted,
             ),
         )
         val template = field("Texto padrão da avaliação").apply {
@@ -1578,11 +1828,11 @@ class MainActivity : Activity() {
                 Toast.makeText(this@MainActivity, "Texto padrão salvo.", Toast.LENGTH_SHORT).show()
             }
         })
-        addView(button("Copiar texto e abrir Shopee") {
+        addView(primaryButton("Copiar texto e abrir Shopee") {
             val value = template.text.toString().trim()
             if (value.isBlank()) {
                 template.error = "Digite o texto da avaliação."
-                return@button
+                return@primaryButton
             }
             sessionPreferences.edit().putString(SHOPEE_BUYER_RATING_TEMPLATE_KEY, value).apply()
             getSystemService(ClipboardManager::class.java)
@@ -1602,10 +1852,10 @@ class MainActivity : Activity() {
 
     private fun signedWarrantySection(sale: SaleSummary) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        setBackgroundColor(Color.rgb(236, 253, 245))
-        addView(text("Termo de garantia assinado", 18, Color.rgb(6, 78, 59)))
-        val status = text("Consultando documento da venda #${sale.shortId}…", 14, Color.DKGRAY)
+        setPadding(dp(16), dp(16), dp(16), dp(8))
+        surface(pal.successContainer)
+        addView(text("Termo de garantia assinado", 18, pal.success))
+        val status = text("Consultando documento da venda #${sale.shortId}…", 14, pal.muted)
         addView(status)
         val captureButton = button("Fotografar termo assinado") {
             ensureCameraPermission(status) {
@@ -1675,11 +1925,11 @@ class MainActivity : Activity() {
     private fun uploadSignedWarrantyPhoto(sale: SaleSummary, photo: File) {
         val root = screen()
         root.addView(back("Detalhes da venda") { showSaleDetails(sale) })
-        root.addView(text("Enviando termo assinado", 24, green))
+        root.addView(header("Enviando termo assinado"))
         val status = text(
             "Enviando a foto e gerando o PDF da venda #${sale.shortId}…",
             16,
-            Color.DKGRAY,
+            pal.muted,
         )
         root.addView(status)
         showContent(root)
@@ -1715,10 +1965,10 @@ class MainActivity : Activity() {
 
     private fun saleDetailSection(title: String, value: String) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        setBackgroundColor(Color.WHITE)
-        addView(text(title, 14, Color.GRAY))
-        addView(text(value.ifBlank { "Não informado" }, 17, Color.rgb(15, 23, 42)))
+        setPadding(dp(16), dp(14), dp(16), dp(6))
+        surface(pal.surface)
+        addView(text(title, 13, pal.subtle).apply { setPadding(0, 0, 0, dp(4)) })
+        addView(text(value.ifBlank { "Não informado" }, 16, pal.text))
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1756,11 +2006,11 @@ class MainActivity : Activity() {
         currentScreen = SCREEN_PERMISSIONS
         val root = screen()
         root.addView(back("Permissões do celular") { showDashboard() })
-        root.addView(text("O aplicativo pede somente o necessário para ler códigos e conectar à impressora.", 16, Color.DKGRAY))
+        root.addView(header("Permissões do celular", "Só o necessário para ler códigos e imprimir."))
 
         val cameraGranted = hasCameraPermission()
         root.addView(permissionCard("Câmera", cameraGranted, "Leitura de QR, EAN, Code 128 e Code 39."))
-        if (!cameraGranted) root.addView(button("Permitir câmera") {
+        if (!cameraGranted) root.addView(primaryButton("Permitir câmera") {
             requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
         })
 
@@ -1801,7 +2051,9 @@ class MainActivity : Activity() {
             })
         }
 
-        root.addView(text("O app não precisa acessar fotos, arquivos, localização, contatos ou telefone.", 14, Color.DKGRAY))
+        root.addView(text("O app não precisa acessar fotos, arquivos, localização, contatos ou telefone.", 14, pal.muted).apply {
+            setPadding(dp(4), dp(4), 0, dp(12))
+        })
         root.addView(button("Abrir configurações do aplicativo") { openAppSettings() })
         showContent(root)
     }
@@ -1815,23 +2067,27 @@ class MainActivity : Activity() {
         stockTransferFromSearch = false
         val root = screen()
         root.addView(back("Movimentar estoque") { showDashboard() })
-        root.addView(text("Movimentar estoque", 27, green))
-
-        root.addView(text("1. Ler código de barras do produto", 19, Color.rgb(15, 23, 42)))
+        root.addView(header("Movimentar estoque", "Caixas, produtos e locais."))
         root.addView(
-            text(
-                "Leia o código de barras: o produto abre direto com a quantidade e o destino. " +
-                    "Se preferir, pesquise pelo nome, SKU ou EAN.",
-                14,
-                Color.DKGRAY,
-            ),
+            card(
+                "Transferir entre locais",
+                "Novo: origem, destino e vários itens de uma vez.",
+                R.drawable.ic_swap_horizontal_bold,
+            ) { showLocationTransfer() },
         )
+
+        val scanCard = sectionCard(
+            "1. Ler código de barras do produto",
+            "Leia o código: o produto abre com quantidade e destino.\n" +
+                "Ou pesquise por nome, SKU ou EAN.",
+        )
+        root.addView(scanCard)
         val productQuery = field("Nome, SKU ou EAN")
-        val productStatus = text("", 14, Color.DKGRAY)
+        val productStatus = text("", 14, pal.muted)
         val productResults = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        root.addView(button("Ler código de barras do produto") {
+        scanCard.addView(primaryButton("Ler código de barras do produto") {
             ensureCameraPermission(productStatus) {
                 launchScanner { value ->
                     productQuery.setText(value)
@@ -1839,17 +2095,19 @@ class MainActivity : Activity() {
                 }
             }
         })
-        root.addView(productQuery)
-        root.addView(button("Pesquisar produto") {
+        scanCard.addView(productQuery)
+        scanCard.addView(button("Pesquisar produto") {
             searchStockProduct(productQuery.text.toString(), productStatus, productResults)
         })
-        root.addView(productStatus)
+        scanCard.addView(productStatus)
         root.addView(productResults)
 
         root.addView(
             card(
                 "+ Criar novo local de estoque",
-                "Cadastre uma nova caixa, prateleira ou local dentro de um depósito.",
+                "Nova caixa, prateleira ou local num depósito.",
+                R.drawable.ic_plus_box_outline,
+                MdvPalette.Tone.INFO,
             ) {
                 showCreateStockLocationDialog(null) { created ->
                     Toast.makeText(
@@ -1862,11 +2120,13 @@ class MainActivity : Activity() {
             },
         )
 
-        root.addView(text("2. Transferência em lote", 19, Color.rgb(15, 23, 42)))
+        root.addView(sectionTitle("2. Transferência em lote"))
         root.addView(
             card(
                 "Transferência em lote",
-                "Pesquise e adicione vários produtos, escolha a origem de cada um e envie todos para o mesmo destino.",
+                "Vários produtos, cada um com sua origem, para um destino.",
+                R.drawable.ic_archive_outline,
+                MdvPalette.Tone.INFO,
             ) {
                 currentTransferLines = emptyList()
                 currentTransferTargetId = null
@@ -1874,9 +2134,11 @@ class MainActivity : Activity() {
             },
         )
 
-        root.addView(text("3. Abrir uma caixa pelo QR", 19, Color.rgb(15, 23, 42)))
-        root.addView(text("Leia a etiqueta da caixa para escolher um ou vários produtos.", 14, Color.DKGRAY))
-        val status = text("Carregando caixas…", 14, Color.DKGRAY)
+        val boxCard = sectionCard(
+            "3. Abrir uma caixa pelo QR",
+            "Leia a etiqueta da caixa para escolher produtos.",
+        )
+        val status = text("Carregando caixas…", 14, pal.muted)
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -1926,6 +2188,7 @@ class MainActivity : Activity() {
                         card(
                             location.displayName,
                             location.description ?: "Toque para visualizar os produtos.",
+                            R.drawable.ic_archive_outline,
                         ) {
                             showStockLocationContents(location.id, location.displayName)
                         },
@@ -1942,7 +2205,7 @@ class MainActivity : Activity() {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = renderLocations()
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
-        root.addView(button("Ler QR da caixa e selecionar produtos") {
+        boxCard.addView(button("Ler QR da caixa e selecionar produtos") {
             ensureCameraPermission(status) {
                 launchScanner { value ->
                     val locationId = StockLocationBox.idFromQr(value)
@@ -1955,9 +2218,10 @@ class MainActivity : Activity() {
                 }
             }
         })
-        root.addView(status)
-        root.addView(allBoxesToggle)
-        allBoxesContent.addView(text("Pesquise ou filtre para selecionar uma caixa:", 15, Color.DKGRAY))
+        boxCard.addView(status)
+        boxCard.addView(allBoxesToggle)
+        root.addView(boxCard)
+        allBoxesContent.addView(text("Pesquise ou filtre para selecionar uma caixa:", 15, pal.muted))
         allBoxesContent.addView(locationQuery)
         allBoxesContent.addView(locationFilter)
         allBoxesContent.addView(list)
@@ -2102,7 +2366,7 @@ class MainActivity : Activity() {
                                     }
                                     results.removeAllViews()
                                     results.addView(stockSearchProductRow(product, null))
-                                    results.addView(text("Localizado em:", 17, Color.rgb(15, 23, 42)))
+                                    results.addView(sectionTitle("Localizado em:"))
                                     status.text = if (sources.isEmpty()) {
                                         "Este produto não possui saldo disponível em nenhuma caixa."
                                     } else {
@@ -2112,7 +2376,7 @@ class MainActivity : Activity() {
                                         results.addView(
                                             card(
                                                 source.locationName,
-                                                "Disponível: ${source.available} • físico: ${source.quantity}" +
+                                                "Disponível: ${source.available} · físico: ${source.quantity}" +
                                                     if (source.reservedQuantity > 0) {
                                                         " • reservado: ${source.reservedQuantity}"
                                                     } else {
@@ -2161,17 +2425,10 @@ class MainActivity : Activity() {
         }
         val root = screen()
         root.addView(back("Transferência em lote") { showStockLocations() })
-        root.addView(text("Transferência em lote", 27, green))
-        root.addView(
-            text(
-                "Adicione produtos de qualquer caixa. Cada item mantém sua própria origem e todos seguem para um único destino.",
-                15,
-                Color.DKGRAY,
-            ),
-        )
+        root.addView(header("Transferência em lote", "Cada item com sua origem.\nTodos para um destino."))
 
         val query = field("Bipar EAN, digitar SKU ou nome")
-        val status = text("", 14, Color.DKGRAY)
+        val status = text("", 14, pal.muted)
         val results = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -2188,7 +2445,7 @@ class MainActivity : Activity() {
                     text(
                         "Nenhum produto na lista. Pesquise ou leia um código para adicionar.",
                         14,
-                        Color.GRAY,
+                        pal.subtle,
                     ),
                 )
             } else {
@@ -2234,9 +2491,11 @@ class MainActivity : Activity() {
             )
         }
 
-        root.addView(query)
-        root.addView(button("Pesquisar produto") { runSearch() })
-        root.addView(button("Ler código do produto") {
+        val searchCard = sectionCard("Adicionar produto")
+        root.addView(searchCard)
+        searchCard.addView(query)
+        searchCard.addView(button("Pesquisar produto") { runSearch() })
+        searchCard.addView(button("Ler código do produto") {
             ensureCameraPermission(status) {
                 launchScanner { value ->
                     query.setText(value)
@@ -2244,11 +2503,11 @@ class MainActivity : Activity() {
                 }
             }
         })
-        root.addView(status)
+        searchCard.addView(status)
         root.addView(results)
-        root.addView(text("Produtos selecionados", 19, Color.rgb(15, 23, 42)))
+        root.addView(sectionTitle("Produtos selecionados"))
         root.addView(selectedList)
-        continueButton = button("Escolher destino (0)") {
+        continueButton = primaryButton("Escolher destino (0)") {
             val prepared = selectedLines.values.toList()
             if (prepared.isEmpty()) {
                 status.text = "Adicione pelo menos um produto."
@@ -2447,21 +2706,25 @@ class MainActivity : Activity() {
 
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(Color.WHITE)
+            setPadding(dp(14), dp(14), dp(14), dp(6))
+            surface(pal.surface)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(10) }
 
-            addView(text(line.item.productName, 16, Color.rgb(15, 23, 42)))
+            addView(text(line.item.productName, 16, pal.text))
             addView(
                 text(
-                    "SKU: ${line.item.sku.ifBlank { "-" }} • origem: ${line.item.locationName} • disponível: ${line.item.available}",
+                    "SKU: ${line.item.sku.ifBlank { "-" }}",
                     13,
-                    Color.DKGRAY,
+                    pal.muted,
                 ),
             )
+            addView(chipRow(
+                chip("Origem: ${line.item.locationName}", MdvPalette.Tone.NEUTRAL),
+                chip("Disponível: ${line.item.available}", MdvPalette.Tone.SUCCESS),
+            ))
             addView(
                 LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -2492,7 +2755,9 @@ class MainActivity : Activity() {
                     }, LinearLayout.LayoutParams(0, dp(44), 1f))
                 },
             )
-            addView(button("Remover da lista") { onRemove() })
+            addView(outlinedButton("Remover da lista") { onRemove() }.apply {
+                (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8)
+            })
         }
     }
 
@@ -2506,7 +2771,7 @@ class MainActivity : Activity() {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(12), dp(12), dp(12), dp(12))
-        setBackgroundColor(Color.WHITE)
+        surface(pal.surface)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -2518,7 +2783,7 @@ class MainActivity : Activity() {
             }
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(4), dp(4), dp(4), dp(4))
-            setBackgroundColor(Color.rgb(248, 250, 252))
+            surface(pal.surfaceVariant, 12)
             contentDescription = "Foto de ${product.name}"
         }
         addView(photo)
@@ -2530,22 +2795,20 @@ class MainActivity : Activity() {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     1f,
                 )
-                addView(text(product.name, 16, Color.rgb(15, 23, 42)))
-                addView(text("SKU: ${product.sku.ifBlank { "-" }}", 14, Color.DKGRAY))
+                addView(text(product.name, 16, pal.text))
+                addView(text("SKU: ${product.sku.ifBlank { "-" }}", 14, pal.muted))
                 if (product.ean.isNotBlank()) {
-                    addView(text("EAN: ${product.ean}", 13, Color.DKGRAY))
+                    addView(text("EAN: ${product.ean}", 13, pal.muted))
                 }
-                addView(text("Estoque total: ${product.stockQuantity}", 14, green))
+                addView(chipRow(chip("Estoque total: ${product.stockQuantity}", MdvPalette.Tone.SUCCESS)))
                 if (action != null) {
-                    addView(text("Toque para ver onde está localizado", 13, blue))
+                    addView(text("Toque para ver onde está  ›", 13, blue))
                 }
             },
         )
         loadProductImage(product.imageUrl, photo)
         if (action != null) {
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { action() }
+            clickableSurface(pal.surface) { action() }
         }
     }
 
@@ -2557,16 +2820,14 @@ class MainActivity : Activity() {
         currentTransferTargetId = null
         val root = screen()
         root.addView(back(locationName) { showStockLocations() })
-        root.addView(text(locationName, 27, green))
-        root.addView(text("Produtos guardados nesta caixa", 16, Color.DKGRAY))
-        root.addView(text("Use “Movimentar” no produto que deseja enviar para outra caixa.", 14, Color.DKGRAY))
-        val status = text("Carregando produtos…", 14, Color.DKGRAY)
+        root.addView(header(locationName, "Produtos guardados nesta caixa.\nMarque e toque em Movimentar."))
+        val status = text("Carregando produtos…", 14, pal.muted)
         val itemsView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
         val selectedItems = linkedMapOf<String, StockSelectionRow>()
         val rows = linkedMapOf<String, StockSelectionRow>()
-        val moveSelected = button("Movimentar selecionados (0)") {
+        val moveSelected = primaryButton("Movimentar selecionados (0)") {
             val lines = selectedItems.values.mapNotNull { row ->
                 val amount = row.quantity.text.toString().toIntOrNull()
                 when {
@@ -2592,21 +2853,23 @@ class MainActivity : Activity() {
             moveSelected.isEnabled = selectedItems.isNotEmpty()
         }
 
-        root.addView(status)
-        root.addView(
+        val selectionCard = sectionCard()
+        root.addView(selectionCard)
+        selectionCard.addView(status)
+        selectionCard.addView(
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 addView(button("Selecionar todos") {
                     rows.values.forEach { row ->
                         if (row.item.available > 0) row.checkBox.isChecked = true
                     }
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
                 addView(button("Limpar seleção") {
                     rows.values.forEach { it.checkBox.isChecked = false }
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             },
         )
-        root.addView(moveSelected)
+        selectionCard.addView(moveSelected)
         root.addView(itemsView)
         showContent(root)
 
@@ -2736,8 +2999,8 @@ class MainActivity : Activity() {
         }
         val rowView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            surface(pal.surface)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -2760,7 +3023,7 @@ class MainActivity : Activity() {
                         }
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         setPadding(dp(4), dp(4), dp(4), dp(4))
-                        setBackgroundColor(Color.rgb(248, 250, 252))
+                        surface(pal.surfaceVariant, 12)
                         contentDescription = "Foto de ${item.productName}"
                     }
                     addView(photo)
@@ -2772,9 +3035,9 @@ class MainActivity : Activity() {
                                 LinearLayout.LayoutParams.WRAP_CONTENT,
                                 1f,
                             )
-                            addView(text(item.productName, 16, Color.rgb(15, 23, 42)))
-                            addView(text("SKU: ${item.sku.ifBlank { "-" }}", 13, Color.DKGRAY))
-                            addView(text("Disponível: ${item.available}", 13, Color.DKGRAY))
+                            addView(text(item.productName, 16, pal.text))
+                            addView(text("SKU: ${item.sku.ifBlank { "-" }}", 13, pal.muted))
+                            addView(chipRow(chip("Disponível: ${item.available}", if (item.available > 0) MdvPalette.Tone.SUCCESS else MdvPalette.Tone.NEUTRAL)))
                         },
                     )
                     loadProductImage(item.imageUrl, photo)
@@ -2786,7 +3049,7 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(48), dp(6), 0, 0)
                     addView(
-                        text("Quantidade", 13, Color.DKGRAY),
+                        text("Quantidade", 13, pal.muted),
                         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
                     )
                     addView(quantitySelector)
@@ -2842,16 +3105,14 @@ class MainActivity : Activity() {
                 showStockBatchBuilder()
             }
         })
-        root.addView(text("Movimentar produtos", 27, green))
         root.addView(
-            text(
+            header(
+                "Movimentar produtos",
                 if (commonSourceLocationId != null) {
                     "Origem: $sourceLocationName"
                 } else {
                     "Origens: ${sourceLocationIds.size} caixas diferentes"
                 },
-                16,
-                Color.DKGRAY,
             ),
         )
 
@@ -2875,8 +3136,8 @@ class MainActivity : Activity() {
                 LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(10), dp(8), dp(10), dp(8))
-                    setBackgroundColor(Color.WHITE)
+                    setPadding(dp(14), dp(12), dp(12), dp(12))
+                    surface(pal.surface)
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -2889,12 +3150,12 @@ class MainActivity : Activity() {
                                 LinearLayout.LayoutParams.WRAP_CONTENT,
                                 1f,
                             )
-                            addView(text(line.item.productName, 15, Color.rgb(15, 23, 42)))
+                            addView(text(line.item.productName, 15, pal.text))
                             addView(
                                 text(
-                                    "SKU: ${line.item.sku.ifBlank { "-" }} • origem: ${line.item.locationName} • disponível: ${line.item.available}",
+                                    "SKU: ${line.item.sku.ifBlank { "-" }}\norigem: ${line.item.locationName} · disponível: ${line.item.available}",
                                     13,
-                                    Color.DKGRAY,
+                                    pal.muted,
                                 ),
                             )
                         },
@@ -2916,8 +3177,8 @@ class MainActivity : Activity() {
         val reason = field("Motivo (opcional)").apply {
             setText("Movimentação pelo aplicativo Android")
         }
-        val status = text("Carregando caixas de destino…", 14, Color.DKGRAY)
-        val selectedTarget = text("Destino: selecione uma caixa", 16, Color.DKGRAY)
+        val status = text("Carregando caixas de destino…", 14, pal.muted)
+        val selectedTarget = text("Destino: selecione uma caixa", 16, pal.muted)
         val targetList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -2943,7 +3204,7 @@ class MainActivity : Activity() {
                 STOCK_LOCATION_FILTER_LABELS,
             )
         }
-        val targetListStatus = text("", 13, Color.GRAY)
+        val targetListStatus = text("", 13, pal.subtle)
         val allTargetsContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -2972,6 +3233,7 @@ class MainActivity : Activity() {
                         card(
                             location.displayName,
                             location.description ?: "Usar como destino",
+                            R.drawable.ic_map_marker_outline,
                         ) { selectTarget.invoke(location) },
                     )
                 }
@@ -2995,9 +3257,10 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
 
-        root.addView(reason)
-        root.addView(selectedTarget)
-        root.addView(button("Ler QR da caixa de destino") {
+        val targetCard = sectionCard("Destino")
+        root.addView(targetCard)
+        targetCard.addView(selectedTarget)
+        targetCard.addView(button("Ler QR da caixa de destino") {
             ensureCameraPermission(status) {
                 launchScanner { value ->
                     val targetId = StockLocationBox.idFromQr(value)
@@ -3010,7 +3273,7 @@ class MainActivity : Activity() {
                 }
             }
         })
-        root.addView(button("+ Criar novo local de estoque") {
+        targetCard.addView(button("+ Criar novo local de estoque") {
             showCreateStockLocationDialog(firstItem.depositId) { created ->
                 if (currentScreen != SCREEN_STOCK_TRANSFER) return@showCreateStockLocationDialog
                 locations = locations.filter { it.id != created.id } + created
@@ -3019,19 +3282,20 @@ class MainActivity : Activity() {
                 selectTarget.invoke(created)
             }
         })
-        root.addView(allTargetsToggle)
+        targetCard.addView(allTargetsToggle)
         allTargetsContent.addView(
-            text("Pesquise ou filtre a caixa de destino:", 15, Color.DKGRAY),
+            text("Pesquise ou filtre a caixa de destino:", 15, pal.muted),
         )
         allTargetsContent.addView(targetQuery)
         allTargetsContent.addView(targetFilter)
         allTargetsContent.addView(targetListStatus)
         allTargetsContent.addView(targetList)
-        root.addView(allTargetsContent)
+        targetCard.addView(allTargetsContent)
+        root.addView(reason)
         root.addView(status)
 
         lateinit var confirm: Button
-        confirm = button("Confirmar movimentação de ${lines.size} produto(s)") {
+        confirm = primaryButton("Confirmar movimentação de ${lines.size} produto(s)") {
             val selected = target
             val prepared = mutableListOf<StockTransferLine>()
             var validationError: String? = null
@@ -3169,6 +3433,893 @@ class MainActivity : Activity() {
         }
     }
 
+    // ─── Transferir entre locais (0.15.0) ────────────────────────────────────────
+    // Origem → destino → itens numa tela só. Acessório usa /stock-locations/transfers (mesma rota do web);
+    // celular usa /admin/units/transfers pelo IMEI (mesma rota de Aparelhos → Transferir aparelhos).
+
+    private fun showLocationTransfer() {
+        currentScreen = SCREEN_LOCATION_TRANSFER
+        val root = screen()
+        root.addView(back("Transferir entre locais") { showDashboard() })
+        root.addView(header("Transferir entre locais", "Origem → destino → itens."))
+
+        val status = text("", 14, pal.muted)
+        val originBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val destinationBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val searchResults = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val cartBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val summaryBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val resultBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val historyBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val reason = field("Motivo (opcional)")
+        val codeInput = field("Bipe EAN, SKU ou IMEI — ou digite o nome").apply {
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        lateinit var moveButton: Button
+        lateinit var render: () -> Unit
+
+        fun setStatus(message: String, tone: MdvPalette.Tone = MdvPalette.Tone.NEUTRAL) {
+            status.text = message
+            status.setTextColor(pal.accent(tone))
+        }
+
+        fun lineFor(item: LocationStockItem) = TransferCartLine(
+            kind = TransferLineKind.PRODUCT,
+            productId = item.productId,
+            name = item.name,
+            sku = item.sku,
+            imageUrl = item.imageUrl,
+            quantity = 1,
+            originAvailable = item.available,
+            destinationQuantity = moveDestinationQuantities[item.productId] ?: 0,
+        )
+
+        fun addProduct(item: LocationStockItem) {
+            val add = {
+                val before = moveLines.firstOrNull { it.key == "product|${item.productId}" }?.quantity ?: 0
+                moveLines = LocationTransferRules.addOne(moveLines, lineFor(item))
+                val now = moveLines.first { it.key == "product|${item.productId}" }
+                if (now.overBalance) {
+                    setStatus("${item.name}: ${now.quantity} passa do saldo da origem (${item.available}).", MdvPalette.Tone.DANGER)
+                } else {
+                    setStatus(if (before == 0) "✓ ${item.name} adicionado." else "✓ ${item.name}: ${now.quantity} un.", MdvPalette.Tone.SUCCESS)
+                }
+                searchResults.removeAllViews()
+                render()
+            }
+            when (item.productId) {
+                in moveSerializedProducts -> setStatus("${item.name} é celular: bipe o IMEI do aparelho.", MdvPalette.Tone.WARNING)
+                in moveQuantityProducts -> add()
+                else -> {
+                    setStatus("Conferindo ${item.name}…")
+                    runAsync {
+                        val id = URLEncoder.encode(item.productId, "UTF-8")
+                        val result = VpsApiClient(token.orEmpty()).get("/units?product_id=$id&status=available")
+                        runOnUiThread {
+                            if (currentScreen != SCREEN_LOCATION_TRANSFER) return@runOnUiThread
+                            result.fold(
+                                onSuccess = { body ->
+                                    val serialized = runCatching { JSONArray(body).length() > 0 }.getOrDefault(false)
+                                    if (serialized) {
+                                        moveSerializedProducts += item.productId
+                                        setStatus("${item.name} é celular: bipe o IMEI do aparelho.", MdvPalette.Tone.WARNING)
+                                    } else {
+                                        moveQuantityProducts += item.productId
+                                        add()
+                                    }
+                                },
+                                onFailure = { handleProtectedApiFailure(it, status, "Não foi possível conferir o produto.") },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        fun addUnit(unit: SerializedUnit, identifier: String) {
+            val origin = moveOrigin ?: return
+            val destination = moveDestination
+            when {
+                !unit.movable -> {
+                    setStatus("${unit.productName} (${identifier}) está ${unitStatusWord(unit.status)} e não pode ser transferido.", MdvPalette.Tone.DANGER)
+                    return
+                }
+                destination != null && unit.locationId == destination.id -> {
+                    setStatus("${unit.productName} já está no destino.", MdvPalette.Tone.WARNING)
+                    return
+                }
+            }
+            val line = TransferCartLine(
+                kind = TransferLineKind.UNIT,
+                productId = unit.productId,
+                name = unit.productName,
+                sku = unit.productSku,
+                imageUrl = moveOriginItems.firstOrNull { it.productId == unit.productId }?.imageUrl,
+                quantity = 1,
+                originAvailable = moveOriginItems.firstOrNull { it.productId == unit.productId }?.available ?: 0,
+                destinationQuantity = moveDestinationQuantities[unit.productId] ?: 0,
+                identifier = identifier,
+                unitId = unit.id,
+                unitLocationId = unit.locationId,
+            )
+            if (moveLines.any { it.key == line.key }) {
+                setStatus("Esse aparelho já está na lista.", MdvPalette.Tone.WARNING)
+                return
+            }
+            moveLines = moveLines + line
+            if (line.outsideOrigin(origin.id)) {
+                val where = moveLocations.firstOrNull { it.id == unit.locationId }?.displayName ?: "outro local"
+                setStatus("✓ ${unit.productName} adicionado. Atenção: está em $where, não na origem.", MdvPalette.Tone.WARNING)
+            } else {
+                setStatus("✓ ${unit.productName} (IMEI ${identifier}) adicionado.", MdvPalette.Tone.SUCCESS)
+            }
+            searchResults.removeAllViews()
+            render()
+        }
+
+        fun lookupUnit(code: String, notFound: () -> Unit) {
+            setStatus("Procurando aparelho ${code}…")
+            runAsync {
+                val result = VpsApiClient(token.orEmpty()).get("/units/by-identifier/${URLEncoder.encode(code, "UTF-8")}")
+                runOnUiThread {
+                    if (currentScreen != SCREEN_LOCATION_TRANSFER) return@runOnUiThread
+                    result.fold(
+                        onSuccess = { body ->
+                            val units = runCatching { SerializedUnit.parseList(body) }.getOrDefault(emptyList())
+                            when {
+                                units.isEmpty() -> notFound()
+                                units.size > 1 -> setStatus("Mais de um aparelho com $code. Use o outro IMEI ou o serial.", MdvPalette.Tone.DANGER)
+                                else -> addUnit(units.first(), code)
+                            }
+                        },
+                        onFailure = { handleProtectedApiFailure(it, status, "Não foi possível consultar o IMEI.") },
+                    )
+                }
+            }
+        }
+
+        fun handleCode(raw: String) {
+            val code = raw.trim()
+            if (code.isBlank()) return
+            if (moveOrigin == null) {
+                setStatus("Escolha a origem primeiro.", MdvPalette.Tone.WARNING)
+                return
+            }
+            if (!moveOriginLoaded) {
+                setStatus("Aguarde: carregando os produtos da origem…", MdvPalette.Tone.WARNING)
+                return
+            }
+            searchResults.removeAllViews()
+            LocationTransferRules.matchByCode(moveOriginItems, code)?.let {
+                addProduct(it)
+                return
+            }
+            val notInOrigin = { setStatus("Não achei “$code” na origem.", MdvPalette.Tone.DANGER) }
+            if (LocationTransferRules.looksLikeImei(code)) {
+                lookupUnit(code, notInOrigin)
+                return
+            }
+            val found = LocationTransferRules.searchByName(moveOriginItems, code)
+            when {
+                found.size == 1 -> addProduct(found.first())
+                found.size > 1 -> {
+                    setStatus("${found.size} produtos na origem. Toque no certo.")
+                    found.take(12).forEach { item ->
+                        searchResults.addView(
+                            card(
+                                item.name,
+                                "SKU ${item.sku.ifBlank { "-" }} · disponível ${item.available}",
+                                R.drawable.ic_plus,
+                            ) { addProduct(item) },
+                        )
+                    }
+                }
+                else -> lookupUnit(code, notInOrigin)
+            }
+        }
+
+        fun loadDestination(location: StockLocationBox) {
+            runAsync {
+                val path = "/stock-locations/locations/${URLEncoder.encode(location.id, "UTF-8")}/contents"
+                val result = VpsApiClient(token.orEmpty()).get(path)
+                runOnUiThread {
+                    if (currentScreen != SCREEN_LOCATION_TRANSFER || moveDestination?.id != location.id) return@runOnUiThread
+                    result.onSuccess { body ->
+                        val items = runCatching { LocationStockItem.parseContents(body) }.getOrDefault(emptyList())
+                        moveDestinationQuantities = items.associate { it.productId to it.quantity }
+                        moveLines = moveLines.map { it.copy(destinationQuantity = moveDestinationQuantities[it.productId] ?: 0) }
+                        render()
+                    }.onFailure { handleProtectedApiFailure(it, status, "Não foi possível ler o destino.") }
+                }
+            }
+        }
+
+        fun loadOrigin(location: StockLocationBox) {
+            moveOriginLoaded = false
+            setStatus("Carregando produtos de ${location.displayName}…")
+            runAsync {
+                val path = "/stock-locations/locations/${URLEncoder.encode(location.id, "UTF-8")}/contents"
+                val result = VpsApiClient(token.orEmpty()).get(path)
+                runOnUiThread {
+                    if (currentScreen != SCREEN_LOCATION_TRANSFER || moveOrigin?.id != location.id) return@runOnUiThread
+                    result.fold(
+                        onSuccess = { body ->
+                            moveOriginItems = runCatching { LocationStockItem.parseContents(body) }.getOrDefault(emptyList())
+                            moveOriginLoaded = true
+                            val byId = moveOriginItems.associateBy { it.productId }
+                            moveLines = moveLines.map { line ->
+                                if (line.kind == TransferLineKind.PRODUCT) line.copy(originAvailable = byId[line.productId]?.available ?: 0) else line
+                            }
+                            setStatus(
+                                if (moveOriginItems.isEmpty()) "${location.displayName} está vazio. Celular pode ser bipado pelo IMEI."
+                                else "${moveOriginItems.size} produto(s) na origem. Bipe ou digite.",
+                            )
+                            render()
+                        },
+                        onFailure = { handleProtectedApiFailure(it, status, "Não foi possível abrir a origem.") },
+                    )
+                }
+            }
+        }
+
+        val chooseOrigin: (StockLocationBox) -> Unit = { location ->
+            if (location.id == moveDestination?.id) {
+                setStatus("Origem e destino precisam ser diferentes.", MdvPalette.Tone.DANGER)
+            } else {
+                if (moveOrigin?.id != location.id) {
+                    moveLines = moveLines.filter { it.kind == TransferLineKind.UNIT }
+                    moveLastResult = emptyList()
+                }
+                moveOrigin = location
+                moveOriginItems = emptyList()
+                render()
+                loadOrigin(location)
+            }
+        }
+        val chooseDestination: (StockLocationBox) -> Unit = { location ->
+            if (location.id == moveOrigin?.id) {
+                setStatus("Origem e destino precisam ser diferentes.", MdvPalette.Tone.DANGER)
+            } else {
+                moveDestination = location
+                moveDestinationQuantities = emptyMap()
+                setStatus("Destino: ${location.displayName}.", MdvPalette.Tone.SUCCESS)
+                render()
+                loadDestination(location)
+            }
+        }
+
+        fun stepCard(
+            box: LinearLayout,
+            step: String,
+            title: String,
+            selected: StockLocationBox?,
+            detail: String?,
+            tone: MdvPalette.Tone,
+            onPick: (StockLocationBox) -> Unit,
+            allowCreate: Boolean,
+        ) {
+            box.removeAllViews()
+            val cardView = sectionCard()
+            cardView.addView(
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(
+                        TextView(this@MainActivity).apply {
+                            text = step
+                            gravity = Gravity.CENTER
+                            textSize = 15f
+                            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                            setTextColor(if (selected != null) pal.onPrimary else pal.accent(tone))
+                            background = MdvShapes.pill(if (selected != null) pal.primary else pal.container(tone), dp(32).toFloat())
+                        },
+                        LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(12) },
+                    )
+                    addView(
+                        LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(text(title, 13, pal.subtle).apply { setPadding(0, 0, 0, 0) })
+                            addView(text(selected?.displayName ?: "Não escolhido", 19, if (selected != null) pal.text else pal.subtle).apply {
+                                setPadding(0, 0, 0, 0)
+                            })
+                        },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(10)
+                },
+            )
+            if (detail != null) cardView.addView(chipRow(chip(detail, tone)))
+            cardView.addView(
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    addView(button("Ler QR") {
+                        ensureCameraPermission(status) {
+                            launchScanner { value ->
+                                val id = StockLocationBox.idFromQr(value)
+                                val found = moveLocations.firstOrNull { it.id == id }
+                                if (found == null) setStatus("Este QR não pertence a um local cadastrado.", MdvPalette.Tone.DANGER)
+                                else onPick(found)
+                            }
+                        }
+                    }.apply {
+                        setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qrcode_scan, 0, 0, 0)
+                        compoundDrawablePadding = dp(6)
+                        compoundDrawableTintList = ColorStateList.valueOf(pal.onPrimaryContainer)
+                    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+                    addView(button(if (selected == null) "Escolher" else "Trocar") {
+                        showLocationPicker(title, moveLocations, onPick)
+                    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                },
+            )
+            if (allowCreate) {
+                cardView.addView(outlinedButton("+ Criar novo local de estoque") {
+                    showCreateStockLocationDialog(moveOrigin?.depositId) { created ->
+                        if (currentScreen != SCREEN_LOCATION_TRANSFER) return@showCreateStockLocationDialog
+                        moveLocations = moveLocations.filter { it.id != created.id } + created
+                        onPick(created)
+                    }
+                })
+            }
+            box.addView(cardView)
+        }
+
+        fun cartLineCard(line: TransferCartLine): View = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(10))
+            surface(if (line.result == TransferLineResult.ERROR) pal.dangerContainer else pal.surface)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            }
+            val isUnit = line.kind == TransferLineKind.UNIT
+            addView(
+                LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    if (!isUnit && !line.imageUrl.isNullOrBlank()) {
+                        val photo = ImageView(this@MainActivity).apply {
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            surface(pal.surfaceVariant, 12)
+                            setPadding(dp(3), dp(3), dp(3), dp(3))
+                            contentDescription = "Foto de ${line.name}"
+                        }
+                        addView(photo, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
+                        loadProductImage(line.imageUrl, photo)
+                    } else {
+                        addView(iconBadge(
+                            if (isUnit) R.drawable.ic_cellphone else R.drawable.ic_package_variant_closed,
+                            if (isUnit) MdvPalette.Tone.VIOLET else MdvPalette.Tone.PRIMARY,
+                            52,
+                        ).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(12) })
+                    }
+                    addView(
+                        LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            addView(text(line.name, 16, pal.text).apply { setPadding(0, 0, 0, dp(2)); maxLines = 2 })
+                            addView(text(
+                                if (isUnit) "IMEI ${line.identifier}" else "SKU ${line.sku.ifBlank { "-" }}",
+                                13,
+                                pal.muted,
+                            ).apply { setPadding(0, 0, 0, 0) })
+                        },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                    addView(ImageView(this@MainActivity).apply {
+                        setImageResource(R.drawable.ic_close)
+                        imageTintList = ColorStateList.valueOf(pal.subtle)
+                        contentDescription = "Remover ${line.name} da lista"
+                        setPadding(dp(8), dp(8), dp(8), dp(8))
+                        background = MdvShapes.clickable(MdvShapes.pill(0, dp(40).toFloat()), pal.ripple, dp(20).toFloat())
+                        isClickable = true
+                        setOnClickListener {
+                            moveLines = moveLines.filter { it.key != line.key }
+                            render()
+                        }
+                    }, LinearLayout.LayoutParams(dp(40), dp(40)))
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(10)
+                },
+            )
+            val chips = mutableListOf<View>()
+            if (isUnit) chips += chip("Celular", MdvPalette.Tone.VIOLET)
+            if (!isUnit) chips += chip("Origem: ${line.originAvailable}", if (line.overBalance) MdvPalette.Tone.DANGER else MdvPalette.Tone.NEUTRAL)
+            chips += chip("Destino: ${line.destinationQuantity}", MdvPalette.Tone.INFO)
+            moveOrigin?.let { origin ->
+                if (line.outsideOrigin(origin.id)) chips += chip("Fora da origem", MdvPalette.Tone.WARNING)
+            }
+            addView(chipRow(*chips.toTypedArray()))
+            if (line.overBalance) {
+                addView(text("Passa do saldo da origem (${line.originAvailable}).", 13, pal.danger).apply { setPadding(0, 0, 0, dp(6)) })
+            }
+            if (line.result == TransferLineResult.ERROR && line.message.isNotBlank()) {
+                addView(text("Falhou: ${line.message}", 13, pal.danger).apply { setPadding(0, 0, 0, dp(6)) })
+            }
+            if (!isUnit) {
+                val qty = EditText(this@MainActivity).apply {
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    setText(line.quantity.toString())
+                    gravity = Gravity.CENTER
+                    textSize = 17f
+                    setSelectAllOnFocus(true)
+                    setPadding(dp(4), 0, dp(4), 0)
+                    contentDescription = "Quantidade de ${line.name}"
+                }
+                fun setQty(value: Int) {
+                    moveLines = moveLines.map { if (it.key == line.key) it.copy(quantity = value.coerceAtLeast(1)) else it }
+                    render()
+                }
+                addView(
+                    LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(text("Mover", 14, pal.muted).apply { setPadding(0, 0, 0, 0) },
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                        addView(Button(this@MainActivity).apply {
+                            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_minus, 0, 0, 0)
+                            compoundDrawableTintList = ColorStateList.valueOf(pal.onPrimaryContainer)
+                            setPadding(dp(12), 0, dp(12), 0)
+                            contentDescription = "Diminuir quantidade de ${line.name}"
+                            setOnClickListener { setQty(line.quantity - 1) }
+                        }, LinearLayout.LayoutParams(dp(48), dp(44)))
+                        addView(qty, LinearLayout.LayoutParams(dp(64), dp(44)).apply {
+                            marginStart = dp(6)
+                            marginEnd = dp(6)
+                        })
+                        addView(Button(this@MainActivity).apply {
+                            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_plus, 0, 0, 0)
+                            compoundDrawableTintList = ColorStateList.valueOf(pal.onPrimaryContainer)
+                            setPadding(dp(12), 0, dp(12), 0)
+                            contentDescription = "Aumentar quantidade de ${line.name}"
+                            setOnClickListener { setQty(line.quantity + 1) }
+                        }, LinearLayout.LayoutParams(dp(48), dp(44)))
+                    },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        bottomMargin = dp(4)
+                    },
+                )
+                qty.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                    override fun afterTextChanged(s: Editable?) {
+                        val value = s?.toString()?.toIntOrNull() ?: return
+                        if (value == moveLines.firstOrNull { it.key == line.key }?.quantity) return
+                        moveLines = moveLines.map { if (it.key == line.key) it.copy(quantity = value) else it }
+                        renderMoveSummary(summaryBox, moveButton)
+                    }
+                })
+            }
+        }
+
+        fun renderResults() {
+            resultBox.removeAllViews()
+            if (moveLastResult.isEmpty()) return
+            val ok = moveLastResult.count { it.result == TransferLineResult.OK }
+            val failed = moveLastResult.count { it.result == TransferLineResult.ERROR }
+            val cardView = sectionCard(
+                "Resultado",
+                if (failed == 0) "Tudo movido." else "$ok ok · $failed com erro.",
+                if (failed == 0) MdvPalette.Tone.SUCCESS else MdvPalette.Tone.WARNING,
+            )
+            moveLastResult.forEach { line ->
+                val okLine = line.result == TransferLineResult.OK
+                cardView.addView(
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(chip(if (okLine) "✓ ok" else "✕ erro", if (okLine) MdvPalette.Tone.SUCCESS else MdvPalette.Tone.DANGER))
+                        addView(text(
+                            buildString {
+                                append(if (line.kind == TransferLineKind.UNIT) "${line.name} · IMEI ${line.identifier}" else "${line.quantity}× ${line.name}")
+                                if (line.message.isNotBlank()) append("\n").append(line.message)
+                            },
+                            14,
+                            pal.text,
+                        ).apply { setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                        bottomMargin = dp(8)
+                    },
+                )
+            }
+            if (failed > 0) {
+                cardView.addView(button("Repetir os que falharam ($failed)") {
+                    moveLines = moveLastResult.filter { it.result == TransferLineResult.ERROR }
+                        .map { it.copy(result = TransferLineResult.PENDING, message = "") }
+                    moveLastResult = emptyList()
+                    render()
+                    executeLocationTransfer(reason.text.toString(), status) { render() }
+                })
+            }
+            cardView.addView(outlinedButton("Fechar resultado") {
+                moveLastResult = emptyList()
+                render()
+            })
+            resultBox.addView(cardView)
+        }
+
+        fun renderHistory() {
+            historyBox.removeAllViews()
+            val entries = TransferHistoryEntry.parseList(sessionPreferences.getString(LOCATION_TRANSFER_HISTORY_KEY, null))
+            if (entries.isEmpty()) return
+            historyBox.addView(sectionTitle("Últimas transferências"))
+            entries.take(10).forEach { entry ->
+                historyBox.addView(
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.TOP
+                        setPadding(dp(14), dp(14), dp(14), dp(12))
+                        surface(pal.surface)
+                        addView(iconBadge(R.drawable.ic_history, if (entry.failCount == 0) MdvPalette.Tone.SUCCESS else MdvPalette.Tone.WARNING, 40).apply {
+                            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(12)
+                        })
+                        addView(
+                            LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                addView(text("${entry.origin} → ${entry.destination}", 15, pal.text).apply { setPadding(0, 0, 0, dp(2)) })
+                                addView(text(
+                                    DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm")
+                                        .withZone(ZoneId.of("America/Sao_Paulo"))
+                                        .format(Instant.ofEpochMilli(entry.atMillis)),
+                                    12,
+                                    pal.subtle,
+                                ).apply { setPadding(0, 0, 0, dp(6)) })
+                                val chips = mutableListOf<View>(chip("${entry.okCount} ok", MdvPalette.Tone.SUCCESS))
+                                if (entry.failCount > 0) chips += chip("${entry.failCount} erro", MdvPalette.Tone.DANGER)
+                                addView(chipRow(*chips.toTypedArray()))
+                                if (entry.items.isNotEmpty()) {
+                                    addView(text(entry.items.take(4).joinToString("\n") +
+                                        if (entry.items.size > 4) "\n+${entry.items.size - 4} item(ns)" else "", 13, pal.muted).apply {
+                                        setPadding(0, 0, 0, 0)
+                                    })
+                                }
+                            },
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                        )
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                            bottomMargin = dp(10)
+                        }
+                    },
+                )
+            }
+        }
+
+        render = {
+            stepCard(
+                originBox, "1", "Origem", moveOrigin,
+                when {
+                    moveOrigin == null -> null
+                    !moveOriginLoaded -> "Carregando…"
+                    else -> "${moveOriginItems.size} produto(s)"
+                },
+                MdvPalette.Tone.PRIMARY, chooseOrigin, allowCreate = false,
+            )
+            stepCard(
+                destinationBox, "2", "Destino", moveDestination,
+                if (moveDestination != null) "Recebe os itens" else null,
+                MdvPalette.Tone.INFO, chooseDestination, allowCreate = true,
+            )
+            cartBox.removeAllViews()
+            if (moveLines.isEmpty()) {
+                cartBox.addView(text("Nenhum item ainda.\nCada leitura soma 1.", 14, pal.subtle))
+            } else {
+                moveLines.forEach { cartBox.addView(cartLineCard(it)) }
+            }
+            renderMoveSummary(summaryBox, moveButton)
+            renderResults()
+            renderHistory()
+        }
+
+        root.addView(originBox)
+        root.addView(destinationBox)
+
+        val itemsCard = sectionCard()
+        itemsCard.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    TextView(this@MainActivity).apply {
+                        text = "3"
+                        gravity = Gravity.CENTER
+                        textSize = 15f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                        setTextColor(pal.violet)
+                        background = MdvShapes.pill(pal.violetContainer, dp(32).toFloat())
+                    },
+                    LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(12) },
+                )
+                addView(
+                    LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(text("Itens", 13, pal.subtle).apply { setPadding(0, 0, 0, 0) })
+                        addView(text("Bipe ou pesquise", 19, pal.text).apply { setPadding(0, 0, 0, 0) })
+                    },
+                )
+            },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            },
+        )
+        itemsCard.addView(codeInput)
+        itemsCard.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(button("Câmera") {
+                    ensureCameraPermission(status) {
+                        launchScanner { value -> handleCode(value) }
+                    }
+                }.apply {
+                    setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_barcode_scan, 0, 0, 0)
+                    compoundDrawablePadding = dp(6)
+                    compoundDrawableTintList = ColorStateList.valueOf(pal.onPrimaryContainer)
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+                addView(button("Adicionar") {
+                    val value = codeInput.text.toString()
+                    codeInput.setText("")
+                    handleCode(value)
+                }.apply {
+                    setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_magnify, 0, 0, 0)
+                    compoundDrawablePadding = dp(6)
+                    compoundDrawableTintList = ColorStateList.valueOf(pal.onPrimaryContainer)
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            },
+        )
+        itemsCard.addView(status)
+        itemsCard.addView(searchResults)
+        root.addView(itemsCard)
+        codeInput.setOnEditorActionListener { view, actionId, event ->
+            val enter = actionId == EditorInfo.IME_ACTION_DONE ||
+                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+            if (enter) {
+                val value = view.text.toString()
+                codeInput.setText("")
+                handleCode(value)
+                codeInput.requestFocus()
+            }
+            enter
+        }
+
+        root.addView(sectionTitle("Lista para mover"))
+        root.addView(cartBox)
+        root.addView(summaryBox)
+        root.addView(reason)
+        moveButton = primaryButton("Mover 0 itens") {
+            executeLocationTransfer(reason.text.toString(), status) { render() }
+        }
+        root.addView(moveButton)
+        root.addView(resultBox)
+        root.addView(historyBox)
+        showContent(root)
+        render()
+
+        runAsync {
+            val result = VpsApiClient(token.orEmpty()).get("/stock-locations/locations")
+            runOnUiThread {
+                if (currentScreen != SCREEN_LOCATION_TRANSFER) return@runOnUiThread
+                result.fold(
+                    onSuccess = { body ->
+                        moveLocations = runCatching { StockLocationBox.parseList(body) }.getOrDefault(emptyList())
+                            .sortedWith(compareBy<StockLocationBox> { it.boxNumber ?: Int.MAX_VALUE }.thenBy { it.displayName })
+                        // Restaura a escolha depois de girar a tela ou voltar ao app.
+                        moveOrigin = moveOrigin?.let { o -> moveLocations.firstOrNull { it.id == o.id } ?: o }
+                        moveDestination = moveDestination?.let { d -> moveLocations.firstOrNull { it.id == d.id } ?: d }
+                        if (moveOrigin == null) setStatus("${moveLocations.size} locais. Escolha a origem.")
+                        render()
+                        moveOrigin?.let(::loadOrigin)
+                        moveDestination?.let(::loadDestination)
+                    },
+                    onFailure = { handleProtectedApiFailure(it, status, "Não foi possível carregar os locais.") },
+                )
+            }
+        }
+    }
+
+    private fun renderMoveSummary(summaryBox: LinearLayout, moveButton: Button) {
+        summaryBox.removeAllViews()
+        val total = LocationTransferRules.totalItems(moveLines)
+        val problem = LocationTransferRules.blockingProblem(moveOrigin?.id, moveDestination?.id, moveLines)
+        val phones = moveLines.count { it.kind == TransferLineKind.UNIT }
+        val products = moveLines.count { it.kind == TransferLineKind.PRODUCT }
+        if (moveLines.isNotEmpty()) {
+            val cardView = sectionCard("Resumo")
+            cardView.addView(text("${moveOrigin?.displayName ?: "?"}  →  ${moveDestination?.displayName ?: "?"}", 16, pal.text))
+            cardView.addView(chipRow(
+                chip("$total item(ns)", MdvPalette.Tone.PRIMARY),
+                chip("$products acessório(s)", MdvPalette.Tone.NEUTRAL),
+                chip("$phones celular(es)", MdvPalette.Tone.VIOLET),
+            ))
+            if (problem != null) cardView.addView(text(problem, 14, pal.danger))
+            summaryBox.addView(cardView)
+        }
+        moveButton.text = if (total == 1) "Mover 1 item" else "Mover $total itens"
+        moveButton.isEnabled = problem == null
+    }
+
+    private fun executeLocationTransfer(reasonText: String, status: TextView, onDone: () -> Unit) {
+        val origin = moveOrigin
+        val destination = moveDestination
+        val lines = moveLines
+        val problem = LocationTransferRules.blockingProblem(origin?.id, destination?.id, lines)
+        if (problem != null || origin == null || destination == null) {
+            status.text = problem ?: "Escolha origem e destino."
+            status.setTextColor(pal.danger)
+            return
+        }
+        if (destination.depositId.isBlank() || origin.depositId.isBlank()) {
+            status.text = "Local sem depósito válido."
+            status.setTextColor(pal.danger)
+            return
+        }
+        val reason = reasonText.trim().ifBlank { "Transferência entre locais pelo aplicativo Android" }
+        status.setTextColor(pal.muted)
+        status.text = "Movendo 0 de ${lines.size}…"
+        moveLines = emptyList()
+        runAsync {
+            val client = VpsApiClient(token.orEmpty())
+            var unauthorized: Throwable? = null
+            val results = lines.mapIndexed { index, line ->
+                runOnUiThread { status.text = "Movendo ${index + 1} de ${lines.size}: ${line.name}" }
+                val response = if (line.kind == TransferLineKind.UNIT) {
+                    client.post(
+                        "/admin/units/transfers",
+                        JSONObject()
+                            .put("identifiers", JSONArray().put(line.identifier))
+                            .put("to_deposit_id", destination.depositId)
+                            .put("to_location_id", destination.id)
+                            .put("reason", reason),
+                    )
+                } else {
+                    client.post(
+                        "/stock-locations/transfers",
+                        JSONObject()
+                            .put("product_id", line.productId)
+                            .put("from_deposit_id", origin.depositId)
+                            .put("from_location_id", origin.id)
+                            .put("to_deposit_id", destination.depositId)
+                            .put("to_location_id", destination.id)
+                            .put("quantity", line.quantity)
+                            .put("reason", reason)
+                            .put("notes", "Origem: ${origin.displayName}; destino: ${destination.displayName}"),
+                    )
+                }
+                response.fold(
+                    onSuccess = { body ->
+                        val skipped = if (line.kind == TransferLineKind.UNIT) {
+                            runCatching {
+                                val json = JSONObject(body)
+                                (json.optJSONArray("moved")?.length() ?: 0) == 0 &&
+                                    (json.optJSONArray("skipped")?.length() ?: 0) > 0
+                            }.getOrDefault(false)
+                        } else false
+                        line.copy(result = TransferLineResult.OK, message = if (skipped) "Já estava no destino." else "")
+                    },
+                    onFailure = { error ->
+                        if (VpsApiClient.isUnauthorized(error)) unauthorized = error
+                        line.copy(result = TransferLineResult.ERROR, message = error.message ?: "Falha")
+                    },
+                )
+            }
+            runOnUiThread {
+                val ok = results.count { it.result == TransferLineResult.OK }
+                val failed = results.size - ok
+                moveLastResult = results
+                moveLines = emptyList()
+                val history = TransferHistoryEntry(
+                    atMillis = System.currentTimeMillis(),
+                    origin = origin.displayName,
+                    destination = destination.displayName,
+                    okCount = ok,
+                    failCount = failed,
+                    items = results.map { line ->
+                        val mark = if (line.result == TransferLineResult.OK) "✓" else "✕"
+                        if (line.kind == TransferLineKind.UNIT) "$mark ${line.name} · IMEI ${line.identifier}"
+                        else "$mark ${line.quantity}× ${line.name}"
+                    },
+                )
+                sessionPreferences.edit()
+                    .putString(
+                        LOCATION_TRANSFER_HISTORY_KEY,
+                        TransferHistoryEntry.prepend(sessionPreferences.getString(LOCATION_TRANSFER_HISTORY_KEY, null), history),
+                    )
+                    .apply()
+                Toast.makeText(
+                    this,
+                    if (failed == 0) "$ok item(ns) movido(s) para ${destination.displayName}." else "$ok ok · $failed com erro.",
+                    Toast.LENGTH_LONG,
+                ).show()
+                unauthorized?.let { handleProtectedApiFailure(it, status, "Sessão recusada.") }
+                if (currentScreen == SCREEN_LOCATION_TRANSFER) {
+                    // Recarrega a tela para ler os saldos novos de origem e destino.
+                    showLocationTransfer()
+                } else {
+                    onDone()
+                }
+            }
+        }
+    }
+
+    private fun showLocationPicker(
+        title: String,
+        locations: List<StockLocationBox>,
+        onPick: (StockLocationBox) -> Unit,
+    ) {
+        if (locations.isEmpty()) {
+            Toast.makeText(this, "Carregando locais… tente de novo.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), 0, dp(16), dp(8))
+        }
+        val query = field("Pesquisar local por nome ou código").apply {
+            (layoutParams as LinearLayout.LayoutParams).setMargins(dp(16), dp(8), dp(16), dp(8))
+        }
+        val filter = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, STOCK_LOCATION_FILTER_LABELS)
+        }
+        lateinit var dialog: AlertDialog
+        val renderList = {
+            list.removeAllViews()
+            filterStockLocations(locations, query.text.toString(), filter.selectedItemPosition).take(80).forEach { location ->
+                list.addView(card(location.displayName, location.description ?: "", R.drawable.ic_map_marker_outline) {
+                    dialog.dismiss()
+                    onPick(location)
+                })
+            }
+            if (list.childCount == 0) list.addView(text("Nenhum local encontrado.", 14, pal.subtle))
+        }
+        query.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = renderList()
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        filter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = renderList()
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(pal.bg)
+            addView(query)
+            addView(filter, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(dp(16), 0, dp(16), dp(8))
+            })
+            addView(ScrollView(this@MainActivity).apply { addView(list) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(420)))
+        }
+        dialog = AlertDialog.Builder(this)
+            .setTitle("Escolher ${title.lowercase(Locale.forLanguageTag("pt-BR"))}")
+            .setView(content)
+            .setNegativeButton("Fechar", null)
+            .create()
+        renderList()
+        dialog.show()
+    }
+
+    private fun locationToState(location: StockLocationBox): String = JSONObject()
+        .put("id", location.id)
+        .put("deposit_id", location.depositId)
+        .put("name", location.name)
+        .put("code", location.code)
+        .put("description", location.description)
+        .toString()
+
+    private fun locationFromState(value: String): StockLocationBox? =
+        runCatching { StockLocationBox.parseOne(value) }.getOrNull()
+
+    private fun unitStatusWord(status: String): String = when (status) {
+        "sold" -> "vendido"
+        "reserved" -> "reservado"
+        "defective" -> "com defeito"
+        "returned" -> "devolvido"
+        "in_transit" -> "em trânsito"
+        else -> status.ifBlank { "indisponível" }
+    }
+
     private fun showCreateStockLocationDialog(
         preferredDepositId: String?,
         onCreated: (StockLocationBox) -> Unit,
@@ -3179,9 +4330,9 @@ class MainActivity : Activity() {
         }
         val nameInput = field("Nome do local (ex.: Caixa 12, Prateleira A)")
         val codeInput = field("Código (opcional)")
-        val depositLabel = text("Depósito", 14, Color.DKGRAY)
+        val depositLabel = text("Depósito", 14, pal.muted)
         val depositSpinner = Spinner(this)
-        val dialogStatus = text("Carregando depósitos…", 13, Color.DKGRAY)
+        val dialogStatus = text("Carregando depósitos…", 13, pal.muted)
         form.addView(nameInput)
         form.addView(codeInput)
         form.addView(depositLabel)
@@ -3285,13 +4436,255 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+
+    // ---- 0.16.0: Devoluções (API v1.2.1015, /admin/devolucoes) ----
+
+    /** Atualiza a linha do card da tela inicial com quantos pedidos estão a caminho. Falha = card como está. */
+    private fun loadReturnsOnTheWayCount(returnsCard: LinearLayout) {
+        val accessToken = token.orEmpty()
+        runAsync {
+            val result = VpsApiClient(accessToken).get("/admin/devolucoes/a-caminho")
+            val total = result.getOrNull()?.let { runCatching { ReturnOnTheWay.parseList(it).size }.getOrNull() } ?: return@runAsync
+            runOnUiThread {
+                if (currentScreen != SCREEN_DASHBOARD || total <= 0) return@runOnUiThread
+                val textColumn = returnsCard.getChildAt(1) as? LinearLayout ?: return@runOnUiThread
+                (textColumn.getChildAt(1) as? TextView)?.text = if (total == 1) "1 pedido a caminho." else "$total pedidos a caminho."
+                returnsCard.addView(chip("$total", MdvPalette.Tone.WARNING), returnsCard.childCount - 1)
+            }
+        }
+    }
+
+    private fun showReturns() {
+        currentScreen = SCREEN_RETURNS
+        currentReturnQuery = null
+        val root = screen()
+        root.addView(back("Devoluções") { showDashboard() })
+        root.addView(header("Devoluções", "O pacote voltou? Leia o QR da etiqueta."))
+        val status = text("", 15, pal.muted)
+        val findCard = sectionCard()
+        findCard.addView(primaryButton("Ler QR da etiqueta") {
+            ensureCameraPermission(status) {
+                launchScanner { value -> openReturnSearch(MarketplaceReturnRules.queryFromScan(value)) }
+            }
+        }.apply {
+            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qrcode_scan, 0, 0, 0)
+            compoundDrawablePadding = dp(8)
+        })
+        findCard.addView(text("Sem QR? Digite:", 14, pal.muted).apply { setPadding(0, dp(4), 0, dp(6)) })
+        val query = field("Código, pedido ou rastreio").apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+        }
+        val search = {
+            val q = query.text.toString().trim()
+            if (q.length < 4) status.text = "Digite pelo menos 4 letras ou números." else openReturnSearch(q)
+        }
+        query.setOnEditorActionListener { _, actionId, _ -> if (actionId == EditorInfo.IME_ACTION_SEARCH) { search(); true } else false }
+        findCard.addView(query)
+        findCard.addView(button("Buscar") { search() })
+        findCard.addView(status)
+        root.addView(findCard)
+
+        root.addView(sectionTitle("A caminho"))
+        val onTheWay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        onTheWay.addView(text("Carregando…", 14, pal.muted))
+        root.addView(onTheWay)
+        root.addView(sectionTitle("Recentes"))
+        val recent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        recent.addView(text("Carregando…", 14, pal.muted))
+        root.addView(recent)
+        showContent(root)
+
+        val accessToken = token.orEmpty()
+        runAsync {
+            val client = VpsApiClient(accessToken)
+            val way = client.get("/admin/devolucoes/a-caminho")
+            val last = client.get("/admin/devolucoes?limite=20")
+            runOnUiThread {
+                if (currentScreen != SCREEN_RETURNS) return@runOnUiThread
+                onTheWay.removeAllViews()
+                way.fold(
+                    onSuccess = { body ->
+                        val list = runCatching { ReturnOnTheWay.parseList(body) }.getOrDefault(emptyList())
+                        if (list.isEmpty()) onTheWay.addView(text("Nenhum pedido esperando devolução.", 14, pal.muted))
+                        list.forEach { x ->
+                            val detail = listOfNotNull(
+                                x.canalNome,
+                                x.sku?.let { sku -> "SKU $sku" + (x.quantidade?.let { q -> " · $q un." } ?: "") },
+                                x.desde.takeIf { it.isNotBlank() }?.let { "desde $it" },
+                            ).joinToString("\n")
+                            onTheWay.addView(card("Pedido ${x.pedido}", detail, R.drawable.ic_package_variant_closed, MdvPalette.Tone.WARNING) {
+                                openReturnSearch(x.codigo)
+                            })
+                        }
+                    },
+                    onFailure = { handleProtectedApiFailure(it, status, "Falha ao carregar as devoluções.") },
+                )
+                recent.removeAllViews()
+                last.fold(
+                    onSuccess = { body ->
+                        val list = runCatching { ReturnRecent.parseList(body) }.getOrDefault(emptyList())
+                        if (list.isEmpty()) recent.addView(text("Nenhuma devolução conferida ainda.", 14, pal.muted))
+                        list.forEach { r -> recent.addView(returnRecentCard(r)) }
+                    },
+                    onFailure = { recent.addView(text(it.message ?: "Falha ao carregar.", 14, pal.muted)) },
+                )
+            }
+        }
+    }
+
+    private fun returnRecentCard(r: ReturnRecent) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(14), dp(16), dp(6))
+        surface(pal.surface)
+        addView(text("Pedido ${r.pedido}", 16, pal.text).apply { setPadding(0, 0, 0, dp(2)) })
+        addView(text("${r.canalNome}\nSKU ${r.sku} · ${r.quantidade} un.", 14, pal.muted).apply { setPadding(0, 0, 0, dp(6)) })
+        addView(chipRow(
+            chip(r.label, when { r.status == "erro" -> MdvPalette.Tone.DANGER; r.destino == "estoque" -> MdvPalette.Tone.SUCCESS; else -> MdvPalette.Tone.NEUTRAL }),
+            chip(listOf(r.por, r.quando).filter { it.isNotBlank() }.joinToString(" · "), MdvPalette.Tone.NEUTRAL),
+        ))
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
+    }
+
+    /** Busca pelo que foi lido/digitado: 1 pedido abre direto; vários, escolhe; nenhum, avisa. */
+    private fun openReturnSearch(q: String) {
+        currentScreen = SCREEN_RETURN_ORDER
+        currentReturnQuery = q
+        val root = screen()
+        root.addView(back("Devoluções") { showReturns() })
+        root.addView(header("Devolução", q))
+        val status = text("Procurando o pedido…", 15, pal.muted)
+        root.addView(status)
+        showContent(root)
+        val accessToken = token.orEmpty()
+        runAsync {
+            val result = VpsApiClient(accessToken).get("/admin/devolucoes/buscar?q=" + URLEncoder.encode(q, "UTF-8"))
+            runOnUiThread {
+                if (currentScreen != SCREEN_RETURN_ORDER || currentReturnQuery != q) return@runOnUiThread
+                result.fold(
+                    onSuccess = { body ->
+                        val orders = runCatching { ReturnOrder.parseSearch(body) }.getOrDefault(emptyList())
+                        when (orders.size) {
+                            0 -> status.text = "Nenhum pedido encontrado para \"$q\".\nConfira o código ou digite o nº do pedido."
+                            1 -> showReturnOrder(orders.first())
+                            else -> {
+                                status.text = "${orders.size} pedidos batem com \"$q\".\nEscolha o pedido."
+                                orders.forEach { o ->
+                                    root.addView(card("Pedido ${o.pedido}", "${o.canalNome}\n${o.itens.size} item(ns) · ${o.data}", R.drawable.ic_package_variant_closed) {
+                                        currentReturnQuery = o.codigo
+                                        showReturnOrder(o)
+                                    })
+                                }
+                            }
+                        }
+                    },
+                    onFailure = { handleProtectedApiFailure(it, status, "Falha ao buscar o pedido.") },
+                )
+            }
+        }
+    }
+
+    private fun showReturnOrder(order: ReturnOrder) {
+        currentScreen = SCREEN_RETURN_ORDER
+        val root = screen()
+        root.addView(back("Devoluções") { showReturns() })
+        root.addView(header("Pedido ${order.pedido}", order.canalNome))
+        val info = sectionCard()
+        info.addView(chipRow(
+            chip(order.canalNome, if (order.canal.startsWith("shopee")) MdvPalette.Tone.SHOPEE else MdvPalette.Tone.INFO),
+            chip(if (order.pendentes == 0) "Tudo destinado" else "${order.pendentes} para destinar",
+                if (order.pendentes == 0) MdvPalette.Tone.SUCCESS else MdvPalette.Tone.WARNING),
+        ))
+        info.addView(text(listOfNotNull(
+            "Código: ${order.codigo}",
+            order.status.takeIf { it.isNotBlank() }?.let { "Situação: $it" },
+            order.data.takeIf { it.isNotBlank() }?.let { "Data: $it" },
+            order.rastreio?.let { "Rastreio: $it" },
+        ).joinToString("\n"), 14, pal.muted))
+        root.addView(info)
+        val status = text("", 15, pal.muted)
+        root.addView(sectionTitle("Itens"))
+        order.itens.forEach { item -> root.addView(returnItemCard(order, item, status)) }
+        if (order.itens.isEmpty()) root.addView(text("A venda não trouxe itens com SKU.", 14, pal.muted))
+        root.addView(status)
+        showContent(root)
+    }
+
+    private fun returnItemCard(order: ReturnOrder, item: ReturnItem, status: TextView) = sectionCard().apply {
+        addView(text(item.nome, 17, pal.text).apply { setPadding(0, 0, 0, dp(2)) })
+        addView(text(listOfNotNull(
+            "SKU ${item.sku} · ${item.quantidade} un.",
+            item.variacao.takeIf { it.isNotBlank() },
+        ).joinToString("\n"), 14, pal.muted).apply { setPadding(0, 0, 0, dp(6)) })
+        val done = item.done
+        addView(chipRow(
+            chip(item.situacaoCurta.removeSuffix("."), when (item.situacao) {
+                "fora" -> MdvPalette.Tone.WARNING
+                "voltou" -> MdvPalette.Tone.SUCCESS
+                "celular" -> MdvPalette.Tone.INFO
+                else -> MdvPalette.Tone.NEUTRAL
+            }),
+        ))
+        if (item.situacaoTexto.isNotBlank()) addView(text(item.situacaoTexto, 14, pal.muted))
+        if (done != null) {
+            addView(chipRow(chip(done.label, when {
+                done.status == "erro" -> MdvPalette.Tone.DANGER
+                done.destino == "estoque" -> MdvPalette.Tone.SUCCESS
+                else -> MdvPalette.Tone.NEUTRAL
+            })))
+            done.por?.let { addView(text("Por $it", 13, pal.muted)) }
+        }
+        if (item.canDestine || item.canRetry) {
+            addView(primaryButton("Voltar ao estoque") { confirmReturnDestination(order, item, "estoque", status) })
+            addView(outlinedButton("Não volta (avariado)") { confirmReturnDestination(order, item, "avariado", status) })
+        }
+    }
+
+    private fun confirmReturnDestination(order: ReturnOrder, item: ReturnItem, destino: String, status: TextView) {
+        val what = if (destino == "estoque") "Voltar ao estoque" else "Não volta (avariado)"
+        val detail = if (destino == "estoque") "Chegou bom.\nO estoque volta pelo canal do pedido." else "Chegou avariado.\nNão volta a vender."
+        AlertDialog.Builder(this)
+            .setTitle("Confirmar devolução")
+            .setMessage("${item.nome}\nSKU ${item.sku} · ${item.quantidade} un.\n\n$what\n$detail\n\nNão dá para desfazer pelo app.")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton(what) { _, _ -> destineReturnItem(order, item, destino, status) }
+            .show()
+    }
+
+    private fun destineReturnItem(order: ReturnOrder, item: ReturnItem, destino: String, status: TextView) {
+        status.text = "Enviando…"
+        val accessToken = token.orEmpty()
+        runAsync {
+            val payload = JSONObject()
+                .put("canal", order.canal)
+                .put("pedido", order.pedido)
+                .put("sku", item.sku)
+                .put("destino", destino)
+            val result = VpsApiClient(accessToken).post("/admin/devolucoes/destinar", payload)
+            runOnUiThread {
+                if (currentScreen != SCREEN_RETURN_ORDER) return@runOnUiThread
+                result.fold(
+                    onSuccess = { body ->
+                        val updated = runCatching { ReturnOrder.parseDestined(body) }.getOrNull()
+                        Toast.makeText(this, if (destino == "estoque") "Voltou ao estoque." else "Marcado como avariado.", Toast.LENGTH_LONG).show()
+                        if (updated != null) showReturnOrder(updated) else currentReturnQuery?.let { openReturnSearch(it) }
+                    },
+                    onFailure = { handleProtectedApiFailure(it, status, "Falha ao destinar o item.") },
+                )
+            }
+        }
+    }
+
     private fun showLabels() {
         currentScreen = SCREEN_LABELS
         val root = screen()
         root.addView(back("Imprimir etiquetas") { showDashboard() })
-        root.addView(button("Etiqueta avulsa") { showCustomLabel() })
+        root.addView(header("Imprimir etiquetas", "Busque o produto.\nConfira a prévia e imprima."))
+        root.addView(card("Etiqueta avulsa", "Texto livre, sem produto.", R.drawable.ic_tag_text_outline, MdvPalette.Tone.VIOLET) { showCustomLabel() })
 
-        root.addView(text("Perfil da impressora", 15, Color.DKGRAY))
+        val printerCard = sectionCard("Impressora")
+        root.addView(printerCard)
+        printerCard.addView(text("Perfil da impressora", 15, pal.muted))
         val printerProfiles = PrinterProfile.entries
         val profileSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(
@@ -3317,17 +4710,17 @@ class MainActivity : Activity() {
                 override fun onNothingSelected(parent: AdapterView<*>?) = Unit
             }
         }
-        root.addView(profileSpinner)
+        printerCard.addView(profileSpinner)
 
         if (activePrinterProfile == PrinterProfile.GENERIC_ESC_POS) {
-            root.addView(text("Impressora Bluetooth pareada", 15, Color.DKGRAY))
+            printerCard.addView(text("Impressora Bluetooth pareada", 15, pal.muted))
             val pairedDevices = if (hasBluetoothPermission()) {
                 genericPrinterClient.pairedDevices()
             } else {
                 emptyList()
             }
             if (pairedDevices.isEmpty()) {
-                root.addView(
+                printerCard.addView(
                     text(
                         if (hasBluetoothPermission()) {
                             "Nenhuma impressora pareada. Faça o pareamento nas configurações Bluetooth do celular."
@@ -3335,7 +4728,7 @@ class MainActivity : Activity() {
                             "Autorize dispositivos próximos para listar as impressoras pareadas."
                         },
                         14,
-                        Color.rgb(185, 28, 28),
+                        pal.danger,
                     ),
                 )
             } else {
@@ -3369,13 +4762,13 @@ class MainActivity : Activity() {
                         override fun onNothingSelected(parent: AdapterView<*>?) = Unit
                     }
                 }
-                root.addView(deviceSpinner)
+                printerCard.addView(deviceSpinner)
             }
-            root.addView(
+            printerCard.addView(
                 text(
                     "Compatível com impressoras térmicas Bluetooth clássicas que aceitam ESC/POS.",
                     13,
-                    Color.GRAY,
+                    pal.subtle,
                 ),
             )
         }
@@ -3389,39 +4782,41 @@ class MainActivity : Activity() {
             it.setState(printerClient.state)
             printerIndicator = it
         }
-        val printerText = text(currentPrinterMessage, 15, Color.DKGRAY).also {
+        val printerText = text(currentPrinterMessage, 15, pal.muted).also {
             printerStatusText = it
             it.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         printerRow.addView(indicator)
         printerRow.addView(printerText)
-        root.addView(printerRow)
+        printerCard.addView(printerRow)
 
         val query = field("SKU, EAN ou código do produto").apply {
             setText(currentLabelProduct?.sku.orEmpty())
         }
-        val searchStatus = text("", 14, Color.DKGRAY)
+        val searchStatus = text("", 14, pal.muted)
         val photo = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(280)).apply {
                 bottomMargin = dp(12)
             }
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(8), dp(8), dp(8), dp(8))
-            setBackgroundColor(Color.WHITE)
+            surface(pal.surfaceVariant, 12)
             contentDescription = "Foto do produto"
         }
-        val productDetails = text("Pesquise um produto para montar a etiqueta.", 16, Color.DKGRAY)
+        val productDetails = text("Pesquise um produto para montar a etiqueta.", 16, pal.muted)
         val productLink = button("Abrir produto no site") {
             currentLabelProduct?.let { openUrl(it.publicUrl) }
         }.apply { isEnabled = currentLabelProduct != null }
 
-        root.addView(query)
-        root.addView(button("Buscar produto para etiqueta") {
+        val productCard = sectionCard("Produto")
+        root.addView(productCard)
+        productCard.addView(query)
+        productCard.addView(primaryButton("Buscar produto para etiqueta") {
             selectProductForLabel(query.text.toString(), searchStatus) { selected ->
                 bindLabelProduct(selected, photo, productDetails, productLink)
             }
         })
-        root.addView(button("Ler QR ou código do produto") {
+        productCard.addView(button("Ler QR ou código do produto") {
             ensureCameraPermission(searchStatus) {
                 launchScanner { value ->
                     query.setText(value)
@@ -3431,10 +4826,10 @@ class MainActivity : Activity() {
                 }
             }
         })
-        root.addView(searchStatus)
-        root.addView(photo)
-        root.addView(productDetails)
-        root.addView(productLink)
+        productCard.addView(searchStatus)
+        productCard.addView(photo)
+        productCard.addView(productDetails)
+        productCard.addView(productLink)
 
         val sizes = LabelSize.desktopDefaults
         val sizeSpinner = Spinner(this).apply {
@@ -3488,6 +4883,7 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(1), dp(1), dp(1), dp(1))
             setBackgroundColor(Color.WHITE)
+            elevation = dp(2).toFloat()
             contentDescription = "Pré-visualização da etiqueta"
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(200)).apply {
                 bottomMargin = dp(14)
@@ -3509,11 +4905,13 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
 
-        root.addView(text("Tamanho da etiqueta", 15, Color.DKGRAY))
-        root.addView(sizeSpinner)
-        root.addView(text("Quantidade de cópias", 15, Color.DKGRAY))
-        root.addView(copiesSelector)
-        root.addView(
+        val labelCard = sectionCard("Etiqueta")
+        root.addView(labelCard)
+        labelCard.addView(text("Tamanho da etiqueta", 15, pal.muted))
+        labelCard.addView(sizeSpinner)
+        labelCard.addView(text("Quantidade de cópias", 15, pal.muted))
+        labelCard.addView(copiesSelector)
+        labelCard.addView(
             text(
                 if (activePrinterProfile == PrinterProfile.MARKLIFE_P50) {
                     "O intervalo entre etiquetas será localizado automaticamente pela P50."
@@ -3521,17 +4919,17 @@ class MainActivity : Activity() {
                     "O perfil genérico envia a etiqueta raster e avança o papel pelo comando ESC/POS."
                 },
                 13,
-                Color.GRAY,
+                pal.subtle,
             ),
         )
-        root.addView(
+        labelCard.addView(
             text(
                 "Pré-visualização — esta mesma imagem será enviada à ${activePrinterProfile.shortName}",
                 14,
-                Color.DKGRAY,
+                pal.muted,
             ),
         )
-        root.addView(preview)
+        labelCard.addView(preview)
         val connectButton = button("Conectar à ${activePrinterProfile.shortName}") {
             requestBluetoothAndConnect()
         }.apply {
@@ -3544,7 +4942,7 @@ class MainActivity : Activity() {
         }
         printerConnectButton = connectButton
         root.addView(connectButton)
-        root.addView(button("Imprimir etiquetas") {
+        root.addView(primaryButton("Imprimir etiquetas") {
             val product = currentLabelProduct
             val quantity = copies.text.toString().toIntOrNull()
             when {
@@ -3597,23 +4995,18 @@ class MainActivity : Activity() {
         currentScreen = SCREEN_CUSTOM_LABEL
         val root = screen()
         root.addView(back("Etiqueta avulsa") { showLabels() })
-        root.addView(text("Etiqueta avulsa", 28, green))
-        root.addView(
-            text(
-                "Digite qualquer texto. O aplicativo ajusta automaticamente o maior tamanho possível para ocupar toda a área útil da etiqueta.",
-                14,
-                Color.DKGRAY,
-            ),
-        )
-        root.addView(
+        root.addView(header("Etiqueta avulsa", "Digite qualquer texto.\nO app ajusta o maior tamanho que cabe."))
+        val customPrinterCard = sectionCard("Impressora")
+        root.addView(customPrinterCard)
+        customPrinterCard.addView(
             text(
                 "Impressora: ${activePrinterProfile.shortName}. Para trocar o perfil ou o dispositivo, volte à tela anterior.",
                 13,
-                Color.GRAY,
+                pal.subtle,
             ),
         )
 
-        val status = text(currentPrinterMessage, 14, Color.DKGRAY)
+        val status = text(currentPrinterMessage, 14, pal.muted)
         printerStatusText = status
         val indicator = PrinterStatusView(this).also {
             it.setState(printerClient.state)
@@ -3625,7 +5018,7 @@ class MainActivity : Activity() {
             addView(indicator)
             addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-        root.addView(printerRow)
+        customPrinterCard.addView(printerRow)
 
         val customText = EditText(this).apply {
             hint = "Texto da etiqueta"
@@ -3680,6 +5073,7 @@ class MainActivity : Activity() {
         val preview = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.WHITE)
+            elevation = dp(2).toFloat()
             contentDescription = "Pré-visualização da etiqueta avulsa"
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -3698,7 +5092,7 @@ class MainActivity : Activity() {
                 ),
             )
         }
-        val fontValue = text("Fonte: $currentCustomLabelFontPercent%", 16, Color.rgb(15, 23, 42))
+        val fontValue = text("Fonte: $currentCustomLabelFontPercent%", 16, pal.text)
         fun updateFont(delta: Int) {
             currentCustomLabelFontPercent =
                 (currentCustomLabelFontPercent + delta).coerceIn(40, 100)
@@ -3736,16 +5130,18 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
 
-        root.addView(text("Texto", 15, Color.DKGRAY))
-        root.addView(customText)
-        root.addView(text("Tamanho da etiqueta", 15, Color.DKGRAY))
-        root.addView(sizeSpinner)
-        root.addView(text("Tamanho da fonte", 15, Color.DKGRAY))
-        root.addView(fontSelector)
-        root.addView(text("Quantidade de cópias", 15, Color.DKGRAY))
-        root.addView(copiesSelector)
-        root.addView(text("Pré-visualização — exatamente como será impressa", 14, Color.DKGRAY))
-        root.addView(preview)
+        val customLabelCard = sectionCard("Etiqueta")
+        root.addView(customLabelCard)
+        customLabelCard.addView(text("Texto", 15, pal.muted))
+        customLabelCard.addView(customText)
+        customLabelCard.addView(text("Tamanho da etiqueta", 15, pal.muted))
+        customLabelCard.addView(sizeSpinner)
+        customLabelCard.addView(text("Tamanho da fonte", 15, pal.muted))
+        customLabelCard.addView(fontSelector)
+        customLabelCard.addView(text("Quantidade de cópias", 15, pal.muted))
+        customLabelCard.addView(copiesSelector)
+        customLabelCard.addView(text("Pré-visualização — exatamente como será impressa", 14, pal.muted))
+        customLabelCard.addView(preview)
 
         val connectButton = button("Conectar à ${activePrinterProfile.shortName}") {
             requestBluetoothAndConnect()
@@ -3754,7 +5150,7 @@ class MainActivity : Activity() {
         }
         printerConnectButton = connectButton
         root.addView(connectButton)
-        root.addView(button("Imprimir etiqueta avulsa") {
+        root.addView(primaryButton("Imprimir etiqueta avulsa") {
             val value = customText.text.toString().trim()
             val quantity = copies.text.toString().toIntOrNull()
             when {
@@ -3954,6 +5350,9 @@ class MainActivity : Activity() {
             Barcode.FORMAT_EAN_8,
             Barcode.FORMAT_CODE_128,
             Barcode.FORMAT_CODE_39,
+            Barcode.FORMAT_UPC_A,
+            Barcode.FORMAT_UPC_E,
+            Barcode.FORMAT_ITF,
         ).build()
         GmsBarcodeScanning.getClient(this, options).startScan()
             .addOnSuccessListener { barcode -> barcode.rawValue?.takeIf { it.isNotBlank() }?.let(onValue) }
@@ -4022,11 +5421,25 @@ class MainActivity : Activity() {
     }
 
     private fun permissionCard(title: String, granted: Boolean, description: String) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(16), dp(14), dp(16), dp(14))
-        setBackgroundColor(if (granted) Color.rgb(220, 252, 231) else Color.rgb(254, 242, 242))
-        addView(text("${if (granted) "✓" else "!"}  $title", 18, if (granted) Color.rgb(21, 128, 61) else Color.rgb(185, 28, 28)))
-        addView(text(description, 14, Color.DKGRAY))
+        surface(pal.surface)
+        val tone = if (granted) MdvPalette.Tone.SUCCESS else MdvPalette.Tone.DANGER
+        addView(iconBadge(if (granted) R.drawable.ic_check_circle else R.drawable.ic_alert_circle_outline, tone, 40).apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(14)
+        })
+        addView(
+            LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(title, 17, pal.text).apply { setPadding(0, 0, 0, dp(2)) })
+                addView(text(description, 14, pal.muted).apply { setPadding(0, 0, 0, dp(6)) })
+                addView(chipRow(chip(if (granted) "✓ Autorizada" else "! Pendente", tone)).apply {
+                    (layoutParams as LinearLayout.LayoutParams).bottomMargin = 0
+                })
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = dp(12)
         }
@@ -4182,7 +5595,7 @@ class MainActivity : Activity() {
         textSize = 16f
         if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = dp(14)
+            bottomMargin = dp(12)
         }
     }
 
@@ -4190,33 +5603,275 @@ class MainActivity : Activity() {
         text = value
         textSize = size.toFloat()
         setTextColor(color)
-        setPadding(0, 0, 0, dp(12))
+        typeface = when {
+            size >= 24 -> Typeface.create("sans-serif", Typeface.BOLD)
+            size >= 17 -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            else -> Typeface.create("sans-serif", Typeface.NORMAL)
+        }
+        if (size >= 24) letterSpacing = -0.01f
+        setLineSpacing(0f, 1.12f)
+        setPadding(0, 0, 0, if (size >= 24) dp(6) else dp(10))
     }
 
+    /** Botão tonal (verde claro), o padrão do tema. */
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         setOnClickListener { action() }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(10)
+        }
+    }
+
+    /** Ação principal da tela: botão cheio, grande. */
+    private fun primaryButton(label: String, action: () -> Unit) = button(label, action).apply {
+        setBackgroundResource(R.drawable.bg_button_primary)
+        setTextColor(
+            ColorStateList(
+                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+                intArrayOf(pal.subtle, pal.onPrimary),
+            ),
+        )
+        textSize = 16f
+        minimumHeight = dp(56)
+        minHeight = dp(56)
+    }
+
+    /** Botão discreto (contorno), para ações secundárias como Sair. */
+    private fun outlinedButton(label: String, action: () -> Unit) = button(label, action).apply {
+        background = MdvShapes.clickable(
+            MdvShapes.rounded(pal.surface, dp(14).toFloat(), dp(1), pal.outline),
+            pal.ripple,
+            dp(14).toFloat(),
+        )
+        setTextColor(pal.muted)
+    }
+
+    /** Barra do topo: botão voltar redondo + nome da tela em texto pequeno. */
+    private fun back(label: String, action: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        contentDescription = "Voltar: $label"
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { action() }
+        background = MdvShapes.clickable(MdvShapes.pill(0, dp(44).toFloat()), pal.ripple, dp(22).toFloat())
+        setPadding(0, 0, dp(14), 0)
+        addView(
+            ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_arrow_left)
+                imageTintList = ColorStateList.valueOf(pal.text)
+                background = MdvShapes.pill(pal.surface, dp(44).toFloat())
+                elevation = if (pal.isDark) 0f else dp(1).toFloat()
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+            },
+            LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(10) },
+        )
+        addView(
+            TextView(this@MainActivity).apply {
+                text = "Voltar"
+                textSize = 14f
+                setTextColor(pal.muted)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            },
+        )
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(14) }
+    }
+
+    /** Fundo de card: cantos arredondados, elevação leve no claro e contorno no escuro. */
+    private fun View.surface(color: Int, radius: Int = 16) {
+        val elevated = color == pal.surface
+        background = MdvShapes.rounded(
+            color,
+            dp(radius).toFloat(),
+            if (elevated && pal.isDark) dp(1) else 0,
+            pal.outline,
+        )
+        elevation = if (elevated && !pal.isDark) dp(1).toFloat() else 0f
+        if (isClickable) {
+            background = MdvShapes.clickable(background, pal.ripple, dp(radius).toFloat())
+        }
+    }
+
+    private fun View.clickableSurface(color: Int, radius: Int = 16, action: () -> Unit) {
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { action() }
+        surface(color, radius)
+    }
+
+    /** Selo/chip de status colorido. */
+    private fun chip(label: String, tone: MdvPalette.Tone) = TextView(this).apply {
+        text = label
+        textSize = 12f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(pal.accent(tone))
+        background = MdvShapes.pill(pal.container(tone), dp(26).toFloat())
+        setPadding(dp(10), dp(4), dp(10), dp(4))
+        maxLines = 1
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { marginEnd = dp(6) }
+    }
+
+    private fun chipRow(vararg chips: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        chips.forEach(::addView)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(8) }
+    }
+
+    /** Ícone num quadrado arredondado colorido. */
+    private fun iconBadge(iconRes: Int, tone: MdvPalette.Tone, sizeDp: Int = 44) = ImageView(this).apply {
+        setImageResource(iconRes)
+        imageTintList = ColorStateList.valueOf(pal.accent(tone))
+        background = MdvShapes.rounded(pal.container(tone), dp(sizeDp * 3 / 10).toFloat())
+        val pad = dp(sizeDp / 4)
+        setPadding(pad, pad, pad, pad)
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+    }
+
+    /** Título de seção fora dos cards (ex.: "Estoque"). */
+    private fun sectionTitle(title: String) = TextView(this).apply {
+        text = title.uppercase(Locale.forLanguageTag("pt-BR"))
+        textSize = 12f
+        letterSpacing = 0.08f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(pal.subtle)
+        setPadding(dp(4), dp(10), 0, dp(8))
+    }
+
+    /** Bloco de formulário/detalhe: card com título de seção. Os filhos entram com addView. */
+    private fun sectionCard(title: String? = null, subtitle: String? = null, tone: MdvPalette.Tone? = null) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(8))
+            surface(tone?.let(pal::container) ?: pal.surface)
+            if (title != null) {
+                addView(text(title, 18, tone?.let(pal::accent) ?: pal.text).apply { setPadding(0, 0, 0, dp(4)) })
+            }
+            if (subtitle != null) addView(text(subtitle, 14, pal.muted))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(14) }
+        }
+
+    /** Cabeçalho de tela: título grande + uma linha curta. */
+    private fun header(title: String, subtitle: String? = null, color: Int = pal.text): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(title, 28, color))
+            if (subtitle != null) addView(text(subtitle, 15, pal.muted))
+            setPadding(dp(2), 0, 0, dp(6))
+        }
+
+    /** Item de lista em card: título forte, detalhe e seta à direita. */
+    private fun card(
+        heading: String,
+        detail: String,
+        iconRes: Int? = null,
+        tone: MdvPalette.Tone = MdvPalette.Tone.PRIMARY,
+        action: () -> Unit,
+    ) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), dp(14), dp(12), dp(14))
+        minimumHeight = dp(64)
+        clickableSurface(pal.surface) { action() }
+        if (iconRes != null) {
+            addView(iconBadge(iconRes, tone, 40).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(14)
+            })
+        }
+        addView(
+            LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(heading, 17, pal.text).apply { setPadding(0, 0, 0, dp(2)) })
+                if (detail.isNotBlank()) addView(text(detail, 14, pal.muted).apply { setPadding(0, 0, 0, 0) })
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        addView(
+            ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                imageTintList = ColorStateList.valueOf(pal.subtle)
+            },
+            LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(8) },
+        )
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = dp(12)
         }
     }
 
-    private fun back(label: String, action: () -> Unit) = Button(this).apply {
-        text = "‹  $label"
-        setOnClickListener { action() }
+    /** Card da tela inicial: ícone, título, 1 linha e selo opcional. */
+    private fun dashboardTile(
+        iconRes: Int,
+        title: String,
+        detail: String,
+        tone: MdvPalette.Tone,
+        badge: String? = null,
+        badgeTone: MdvPalette.Tone = tone,
+        action: () -> Unit,
+    ) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(14), dp(14), dp(14))
+        minimumHeight = dp(142)
+        contentDescription = "$title. $detail"
+        clickableSurface(pal.surface, 18) { action() }
+        addView(
+            LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(iconBadge(iconRes, tone, 44))
+                addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+                if (badge != null) addView(chip(badge, badgeTone).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = 0
+                })
+            },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(12)
+            },
+        )
+        addView(text(title, 16, pal.text).apply {
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setPadding(0, 0, 0, dp(2))
+            maxLines = 2
+        })
+        addView(text(detail, 13, pal.muted).apply {
+            setPadding(0, 0, 0, 0)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
     }
 
-    private fun card(heading: String, detail: String, action: () -> Unit) = LinearLayout(this).apply {
+    /** Grade de 2 colunas para os cards da tela inicial. */
+    private fun tileGrid(tiles: List<View>) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(18), dp(18), dp(18))
-        setBackgroundColor(Color.WHITE)
-        isClickable = true
-        isFocusable = true
-        setOnClickListener { action() }
-        addView(text(heading, 21, green))
-        addView(text(detail, 15, Color.DKGRAY))
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = dp(16)
+        tiles.chunked(2).forEach { pair ->
+            addView(
+                LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    pair.forEachIndexed { index, tile ->
+                        addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                            if (index == 0) marginEnd = dp(6) else marginStart = dp(6)
+                        })
+                    }
+                    if (pair.size == 1) {
+                        addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(6) })
+                    }
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(12)
+                },
+            )
         }
     }
 
@@ -4265,12 +5920,19 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()).top
         else insets.systemWindowInsetTop
 
+    @Suppress("DEPRECATION")
+    private fun systemBarBottom(insets: WindowInsets): Int =
+        if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.systemBars()).bottom
+        else insets.systemWindowInsetBottom
+
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private val pal by lazy { MdvPalette(this) }
 
     private fun appVersionText() = text(
         "Versão ${BuildConfig.VERSION_NAME}",
         13,
-        Color.GRAY,
+        pal.subtle,
     ).apply {
         gravity = Gravity.CENTER_HORIZONTAL
     }
@@ -4324,6 +5986,14 @@ class MainActivity : Activity() {
         private const val SCREEN_SHOPEE_CONVERSATIONS = "shopee_conversations"
         private const val SCREEN_SHOPEE_CONVERSATION = "shopee_conversation"
         private const val SCREEN_MARKETING = "marketing"
+        private const val SCREEN_LOCATION_TRANSFER = "location_transfer"
+        private const val SCREEN_RETURNS = "returns"
+        private const val SCREEN_RETURN_ORDER = "return_order"
+        private const val STATE_RETURN_QUERY = "state_return_query"
+        private const val STATE_MOVE_ORIGIN = "state_move_origin"
+        private const val STATE_MOVE_DESTINATION = "state_move_destination"
+        private const val STATE_MOVE_LINES = "state_move_lines"
+        private const val LOCATION_TRANSFER_HISTORY_KEY = "location_transfer_history"
         private const val SHOPEE_COMPLETED_ORDERS_URL =
             "https://seller.shopee.com.br/portal/sale/order?type=completed"
         private const val DEFAULT_SHOPEE_BUYER_RATING_TEMPLATE =

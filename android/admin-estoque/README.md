@@ -40,6 +40,9 @@ O aplicativo nunca incorpora `x-sync-key`, `VITE_VPS_SYNC_KEY`, Supabase ou cred
 - Atalho nas vendas Shopee concluidas para salvar/copiar um texto padrao e abrir os pedidos concluidos para avaliar o comprador.
 - Painel nativo de campanhas do Instagram com períodos comparáveis, indicadores de vendas, WhatsApp, investimento, entrega, cliques, interação e explicação de cada métrica.
 - Central de Aprovações de marketing no próprio aplicativo, com impacto financeiro, critério de sucesso, reversão, aprovação, rejeição justificada e falhas recentes.
+- Layout em cards (0.15.0): tela inicial em grade por seção, listas em cards com chips de status, formulários em blocos e modo claro/escuro com as cores da marca.
+- Transferir entre locais (0.15.0): origem, destino e itens numa tela só; leitura de EAN/SKU soma 1, IMEI move o aparelho certo, carrinho com saldo da origem e do destino, resultado por item, repetir falhas e histórico local das últimas transferências.
+- Devoluções (0.16.0): card na tela inicial com os pedidos a caminho; ler o QR do carimbo da etiqueta (ou digitar código, pedido ou rastreio), ver os itens e destinar cada um: voltar ao estoque ou não volta (avariado), com confirmação. Celular fica para a tela de aparelhos (IMEI). API `/admin/devolucoes` (token admin).
 
 ## Validacao fisica
 

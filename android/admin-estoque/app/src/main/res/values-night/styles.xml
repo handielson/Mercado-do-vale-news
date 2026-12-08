@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Modo escuro: mesma base do values/styles.xml sobre o tema escuro do Material. -->
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorPrimary">@color/mdv_primary</item>
+        <item name="android:colorPrimaryDark">@color/mdv_bg</item>
+        <item name="android:colorAccent">@color/mdv_primary</item>
+        <item name="android:colorControlActivated">@color/mdv_primary</item>
+        <item name="android:colorControlHighlight">@color/mdv_ripple</item>
+        <item name="android:colorBackground">@color/mdv_bg</item>
+        <item name="android:windowBackground">@color/mdv_bg</item>
+        <item name="android:textColorPrimary">@color/mdv_text</item>
+        <item name="android:textColorSecondary">@color/mdv_muted</item>
+        <item name="android:textColorHint">@color/mdv_subtle</item>
+        <item name="android:statusBarColor">@color/mdv_bg</item>
+        <item name="android:navigationBarColor">@color/mdv_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:buttonStyle">@style/MdvButton</item>
+        <item name="android:editTextStyle">@style/MdvField</item>
+    </style>
+</resources>

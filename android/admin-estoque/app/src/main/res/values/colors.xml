@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cores da marca Mercado do Vale (verde #0B6B3A) no estilo Material 3. Modo escuro em values-night. -->
+<resources>
+    <color name="mdv_bg">#F3F6F4</color>
+    <color name="mdv_surface">#FFFFFF</color>
+    <color name="mdv_surface_variant">#F1F5F2</color>
+    <color name="mdv_outline">#E1E8E3</color>
+    <color name="mdv_primary">#0B6B3A</color>
+    <color name="mdv_on_primary">#FFFFFF</color>
+    <color name="mdv_primary_container">#DDF3E5</color>
+    <color name="mdv_on_primary_container">#07452A</color>
+    <color name="mdv_text">#0F1A14</color>
+    <color name="mdv_muted">#4B5A52</color>
+    <color name="mdv_subtle">#6B7A72</color>
+    <color name="mdv_success">#15803D</color>
+    <color name="mdv_success_container">#DCFCE7</color>
+    <color name="mdv_warning">#B45309</color>
+    <color name="mdv_warning_container">#FEF3C7</color>
+    <color name="mdv_danger">#B91C1C</color>
+    <color name="mdv_danger_container">#FEE2E2</color>
+    <color name="mdv_info">#1D4ED8</color>
+    <color name="mdv_info_container">#DBEAFE</color>
+    <color name="mdv_shopee">#D9431F</color>
+    <color name="mdv_shopee_container">#FFEDE6</color>
+    <color name="mdv_violet">#6D28D9</color>
+    <color name="mdv_violet_container">#EDE9FE</color>
+    <color name="mdv_ripple">#1F0B6B3A</color>
+</resources>

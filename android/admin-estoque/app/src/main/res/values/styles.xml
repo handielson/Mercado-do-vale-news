@@ -1,10 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+    <!-- Gestão MDV 0.15.0: tema próprio em cards (Material 3 com as cores da marca). Modo escuro em values-night. -->
+    <style name="AppTheme.Base" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#0B6B3A</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
-        <item name="android:statusBarColor">#0B6B3A</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorPrimary">@color/mdv_primary</item>
+        <item name="android:colorPrimaryDark">@color/mdv_bg</item>
+        <item name="android:colorAccent">@color/mdv_primary</item>
+        <item name="android:colorControlActivated">@color/mdv_primary</item>
+        <item name="android:colorControlHighlight">@color/mdv_ripple</item>
+        <item name="android:colorBackground">@color/mdv_bg</item>
+        <item name="android:windowBackground">@color/mdv_bg</item>
+        <item name="android:textColorPrimary">@color/mdv_text</item>
+        <item name="android:textColorSecondary">@color/mdv_muted</item>
+        <item name="android:textColorHint">@color/mdv_subtle</item>
+        <item name="android:statusBarColor">@color/mdv_bg</item>
+        <item name="android:navigationBarColor">@color/mdv_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:buttonStyle">@style/MdvButton</item>
+        <item name="android:editTextStyle">@style/MdvField</item>
+    </style>
+
+    <style name="AppTheme" parent="AppTheme.Base" />
+
+    <style name="MdvButton" parent="android:style/Widget.Material.Button">
+        <item name="android:background">@drawable/bg_button_tonal</item>
+        <item name="android:textColor">@color/mdv_on_primary_container</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="MdvField" parent="android:style/Widget.Material.EditText">
+        <item name="android:background">@drawable/bg_field</item>
+        <item name="android:textColor">@color/mdv_text</item>
+        <item name="android:textColorHint">@color/mdv_subtle</item>
+        <item name="android:textCursorDrawable">@drawable/bg_text_cursor</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
     </style>
 </resources>

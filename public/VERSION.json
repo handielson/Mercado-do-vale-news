@@ -1,15 +1,15 @@
 {
-  "version": "v1.2.1019-qr-mercadolivre",
+  "version": "v1.2.1020-gestao-devolucoes",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1019-qr-mercadolivre",
+  "tag": "v1.2.1020-gestao-devolucoes",
   "release_vps": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Etiqueta do Mercado Livre: QR + código de separação (34 x 12 mm) no branco entre o 2º código de barras e o bloco do destinatário. Antes: só QR 14 x 14 no canto ou só o código, conforme a etiqueta.",
+  "summary": "App Gestão MDV 0.16.0: card Devoluções (ler o QR do carimbo da etiqueta ou digitar código/pedido/rastreio, destinar cada item: voltar ao estoque ou avariado). Inclui a 0.15.0 (layout em cards e Transferir entre locais), que estava instalada mas não commitada.",
   "gestao_mdv_android": {
-    "version_name": "0.14.0",
-    "version_code": 67
+    "version_name": "0.16.0",
+    "version_code": 70
   },
   "android_entregas": {
     "version_name": "1.1.5",
@@ -68,19 +68,33 @@
     "grupo_limpeza_admin": "Para apagar o comando do dono no grupo, o número do robô precisa ser administrador do grupo; sem isso só saem as mensagens do robô.",
     "grupo_limpeza_antigas": "Comandos do dono e respostas da Clara de antes de 08/12 08h não foram guardados (sem id): ficam no grupo.",
     "devolucao_celular": "Devolução de celular (IMEI) ainda é pela tela de aparelhos: a página de devolução não mexe em aparelho.",
-    "devolucao_shopee_mv_tiktok_antes": "Shopee MV (Bling) e TikTok (cancel-stock) devolvem o estoque no cancelamento, mesmo se o pacote já tinha saído; só a Shopee PF e o ML esperam o pacote voltar."
+    "devolucao_shopee_mv_tiktok_antes": "Shopee MV (Bling) e TikTok (cancel-stock) devolvem o estoque no cancelamento, mesmo se o pacote já tinha saído; só a Shopee PF e o ML esperam o pacote voltar.",
+    "gestao_mdv_0_16_apk": "APK 0.16.0 compilado mas não assinado: falta acesso à pasta C:\\Users\\Nitro\\.android (debug.keystore, a mesma do app no celular) para assinar e gerar Gestao-MDV-v0.16.0.apk + instalar-app-estoque.bat."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "scripts/codigo-separacao.cjs",
-    "tmp-tests/codigo-separacao.test.cjs",
+    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/MainActivity.kt",
+    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/domain/MarketplaceReturn.kt",
+    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/domain/LocationTransfer.kt",
+    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/ui/MdvTheme.kt",
+    "android/admin-estoque/app/src/main/res/drawable/*",
+    "android/admin-estoque/app/src/main/res/values/colors.xml",
+    "android/admin-estoque/app/src/main/res/values/styles.xml",
+    "android/admin-estoque/app/src/main/res/values-night/colors.xml",
+    "android/admin-estoque/app/build.gradle.kts",
+    "android/admin-estoque/README.md",
+    "tmp-tests/android-returns-static.test.mjs",
+    "tmp-tests/android-location-transfer-static.test.mjs",
+    "tmp-tests/android-admin-vps-contract-static.test.mjs",
+    "tmp-tests/android-marketing-approvals-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1019-qr-mercadolivre.md"
+    "docs/versoes/2026-12-08-v1.2.1020-gestao-devolucoes.md"
   ],
   "validations": [
-    "codigo-separacao 14/14 no CCE (ghostscript), 9/9 no PC",
-    "5 etiquetas reais do ML (J&T, 01-03/12): carimbo em x 5,6 / y 100,6 mm (34 x 12) em todas; QR lido a 203 dpi"
+    "android-returns-static OK (novo), android-location-transfer-static OK, android-marketing-approvals-static OK, android-shopee-support-static OK",
+    "android-admin-vps-contract-static: só as 2 falhas de antes (vps_server.js x .cjs diferentes; som da notificação), não ligadas ao app",
+    "assembleRelease compilado na nuvem (AGP 8.6.1, SDK 35)"
   ],
   "site_release": {
     "status": "publicada",

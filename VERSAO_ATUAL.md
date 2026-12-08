@@ -1,3 +1,10 @@
+# v1.2.1020-gestao-devolucoes
+
+Data: 08/12/2026. Branch: `main`. Status: **código no main; APK pendente de assinatura** (app Android).
+App Gestão MDV 0.16.0: card Devoluções (QR da etiqueta → destinar itens). Registro: `docs/versoes/2026-12-08-v1.2.1020-gestao-devolucoes.md`.
+
+---
+
 # v1.2.1019-qr-mercadolivre
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 08/12).
