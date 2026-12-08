@@ -1,3 +1,10 @@
+# v1.2.1030-conferencia-igual-admin
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Conferência de celulares da Estela = o mesmo "Relatório para conferência" do admin (paisagem, IMEI 1/2, serial), um por categoria. Registro: `docs/versoes/2026-12-08-v1.2.1030-conferencia-igual-admin.md`.
+
+---
+
 # v1.2.1029-conferencia-celulares
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).

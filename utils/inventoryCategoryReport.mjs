@@ -26,18 +26,13 @@ export function buildInventoryCategoryRows(products, units, categoryId) {
             purchaseCost: cents(product.price_cost), salePrice: cents(product.report_sale_price ?? product.price_retail),
             variation: [specs.color || specs.Cor, specs.storage || specs.Armazenamento,
                 specs.ram || specs.RAM].filter(Boolean).join(' / ') || '-',
-            // conferencia-celulares-v1: campos separados para a lista de conferência (aditivo; o relatório não usa).
-            model: String(product.model_name || '').trim() || String(product.name || '-').split(' - ')[0].trim(),
-            color: String(specs.color || specs.Cor || '').trim(), storage: String(specs.storage || specs.Armazenamento || '').trim(),
-            ram: String(specs.ram || specs.RAM || '').trim(),
         };
         const history = byProduct.get(product.id);
         if (history) {
             for (const unit of history.filter(unit => unit.status === 'available')) {
                 rows.push({ ...base, purchaseCost: cents(unit.cost_price) ?? base.purchaseCost,
                     quantity: 1, serial: unit.serial || '-',
-                    imei1: unit.imei_1 || '-', imei2: unit.imei_2 || '-',
-                    fromUnit: true, identifier: String(unit.imei_1 || unit.imei || unit.imei_2 || unit.serial || '').trim() });
+                    imei1: unit.imei_1 || '-', imei2: unit.imei_2 || '-' });
             }
             continue;
         }
@@ -59,42 +54,6 @@ export function buildInventoryCategoryRows(products, units, categoryId) {
         row.averagePurchaseCost = average ? Math.round(average.value / average.quantity) : null;
     }
     return rows.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.sku.localeCompare(b.sku));
-}
-
-// conferencia-celulares-v1 (08/12/2026): lista de conferência de celulares/tablets da Estela do Estoque.
-// Mesma fonte do relatório acima (buildInventoryCategoryRows): só unidades 'available' da tabela units
-// (linhas sem unidade, vindas do stock_quantity, ficam de fora). Ordem: modelo, memória, cor, IMEI.
-// O IMEI sai só com os 6 últimos dígitos (nunca o número inteiro).
-const gb = value => { const m = String(value || '').replace(',', '.').match(/(\d+(?:\.\d+)?)\s*(tb|gb|mb)?/i);
-    if (!m) return Number.POSITIVE_INFINITY; const n = Number(m[1]); const u = (m[2] || 'gb').toLowerCase();
-    return u === 'tb' ? n * 1024 : u === 'mb' ? n / 1024 : n; };
-const compactMemory = value => String(value || '').replace(/\s+/g, '').toUpperCase();
-export function phoneCheckMemory(row) {
-    const ram = compactMemory(row.ram), storage = compactMemory(row.storage);
-    return ram && storage ? `${ram}/${storage}` : (ram || storage || '-');
-}
-export function imeiFinal(identifier, size = 6) {
-    const raw = String(identifier || '').trim();
-    const digits = raw.replace(/\D/g, '');
-    const base = digits.length >= size ? digits : raw.replace(/\s+/g, '');
-    return base ? base.slice(-size) : '-';
-}
-export function buildPhoneCheckList(rows) {
-    const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
-    const items = rows.filter(row => row.fromUnit).map(row => ({
-        model: row.model || row.name || '-', memory: phoneCheckMemory(row), color: row.color || '-',
-        imei: imeiFinal(row.identifier), ramGb: gb(row.ram), storageGb: gb(row.storage),
-    }));
-    items.sort((a, b) => collator.compare(a.model, b.model) || a.ramGb - b.ramGb || a.storageGb - b.storageGb
-        || collator.compare(a.memory, b.memory) || collator.compare(a.color, b.color) || a.imei.localeCompare(b.imei));
-    const groups = [];
-    for (const item of items) {
-        let group = groups[groups.length - 1];
-        if (!group || collator.compare(group.model, item.model) !== 0) groups.push(group = { model: item.model, items: [] });
-        group.items.push({ model: group.model, memory: item.memory, color: item.color, imei: item.imei });
-    }
-    for (const group of groups) group.total = group.items.length;
-    return { total: items.length, groups };
 }
 
 export function renderInventoryCategoryReport(rows, categoryName, generatedAt = new Date(), options = {}) {

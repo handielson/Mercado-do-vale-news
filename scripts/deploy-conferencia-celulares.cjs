@@ -2,7 +2,8 @@
 // conferencia-celulares-v1 (08/12/2026): rota só de leitura GET /agent/monitor/estoque/celulares-conferencia
 // (lista de conferência de celulares/tablets que a Estela imprime toda segunda 08:00 na Epson L395 do servidor de casa).
 // Uso: node deploy-vps-server-only.cjs --conferencia-celulares-only   (ou --conferencia-celulares-check para só conferir)
-// Sobe também utils/inventoryCategoryReport.mjs (a mesma regra do "Relatório para conferência" do admin), com backup.
+// Sobe também utils/inventoryCategoryReport.mjs (o "Relatório para conferência" do admin: a rota devolve o MESMO HTML), com backup.
+// v2 (08/12): o bloco do server.js não muda (mesma função registerConferenciaCelularesRoutes); só sobem o módulo e o util.
 // Só ACRESCENTA duas linhas depois do registro das vendas do dia (agent-sales-today-v1); nenhuma rota existente muda.
 const fs = require('node:fs');
 const path = require('node:path');

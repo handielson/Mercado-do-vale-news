@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1029-conferencia-celulares",
+  "version": "v1.2.1030-conferencia-igual-admin",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1029-conferencia-celulares",
+  "tag": "v1.2.1030-conferencia-igual-admin",
   "release_vps": "/var/www/mdv-site/releases/20261208-163000-v1-2-1028-imagens-complementares",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Lista de conferência de celulares da Estela: rota só leitura GET /agent/monitor/estoque/celulares-conferencia (JSON ou PDF A4) com a mesma regra do \"Relatório para conferência\" do admin (só unidades disponíveis de Smartphones/Celulares/Tablets, ordem modelo > memória > cor > IMEI, IMEI só com os 6 últimos). O painel do CCE 1.58.0 imprime na Epson L395 toda segunda 08:00 (agendamento DESLIGADO até o dono aprovar o formato).",
+  "summary": "Conferência de celulares da Estela igual ao \"Relatório para conferência\" do admin (mesmo HTML, A4 paisagem, IMEI 1/2, serial, variação, Conferido), um relatório por categoria (Smartphones, Tablet). Painel do CCE 1.58.1 converte no Chromium e imprime na Epson L395 (agendamento DESLIGADO até o dono aprovar).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -85,16 +85,15 @@
     "services/conferenciaCelulares.cjs",
     "utils/inventoryCategoryReport.mjs",
     "scripts/deploy-conferencia-celulares.cjs",
-    "deploy-vps-server-only.cjs",
     "tmp-tests/conferencia-celulares.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1029-conferencia-celulares.md"
+    "docs/versoes/2026-12-08-v1.2.1030-conferencia-igual-admin.md"
   ],
   "validations": [
-    "conferencia-celulares 5/5, inventory-category-report 9/9",
-    "rota real 200 (91 aparelhos, 4 páginas A4) e 401 sem chave",
-    "painel 1.58.0: node --test test/*.test.js verde (0 falhas)"
+    "conferencia-celulares 3/3 (HTML idêntico ao do admin), inventory-category-report 9/9",
+    "rota real: Smartphones 88, Tablet 3; prévia 5 páginas A4 paisagem",
+    "painel 1.58.1: node --test test/*.test.js verde (0 falhas)"
   ],
   "site_release": {
     "status": "publicada",
@@ -197,7 +196,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "conferencia-celulares-v1: --conferencia-celulares-only (bloco depois do agentSalesToday). Backup /var/www/mdv-api/backups/conferencia-celulares-1796758717211; utils/inventoryCategoryReport.mjs com cópia .antes-conferencia-celulares-v1-<ts>."
+    "note": "conferencia-celulares-v2: --conferencia-celulares-only (bloco do server.js da v1 não mudou). Backup /var/www/mdv-api/backups/conferencia-celulares-1796759716833."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -278,8 +277,8 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.58.0",
-    "backup": "~/backups/painel-antes-1.58.0-20261208-1644.tgz",
-    "note": "conferência de celulares da Estela (Epson_L395, segunda 08:00, DESLIGADA até aprovar) + sudo avisado pela manutenção do cce não alerta."
+    "version": "1.58.1",
+    "backup": "~/backups/painel-antes-1.58.1-20261208-1658.tgz",
+    "note": "conferência = relatório do admin (Chromium headless → PDF paisagem → Epson_L395); agendamento DESLIGADO."
   }
 }
