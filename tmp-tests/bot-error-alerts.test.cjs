@@ -23,7 +23,8 @@ test('rajada vira um alerta e um resumo', async () => {
   assert.equal(sent.length, 2, '19 falhas iguais (nós diferentes) não geram mensagens novas');
   tick(9 * MIN); assert.equal(await alerts.sweep(), 0, 'ainda dentro dos 10 min');
   tick(2 * MIN); assert.equal(await alerts.sweep(), 2);
-  assert.match(sent.at(-1).text, /✅ As falhas do bot pararam: 20 falhas iguais entre 09:39 e 09:42/);
+  assert.match(sent.at(-1).text, /^✅ As falhas do bot pararam\n\nQuantas: 20 falhas iguais\nQuando: das 09:39 às 09:42\nErro: timeout exceeded/);
+  assert.match(sent.at(-1).text, /➜ n8n sem conexão com o banco/, 'erro conhecido traz o que fazer');
   assert.equal(alerts.snapshot().length, 0);
 });
 
@@ -36,7 +37,7 @@ test('falha única não manda resumo; erros diferentes são incidentes separados
   assert.equal(sent.length, 2, 'sem resumo para falha única');
   await alerts.report(failure({ admins: ['5587996246812'], executionId: '1' }));
   for (let minute = 0; minute < 31; minute += 1) { tick(MIN); await alerts.report(failure({ admins: ['5587996246812'], executionId: String(minute + 2) })); }
-  assert.match(sent.at(-1).text, /⚠️ O bot continua com falhas: 31 desde/, 'lembrete a cada 30 min');
+  assert.match(sent.at(-1).text, /^⚠️ O bot continua com falhas\n\nQuantas: 31 desde \d\d:\d\d\nErro: /, 'lembrete a cada 30 min, uma ideia por linha');
 });
 
 test('workflow de erros: API primeiro, alerta direto se a API falhar', () => {
@@ -63,4 +64,16 @@ test('API registra as rotas e o deploy leva o módulo', () => {
   for (const file of ['vps_server.js', 'vps_server.cjs']) assert.match(fs.readFileSync(file, 'utf8'), /require\('\.\/services\/botErrorAlerts\.cjs'\)\.registerBotErrorAlertRoutes\(fastify, \{/);
   assert.match(fs.readFileSync('scripts/deploy-evolution-webhook-relay.cjs', 'utf8'), /services\/botErrorAlerts\.cjs/);
   assert.match(fs.readFileSync('deploy-vps-server-only.cjs', 'utf8'), /Uploaded services\/botErrorAlerts\.cjs/);
+});
+
+test('alerta-falhas-estilo-v1 (caso de 08/12): mesma hora vira "às 09:37" e falta de memória diz o que fazer', async () => {
+  const { alerts, sent, tick } = setup();
+  const oom = { error: 'Workflow did not finish, possible out-of-memory issue', executionId: '79862' };
+  await alerts.report(failure(oom));
+  for (let i = 0; i < 6; i++) await alerts.report(failure({ ...oom, executionId: String(79863 + i) }));
+  tick(11 * MIN); await alerts.sweep();
+  const t = sent.at(-1).text;
+  assert.match(t, /^✅ As falhas do bot pararam\n\nQuantas: 7 falhas iguais\nQuando: às \d\d:\d\d\nErro: Workflow did not finish/);
+  assert.match(t, /\nÚltima execução: 79868\n➜ n8n sem memória: o guardião reinicia sozinho/);
+  assert.doesNotMatch(t, /entre (\d\d:\d\d) e \1/);
 });

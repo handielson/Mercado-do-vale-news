@@ -14,6 +14,11 @@ const REMINDER_MS = 30 * 60 * 1000;
 const clean = (value, limit) => String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
 const errorKey = (workflow, error) => `${clean(workflow, 160).toLowerCase()}|${clean(error, 300).toLowerCase().replace(/\d+/g, '#')}`;
 const clock = (ms, timeZone = 'America/Recife') => new Intl.DateTimeFormat('pt-BR', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
+// alerta-falhas-estilo-v1 (08/12/2026, pedido do dono: "melhore para o estilo com quebra de linhas"): uma ideia por linha.
+const linhas = (lista) => lista.filter((l, i, t) => l !== '' || (i > 0 && t[i - 1] !== '')).join('\n').trim();
+// o que fazer, quando o erro é conhecido
+const dica = (erro) => (/out-of-memory|did not finish/i.test(String(erro)) ? '➜ n8n sem memória: o guardião reinicia sozinho se continuar (memória, lentidão ou mensagens presas).'
+  : /timeout exceeded when trying to connect/i.test(String(erro)) ? '➜ n8n sem conexão com o banco: costuma ser n8n sobrecarregado; o guardião reinicia se continuar.' : '');
 const phones = (list) => [...new Set((Array.isArray(list) ? list : []).map((value) => String(value || '').replace('@s.whatsapp.net', '').replace(/\D/g, '')).filter((value) => value.length >= 10))];
 
 function createBotErrorAlerts({ send, now = () => Date.now(), quietMs = QUIET_MS, reminderMs = REMINDER_MS } = {}) {
@@ -52,7 +57,8 @@ function createBotErrorAlerts({ send, now = () => Date.now(), quietMs = QUIET_MS
     for (const admin of admins) if (!incident.admins.includes(admin)) incident.admins.push(admin);
     if (at - incident.lastReminderAt >= reminderMs) {
       incident.lastReminderAt = at;
-      const text = `⚠️ O bot continua com falhas: ${incident.count} desde ${clock(incident.firstAt)}.\nErro: ${incident.error}${incident.lastExecutionId ? `\nÚltima execução: ${incident.lastExecutionId}` : ''}`;
+      const text = linhas(['⚠️ O bot continua com falhas', '', `Quantas: ${incident.count} desde ${clock(incident.firstAt)}`, `Erro: ${incident.error}`,
+        incident.lastExecutionId ? `Última execução: ${incident.lastExecutionId}` : '', dica(incident.error)]);
       return { sent: await deliver(incident.admins, text), grouped: true, count: incident.count };
     }
     return { sent: 0, grouped: true, count: incident.count };
@@ -61,7 +67,9 @@ function createBotErrorAlerts({ send, now = () => Date.now(), quietMs = QUIET_MS
   async function finish(key, incident) {
     incidents.delete(key);
     if (incident.count < 2) return 0;
-    const text = `✅ As falhas do bot pararam: ${incident.count} falhas iguais entre ${clock(incident.firstAt)} e ${clock(incident.lastAt)}.\nErro: ${incident.error}${incident.lastExecutionId ? `\nÚltima execução: ${incident.lastExecutionId}` : ''}`;
+    const inicio = clock(incident.firstAt), fim = clock(incident.lastAt);
+    const text = linhas(['✅ As falhas do bot pararam', '', `Quantas: ${incident.count} falhas iguais`, inicio === fim ? `Quando: às ${inicio}` : `Quando: das ${inicio} às ${fim}`,
+      `Erro: ${incident.error}`, incident.lastExecutionId ? `Última execução: ${incident.lastExecutionId}` : '', dica(incident.error)]);
     return deliver(incident.admins, text);
   }
 

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1013-n8n-guardiao",
+  "version": "v1.2.1014-alerta-falhas-bot",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1013-n8n-guardiao",
+  "tag": "v1.2.1014-alerta-falhas-bot",
   "release_vps": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "n8n-guardiao: rotina na VPS (cron a cada 5 min, sem IA) que reinicia o n8n às 00:00 e em emergência (memória >= 3 GB, mediana das respostas >= 90 s ou 3+ mensagens presas), esperando não ter mensagem em andamento. Caso de 08/12: 4,3 GB e respostas de 2 a 4 min.",
+  "summary": "Alerta de falhas do bot no WhatsApp em linhas (uma ideia por linha): Quantas, Quando (\"às 09:37\" quando é o mesmo minuto), Erro, Última execução e, para erro conhecido (falta de memória, banco sem conexão), o que fazer.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -71,15 +71,15 @@
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "scripts/n8n-guardiao.sh",
-    "tmp-tests/n8n-guardiao.test.cjs",
+    "services/botErrorAlerts.cjs",
+    "tmp-tests/bot-error-alerts.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1013-n8n-guardiao.md"
+    "docs/versoes/2026-12-08-v1.2.1014-alerta-falhas-bot.md"
   ],
   "validations": [
-    "n8n-guardiao 5/5 (decisão: noturno 1x/dia, memória, lento, presas, intervalo de 30 min)",
-    "VPS: rodada real 09:42 = nada (550 MB, mediana 13 s); cron */5 instalado; md5 VPS = git"
+    "bot-error-alerts 5/5 (inclui o caso de 08/12: 7 falhas out-of-memory às 09:37)",
+    "API: produção = git antes; backup /var/www/mdv-api/backups/alerta-falhas-estilo-1796734284; /status 200 em 6 s; md5 = git"
   ],
   "site_release": {
     "status": "publicada",
@@ -182,7 +182,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "grupo-limpeza-v1: --grupo-limpeza-only (só módulos; server.js igual). Backup /var/www/mdv-api/backups/grupo-limpeza-1796727856700; Davi avisado (início e fim). 50 avisos de proposta das últimas 46 h guardados para a limpeza (clara_group_messages)."
+    "note": "alerta-falhas-estilo-v1: só services/botErrorAlerts.cjs copiado (server.js igual), pm2 restart; Davi avisado (início e fim)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

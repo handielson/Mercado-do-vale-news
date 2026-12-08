@@ -1,3 +1,10 @@
+# v1.2.1014-alerta-falhas-bot
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Alerta de falhas do bot no WhatsApp em linhas, com o que fazer quando o erro é conhecido. Registro: `docs/versoes/2026-12-08-v1.2.1014-alerta-falhas-bot.md`.
+
+---
+
 # v1.2.1013-n8n-guardiao
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (VPS, cron, 08/12).
