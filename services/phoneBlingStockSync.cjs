@@ -22,6 +22,10 @@
 //
 // Chave: MDV_PHONE_BLING_SYNC=live liga o envio real. Qualquer outro valor (ou vazio) = simulação: calcula, registra
 // em phone_bling_stock_sync_log e não grava nada no Bling.
+// phone-bling-sync-reconcile-off-v1 (07/12/2026, dono): MDV_PHONE_BLING_SYNC_RECONCILE=off = celular só vai ao Bling quando há
+// movimentação de estoque (vigia de 15 s + fila). Desliga a conferência de 2 min após o restart e a de hora em hora, e o
+// Bling/cron bling-reconcile (guardExternalStock) deixa de enfileirar celular; o saldo local continua protegido.
+// POST /api/phone-bling-sync/reconcile (acerto manual) continua funcionando. Outros produtos não passam por aqui.
 //
 // Gancho para outros módulos: depois de mudar o status de um aparelho, chamar
 //   getPhoneBlingStockSyncVps().enqueue([productId], 'motivo curto')   (em server.js)
@@ -46,6 +50,7 @@ function readConfig(env = process.env) {
     mode,
     categoryIds: categoryIds.length ? categoryIds : [SMARTPHONES_CATEGORY_ID, TABLETS_CATEGORY_ID],
     debounceSeconds: clampInt(env.MDV_PHONE_BLING_SYNC_DEBOUNCE_SECONDS, 60, 0, 3600),
+    reconcile: String(env.MDV_PHONE_BLING_SYNC_RECONCILE || '').trim().toLowerCase() === 'off' ? 'off' : 'on',
     reconcileEveryMs: clampInt(env.MDV_PHONE_BLING_SYNC_RECONCILE_MINUTES, 60, 5, 1440) * 60_000,
     maxAttempts: clampInt(env.MDV_PHONE_BLING_SYNC_MAX_ATTEMPTS, 30, 1, 200),
     depositId: String(env.BLING_STOCK_SYNC_DEPOSIT_ID || '').trim(),
@@ -460,7 +465,7 @@ function createPhoneBlingStockSync({ pool, getBlingAuthHeader, fetchImpl = globa
   async function guardExternalStock(productId, { reason = 'external_stock_sync', syncProductStock } = {}) {
     if (!(await db.isPhoneProduct(productId))) return null;
     const stock = typeof syncProductStock === 'function' ? await syncProductStock(productId) : null;
-    await enqueue([productId], `Bling/externo tentou mudar o saldo (${clean(reason, 60)})`).catch(() => {});
+    if (cfg().reconcile !== 'off') await enqueue([productId], `Bling/externo tentou mudar o saldo (${clean(reason, 60)})`).catch(() => {});
     return { ok: true, skipped: 'mdv_phone_stock_source', appliedDelta: 0, product_id: productId, stock_quantity: stock };
   }
 
@@ -484,11 +489,13 @@ function createPhoneBlingStockSync({ pool, getBlingAuthHeader, fetchImpl = globa
     const every = (fn, ms) => { const t = setInterval(() => void fn(), ms); t.unref?.(); timers.push(t); };
     every(tick, 3000);
     every(pollUnits, 15_000);
-    every(() => reconcile({ enqueueDiffs: true }).catch(e => { state.lastError = e.message; logger.warn?.('[phone-bling-sync] conferência falhou:', e.message); }), c.reconcileEveryMs);
-    const first = setTimeout(() => void reconcile({ enqueueDiffs: true }).catch(e => { state.lastError = e.message; }), 120_000);
-    first.unref?.(); timers.push(first);
+    if (c.reconcile !== 'off') {
+      every(() => reconcile({ enqueueDiffs: true }).catch(e => { state.lastError = e.message; logger.warn?.('[phone-bling-sync] conferência falhou:', e.message); }), c.reconcileEveryMs);
+      const first = setTimeout(() => void reconcile({ enqueueDiffs: true }).catch(e => { state.lastError = e.message; }), 120_000);
+      first.unref?.(); timers.push(first);
+    }
     void pollUnits();
-    logger.info?.(`[phone-bling-sync] iniciado em modo ${c.mode}`);
+    logger.info?.(`[phone-bling-sync] iniciado em modo ${c.mode}; conferência ${c.reconcile === 'off' ? 'desligada (só movimentação de estoque)' : 'ligada'}`);
   }
   function stop() { for (const t of timers) { clearInterval(t); clearTimeout(t); } timers = []; }
 

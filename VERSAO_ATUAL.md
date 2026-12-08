@@ -1,3 +1,10 @@
+# v1.2.1008-celular-bling-movimentacao
+
+Data: 07/12/2026. Branch: `main`. Status: **publicando** (API + .env + dados, 07/12).
+Celulares: Bling igual ao MdV, enviado só quando há movimentação de estoque; `MDV_PHONE_BLING_SYNC_RECONCILE=off` desliga as conferências automáticas e o Bling/cron não enfileira celular. C85 5G repetido juntado (CGXX0001-01/-02 arquivados). Registro: `docs/versoes/2026-12-07-v1.2.1008-celular-bling-movimentacao.md`.
+
+---
+
 # v1.2.1007-sku-entrada
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (site + API + dados, 07/12).

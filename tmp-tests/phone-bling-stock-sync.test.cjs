@@ -233,6 +233,52 @@ test('simulação não repete o mesmo registro a cada conferência', async () =>
   assert.equal(store.logs.length, 2);
 });
 
+test('conferência desligada (MDV_PHONE_BLING_SYNC_RECONCILE=off): sem conferência automática, vigia e fila seguem', async () => {
+  const timers = (env) => {
+    const { svc } = scenario(env);
+    const realInterval = global.setInterval, realTimeout = global.setTimeout;
+    const intervals = [], timeouts = [];
+    global.setInterval = (fn, ms) => { intervals.push(ms); return { unref() {} }; };
+    global.setTimeout = (fn, ms) => { timeouts.push(ms); return { unref() {} }; };
+    return svc.start().finally(() => { global.setInterval = realInterval; global.setTimeout = realTimeout; svc.stop(); })
+      .then(() => ({ intervals, timeouts, svc }));
+  };
+  const off = await timers({ MDV_PHONE_BLING_SYNC: 'live', MDV_PHONE_BLING_SYNC_RECONCILE: 'off' });
+  assert.equal(off.svc.config().reconcile, 'off');
+  assert.deepEqual(off.intervals.sort((a, b) => a - b), [3000, 15_000], 'só fila (3 s) e vigia (15 s)');
+  assert.ok(!off.timeouts.includes(120_000), 'sem conferência 2 min após restart');
+  const on = await timers({ MDV_PHONE_BLING_SYNC: 'live' });
+  assert.equal(on.svc.config().reconcile, 'on', 'padrão continua ligado');
+  assert.ok(on.intervals.includes(60 * 60_000));
+  assert.ok(on.timeouts.includes(120_000));
+});
+
+test('conferência desligada: Bling/cron não enfileira celular, mas o saldo local continua protegido', async () => {
+  const { svc, store } = scenario({ MDV_PHONE_BLING_SYNC: 'live', MDV_PHONE_BLING_SYNC_RECONCILE: 'off' });
+  const synced = [];
+  const guard = await svc.guardExternalStock('c71', { reason: 'bling_stock_sync', syncProductStock: async id => { synced.push(id); return 1; } });
+  assert.equal(guard.skipped, 'mdv_phone_stock_source');
+  assert.equal(guard.appliedDelta, 0);
+  assert.deepEqual(synced, ['c71']);
+  assert.equal(store.outbox.size, 0, 'cron das :05 / webhook não podem enfileirar celular');
+  assert.equal(await svc.guardExternalStock('capa', { reason: 'bling_stock_sync', syncProductStock: async () => 0 }), null, 'outros produtos seguem iguais');
+});
+
+test('conferência desligada: movimentação e acerto manual continuam enviando', async () => {
+  const { svc, store, units, bling, saldos } = scenario({ MDV_PHONE_BLING_SYNC: 'live', MDV_PHONE_BLING_SYNC_RECONCILE: 'off' });
+  await svc.pollUnits();
+  Object.assign(units.find(u => u.id === 'u1'), { status: 'sold', updated_at: new Date(t0.getTime() + 5000) });
+  assert.equal((await svc.pollUnits()).queued, 1, 'vigia pega a venda');
+  while (await svc.tick());
+  assert.equal(saldos['101'], 0, 'venda foi para o Bling');
+  const r = await svc.reconcile({ enqueueDiffs: true });
+  assert.ok(r.differences > 0);
+  while (await svc.tick());
+  assert.equal(saldos['102'], 2, 'POST /reconcile manual ainda acerta');
+  assert.ok(bling.posts().length >= 2);
+  assert.ok(store.outbox.size >= 2);
+});
+
 test('deploy: patch coloca a trava de eco nas duas funções e as rotas, e é idempotente', () => {
   const source = [
     'async function syncProductStock(productId, db = pool, options = {}) {}',

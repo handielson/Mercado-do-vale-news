@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1007-sku-entrada",
+  "version": "v1.2.1008-celular-bling-movimentacao",
   "date": "2026-12-07",
-  "status": "publicada",
+  "status": "publicando",
   "branch": "main",
-  "tag": "v1.2.1007-sku-entrada",
+  "tag": "v1.2.1008-celular-bling-movimentacao",
   "release_vps": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Decisões do dono no Poco C85: Verde 6/128 virou PC856128V (\"Poco C85 - Verde / 6GB / 128GB - PC856128V\", link novo); varredura de SKU automático trocou 4 (PC856128V + Redmi 17 4G R17G46256R/A/V), sem Bling nem marketplace; PC858256V inativo arquivado (\"cadastro repetido\"); 6/128 nas três cores a 949,00/899,00/849,00 (Roxo saiu de 999,00). Entrada: variação nova sem SKU segue o padrão da família (mesmo gerador da tela da família).",
+  "summary": "Celulares: o Bling fica igual ao MdV e só recebe saldo quando há movimentação de estoque (entrada/venda/baixa). Nova chave MDV_PHONE_BLING_SYNC_RECONCILE=off desliga a conferência de 2 min após restart e a de hora em hora, e o cron bling-reconcile/Bling não enfileira mais celular; vigia de 15 s e fila seguem. C85 5G repetido juntado (CGXX0001-01/-02 arquivados). Site não republicado.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -29,7 +29,6 @@
     "ncm_bling": "412 de 3.129 produtos ativos do Bling com NCM vazio/inválido/extinto (150 com estoque). Lista na Sheet https://claude.ai/artifact/6NDwmUX2uZtJuG89TrUGZo; corrigir no cadastro do Bling, começando pelos com estoque.",
     "debit_fee": "Taxa do débito está 0% no cadastro de taxas: digitar a taxa real da maquininha.",
     "server_js_fora_do_git": "server.js de produção tem bot-focus-product-v1, marketplace-sales-group-v1, bling-stock-inbox-v2, shopee-g-stock-v1, marketplace-auto-link-v1 que não estão no vps_server.js do git",
-    "phone_bling_sync_live": "Ligar MDV_PHONE_BLING_SYNC=live no .env da API quando o dono terminar a contagem dos celulares.",
     "stock_audit_group": "Criar o grupo do WhatsApp da Estela (POST /admin/stock-audit/group/create) quando o dono decidir grupos e participantes.",
     "miguel_notify": "Avisos do Miguel no grupo desligados (notify=0). O dono liga com POST /admin/marketplace-stock-check/config {\"notify\":true}.",
     "deploy_n8n_patch_timeout": "deploy-n8n-patch não cabe em timeout 170 (2 de 3 aplicações de 02/12 cortadas na subida do runner); dividir em duas fases ou aumentar o limite.",
