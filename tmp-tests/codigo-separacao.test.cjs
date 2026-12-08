@@ -191,7 +191,39 @@ test('v3: carimbarEtiqueta com pedido desenha o QR (e o código); sem pedido, s�
   const r = await carimbarEtiqueta(original, 'SG W7N2', { canal: 'shopee-g', pedido: '261126A8R6W7N2' });
   assert.equal(r.carimbado, true); assert.equal(r.qr, true); assert.equal(r.link, 'HTTPS://MERCADODOVALE.COM.BR/D/SG261126A8R6W7N2');
   assert.deepEqual([r.espaco.wMm, r.espaco.hMm], [34, 12]);
-  assert.ok(r.espaco.yMm + 12 <= 52 || r.espaco.yMm >= 109, 'fora do destinatário da Shopee');
+  const [px0, py0, px1, py1] = require('../scripts/codigo-separacao.cjs').LAYOUTS['shopee-g'].preferida.zona;
+  const naPreferida = r.espaco.xMm >= px0 && r.espaco.xMm + 34 <= px1 && r.espaco.yMm >= py0 && r.espaco.yMm + 12 <= py1;
+  assert.ok(r.espaco.yMm + 12 <= 52 || r.espaco.yMm >= 109 || naPreferida, 'fora do destinatário da Shopee (ou no lugar do remetente que o dono escolheu)');
   const s = await carimbarEtiqueta(original, 'SG W7N2', { canal: 'shopee-g' });
   assert.equal(s.carimbado, true); assert.equal(s.qr, false); assert.deepEqual([s.espaco.wMm, s.espaco.hMm], [30, 9]);
+});
+
+test('v4 (dono, 08/12): Shopee com QR vai para o branco à direita do REMETENTE; remetente comprido = regra de antes', { skip: !temGs && 'sem ghostscript' }, async () => {
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+  const { LAYOUTS } = require('../scripts/codigo-separacao.cjs');
+  const mm = 72 / 25.4;
+  // medidas da etiqueta real G_2612054YCHE948 (render a 100 dpi): linha 100-101 mm, remetente à esquerda até x 49,
+  // número do remetente em x 69-79 / y 117-118, linha em 119, DACE embaixo
+  const etiqueta = async ({ remetenteAte }) => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([101.6 * mm, 152.4 * mm]);
+    const H = page.getHeight();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const faixa = (x0, y0, x1, y1) => page.drawRectangle({ x: x0 * mm, y: H - y1 * mm, width: (x1 - x0) * mm, height: (y1 - y0) * mm, color: rgb(0, 0, 0) });
+    faixa(0, 0, 101.6, 52); faixa(5, 52, 96, 100); // topo e destinatário cheios
+    faixa(5, 100, 96, 101); faixa(5, 102, 30, 104); faixa(5, 105, remetenteAte, 108); faixa(5, 113, 16, 119); faixa(69, 117, 79, 119);
+    faixa(5, 119, 96, 120); faixa(5, 120, 96, 152.4);
+    page.drawText('Remetente', { x: 6 * mm, y: H - 104 * mm, size: 6, font });
+    return Buffer.from(await doc.save());
+  };
+  const [zx0, zy0, zx1, zy1] = LAYOUTS['shopee-g'].preferida.zona;
+  const r = await carimbarEtiqueta(await etiqueta({ remetenteAte: 49 }), 'SG W7N2', { canal: 'shopee-g', pedido: '2612054YCHE948' });
+  assert.equal(r.carimbado, true); assert.equal(r.qr, true);
+  assert.deepEqual([r.espaco.wMm, r.espaco.hMm], [34, 12], 'QR + código');
+  const e = r.espaco;
+  assert.ok(e.xMm >= zx0 && e.xMm + e.wMm <= zx1 && e.yMm >= zy0 && e.yMm + e.hMm <= zy1, `no remetente (${e.xMm.toFixed(1)}, ${e.yMm.toFixed(1)})`);
+  assert.ok(e.xMm >= 49 + 1 && e.yMm + e.hMm <= 117 - 0.9, 'não encosta no endereço nem no número do remetente');
+  // remetente ocupa a linha inteira: não cabe → regra de antes (sem branco fora do destinatário aqui = não carimba)
+  const cheio = await carimbarEtiqueta(await etiqueta({ remetenteAte: 95 }), 'SG W7N2', { canal: 'shopee-g', pedido: '2612054YCHE948' });
+  assert.ok(!cheio.carimbado || !(cheio.espaco.yMm >= zy0 && cheio.espaco.yMm < zy1 && cheio.espaco.xMm >= zx0), 'não carimba em cima do remetente');
 });

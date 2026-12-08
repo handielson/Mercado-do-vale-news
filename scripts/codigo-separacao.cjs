@@ -82,9 +82,13 @@ const LAYOUTS = {
     // Mercado Livre 100 x 150: bloco do destinatário embaixo, da linha de 115,3 mm até o fim (nome, endereço, CEP, cidade, QR)
     'mercado-livre': { paginaMm: [100, 150], proibidas: [[0, 111, 100, 150]] },
     // Shopee 101,6 x 152,4: recebedor/assinatura (59-67 mm) + DESTINATÁRIO até a linha do remetente (100,6-106,2 mm)
-    'shopee-m': { paginaMm: [101.6, 152.4], proibidas: [[0, 52, 101.6, 109]] },
-    'shopee-g': { paginaMm: [101.6, 152.4], proibidas: [[0, 52, 101.6, 109]] },
+    // codigo-separacao-v4 (dono, 08/12/2026, marcou na etiqueta): QR + código no branco à direita do REMETENTE
+    // (entre o endereço do remetente e o nº embaixo dele). Só lá, com folga de 1,5/1 mm; sem espaço, volta para a regra de antes.
+    'shopee-m': { paginaMm: [101.6, 152.4], proibidas: [[0, 52, 101.6, 109]], preferida: { zona: [48, 101.5, 99, 119.5], folgas: [1.5, 1] } },
+    'shopee-g': { paginaMm: [101.6, 152.4], proibidas: [[0, 52, 101.6, 109]], preferida: { zona: [48, 101.5, 99, 119.5], folgas: [1.5, 1] } },
 };
+/** Fora da zona preferida = proibido (para o acharEspaco procurar só dentro dela). */
+const foraDaZona = ([x0, y0, x1, y1], [W, H]) => [[0, 0, W, y0], [0, y1, W, H], [0, 0, x0, H], [x1, 0, W, H]];
 // codigo-separacao-v3 (dono, 08/12/2026): QR de ~11-12 mm para o celular abrir o pedido (devolução: voltar ao estoque ou não).
 // Link curto em MAIÚSCULAS (modo alfanumérico do QR = versão 2/3, módulo de ~0,4 mm na Zebra 203 dpi). O nginx manda
 // /D/<código> para /admin/devolucao/<código>. Carimbo com QR = 34 x 12 mm (QR + código); se não couber, só o QR em 14 x 14
@@ -177,7 +181,10 @@ async function carimbarEtiqueta(pdfBuffer, codigo, { canal, pedido = '', exec, l
             return { buffer: pdfBuffer, carimbado: false, motivo: `etiqueta ${Math.round(wPt * mmPorPt)}x${Math.round(hPt * mmPorPt)} mm: layout desconhecido` };
         }
         const link = linkDevolucao(canal, pedido);
-        const espaco = acharEspaco(await renderizarPrimeiraPagina(pdfBuffer, { exec }), DPI_BUSCA, link ? [CAIXA_QR_MM, CAIXA_SO_QR_MM, ...CAIXAS_MM] : CAIXAS_MM, FOLGAS_MM, layout.proibidas);
+        const pagina = await renderizarPrimeiraPagina(pdfBuffer, { exec });
+        // v4: primeiro o lugar que o dono escolheu (QR + código); depois a busca de antes
+        const pref = link && layout.preferida ? acharEspaco(pagina, DPI_BUSCA, [CAIXA_QR_MM], layout.preferida.folgas, foraDaZona(layout.preferida.zona, layout.paginaMm)) : null;
+        const espaco = pref || acharEspaco(pagina, DPI_BUSCA, link ? [CAIXA_QR_MM, CAIXA_SO_QR_MM, ...CAIXAS_MM] : CAIXAS_MM, FOLGAS_MM, layout.proibidas);
         if (!espaco) return { buffer: pdfBuffer, carimbado: false, motivo: 'sem espaço em branco' };
         const mm = 72 / 25.4;
         const box = page.getMediaBox();
@@ -187,8 +194,10 @@ async function carimbarEtiqueta(pdfBuffer, codigo, { canal, pedido = '', exec, l
         const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
         const comQr = Boolean(link) && [CAIXA_QR_MM, CAIXA_SO_QR_MM].some(([cw, ch]) => espaco.wMm === cw && espaco.hMm === ch);
         const soQr = comQr && espaco.wMm === CAIXA_SO_QR_MM[0];
-        page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1), borderColor: rgb(0, 0, 0), borderWidth: 1.5 });
-        // com QR: QR de 11 mm à esquerda (0,5 mm da borda = zona branca do próprio carimbo) e o código menor à direita
+        // v4: com QR o carimbo NÃO tem moldura preta: a moldura colada no QR tirava a zona branca dele e o celular não lia
+        // (teste 08/12 na etiqueta real a 203 dpi). Sem moldura, o branco do carimbo + a folga da tinta em volta viram a zona do QR.
+        page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1), ...(comQr ? {} : { borderColor: rgb(0, 0, 0), borderWidth: 1.5 }) });
+        // com QR: QR de 11 mm à esquerda (0,5 mm de branco do próprio carimbo) e o código menor à direita
         const lado = comQr ? h - 1 * mm : 0;
         if (comQr) desenharQr(page, link, x + 0.5 * mm, y + 0.5 * mm, lado, rgb);
         if (!soQr) {

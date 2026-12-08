@@ -1,3 +1,10 @@
+# v1.2.1018-qr-remetente
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (agente de impressão no CCE, 08/12).
+Etiqueta da Shopee: QR + código ao lado do remetente; QR sem moldura (lido a 203 dpi). Registro: `docs/versoes/2026-12-08-v1.2.1018-qr-remetente.md`.
+
+---
+
 # v1.2.1017-atributos-escolha
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).

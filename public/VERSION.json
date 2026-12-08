@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1017-atributos-escolha",
+  "version": "v1.2.1018-qr-remetente",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1017-atributos-escolha",
+  "tag": "v1.2.1018-qr-remetente",
   "release_vps": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Equipe de Anúncios: a rota de categoria do ML diz se o atributo obrigatório aceita vários valores (multivalor) e traz até 500 opções, para o card do painel (1.54.0) virar uma escolha e o Caio completar \"Celular compatível\" pelo nome (caso #245).",
+  "summary": "Etiqueta da Shopee: QR + código de separação no branco à direita do REMETENTE (lugar que o dono marcou), 34 x 12 mm; carimbo com QR sem moldura preta (a moldura tirava a zona branca do QR e ele não era lido).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -72,16 +72,15 @@
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/agentMercadoLivreDraft.cjs",
-    "tmp-tests/agent-ml-draft.test.cjs",
+    "scripts/codigo-separacao.cjs",
+    "tmp-tests/codigo-separacao.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1017-atributos-escolha.md"
+    "docs/versoes/2026-12-08-v1.2.1018-qr-remetente.md"
   ],
   "validations": [
-    "agent-ml-draft 22/22 (novo: multivalor e 300 opções)",
-    "API: produção = git antes; --agent-ml-draft-only; backup /var/www/mdv-api/backups/agent-ml-draft-1796735593414; Davi avisado",
-    "Painel 1.54.0: 554/554 no servidor; #245 versão 2 com Celular compatível = Redmi A5, Poco C71, validate sem erro"
+    "codigo-separacao 13/13 no CCE (ghostscript), 9/9 no PC (4 pulados sem gs); comprovante-conferencia 8/8, zj-comprovantes 7/7, mercado-livre-print-agent 12/12",
+    "Etiquetas reais Shopee G 2612054YCHE948 e 26120781BNYJBX: carimbo em x 49,8 / y 102,6 mm (34 x 12), QR lido a 203 dpi (zxing) na etiqueta inteira e no recorte"
   ],
   "site_release": {
     "status": "publicada",
