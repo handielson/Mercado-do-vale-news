@@ -11,6 +11,7 @@ import { buildProductClonePrefill } from '../../../services/productClonePrefill.
 import { isLocalCatalogPreviewRuntime, localCatalogPreviewService, type LocalCatalogDraft } from '../../../services/localCatalogPreview';
 import { familyWorkspacePath, productFormDraftsService, type ProductFormDraft, type ProductFormSnapshot } from '../../../services/productFormDrafts';
 import { entryAfterRegistrationPath } from '../../../services/entryShortcuts.js';
+import { EnvioProdutoBlock } from '../../../components/insumos/EnvioProdutoBlock'; // insumos-envio-v1
 import { LEGACY_DRAFT_SERIAL_ENTRY_PATH, legacyDraftSerialNotice, takeLegacyDraftSerialNotice } from '../../../components/products/productFormRecovery.js';
 
 function LocalPreviewApproval({ productId, revision, onApproved }: { productId: string; revision: number; onApproved: () => void }) {
@@ -332,6 +333,7 @@ export const ProductFormPage: React.FC = () => {
                 onBatchComplete={handleBatchComplete}
                 isLoading={isLoading}
             />
+            {isEditMode && product?.id && <EnvioProdutoBlock productId={product.id} />}
         </div>
     );
 };

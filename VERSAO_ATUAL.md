@@ -1,3 +1,10 @@
+# v1.2.1023-insumos-site
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (site + nginx, 08/12).
+Admin: página Insumos e envio + bloco Envio no cadastro do produto. Registro: `docs/versoes/2026-12-08-v1.2.1023-insumos-site.md`.
+
+---
+
 # v1.2.1022-insumos-envio
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1022-insumos-envio",
+  "version": "v1.2.1023-insumos-site",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1022-insumos-envio",
-  "release_vps": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
+  "tag": "v1.2.1023-insumos-site",
+  "release_vps": "/var/www/mdv-site/releases/20261208-144600",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Insumos e custo de envio no MdV (fonte única): tabelas mdv_insumos*, regra de envio por produto/família/modelo/padrão da categoria, custo por pedido (etiqueta + maior caixa + bolha/fita + gasolina por pacote), imposto %, histórico de custo, estoque de insumos com aviso no grupo. Rotas /admin/insumos* e GET /agent/monitor/insumos.",
+  "summary": "Admin: página \"Insumos e envio\" (+ Novo insumo, custo, estoque, mínimo, entrada, arquivar; imposto %, gasolina por viagem e pacotes; padrões por categoria com \"aplicar a todos\" e confirmação) e bloco Envio no cadastro do produto (etiqueta sempre, caixa em lista, bolha/fita, origem, \"Usar como padrão da categoria\", \"Aplicar padrão da categoria\").",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -69,33 +69,39 @@
     "grupo_limpeza_antigas": "Comandos do dono e respostas da Clara de antes de 08/12 08h não foram guardados (sem id): ficam no grupo.",
     "devolucao_celular": "Devolução de celular (IMEI) ainda é pela tela de aparelhos: a página de devolução não mexe em aparelho.",
     "devolucao_shopee_mv_tiktok_antes": "Shopee MV (Bling) e TikTok (cancel-stock) devolvem o estoque no cancelamento, mesmo se o pacote já tinha saído; só a Shopee PF e o ML esperam o pacote voltar.",
-    "insumos_site": "Página admin \"Insumos e envio\" e bloco Envio no cadastro do produto (em andamento).",
+    "insumos_site": "Publicada na v1.2.1023 (admin > Produtos & Estoque > Insumos e envio).",
     "insumos_painel": "Painel 1.56.0 lendo os custos do MdV (em andamento); trava de publicar da Lia só sai com o ok do dono.",
     "insumos_custos_reais": "Custos dos insumos, imposto %, gasolina da viagem e pacotes por viagem estão zerados: o dono preenche em Insumos e envio."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/insumosEnvio.cjs",
-    "tmp-tests/insumos-envio.test.cjs",
-    "scripts/deploy-insumos-envio.cjs",
-    "deploy-vps-server-only.cjs",
+    "components/insumos/insumosApi.ts",
+    "components/insumos/AplicarCategoria.tsx",
+    "components/insumos/EnvioProdutoBlock.tsx",
+    "pages/admin/settings/InsumosPage.tsx",
+    "routes/index.tsx",
+    "layouts/AdminLayout.tsx",
+    "pages/admin/products/ProductFormPage.tsx",
+    "tmp-tests/insumos-envio-ui-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1022-insumos-envio.md"
+    "docs/versoes/2026-12-08-v1.2.1023-insumos-site.md",
+    "infra/nginx/mdv-site-production.conf",
+    "infra/nginx/mdv-site-staging.conf"
   ],
   "validations": [
-    "insumos-envio 10/10 (núcleo, padrão da categoria, aplicar a todos com confirmação, estoque uma vez, aviso uma vez)",
-    "API: --insumos-envio-check e --insumos-envio-only; rotas 401 sem chave; monitor responde com a etiqueta; 7 insumos criados com custo 0"
+    "insumos-envio-ui-static ok; insumos-envio 10/10",
+    "vite build num clone fora do Synology (bindings linux por NODE_PATH); VPS_SITE_SKIP_BUILD=1"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
-    "previous": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
-    "note": "v1.2.1015: build num clone fora do Synology (bindings linux do rolldown/lightningcss por NODE_PATH); VPS_SITE_SKIP_BUILD=1 com esse dist."
+    "release": "/var/www/mdv-site/releases/20261208-144600",
+    "previous": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
+    "note": "v1.2.1023: build num clone fora do Synology; VPS_SITE_SKIP_BUILD=1."
   },
   "nginx_release": {
     "status": "publicada",
-    "note": "/d/<código> (case-insensitive) → 302 https://www.mercadodovale.com.br/admin/devolucao/<código> e rotas SPA /admin/devolucao(/:codigo) em /etc/nginx/sites-available/mdv-site-production.conf (backups *.backup.*-devolucao e *-devolucao2)"
+    "note": "/admin/insumos no bloco gerado de rotas SPA (backup *.backup.*-insumos)."
   },
   "evolution_release": {
     "status": "publicada",

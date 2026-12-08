@@ -163,6 +163,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
         { to: '/admin/estoque/auditoria', icon: <ShieldCheck size={18} />, label: 'Auditoria de estoque', keywords: 'estela auditor divergencia conferencia contagem imei bling duplicada baixa miguel anuncios marketplace shopee mercado livre tiktok' },
         { to: '/admin/estoque/baixas', icon: <PackageMinus size={18} />, label: 'Baixa de estoque', keywords: 'baixa avaria defeito lixo descarte uso na loja brinde perda retirada' },
         { to: '/admin/devolucao', icon: <PackageMinus size={18} />, label: 'Devolução de marketplace', keywords: 'devolucao devolvido correios etiqueta qr shopee mercado livre tiktok cancelado retorno' }, // marketplace-returns-v1
+        { to: '/admin/insumos', icon: <Package size={18} />, label: 'Insumos e envio', keywords: 'insumos caixa etiqueta plastico bolha fita gasolina imposto custo envio embalagem frete' }, // insumos-envio-v1
         { to: '/admin/inventory/locations', icon: <Warehouse size={18} />, label: 'Locais de Estoque', keywords: 'depositos locais prateleira caixa balcao almoxarifado' },
         { to: '/admin/products/labels', icon: <Barcode size={18} />, label: 'Etiquetas', keywords: 'imprimir etiqueta codigo barras ean sku' },
         { to: '/admin/inventory/print-list', icon: <ListChecks size={18} />, label: 'Lista de Impressão', keywords: 'lista de impressao separacao caixa imprimir ean sku conferencia' },
