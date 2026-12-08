@@ -1,20 +1,20 @@
 # v1.2.1011-lia-catalogo
 
-Data: 07/12/2026. Branch: `main`. Status: **publicando** (API, 07/12).
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
 Lia: descrição em anúncio de catálogo do ML é recusada com motivo claro (o ML não deixa mudar), em vez de 502 (caso #219). Registro: `docs/versoes/2026-12-07-v1.2.1011-lia-catalogo.md`.
 
 ---
 
 # v1.2.1010-lia-family-name
 
-Data: 07/12/2026. Branch: `main`. Status: **publicando** (API, 07/12).
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
 Lia: conta no modelo novo do ML publica com family_name no lugar do title (o #204 tinha sido recusado com body.required_fields; nada foi criado). Registro: `docs/versoes/2026-12-07-v1.2.1010-lia-family-name.md`.
 
 ---
 
 # v1.2.1009-lia-publica-ml
 
-Data: 07/12/2026. Branch: `main`. Status: **publicando** (API, 07/12).
+Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).
 Mercado Livre, Parte B: rota da Lia publica o aprovado em clássico e premium (ativo, Mercado Envios), com travas de aprovação, duplicidade, celular/IMEI, preço da loja e estoque; liga ao produto e grava a descrição. Rota para as descrições aprovadas da Débora. Registro: `docs/versoes/2026-12-07-v1.2.1009-lia-publica-ml.md`.
 
 ---
