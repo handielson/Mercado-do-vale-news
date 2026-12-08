@@ -1,3 +1,10 @@
+# v1.2.1027-preco-grupo-inativos
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Inativo fora da divergência de preço por configuração. Registro: `docs/versoes/2026-12-08-v1.2.1027-preco-grupo-inativos.md`.
+
+---
+
 # v1.2.1026-lucro-envio
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site, 08/12).

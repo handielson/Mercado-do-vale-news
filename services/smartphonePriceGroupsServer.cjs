@@ -136,7 +136,11 @@ async function withSmartphonePriceWrite(pool, incoming, write, { transactional =
 }
 
 function presentGroup(config, saved, products, model) {
-  const salePrices = saved ? core.prices(saved) : core.unanimousPrices(products);
+  // price-group-inativos-v1 (08/12, pedido do dono, Realme Note 70 8/256): cadastro INATIVO não conta na divergência
+  // (duplicados velhos com preço antigo deixavam o grupo "divergente"). Sem nenhum ativo, vale a lista toda.
+  const ativos = products.filter(p => !p.status || p.status === 'active');
+  const conferidos = ativos.length ? ativos : products;
+  const salePrices = saved ? core.prices(saved) : core.unanimousPrices(conferidos);
   const costs = [];
   let stockCost = 0;
   let costedStock = 0;
@@ -161,7 +165,7 @@ function presentGroup(config, saved, products, model) {
     .sort((a, b) => b.time - a.time || String(b.id).localeCompare(String(a.id)))[0];
   return {
     ...config, model_name: model.name, revision: core.revision(saved, products), prices: salePrices,
-    confirmed: Boolean(saved), divergent: !salePrices || products.some(p => !core.samePrices(p, salePrices)),
+    confirmed: Boolean(saved), divergent: !salePrices || conferidos.some(p => !core.samePrices(p, salePrices)),
     cost_min: costs.length ? Math.min(...costs) : null, cost_max: costs.length ? Math.max(...costs) : null,
     cost_average_in_stock: costedStock > 0 ? Math.round(stockCost / costedStock) : null,
     last_purchase_cost: lastPurchase?.cost ?? null,

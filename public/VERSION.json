@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1026-lucro-envio",
+  "version": "v1.2.1027-preco-grupo-inativos",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1026-lucro-envio",
+  "tag": "v1.2.1027-preco-grupo-inativos",
   "release_vps": "/var/www/mdv-site/releases/20261208-153000-v1026-lucro-envio",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Lucro da venda de marketplace (Shopee/ML/TikTok) desconta o custo de envio do pedido pela regra de Insumos e envio (etiqueta + maior caixa + bolha/fita uma vez + gasolina por pacote + imposto %, custo da época), com a linha no Financeiro da venda; baixa de insumos com status de saída conferidos no banco (ML pelo shipment_status do print job, Shopee TO_RETURN, TikTok PARTIALLY_SHIPPING, carrinho do ML = um pacote).",
+  "summary": "Preços por configuração: cadastro INATIVO não conta mais na divergência do grupo (Realme Note 70 8/256 tinha 2 duplicados inativos com preço velho). Dono corrigiu à mão o 4/256 para R$ 1.179.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -72,17 +72,19 @@
     "insumos_painel": "Publicado no painel 1.56.0. Trava de publicar da Lia (anuncios.travaPublicar) continua LIGADA: só sai com o ok do dono, depois de preencher os custos.",
     "insumos_custos_reais": "Custos dos insumos, imposto %, gasolina da viagem e pacotes por viagem estão zerados: o dono preenche em Insumos e envio.",
     "insumos_lucro_venda": "Custo de envio estimado ainda não entra no lucro da venda do MdV (marketplaceSaleFinancials): próximo passo, usando custoEm (histórico) da data da venda.",
-    "insumos_tiktok_saiu": "Baixa de estoque de insumos usa status SHIPPED/TO_CONFIRM_RECEIVE/COMPLETED/IN_TRANSIT/DELIVERED e shipment_status do ML; conferir os status reais do TikTok no cache quando o estoque for ligado."
+    "insumos_tiktok_saiu": "Baixa de estoque de insumos usa status SHIPPED/TO_CONFIRM_RECEIVE/COMPLETED/IN_TRANSIT/DELIVERED e shipment_status do ML; conferir os status reais do TikTok no cache quando o estoque for ligado.",
+    "note70_4x128": "Realme Note 70 4/128 (RN704128D/P, sem estoque) ficou com R$ 1.179/1.149/1.100, que é o preço do 4/256 (salvo na config errada em 07/12 23:02). Dono informa o preço certo."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
+    "services/smartphonePriceGroupsServer.cjs",
+    "tmp-tests/smartphone-price-groups.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1025-insumos-painel.md"
+    "docs/versoes/2026-12-08-v1.2.1027-preco-grupo-inativos.md"
   ],
   "validations": [
-    "painel 1.56.0: 563 testes ok no servidor; base md5 = 1.55.3; backup ~/backups/painel-antes-1.56.0-20261208-1155.tgz; Davi avisado (inicio/fim)",
-    "CCE → GET /agent/monitor/insumos 200 com a chave do monitor"
+    "smartphone-price-groups 28/28"
   ],
   "site_release": {
     "status": "publicada",
@@ -185,7 +187,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "agent-ml-catalogo-fora-v1: --agent-ml-draft-only. Backup /var/www/mdv-api/backups/agent-ml-draft-1796741496362."
+    "note": "price-group-inativos-v1: arquivo copiado (remoto = HEAD antes; o --smartphone-price-groups-only acusa drift do baseline antigo). Backup /var/www/mdv-api/backups/price-group-inativos-<ts>."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

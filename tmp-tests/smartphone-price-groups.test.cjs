@@ -404,3 +404,11 @@ test('new smartphone writes use model-confirmed financial discriminator and do n
   assert.equal(saved.specs._price_group_network, '4G');
   assert.equal(core.configuration(saved, model).network, '4g');
 });
+
+// price-group-inativos-v1 (08/12, Realme Note 70 8/256): cadastro inativo repetido com preço velho não deixa o grupo divergente
+test('inactive duplicate with an old price does not make the group divergent', async t => {
+  const f = fixture(t, { products: [phone('A'), phone('B'), phone('A-velho', { status: 'inactive', price_retail: 103000, stock_quantity: 0 })] });
+  const [g] = (await f.list()).groups;
+  assert.equal(g.divergent, false);
+  assert.equal(g.prices.price_retail, sale.price_retail);
+});
