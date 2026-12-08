@@ -430,3 +430,16 @@ test('deploy: só acrescenta a linha depois do registro do monitor, idempotente,
   assert.throws(() => patch(`${ANCHOR}\n${ANCHOR}`), /anchor/);
   assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs', 'services/agentMercadoLivreVideo.cjs', 'services/agentMercadoLivrePublish.cjs']); // agent-ml-publish-v1: + Lia (Parte B); agent-ml-mural-v1 + agent-ml-descricao-v1 + agent-ml-video-v1
 });
+
+// atributos-escolha-v1 (08/12, caso #245): obrigatório com várias respostas (Celular compatível) diz multivalor e traz todas as opções
+test('categoria: obrigatório multivalor e até 500 opções', async () => {
+  const valores = Array.from({ length: 300 }, (_, i) => ({ id: String(i), name: `Modelo ${i}` }));
+  const ml = fakeMl({
+    '/sites/MLB/domain_discovery/search': [{ category_id: 'MLB3813', category_name: 'Capas', domain_id: 'MLB-CELLPHONE_COVERS' }],
+    '/categories/MLB3813/attributes': [{ id: 'COMPATIBLE_CELLPHONE', name: 'Celular compatível', value_type: 'string', values: valores, tags: { required: true, multivalued: true } }],
+    '/categories/MLB3813': { id: 'MLB3813', name: 'Capas', settings: { max_title_length: 60 }, path_from_root: [{ name: 'Capas' }] },
+  });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).categoria({ titulo: 'Capa Redmi A5' });
+  const o = out.obrigatorios.find((x) => x.id === 'COMPATIBLE_CELLPHONE');
+  assert.equal(o.multivalor, true); assert.equal(o.valores.length, 300); assert.equal(o.tipo, 'string');
+});

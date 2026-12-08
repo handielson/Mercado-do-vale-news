@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1016-saudacao-sobrenome",
+  "version": "v1.2.1017-atributos-escolha",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1016-saudacao-sobrenome",
+  "tag": "v1.2.1017-atributos-escolha",
   "release_vps": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: a saudação automática agora tira também o sobrenome da saudação da IA (\"Olá, Handielson Amorim!\" deixava \"Amorim! 😊\" sozinho numa mensagem). Patch no nó \"Dividir mensagens\" do n8n.",
+  "summary": "Equipe de Anúncios: a rota de categoria do ML diz se o atributo obrigatório aceita vários valores (multivalor) e traz até 500 opções, para o card do painel (1.54.0) virar uma escolha e o Caio completar \"Celular compatível\" pelo nome (caso #245).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -72,15 +72,16 @@
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "scripts/n8n-greeting-surname.cjs",
-    "tmp-tests/n8n-greeting-surname.test.cjs",
+    "services/agentMercadoLivreDraft.cjs",
+    "tmp-tests/agent-ml-draft.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1016-saudacao-sobrenome.md"
+    "docs/versoes/2026-12-08-v1.2.1017-atributos-escolha.md"
   ],
   "validations": [
-    "n8n-greeting-surname 3/3 (reproduz o caso de 08/12 e passa depois)",
-    "deploy-n8n-patch dry run no fluxo real (só Dividir mensagens) e --apply: backup /root/n8n-backups/meta-attendance-2026-12-08T13-12-17-555Z-6e4a9102.aes256gcm.json, serviços saudáveis, Davi avisado"
+    "agent-ml-draft 22/22 (novo: multivalor e 300 opções)",
+    "API: produção = git antes; --agent-ml-draft-only; backup /var/www/mdv-api/backups/agent-ml-draft-1796735593414; Davi avisado",
+    "Painel 1.54.0: 554/554 no servidor; #245 versão 2 com Celular compatível = Redmi A5, Poco C71, validate sem erro"
   ],
   "site_release": {
     "status": "publicada",
@@ -183,7 +184,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "marketplace-returns-v1 + shopee-g-devolucao-v1: --marketplace-returns-only. Backup /var/www/mdv-api/backups/marketplace-returns-1796734695109; Davi avisado (início e fim)."
+    "note": "atributos-escolha-v1: --agent-ml-draft-only (server.js igual). Backup /var/www/mdv-api/backups/agent-ml-draft-1796735593414."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

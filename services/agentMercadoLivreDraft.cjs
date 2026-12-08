@@ -289,7 +289,9 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     const obrigatorios = (Array.isArray(ficha.attributes) ? ficha.attributes : [])
       .filter((a) => a?.id && !a.tags?.read_only && (a.tags?.required || a.tags?.catalog_required || a.tags?.new_required))
       .map((a) => ({ id: String(a.id), nome: String(a.name || a.id), tipo: String(a.value_type || 'string'),
-        ...(Array.isArray(a.values) && a.values.length ? { valores: a.values.slice(0, 100).map((v) => String(v.name)) } : {}),
+        // atributos-escolha-v1 (08/12, dono): todas as opções da categoria para o card virar uma escolha (até 500) + se aceita vários valores
+        ...(Array.isArray(a.values) && a.values.length ? { valores: a.values.slice(0, 500).map((v) => String(v.name)) } : {}),
+        ...(a.tags?.multivalued ? { multivalor: true } : {}),
         ...(Array.isArray(a.allowed_units) && a.allowed_units.length ? { unidades: a.allowed_units.map((u) => String(u.id)) } : {}),
         preenchido: preenchidos.has(String(a.id)) }));
     // agent-ml-draft-v4: compatibilidade (opcional, editável): onde vai a marca/modelo do aparelho

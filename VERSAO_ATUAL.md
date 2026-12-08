@@ -1,3 +1,10 @@
+# v1.2.1017-atributos-escolha
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Categoria do ML diz se o atributo aceita vários valores e traz até 500 opções (card do painel 1.54.0 vira escolha; caso #245). Registro: `docs/versoes/2026-12-08-v1.2.1017-atributos-escolha.md`.
+
+---
+
 # v1.2.1016-saudacao-sobrenome
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (n8n, 08/12).
