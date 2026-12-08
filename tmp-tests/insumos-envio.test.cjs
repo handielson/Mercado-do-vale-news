@@ -107,7 +107,9 @@ function mundo() {
     if (/^SELECT id FROM mdv_insumos WHERE id = \?/.test(s)) return [[st.ins.find((i) => i.id === a[0])]];
     if (/^INSERT INTO mdv_insumos_mov/.test(s)) { st.mov.push({ insumo_id: a[0], qtd: a[1], motivo: a[2], ref: a[3] }); return [{}]; }
     if (/^UPDATE mdv_insumos SET estoque = COALESCE/.test(s)) { const i = st.ins.find((x) => x.id === a[2]); i.estoque = (i.estoque || 0) + a[0]; if (a[1] > 0) i.alerta_em = null; return [{}]; }
-    if (/FROM marketplace_sales_cache WHERE occurred_at >= \?/.test(s)) return [st.vendas];
+    if (/FROM marketplace_sales_cache m WHERE m.occurred_at >= \?/.test(s)) return [st.vendas];
+    if (/^SELECT insumo_id, custo_cents, desde FROM mdv_insumos_custo WHERE desde <= \?/.test(s)) return [st.hist.filter((h) => h.desde && new Date(h.desde) <= a[0])];
+    if (/^SELECT k, v, desde FROM mdv_insumos_config_hist WHERE desde <= \?/.test(s)) return [st.cfgHist.filter((h) => h.desde && new Date(h.desde) <= a[0])];
     if (/^SELECT 1 AS x FROM mdv_insumos_mov WHERE motivo = 'envio' AND ref = \?/.test(s)) return [[st.mov.find((m) => m.motivo === 'envio' && m.ref === a[0])]];
     if (/^INSERT IGNORE INTO mdv_insumos_mov \(insumo_id, qtd, motivo, ref\) VALUES \(0, 0/.test(s)) { st.mov.push({ insumo_id: 0, qtd: 0, motivo: 'envio', ref: a[0] }); return [{ affectedRows: 1 }]; }
     if (/^INSERT IGNORE INTO mdv_insumos_mov \(insumo_id, qtd, motivo, ref\) VALUES \(\?, -1/.test(s)) {

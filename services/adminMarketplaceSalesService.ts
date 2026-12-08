@@ -70,6 +70,15 @@ export interface MarketplaceSaleFinancial {
     profit_cents?: number | null;
     margin_pct?: number | null;
     raw_fields?: MarketplaceFinancialLine[];
+    /** sale-shipping-supplies-v1: custo de envio do pedido (insumos + imposto %), já descontado do lucro. */
+    shipping_supplies?: {
+        insumos_cents: number;
+        linhas: Array<{ id: number | null; nome: string; tipo: string; cents: number }>;
+        imposto_pct: number | null;
+        imposto_cents: number;
+        total_cents: number;
+        imposto_na_taxa_do_canal?: boolean;
+    } | null;
 }
 
 export interface MarketplaceSale {

@@ -171,6 +171,43 @@ function cleanText(value) {
   return String(value ?? '').trim();
 }
 
+// sale-shipping-supplies-v1 (08/12/2026, pedido do dono): o lucro da venda desconta o custo de envio do pedido
+// (etiqueta + maior caixa + bolha/fita uma vez + gasolina por pacote + imposto %), pela MESMA regra de
+// services/insumosEnvio.cjs (custoDaVenda → custoPedido + envioDaVenda). Custo zero = lucro igual ao de antes.
+const shippingCostByPool = new WeakMap();
+function defaultShippingSuppliesCost(pool) {
+  if (!pool || typeof pool !== 'object') return null;
+  if (!shippingCostByPool.has(pool)) {
+    const svc = require('./insumosEnvio.cjs').createInsumosEnvio({ pool, logger: console, tickMs: 0 });
+    shippingCostByPool.set(pool, (args) => svc.custoDaVenda(args));
+  }
+  return shippingCostByPool.get(pool);
+}
+
+/** Função pura: aplica o custo de envio (envioDaVenda) no financeiro. Sem custo ou cancelado = igual. */
+function applyShippingSupplies(financial, envio) {
+  if (!financial || financial.state === 'cancelled' || !envio || !(Number(envio.total_cents) > 0)) return financial;
+  const out = { ...financial, shipping_supplies: envio };
+  if (financial.profit_cents !== null && financial.profit_cents !== undefined) {
+    out.profit_cents = financial.profit_cents - Number(envio.total_cents);
+    const revenue = Number(financial.product_revenue_cents) || 0;
+    out.margin_pct = revenue > 0 ? (out.profit_cents / revenue) * 100 : null;
+  }
+  return out;
+}
+
+async function withShippingSupplies(financial, sale, shippingSuppliesCost) {
+  if (!financial || financial.state === 'cancelled' || typeof shippingSuppliesCost !== 'function') return financial;
+  try {
+    const productIds = [...new Set((financial.cost?.items || []).map((item) => cleanText(item.product_id)).filter(Boolean))];
+    const envio = await shippingSuppliesCost({ productIds, receitaCents: Number(financial.product_revenue_cents) || 0, data: sale?.occurred_at || null });
+    return applyShippingSupplies(financial, envio);
+  } catch (error) {
+    console.error('[marketplace-sale-financials] custo de envio indisponível:', error?.message || error);
+    return financial;
+  }
+}
+
 /** Itens do escrow (preferidos, trazem item_id/model_id) com fallback nos itens do pedido. */
 function shopeeCostLookupItems(escrowResponse, saleItems = []) {
   const escrowItems = Array.isArray(escrowResponse?.order_income?.items) ? escrowResponse.order_income.items : [];
@@ -286,7 +323,7 @@ async function resolveItemCostsFromLinks(pool, items, links, linkMatchLabel) {
  * fetchEscrow(orderSn, connectionId) deve devolver o JSON bruto da Shopee
  * ({ response: { order_income } } ou { error, message }).
  */
-function createShopeeSaleFinancialsLoader({ pool, fetchEscrow }) {
+function createShopeeSaleFinancialsLoader({ pool, fetchEscrow, shippingSuppliesCost = defaultShippingSuppliesCost(pool) }) {
   return async function loadShopeeSaleFinancials(sale, connectionId = 'primary') {
     const orderSn = cleanText(sale?.external_id);
     if (!orderSn) return null;
@@ -307,7 +344,7 @@ function createShopeeSaleFinancialsLoader({ pool, fetchEscrow }) {
       console.error('[marketplace-sale-financials] cost lookup failed:', costError?.message || costError);
       costItems = lookupItems.map((item) => ({ ...item, product_id: null, product_name: null, matched_by: null, unit_cost_cents: 0, total_cost_cents: 0 }));
     }
-    return buildShopeeSaleFinancials({ escrowResponse, orderStatus: sale?.status, costItems, error });
+    return withShippingSupplies(buildShopeeSaleFinancials({ escrowResponse, orderStatus: sale?.status, costItems, error }), sale, shippingSuppliesCost);
   };
 }
 
@@ -533,7 +570,7 @@ async function safeResolveCosts(resolve, lookupItems) {
 /**
  * fetchSource(orderId) deve devolver { order, shipmentCosts, shipmentCostsError } (JSON bruto do ML, só leitura).
  */
-function createMercadoLivreSaleFinancialsLoader({ pool, fetchSource }) {
+function createMercadoLivreSaleFinancialsLoader({ pool, fetchSource, shippingSuppliesCost = defaultShippingSuppliesCost(pool) }) {
   return async function loadMercadoLivreSaleFinancials(sale) {
     const orderId = cleanText(sale?.external_id);
     if (!/^\d{1,30}$/.test(orderId)) return null;
@@ -547,14 +584,14 @@ function createMercadoLivreSaleFinancialsLoader({ pool, fetchSource }) {
     const order = source?.order || null;
     const lookupItems = mercadoLivreCostLookupItems(order, sale?.details?.items);
     const costItems = await safeResolveCosts((items) => resolveMercadoLivreItemCosts(pool, items), lookupItems);
-    return buildMercadoLivreSaleFinancials({
+    return withShippingSupplies(buildMercadoLivreSaleFinancials({
       order,
       shipmentCosts: source?.shipmentCosts || null,
       shipmentCostsError: source?.shipmentCostsError || '',
       costItems,
       saleItems: sale?.details?.items,
       error,
-    });
+    }), sale, shippingSuppliesCost);
   };
 }
 
@@ -719,7 +756,7 @@ async function resolveTikTokItemCosts(pool, lookupItems) {
  * fetchStatement(orderId) → data do extrato (lança erro com tiktokCode quando a API recusa).
  * fetchOrder(orderId) → pedido bruto (line_items com product_id/sku_id) ou null.
  */
-function createTikTokSaleFinancialsLoader({ pool, fetchStatement, fetchOrder = async () => null }) {
+function createTikTokSaleFinancialsLoader({ pool, fetchStatement, fetchOrder = async () => null, shippingSuppliesCost = defaultShippingSuppliesCost(pool) }) {
   return async function loadTikTokSaleFinancials(sale) {
     const orderId = cleanText(sale?.external_id);
     if (!/^[0-9A-Za-z_-]{1,64}$/.test(orderId)) return null;
@@ -735,7 +772,7 @@ function createTikTokSaleFinancialsLoader({ pool, fetchStatement, fetchOrder = a
     const order = await Promise.resolve().then(() => fetchOrder(orderId)).catch(() => null);
     const lookupItems = tikTokCostLookupItems(order, sale?.details?.items);
     const costItems = await safeResolveCosts((items) => resolveTikTokItemCosts(pool, items), lookupItems);
-    return buildTikTokSaleFinancials({ statement, order, orderStatus: sale?.status, costItems, saleItems: sale?.details?.items, error, errorCode });
+    return withShippingSupplies(buildTikTokSaleFinancials({ statement, order, orderStatus: sale?.status, costItems, saleItems: sale?.details?.items, error, errorCode }), sale, shippingSuppliesCost);
   };
 }
 
@@ -807,6 +844,8 @@ function registerMarketplaceSaleProfitRoutes(fastify, { pool, guard }) {
 }
 
 module.exports = {
+  applyShippingSupplies,
+  withShippingSupplies,
   tikTokNetShipping,
   ensureMarketplaceSaleProfitSchema,
   normalizeSaleProfitInput,

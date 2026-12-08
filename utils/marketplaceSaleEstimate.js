@@ -50,9 +50,20 @@ export function buildEstimatedMarketplaceFinancial(financial, fee) {
     const deductionsCents = commissionCents + shippingCents + taxesOtherCents;
     const payoutCents = revenueCents - deductionsCents;
     const costCents = Number(financial.cost?.total_cents) || 0;
-    const profitCents = payoutCents - costCents;
+    // sale-shipping-supplies-v1: custo de envio do pedido (insumos + imposto %) vindo da VPS. Se o canal já tem
+    // imposto % nas taxas configuradas, o imposto dos insumos não entra de novo (não conta duas vezes).
+    const envio = financial.shipping_supplies || null;
+    const impostoNoCanal = Number(fee.taxPct) > 0;
+    const shippingSupplies = envio ? {
+        ...envio,
+        imposto_cents: impostoNoCanal ? 0 : (Number(envio.imposto_cents) || 0),
+        total_cents: (Number(envio.insumos_cents) || 0) + (impostoNoCanal ? 0 : (Number(envio.imposto_cents) || 0)),
+        imposto_na_taxa_do_canal: impostoNoCanal && Number(envio.imposto_cents) > 0,
+    } : null;
+    const profitCents = payoutCents - costCents - (shippingSupplies?.total_cents || 0);
     return {
         ...financial,
+        shipping_supplies: shippingSupplies,
         origin: 'configured_fees',
         state: 'estimated',
         note: `Estimado pelas taxas configuradas do ${channelLabel} (não é o valor real do marketplace).${reason ? ` Motivo: ${reason}` : ''}`,

@@ -85,6 +85,10 @@ export function MarketplaceSaleFinancialSummary({ sale, isRefreshing, onCostSave
     const hasPayout = financial.payout_cents != null;
     const profit = financial.profit_cents ?? null;
     const costLabel = cost && !cost.complete && cost.items.length ? 'Custo (incompleto)' : 'Custo dos produtos';
+    // sale-shipping-supplies-v1: custo de envio do pedido (etiqueta, caixa, bolha/fita, gasolina + imposto %),
+    // mesma regra da página Insumos e envio; já vem descontado no lucro.
+    const envio = financial.shipping_supplies && Number(financial.shipping_supplies.total_cents) > 0 ? financial.shipping_supplies : null;
+    const envioInsumos = envio ? envio.linhas.map((linha) => linha.nome).join(' + ') : '';
 
     return (
         <div className="border-t border-slate-200 p-5">
@@ -114,6 +118,7 @@ export function MarketplaceSaleFinancialSummary({ sale, isRefreshing, onCostSave
                     <div className="rounded-xl border border-slate-200 p-3">
                         <p className="text-xs text-slate-500">{costLabel}</p>
                         <p className="font-bold text-slate-900">− {money(cost?.total_cents)}</p>
+                        {envio && <p className="text-[11px] text-slate-500">+ envio − {money(envio.total_cents)}</p>}
                     </div>
                     <div className={`rounded-xl border p-3 ${profit != null && profit < 0 ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50'}`}>
                         <p className={`text-xs ${profit != null && profit < 0 ? 'text-red-700' : 'text-emerald-700'}`}>{profitLabel}</p>
@@ -134,6 +139,12 @@ export function MarketplaceSaleFinancialSummary({ sale, isRefreshing, onCostSave
                         <Line line={{ key: 'payout', label: isConfiguredEstimate ? `${payoutLabel} (estimado)` : payoutLabel, amount_cents: financial.payout_cents || 0 }} strong />
                     </div>
                     <Line line={{ key: 'cost', label: costLabel, amount_cents: -(cost?.total_cents || 0) }} />
+                    {envio && envio.insumos_cents > 0 && (
+                        <Line line={{ key: 'shipping_supplies', label: `Custo de envio${envioInsumos ? ` (${envioInsumos})` : ''}`, amount_cents: -envio.insumos_cents }} />
+                    )}
+                    {envio && envio.imposto_cents > 0 && (
+                        <Line line={{ key: 'shipping_tax', label: `Imposto (${String(envio.imposto_pct ?? '').replace('.', ',')}% da venda)`, amount_cents: -envio.imposto_cents }} />
+                    )}
                     <div className="mt-2 flex justify-between gap-4 border-t border-slate-100 pt-2 font-bold">
                         <span className={profit != null && profit < 0 ? 'text-red-700' : 'text-emerald-700'}>{profitLabel}</span>
                         <span className={profit != null && profit < 0 ? 'text-red-700' : 'text-emerald-700'}>{money(profit)}</span>
@@ -163,7 +174,7 @@ export function MarketplaceSaleFinancialSummary({ sale, isRefreshing, onCostSave
                             {cost.missing_count} item(ns) sem custo de compra cadastrado. O {profitLabel.toLowerCase()} acima não desconta esse custo.
                         </p>
                     )}
-                    <p className="mt-2 text-[11px] text-slate-400">Custo pelo custo de compra atual do produto; ao alterar, o financeiro é recalculado. Impostos (Simples Nacional) não estão incluídos.</p>
+                    <p className="mt-2 text-[11px] text-slate-400">Custo pelo custo de compra atual do produto; ao alterar, o financeiro é recalculado. {envio?.imposto_cents ? 'Custo de envio e imposto pela página Insumos e envio.' : envio?.imposto_na_taxa_do_canal ? 'Imposto pelas taxas configuradas do canal; custo de envio pela página Insumos e envio.' : envio ? 'Custo de envio pela página Insumos e envio; imposto não cadastrado.' : 'Impostos (Simples Nacional) não estão incluídos.'}</p>
                 </div>
             )}
 

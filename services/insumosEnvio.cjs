@@ -17,10 +17,15 @@
 // - Custo muda = histórico com data (vigência): custoEm(data) usa o valor da época.
 // - Estoque de insumos (opcional por insumo): pedido de marketplace que saiu da loja (depois do início) dá baixa uma vez;
 //   chegou no mínimo = aviso no grupo (uma vez até a próxima entrada).
+// insumos-envio-v2 (08/12/2026): custo de envio no LUCRO da venda (custoDaVenda/envioDaVenda, mesma regra do custoPedido
+//   + imposto % sobre o valor da venda, custo da época pelo histórico) e status de "saiu" conferidos no banco:
+//   Shopee SHIPPED/TO_CONFIRM_RECEIVE/COMPLETED/TO_RETURN; TikTok PARTIALLY_SHIPPING/IN_TRANSIT/DELIVERED/COMPLETED;
+//   ML: o status do pedido no cache é só paid/cancelled, então vale o shipment_status de mercado_livre_print_jobs
+//   (shipped/delivered/not_delivered). Carrinho do ML (pack) = um pacote só (uma baixa).
 
 const TIPOS = ['etiqueta', 'caixa', 'protecao', 'outro'];
 const ESCOPOS = ['produto', 'familia', 'modelo', 'categoria'];
-const SAIU = /^(SHIPPED|TO_CONFIRM_RECEIVE|COMPLETED|IN_TRANSIT|DELIVERED|DELIVERY|shipped|delivered)$/i;
+const SAIU = /^(SHIPPED|TO_CONFIRM_RECEIVE|COMPLETED|TO_RETURN|PARTIALLY_SHIPPING|IN_TRANSIT|DELIVERED|DELIVERY|NOT_DELIVERED)$/i;
 const PADRAO = [
   { nome: 'Etiqueta', tipo: 'etiqueta', sempre: 1, ordem: 1 },
   { nome: 'Caixa P', tipo: 'caixa', sempre: 0, ordem: 10 },
@@ -81,8 +86,16 @@ function resumoRegra(regra, insumos) {
   for (const id of regra?.extras || []) if (m.get(id)) partes.push(m.get(id).nome);
   return partes.join(' + ') || 'nada';
 }
+/** Custo de envio de uma VENDA: insumos do pedido (custoPedido) + imposto % do valor da venda. Centavos. */
+function envioDaVenda(custo, impostoPct, receitaCents) {
+  const pct = Number(impostoPct) > 0 ? Number(impostoPct) : 0;
+  const receita = Math.max(0, Math.round(Number(receitaCents) || 0));
+  const imposto = Math.round((receita * pct) / 100);
+  const insumosCents = Math.max(0, Math.round(Number(custo?.cents) || 0));
+  return { insumos_cents: insumosCents, linhas: custo?.linhas || [], imposto_pct: pct || null, imposto_cents: imposto, total_cents: insumosCents + imposto };
+}
 function itensSaidos(sale) {
-  const j = json(sale.sale_json); const st = String(sale.status || ''); const ship = String(j.shipment_status || j.details?.shipment_status || '');
+  const j = json(sale.sale_json); const st = String(sale.status || ''); const ship = String(sale.envio_status || j.shipment_status || j.details?.shipment_status || '');
   if (!SAIU.test(st) && !SAIU.test(ship)) return null;
   const out = new Map();
   for (const it of j.details?.items || j.items || []) { const sku = txt(it.sku, 120); if (sku) out.set(sku, (out.get(sku) || 0) + Math.max(1, Number(it.quantity || 1))); }
@@ -157,6 +170,22 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
       envio[p.id] = { custoCents: c.cents, linhas: c.linhas, origem: regra.origem, resumo: resumoRegra(regra, ins) };
     }
     return { config: { imposto_pct: cfg.imposto_pct, gasolina_por_pacote_cents: gasolinaPorPacote(cfg) }, envio };
+  }
+
+  // --- lucro da venda (financeiro de marketplace): custo de envio do pedido, custo da época ---
+  async function custoDaVenda({ productIds = [], receitaCents = 0, data = null } = {}) {
+    const [ins0, cfg0, rg, prods] = await Promise.all([insumos(), config(), regras(), produtos(productIds)]);
+    let ins = ins0; let cfg = cfg0;
+    if (data && Number.isFinite(new Date(data).getTime())) {
+      const [hist] = await pool.query('SELECT insumo_id, custo_cents, desde FROM mdv_insumos_custo WHERE desde <= ?', [new Date(data)]);
+      const [chist] = await pool.query('SELECT k, v, desde FROM mdv_insumos_config_hist WHERE desde <= ?', [new Date(data)]);
+      ins = ins0.map((i) => ({ ...i, custo_cents: custoEm((hist || []).filter((h) => Number(h.insumo_id) === Number(i.id)), i.custo_cents, data) }));
+      const daEpoca = (k) => { const h = (chist || []).filter((x) => x.k === k).sort((a, b) => new Date(b.desde) - new Date(a.desde))[0]; return h ? h.v : undefined; };
+      cfg = { ...cfg0 };
+      for (const k of ['imposto_pct', 'gasolina_viagem_cents', 'pacotes_por_viagem']) { const v = daEpoca(k); if (v !== undefined) cfg[k] = v == null || v === '' ? null : Number(v); }
+    }
+    const c = custoPedido(prods.map((p) => regraEfetiva(p, rg)), ins, cfg);
+    return envioDaVenda(c, cfg.imposto_pct, receitaCents);
   }
 
   // --- tela do admin ---
@@ -287,13 +316,24 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
       const desde = cfg.estoque_desde ? new Date(cfg.estoque_desde) : new Date(now());
       const ins = await insumos();
       if (!ins.some((i) => i.estoque != null)) return { pedidos: 0 };
-      const [sales] = await pool.query(`SELECT channel, external_id, status, sale_json FROM marketplace_sales_cache
-        WHERE occurred_at >= ? AND occurred_at > NOW() - INTERVAL 20 DAY ORDER BY occurred_at LIMIT 2000`, [desde]);
+      const [sales] = await pool.query(`SELECT m.channel, m.external_id, m.status, m.sale_json,
+          IF(m.channel = 'mercado_livre', (SELECT j.shipment_status FROM mercado_livre_print_jobs j WHERE j.order_id = m.external_id
+            OR (j.pack_id IS NOT NULL AND j.pack_id <> '' AND j.pack_id = JSON_UNQUOTE(JSON_EXTRACT(m.sale_json, '$.details.pack_id')))
+            ORDER BY j.updated_at DESC LIMIT 1), NULL) AS envio_status
+        FROM marketplace_sales_cache m WHERE m.occurred_at >= ? AND m.occurred_at > NOW() - INTERVAL 20 DAY ORDER BY m.occurred_at LIMIT 2000`, [desde]);
       const rg = await regras();
-      let pedidos = 0;
+      // carrinho do ML (pack_id) = um pacote só: junta os itens dos pedidos e dá uma baixa
+      const pacotes = new Map();
       for (const s of sales || []) {
         const itens = itensSaidos(s); if (!itens || !itens.size) continue;
-        const ref = `${s.channel}:${txt(s.external_id, 80)}`;
+        const pack = s.channel === 'mercado_livre' ? txt(json(s.sale_json).details?.pack_id, 40) : '';
+        const ref = pack ? `${s.channel}:pack:${pack}` : `${s.channel}:${txt(s.external_id, 80)}`;
+        const atual = pacotes.get(ref) || new Map();
+        for (const [sku, q] of itens) atual.set(sku, (atual.get(sku) || 0) + q);
+        pacotes.set(ref, atual);
+      }
+      let pedidos = 0;
+      for (const [ref, itens] of pacotes) {
         const [[ja]] = await pool.query("SELECT 1 AS x FROM mdv_insumos_mov WHERE motivo = 'envio' AND ref = ? LIMIT 1", [ref]);
         if (ja) continue;
         const [prods] = await pool.query('SELECT id, sku, parent_id, model_id, category_id FROM products WHERE sku IN (?)', [[...itens.keys()]]);
@@ -344,8 +384,8 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
     }
   }
 
-  return { ensure, insumos, config, regras, painel, salvarInsumo, entradaEstoque, salvarConfig, envioDoProduto, salvarEnvio,
+  return { ensure, insumos, config, regras, custoDaVenda, painel, salvarInsumo, entradaEstoque, salvarConfig, envioDoProduto, salvarEnvio,
     divergentesDaCategoria, aplicarPadraoATodos, paraProdutos, tick, start, register };
 }
 
-module.exports = { createInsumosEnvio, regraEfetiva, custoPedido, gasolinaPorPacote, custoEm, resumoRegra, itensSaidos, PADRAO, TIPOS, brl };
+module.exports = { createInsumosEnvio, regraEfetiva, custoPedido, envioDaVenda, gasolinaPorPacote, custoEm, resumoRegra, itensSaidos, PADRAO, TIPOS, brl };

@@ -74,3 +74,21 @@ test('modal e serviço: ML/TikTok consultam o detalhe, estimam no fallback e mos
   assert.match(panel, /Lucro estimado/);
   assert.match(panel, /financial\.payout_label \|\| 'Repasse da Shopee'/);
 });
+
+// sale-shipping-supplies-v1: a estimativa também desconta o custo de envio do pedido (insumos + imposto %),
+// sem contar o imposto duas vezes quando o canal já tem imposto % nas taxas configuradas.
+test('estimativa desconta o custo de envio; imposto do canal não conta duas vezes', () => {
+  const envio = { insumos_cents: 310, linhas: [{ id: 1, nome: 'Etiqueta', tipo: 'etiqueta', cents: 310 }], imposto_pct: 6, imposto_cents: 1199, total_cents: 1509 };
+  const semImposto = normalizeChannelFee('tiktok', { commissionPct: 6 });
+  const base = buildEstimatedMarketplaceFinancial(unavailable, semImposto);
+  const r = buildEstimatedMarketplaceFinancial({ ...unavailable, shipping_supplies: envio }, semImposto);
+  assert.equal(r.profit_cents, base.profit_cents - 1509);
+  assert.equal(r.shipping_supplies.total_cents, 1509);
+  const comImposto = normalizeChannelFee('tiktok', { commissionPct: 6, taxPct: 4 });
+  const base2 = buildEstimatedMarketplaceFinancial(unavailable, comImposto);
+  const r2 = buildEstimatedMarketplaceFinancial({ ...unavailable, shipping_supplies: envio }, comImposto);
+  assert.equal(r2.profit_cents, base2.profit_cents - 310);
+  assert.equal(r2.shipping_supplies.imposto_cents, 0);
+  assert.equal(r2.shipping_supplies.imposto_na_taxa_do_canal, true);
+  assert.equal(base.shipping_supplies, null, 'sem custo de envio: igual a antes');
+});

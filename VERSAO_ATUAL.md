@@ -1,3 +1,10 @@
+# v1.2.1026-lucro-envio
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site, 08/12).
+Lucro da venda com o custo de envio (insumos + imposto %) e status da baixa de insumos conferidos. Registro: `docs/versoes/2026-12-08-v1.2.1026-lucro-envio.md`.
+
+---
+
 # v1.2.1025-insumos-painel
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (painel do servidor 1.56.0, 08/12).

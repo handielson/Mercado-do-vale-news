@@ -6,7 +6,8 @@ const openAiFinance = require('./deploy-openai-finance.cjs');
 const MARK = 'insumos-envio-v1';
 const ANCHOR = "const botMonitorApiVps = require('./services/botMonitorApi.cjs').registerBotMonitorRoutes(fastify, { pool });";
 const NEEDS = ['async function requireAdminBearerToken', 'async function getVpsBearerAuthContext', 'marketplaceSalesGroupVps'];
-const MODULES = ['services/insumosEnvio.cjs'];
+// sale-shipping-supplies-v1: o financeiro da venda usa o custoDaVenda do insumosEnvio (sobem juntos).
+const MODULES = ['services/insumosEnvio.cjs', 'services/marketplaceSaleFinancials.cjs'];
 
 function patch(source) {
   const next = String(source).replace(/\r\n/g, '\n');
