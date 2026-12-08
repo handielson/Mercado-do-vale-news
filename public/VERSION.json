@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1015-devolucao-qr",
+  "version": "v1.2.1016-saudacao-sobrenome",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1015-devolucao-qr",
+  "tag": "v1.2.1016-saudacao-sobrenome",
   "release_vps": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Devolução pela etiqueta: carimbo da etiqueta de envio ganha QR (abre o pedido no celular) e página Devolução de marketplace no admin para destinar cada item (voltar ao estoque ou avariado), uma vez só, pelo caminho de estoque de cada canal. Shopee PF cancelada depois de enviada espera o pacote (não devolve sozinha).",
+  "summary": "Robô: a saudação automática agora tira também o sobrenome da saudação da IA (\"Olá, Handielson Amorim!\" deixava \"Amorim! 😊\" sozinho numa mensagem). Patch no nó \"Dividir mensagens\" do n8n.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -72,30 +72,15 @@
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "scripts/codigo-separacao.cjs",
-    "scripts/shopee-auto-print.cjs",
-    "scripts/mercado-livre-print-agent.cjs",
-    "scripts/tiktok-shop-print-agent.cjs",
-    "services/marketplaceReturns.cjs",
-    "services/shopeeIndividualStock.cjs",
-    "scripts/deploy-marketplace-returns.cjs",
-    "deploy-vps-server-only.cjs",
-    "pages/admin/sales/MarketplaceReturnsPage.tsx",
-    "routes/index.tsx",
-    "layouts/AdminLayout.tsx",
-    "infra/nginx/mdv-site-production.conf",
-    "infra/nginx/mdv-site-staging.conf",
-    "tmp-tests/codigo-separacao.test.cjs",
-    "tmp-tests/marketplace-returns.test.cjs",
-    "tmp-tests/shopee-g-stock.test.cjs",
+    "scripts/n8n-greeting-surname.cjs",
+    "tmp-tests/n8n-greeting-surname.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1015-devolucao-qr.md"
+    "docs/versoes/2026-12-08-v1.2.1016-saudacao-sobrenome.md"
   ],
   "validations": [
-    "codigo-separacao 9 (+3 com gs no CCE: 12/12), marketplace-returns 7/7, shopee-g-stock 8/8, comprovante-conferencia 8, zj 7, ML print agent 12, tiktok 1, shopee label/pf/retry e estáticos ok",
-    "QR lido a 203 dpi (zxing) em etiquetas reais: Shopee PF (14x14 entre o logo e o QR da Shopee) e TikTok (34x12 com código)",
-    "API: /admin/devolucoes/buscar 401 sem login; busca real SG W7N2 / QR / nº do pedido acha 261126A8R6W7N2 (SLNBKUG 2 un., estoque fora)"
+    "n8n-greeting-surname 3/3 (reproduz o caso de 08/12 e passa depois)",
+    "deploy-n8n-patch dry run no fluxo real (só Dividir mensagens) e --apply: backup /root/n8n-backups/meta-attendance-2026-12-08T13-12-17-555Z-6e4a9102.aes256gcm.json, serviços saudáveis, Davi avisado"
   ],
   "site_release": {
     "status": "publicada",
@@ -166,10 +151,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "eb450470c95a00501af737f28250c569557746f7d529f7168b5dbadde9673f6a",
-    "previous_fingerprint": "45ad461d1b5d4b8cf42958a4c3f29a93d35646096aebd995a3cbecfe3f3c93b2",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-07T17-53-35-655Z-ec5d4114.aes256gcm.json",
-    "note": "sales-recommendation-top-v1: Vendas - Preparar Busca, Vendas - Contexto Produtos, Vendas - Catalogo sem IA."
+    "fingerprint": "d05dd5d2cb4a630c0496c375064af109518adbaf755ed5a58df323ffa7c36556",
+    "previous_fingerprint": "2fd3763441ebeaebb57c2b9f189e118c2a55f98ce76ef647afec84bba73566ce",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-08T13-12-17-555Z-6e4a9102.aes256gcm.json",
+    "note": "greeting-surname-v1: Dividir mensagens."
   },
   "db_release": {
     "status": "publicada",

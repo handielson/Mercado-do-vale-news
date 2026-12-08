@@ -1,3 +1,10 @@
+# v1.2.1016-saudacao-sobrenome
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (n8n, 08/12).
+Robô: sobrenome não sobra mais sozinho depois da saudação. Registro: `docs/versoes/2026-12-08-v1.2.1016-saudacao-sobrenome.md`.
+
+---
+
 # v1.2.1015-devolucao-qr
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, site, nginx e agente de impressão, 08/12).
