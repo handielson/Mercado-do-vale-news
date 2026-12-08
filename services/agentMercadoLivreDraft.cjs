@@ -29,6 +29,7 @@
 
 const { publicProduct, catalogMeasures, officialFees, createPublicationHandlers } = require('./mercadoLivrePublication.cjs');
 const { createVideoResolver } = require('./agentMercadoLivreVideo.cjs');
+const { brandWarrantySql } = require('./brandWarranty.cjs'); // brand-warranty-phone-v1
 
 const MARK = 'agent-ml-draft-v1';
 // Aparelhos vendidos por unidade (IMEI/serial). Igual a components/products/productCardStatus.js (tablet-as-phone-v1).
@@ -239,7 +240,7 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     const row = await produtoPorId(query.productId, `, p.description, p.video_url, p.parent_id, p.weight_kg, p.dimensions, p.warranty_type, p.\`condition\`,
       JSON_UNQUOTE(JSON_EXTRACT(p.specs, '$.color')) AS color,
       CASE p.warranty_type
-        WHEN 'brand' THEN (SELECT b.warranty_days FROM brands b WHERE CAST(b.id AS CHAR) = p.brand OR b.name = p.brand LIMIT 1)
+        WHEN 'brand' THEN ${brandWarrantySql('p')}
         WHEN 'category' THEN (SELECT c.warranty_days FROM categories c WHERE c.id = p.category_id LIMIT 1)
       END AS warranty_days,
       JSON_EXTRACT(p.specs, '$.mercado_livre') AS ml_product,

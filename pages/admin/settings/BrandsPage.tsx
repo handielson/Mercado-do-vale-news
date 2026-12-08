@@ -1,10 +1,11 @@
 
-import React, { useEffect, useState } from 'react';
-import { BadgeCheck, Plus, Pencil, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BadgeCheck, Plus, Pencil, Trash2, Search, X } from 'lucide-react';
 import { Brand } from '../../../types/brand';
 import { brandService } from '../../../services/brands';
 import { BrandModal } from '../../../components/settings/BrandModal';
 import { NextStepBanner } from '../../../components/ui/NextStepBanner';
+import { brandWarrantyLabel, filterBrands } from '../../../utils/brandWarranty.mjs';
 
 /**
  * Brands Management Page
@@ -21,10 +22,13 @@ export function BrandsPage() {
     const [modalOpen, setModalOpen] = useState(false);
     const [editingBrand, setEditingBrand] = useState<Brand | null>(null);
     const [deleteError, setDeleteError] = useState<string | null>(null);
+    // brands-search-v1: busca por nome ou slug, sem acento e sem maiúscula, na hora
+    const [search, setSearch] = useState('');
+    const visibleBrands = useMemo(() => filterBrands(brands, search) as Brand[], [brands, search]);
 
     const loadBrands = async () => {
         try {
-            const data = await brandService.list();
+            const data = await brandService.list({ noCache: true });
             setBrands(data);
         } catch (error) {
             console.error('Error loading brands:', error);
@@ -109,6 +113,34 @@ export function BrandsPage() {
                 </div>
             )}
 
+            {/* brands-search-v1: campo de pesquisa */}
+            <div className="relative">
+                <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Pesquisar marca por nome ou slug..."
+                    aria-label="Pesquisar marca"
+                    className="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                {search && (
+                    <button
+                        type="button"
+                        onClick={() => setSearch('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        title="Limpar pesquisa"
+                    >
+                        <X size={16} />
+                    </button>
+                )}
+            </div>
+            {search.trim() && (
+                <p className="text-sm text-slate-500 -mt-3">
+                    {visibleBrands.length} de {brands.length} marcas
+                </p>
+            )}
+
             {/* Brands Table */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <table className="w-full">
@@ -132,14 +164,14 @@ export function BrandsPage() {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                        {brands.length === 0 ? (
+                        {visibleBrands.length === 0 ? (
                             <tr>
                                 <td colSpan={5} className="px-6 py-12 text-center text-slate-500">
-                                    Nenhuma marca cadastrada
+                                    {brands.length === 0 ? 'Nenhuma marca cadastrada' : `Nenhuma marca encontrada para "${search.trim()}"`}
                                 </td>
                             </tr>
                         ) : (
-                            brands.map((brand) => (
+                            visibleBrands.map((brand) => (
                                 <tr key={brand.id} className="hover:bg-slate-50 transition-colors">
                                     <td className="px-6 py-4 text-sm font-medium text-slate-800">
                                         {brand.name}
@@ -151,7 +183,7 @@ export function BrandsPage() {
                                     </td>
                                     <td className="px-6 py-4 text-sm text-slate-600">
                                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                            {brand.warranty_days || 90} dias
+                                            {brandWarrantyLabel(brand)}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 text-sm">

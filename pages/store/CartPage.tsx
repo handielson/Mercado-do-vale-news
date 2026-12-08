@@ -22,6 +22,7 @@ import { useDeviceType } from '@/hooks/useDeviceType';
 import { categoryService } from '@/services/categories';
 import { brandService } from '@/services/brands';
 import { warrantyTemplateService } from '@/services/warrantyTemplates';
+import { brandWarrantyDaysForProduct } from '@/services/productWarranty';
 import { generateBudgetText, generateFullCalculatorText, type BudgetTextMode } from '@/utils/cartShareUtils';
 import { NewOrderModal } from '@/components/cart/NewOrderModal';
 import { vpsApiService } from '@/services/vpsApiService';
@@ -284,10 +285,10 @@ function CartPageContent() {
                     if (p) {
                         const wType = p.warranty_type;
                         if (wType === 'brand' && p.brand) {
-                            brandService.listActive().then(brands => {
-                                const brand = brands.find(brand => brand.name === p.brand);
-                                setEligibleBaseWarrantyDays(brand?.warranty_days || 90);
-                            });
+                            // brand-warranty-phone-v1: celular/tablet usa a garantia de celular da marca
+                            brandService.listActive()
+                                .then(brands => brandWarrantyDaysForProduct(brands.find(brand => brand.name === p.brand), p.category_id))
+                                .then(days => setEligibleBaseWarrantyDays(days || 90));
                         } else if (wType === 'category') {
                             const cat = categories.find(c => c?.id === p.category_id);
                             setEligibleBaseWarrantyDays(cat?.warranty_days || 90);

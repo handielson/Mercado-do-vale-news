@@ -33,7 +33,7 @@ import { brandService } from '../../services/brands';
 import { categoryService } from '../../services/categories';
 import { customerService } from '../../services/customers';
 import { productService } from '../../services/products';
-import { warrantyTemplateService } from '../../services/warrantyTemplates';
+import { resolveSaleItemWarrantyDays } from '../../services/productWarranty';
 import { sendSaleWarrantyPdfWhatsApp } from '../../services/warrantyWhatsAppService';
 import { generateExistingWarrantyTermPdfBase64 } from '../../utils/warrantyPdfGenerator';
 import { teamService } from '../../services/team';
@@ -1231,24 +1231,20 @@ export default function PDVPage() {
         }
     };
 
-    // Resolve dias de garantia: product.warranty_template_id → brand → category → 90
+    // Resolve dias de garantia: product.warranty_template_id → brand (celular/tablet: garantia de celular) → category → 90
     const resolveWarrantyDays = async (
         item: SaleItem,
         brandsByName: Map<string, { warranty_days?: number }>
     ): Promise<number> => {
         try {
             const product = item.product_id ? await productService.getById(item.product_id) : null;
-            if (product?.warranty_type === 'custom' && product.warranty_template_id) {
-                const template = await warrantyTemplateService.getById(product.warranty_template_id);
-                if (template?.duration_days) return template.duration_days;
-            }
-            const brandName = ((item as any).product_brand || product?.brand || '').toLowerCase();
-            const brand = brandsByName.get(brandName);
-            if (brand?.warranty_days) return brand.warranty_days;
-            if (product?.category_id) {
-                const cat = await categoryService.getById(product.category_id);
-                if (cat?.warranty_days) return cat.warranty_days;
-            }
+            // brand-warranty-phone-v1: celular/tablet usa a garantia de celular da marca (services/productWarranty.ts)
+            return await resolveSaleItemWarrantyDays({
+                warrantyType: product?.warranty_type,
+                warrantyTemplateId: product?.warranty_template_id,
+                brand: (item as any).product_brand || product?.brand || '',
+                categoryId: product?.category_id,
+            }, Array.from(brandsByName.values()));
         } catch (e) {
             console.warn('[warranty] Falha ao resolver dias de garantia, usando default 90:', e);
         }

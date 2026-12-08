@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { Brand, BrandInput } from '../../types/brand';
 import { brandService } from '../../services/brands';
+import { MAX_DAYS, phoneDays } from '../../utils/brandWarranty.mjs';
 
 interface BrandModalProps {
     isOpen: boolean;
@@ -24,6 +25,8 @@ export const BrandModal: React.FC<BrandModalProps> = ({ isOpen, onClose, onSave,
     const [name, setName] = useState('');
     const [active, setActive] = useState(true);
     const [warrantyDays, setWarrantyDays] = useState(90);
+    // brand-warranty-phone-v1: garantia só dos celulares e tablets da marca (vazio = usa a padrão)
+    const [warrantyDaysPhone, setWarrantyDaysPhone] = useState('');
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
@@ -32,10 +35,12 @@ export const BrandModal: React.FC<BrandModalProps> = ({ isOpen, onClose, onSave,
             setName(brand.name);
             setActive(brand.active);
             setWarrantyDays(brand.warranty_days || 90);
+            setWarrantyDaysPhone(brand.warranty_days_phone ? String(brand.warranty_days_phone) : '');
         } else {
             setName('');
             setActive(true);
             setWarrantyDays(90);
+            setWarrantyDaysPhone('');
         }
         setError('');
     }, [brand, isOpen]);
@@ -52,6 +57,13 @@ export const BrandModal: React.FC<BrandModalProps> = ({ isOpen, onClose, onSave,
             return;
         }
 
+        const phoneText = warrantyDaysPhone.trim();
+        const phoneValue = phoneText === '' ? null : phoneDays(phoneText);
+        if (phoneText !== '' && phoneValue === null) {
+            setError(`Garantia para celulares e tablets: use de 1 a ${MAX_DAYS} dias ou deixe vazio`);
+            return;
+        }
+
         setSaving(true);
         setError('');
 
@@ -59,7 +71,8 @@ export const BrandModal: React.FC<BrandModalProps> = ({ isOpen, onClose, onSave,
             const input: BrandInput = {
                 name: name.trim(),
                 active,
-                warranty_days: warrantyDays
+                warranty_days: warrantyDays,
+                warranty_days_phone: phoneValue
             };
 
             if (brand) {
@@ -127,6 +140,26 @@ export const BrandModal: React.FC<BrandModalProps> = ({ isOpen, onClose, onSave,
                         />
                         <p className="text-xs text-slate-500 mt-1">
                             Período de garantia padrão para produtos desta marca
+                        </p>
+                    </div>
+
+                    {/* brand-warranty-phone-v1: garantia própria dos celulares e tablets da marca */}
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                            Garantia para celulares e tablets (dias)
+                        </label>
+                        <input
+                            type="number"
+                            min="1"
+                            max={MAX_DAYS}
+                            value={warrantyDaysPhone}
+                            onChange={(e) => setWarrantyDaysPhone(e.target.value)}
+                            placeholder={`Vazio = usa a padrão (${warrantyDays || 90} dias)`}
+                            className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <p className="text-xs text-slate-500 mt-1">
+                            Só para produtos das categorias Smartphones, Celulares e Tablets desta marca.
+                            Acessórios continuam com a garantia padrão.
                         </p>
                     </div>
 

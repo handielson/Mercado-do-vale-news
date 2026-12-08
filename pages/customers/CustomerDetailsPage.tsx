@@ -15,7 +15,7 @@ import { printSaleReceipt, PrintReceiptBenefits } from '../../utils/printSaleRec
 import { getCoinBalance, getCoinsEarnedForReference } from '../../services/cashbackService';
 import { generateLegacySalePdf } from '../../utils/legacySalePdfGenerator';
 import { vpsApiService } from '../../services/vpsApiService';
-import { warrantyTemplateService } from '../../services/warrantyTemplates';
+import { resolveSaleItemWarrantyDays } from '../../services/productWarranty';
 import { getCustomerFinancialSummary, type CustomerFinancialSummary } from '../../services/customerFinancialSummaryService';
 import { DeliveryWorkerTab } from '../../components/customer/profile/DeliveryWorkerTab';
 import { formatBrazilDate, formatBrazilDateTime } from '../../utils/brazilDateTime';
@@ -173,7 +173,6 @@ export default function CustomerDetailsPage() {
 
                 const { vpsApiService } = await import('../../services/vpsApiService');
                 const { brandService } = await import('../../services/brands');
-                const { categoryService } = await import('../../services/categories');
                 const units = await vpsApiService.getUnitsBySale(sale.id) || [];
                 const unitById = new Map<string, any>();
                 units.forEach((u: any) => unitById.set(u.id, u));
@@ -212,18 +211,11 @@ export default function CustomerDetailsPage() {
                     const imei2 = unit.imei_2 || '';
                     if (!model) model = item.product_name;
 
-                    let days = 90;
-                    if (warrantyType === 'custom' && warrantyTemplateId) {
-                        const template = await warrantyTemplateService.getById(warrantyTemplateId);
-                        if (template?.duration_days) days = template.duration_days;
-                    } else {
-                        const b = brandsByName.get(brand.toLowerCase());
-                        if (b?.warranty_days) days = b.warranty_days;
-                        else if (categoryId) {
-                            const cat = await categoryService.getById(categoryId);
-                            if (cat?.warranty_days) days = cat.warranty_days;
-                        }
-                    }
+                    // brand-warranty-phone-v1: mesma regra do PDV (services/productWarranty.ts)
+                    const days = await resolveSaleItemWarrantyDays(
+                        { warrantyType, warrantyTemplateId, brand, categoryId },
+                        Array.from(brandsByName.values()),
+                    );
 
                     const fallbackDocId = crypto.randomUUID();
                     const tagData = {

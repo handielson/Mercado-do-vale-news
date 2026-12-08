@@ -11,6 +11,7 @@ import { modelService } from '@/services/models';
 import { resolveSpecLabel } from '@/utils/specLabelsPtBr.js';
 import { customFieldsService, CustomField } from '@/services/custom-fields';
 import { warrantyTemplateService } from '@/services/warrantyTemplates';
+import { brandWarrantyDaysForProduct } from '@/services/productWarranty';
 import { versionService } from '@/services/versions-vps';
 import type { Version } from '@/types/version';
 import { ProductReviewsList } from './ProductReviewsList';
@@ -242,7 +243,13 @@ export function ProductDetailsModal({
                     if (brandName) {
                         const brands = await brandService.listActive();
                         const brand = brands.find((item) => item.name === brandName);
-                        if (brand?.warranty_days) setWarrantyDays(brand.warranty_days);
+                        // brand-warranty-phone-v1: celular/tablet usa a garantia de celular da marca
+                        let categoryId = p.category_id;
+                        if (!categoryId && brand?.warranty_days_phone && p.id) {
+                            categoryId = (await getVpsProductDetails())?.category_id;
+                        }
+                        const days = await brandWarrantyDaysForProduct(brand, categoryId);
+                        if (days) setWarrantyDays(days);
                     }
                 } else if (warrantyType === 'category') {
                     let categoryId = p.category_id;

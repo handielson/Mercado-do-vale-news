@@ -1,3 +1,10 @@
+# v1.2.1031-garantia-celular-marca
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + banco + site, 08/12).
+Marcas com campo de pesquisa e garantia só para celulares e tablets (vazio = usa a padrão), aplicada no bot, ML, PDV/termo, carrinho e página do produto. Registro: `docs/versoes/2026-12-08-v1.2.1031-garantia-celular-marca.md`.
+
+---
+
 # v1.2.1030-conferencia-igual-admin
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).

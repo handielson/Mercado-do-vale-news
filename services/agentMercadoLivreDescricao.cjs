@@ -20,6 +20,7 @@
 
 const { motivoExclusao, ACCESSORY_CATEGORY_IDS } = require('./agentMercadoLivreDraft.cjs');
 const { createVideoResolver, videoNoMl, clipNoMl } = require('./agentMercadoLivreVideo.cjs');
+const { brandWarrantySql } = require('./brandWarranty.cjs'); // brand-warranty-phone-v1
 
 const MARK = 'agent-ml-descricao-v1';
 const MARK_VIDEOS = 'agent-ml-video-subir-v1';
@@ -198,7 +199,7 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     if (!productId) return null;
     const rows = await consulta(`SELECT p.warranty_type,
       CASE p.warranty_type
-        WHEN 'brand' THEN (SELECT b.warranty_days FROM brands b WHERE CAST(b.id AS CHAR) = p.brand OR b.name = p.brand LIMIT 1)
+        WHEN 'brand' THEN ${brandWarrantySql('p')}
         WHEN 'category' THEN (SELECT c.warranty_days FROM categories c WHERE c.id = p.category_id LIMIT 1)
       END AS warranty_days FROM products p WHERE p.id = ?`, [productId]);
     const d = rows[0]?.warranty_days == null ? null : Number(rows[0].warranty_days);

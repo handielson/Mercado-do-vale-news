@@ -33,6 +33,7 @@ import { trackViewItem } from '@/utils/analytics';
 import { catalogConfigService } from '@/services/catalogConfigService';
 import type { CatalogSettings } from '@/types/catalogSettings';
 import { vpsApiService } from '@/services/vpsApiService';
+import { resolveProductWarrantyDays } from '@/services/productWarranty';
 import { modelService } from '@/services/models';
 import { modelColorImagesService } from '@/services/model-color-images';
 import { colorService } from '@/services/colors';
@@ -64,6 +65,8 @@ export const PublicProductPage: React.FC = () => {
     const customerType = useEffectiveCustomerType();
 
     const [product, setProduct] = useState<CatalogProduct | null>(null);
+    // brand-warranty-phone-v1: garantia real do produto (marca, com a de celular/tablet; categoria; diferenciada)
+    const [warrantyDays, setWarrantyDays] = useState<number | null>(null);
     const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
     const [shareWholeFamily, setShareWholeFamily] = useState(false);
     const [loading, setLoading] = useState(true);
@@ -71,6 +74,17 @@ export const PublicProductPage: React.FC = () => {
     const [siblings, setSiblings] = useState<CatalogProduct[]>([]);
     const [variationImageSelected, setVariationImageSelected] = useState(false);
     const galleryImages = useMemo(() => resolveProductFamilyImages(product, siblings, variationImageSelected), [product, siblings, variationImageSelected]);
+    // brand-warranty-phone-v1: busca a garantia do produto aberto (falhou = segue mostrando 90 dias)
+    useEffect(() => {
+        let cancelled = false;
+        setWarrantyDays(null);
+        if (!product) return;
+        resolveProductWarrantyDays(product as any)
+            .then(days => { if (!cancelled) setWarrantyDays(days); })
+            .catch(() => { if (!cancelled) setWarrantyDays(null); });
+        return () => { cancelled = true; };
+    }, [product?.id, (product as any)?.brand, (product as any)?.category_id, (product as any)?.warranty_type, (product as any)?.warranty_template_id]);
+
     useEffect(() => {
         if (selectedImage !== 'VIDEO' && selectedImage !== 'MOSAIC' && !galleryImages.includes(selectedImage)) setSelectedImage(galleryImages[0] || '');
     }, [galleryImages, selectedImage]);
@@ -1951,7 +1965,7 @@ export const PublicProductPage: React.FC = () => {
                                 <div className="flex items-center gap-3 px-3 py-2 bg-slate-50 rounded-xl border border-slate-200">
                                     <ShieldCheck className="w-5 h-5 text-green-600 shrink-0" />
                                     <div className="min-w-0">
-                                        <span className="font-semibold text-slate-900 text-sm">Garantia de {(product as any).store_warranty_period || (product as any).brand_warranty_period || 90} dias</span>
+                                        <span className="font-semibold text-slate-900 text-sm">Garantia de {(product as any).store_warranty_period || warrantyDays || (product as any).brand_warranty_period || 90} dias</span>
                                         <span className="text-slate-400 text-xs ml-1.5">· Compra 100% segura</span>
                                     </div>
                                 </div>

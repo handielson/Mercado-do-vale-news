@@ -1,6 +1,7 @@
 import { Brand, BrandInput } from '../types/brand';
 import { vpsApiService } from './vpsApiService';
 import { getCompanyId } from './companyContext';
+import { phoneDays } from '../utils/brandWarranty.mjs';
 
 /**
  * BRAND SERVICE - VPS implementation.
@@ -24,6 +25,7 @@ function mapRow(row: any): Brand {
         active: activeValue === undefined || activeValue === null ? true : activeValue !== false && activeValue !== 0 && activeValue !== '0',
         logo_url: row.logo_url || undefined,
         warranty_days: row.warranty_days || 90,
+        warranty_days_phone: phoneDays(row.warranty_days_phone),
         created: row.created_at || '',
         updated: row.updated_at || row.created_at || ''
     };
@@ -79,6 +81,7 @@ async function create(input: BrandInput): Promise<Brand> {
         name: input.name,
         slug,
         warranty_days: input.warranty_days || 90,
+        warranty_days_phone: phoneDays(input.warranty_days_phone),
         logo_url: input.logo_url || null,
         active: input.active !== undefined ? input.active : true
     };
@@ -93,12 +96,14 @@ async function update(id: string, input: BrandInput): Promise<Brand> {
         name: input.name,
         slug,
         warranty_days: input.warranty_days || 90,
+        // brand-warranty-phone-v1: só manda o campo quando o formulário trouxe (null = usa a padrão)
+        ...(input.warranty_days_phone !== undefined ? { warranty_days_phone: phoneDays(input.warranty_days_phone) } : {}),
         logo_url: input.logo_url || null,
         active: input.active !== undefined ? input.active : true
     };
     const ok = await vpsApiService.updateBrand(id, payload);
     if (!ok) throw new Error('Falha ao atualizar marca na VPS');
-    const updated = await getById(id);
+    const updated = (await list({ noCache: true })).find(brand => brand.id === id) || null;
     if (!updated) throw new Error('Marca nao encontrada apos atualizacao');
     return updated;
 }

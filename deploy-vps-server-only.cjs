@@ -1009,6 +1009,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // brand-warranty-phone-v1: garantia da marca só para celulares e tablets (brands.warranty_days_phone; /brands + consultas da garantia)
+  if (process.argv.includes('--brand-warranty-phone-only') || process.argv.includes('--brand-warranty-phone-check')) {
+    await require('./scripts/deploy-brand-warranty-phone.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--brand-warranty-phone-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // conferencia-celulares-v1: lista de conferência de celulares/tablets da Estela (GET /agent/monitor/estoque/celulares-conferencia, só leitura)
   if (process.argv.includes('--conferencia-celulares-only') || process.argv.includes('--conferencia-celulares-check')) {
     await require('./scripts/deploy-conferencia-celulares.cjs').deploy({appDir,apiProc,exec,root:__dirname,

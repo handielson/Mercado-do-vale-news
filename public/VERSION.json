@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1030-conferencia-igual-admin",
+  "version": "v1.2.1031-garantia-celular-marca",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1030-conferencia-igual-admin",
-  "release_vps": "/var/www/mdv-site/releases/20261208-163000-v1-2-1028-imagens-complementares",
+  "tag": "v1.2.1031-garantia-celular-marca",
+  "release_vps": "/var/www/mdv-site/releases/20261208-173000-v1-2-1031-garantia-celular",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Conferência de celulares da Estela igual ao \"Relatório para conferência\" do admin (mesmo HTML, A4 paisagem, IMEI 1/2, serial, variação, Conferido), um relatório por categoria (Smartphones, Tablet). Painel do CCE 1.58.1 converte no Chromium e imprime na Epson L395 (agendamento DESLIGADO até o dono aprovar).",
+  "summary": "Marcas: campo de pesquisa (nome/slug, sem acento) e garantia só para celulares e tablets (brands.warranty_days_phone; vazio = usa a padrão). Regra central (services/brandWarranty.cjs + utils/brandWarranty.mjs) no bot/autoresponder da API, ML (publicação, rascunho, descrição), PDV/termo, detalhes da venda, ficha do cliente, carrinho, página do produto, modal do catálogo e cadastro do produto.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -78,28 +78,49 @@
     "insumos_tiktok_saiu": "Baixa de estoque de insumos usa status SHIPPED/TO_CONFIRM_RECEIVE/COMPLETED/IN_TRANSIT/DELIVERED e shipment_status do ML; conferir os status reais do TikTok no cache quando o estoque for ligado.",
     "note70_4x128": "Realme Note 70 4/128 (RN704128D/P, sem estoque) ficou com R$ 1.179/1.149/1.100, que é o preço do 4/256 (salvo na config errada em 07/12 23:02). Dono informa o preço certo.",
     "conferencia_celulares_ligar": "Agendamento da conferência de celulares DESLIGADO: depois que o dono aprovar o formato, ligar em ~/painel-servidor/data/agentes-config.json → conferenciaCelulares.ligado = true (vale sem reiniciar).",
-    "epson_l395_ip": "Epson L395 pega IP por DHCP (era .140, hoje .196); a fila usa dnssd e acha sozinha, mas o card de online da página de impressoras usa o IP: reservar o IP no roteador."
+    "epson_l395_ip": "Epson L395 pega IP por DHCP (era .140, hoje .196); a fila usa dnssd e acha sozinha, mas o card de online da página de impressoras usa o IP: reservar o IP no roteador.",
+    "garantia_celular_samsung": "Coluna \"Garantia para celulares e tablets\" criada vazia em todas as marcas: o dono preenche a da Samsung em Admin > Configurações > Marcas (vazio = usa a padrão).",
+    "n8n_garantia_celular": "Robô n8n (Bot WhatsApp Produção) calcula a garantia pelo /brands com warranty_days e não usa warranty_days_phone: falta ajustar o nó (aguarda ok do coordenador; não mexido).",
+    "pagina_produto_garantia": "Página do produto do site mostrava sempre 90 dias (campos inexistentes); agora mostra a garantia real (ex.: Realme 365, Alphasat 30)."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/conferenciaCelulares.cjs",
-    "utils/inventoryCategoryReport.mjs",
-    "scripts/deploy-conferencia-celulares.cjs",
-    "tmp-tests/conferencia-celulares.test.cjs",
+    "services/brandWarranty.cjs",
+    "utils/brandWarranty.mjs",
+    "services/productWarranty.ts",
+    "services/brands.ts",
+    "types/brand.ts",
+    "pages/admin/settings/BrandsPage.tsx",
+    "components/settings/BrandModal.tsx",
+    "pages/pdv/PDVPage.tsx",
+    "pages/customers/CustomerDetailsPage.tsx",
+    "components/admin/sales/SaleDetailsModal.tsx",
+    "pages/store/CartPage.tsx",
+    "pages/store/PublicProductPage.tsx",
+    "components/catalog/ProductDetailsModal.tsx",
+    "components/products/ProductForm.tsx",
+    "services/mercadoLivrePublication.cjs",
+    "services/agentMercadoLivreDraft.cjs",
+    "services/agentMercadoLivreDescricao.cjs",
+    "scripts/deploy-brand-warranty-phone.cjs",
+    "deploy-vps-server-only.cjs",
+    "migrations/20261208_brand_warranty_phone.sql",
+    "tmp-tests/brand-warranty.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1030-conferencia-igual-admin.md"
+    "docs/versoes/2026-12-08-v1.2.1031-garantia-celular-marca.md"
   ],
   "validations": [
-    "conferencia-celulares 3/3 (HTML idêntico ao do admin), inventory-category-report 9/9",
-    "rota real: Smartphones 88, Tablet 3; prévia 5 páginas A4 paisagem",
-    "painel 1.58.1: node --test test/*.test.js verde (0 falhas)"
+    "brand-warranty 8/8 (inclui patch nas cópias reais do server.js/vps_server.js/vps_server.cjs)",
+    "agent-ml-draft 22/22, agent-ml-descricao 7/7, mercado-livre-core 8/8, autoresponder-realme-warranty 2/2, cart-brand-warranty 1/1; falhas restantes da área já falhavam no HEAD",
+    "produção (transação revertida): Samsung com 365 de celular -> celular 365, capinha 90 (bot e ML); PUT sem o campo não mexe, vazio volta a NULL, POST grava; PUT inválido = 400",
+    "vite build ok (clone fora do Synology)"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261208-163000-v1-2-1028-imagens-complementares",
-    "previous": "/var/www/mdv-site/releases/20261208-153000-v1026-lucro-envio",
-    "note": "v1.2.1028: build num clone fora do Synology; VPS_SITE_SKIP_BUILD=1."
+    "release": "/var/www/mdv-site/releases/20261208-173000-v1-2-1031-garantia-celular",
+    "previous": "/var/www/mdv-site/releases/20261208-163000-v1-2-1028-imagens-complementares",
+    "note": "v1.2.1031: build num clone fora do Synology; VPS_SITE_SKIP_BUILD=1."
   },
   "nginx_release": {
     "status": "publicada",
@@ -196,7 +217,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "conferencia-celulares-v2: --conferencia-celulares-only (bloco do server.js da v1 não mudou). Backup /var/www/mdv-api/backups/conferencia-celulares-1796759716833."
+    "note": "brand-warranty-phone-v1: --brand-warranty-phone-only. Backup /var/www/mdv-api/backups/brand-warranty-phone-1796761536410. Coluna brands.warranty_days_phone (INT NULL) criada; schema/dados de brands em /var/www/mdv-api/backups/brand-warranty-phone-*-1796760548.sql."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const { brandWarrantySql } = require('./brandWarranty.cjs'); // brand-warranty-phone-v1
 
 const fail = (message, statusCode = 409) => Object.assign(new Error(message), { statusCode });
 const object = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -20,7 +21,7 @@ const PRODUCT_COLUMNS = `id,sku,name,description,
   (SELECT m.name FROM models m WHERE m.id=products.model_id LIMIT 1) AS model_name,
   warranty_type,
   CASE warranty_type
-    WHEN 'brand' THEN (SELECT b.warranty_days FROM brands b WHERE CAST(b.id AS CHAR)=products.brand OR b.name=products.brand LIMIT 1)
+    WHEN 'brand' THEN ${brandWarrantySql('products')}
     WHEN 'category' THEN (SELECT c.warranty_days FROM categories c WHERE c.id=products.category_id LIMIT 1)
   END AS warranty_days,
   JSON_UNQUOTE(JSON_EXTRACT(specs,'$.color')) AS color,

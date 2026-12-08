@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { brandWarrantyDays as brandWarrantyDaysFor } from '../../utils/brandWarranty.mjs';
 import { Link, useNavigate } from 'react-router-dom';
 import { getFamilyChildState } from '../../services/productClonePrefill.js';
 import { entryAddUnitsPath, entryNewVariationPath } from '../../services/entryShortcuts.js';
@@ -384,7 +385,9 @@ export function ProductForm({ initialData, initialDraft, onSaveDraft, initialPro
     const blocksSubmitForDuplicateEAN = isDuplicateEAN;
 
     // Warranty states
-    const [brandWarrantyDays, setBrandWarrantyDays] = useState<number | null>(null);
+    // brand-warranty-phone-v1: guarda a marca e calcula os dias pela categoria (celular/tablet usa a garantia de celular)
+    const [warrantyBrand, setWarrantyBrand] = useState<{ warranty_days?: number; warranty_days_phone?: number | null } | null>(null);
+    const brandWarrantyDays = warrantyBrand ? (brandWarrantyDaysFor(warrantyBrand, categoryConfig?.__category_name) || 90) : null;
     const [categoryWarrantyDays, setCategoryWarrantyDays] = useState<number | null>(null);
 
     // Model template state
@@ -396,7 +399,7 @@ export function ProductForm({ initialData, initialDraft, onSaveDraft, initialPro
         const loadBrandData = async () => {
             if (!selectedBrand) {
                 setSelectedBrandId('');
-                setBrandWarrantyDays(null);
+                setWarrantyBrand(null);
                 return;
             }
             try {
@@ -404,7 +407,7 @@ export function ProductForm({ initialData, initialDraft, onSaveDraft, initialPro
                 const brands = await brandService.list();
                 const brand = brands.find(b => b.name === selectedBrand);
                 setSelectedBrandId(brand?.id || '');
-                setBrandWarrantyDays(brand?.warranty_days || 90);
+                setWarrantyBrand(brand || { warranty_days: 90 });
             } catch (error) {
                 console.error('Error loading brand data:', error);
             }
