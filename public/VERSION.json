@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1012-grupo-limpeza",
+  "version": "v1.2.1013-n8n-guardiao",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1012-grupo-limpeza",
+  "tag": "v1.2.1013-n8n-guardiao",
   "release_vps": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Grupo do WhatsApp mais limpo: proposta decidida sai do grupo (aviso + divisor, comando do dono e respostas da Clara e do servidor). Rota POST /agent/monitor/grupo/limpar chamada pelo painel 1.53.0; aviso de sistema fica.",
+  "summary": "n8n-guardiao: rotina na VPS (cron a cada 5 min, sem IA) que reinicia o n8n às 00:00 e em emergência (memória >= 3 GB, mediana das respostas >= 90 s ou 3+ mensagens presas), esperando não ter mensagem em andamento. Caso de 08/12: 4,3 GB e respostas de 2 a 4 min.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -66,28 +66,20 @@
     "c85_5g_duplicados": "C85 5G: CGXX0001-01 Verde e CGXX0001-02 Roxo 8/256 (2 aparelhos cada) repetem RC855G8256V e RC855G8256R (ativos, sem estoque). Decidir qual fica (provável cadastro repetido).",
     "c85_6128_grupos": "Roxo PC856128R tem company_id \"default\" e sem versão: fica num grupo de preço separado do Preto/Verde (mesmo preço agora). Acertar se aparecer divergência de novo.",
     "grupo_limpeza_admin": "Para apagar o comando do dono no grupo, o número do robô precisa ser administrador do grupo; sem isso só saem as mensagens do robô.",
-    "grupo_limpeza_antigas": "Comandos do dono e respostas da Clara de antes de 08/12 08h não foram guardados (sem id): ficam no grupo."
+    "grupo_limpeza_antigas": "Comandos do dono e respostas da Clara de antes de 08/12 08h não foram guardados (sem id): ficam no grupo.",
+    "n8n_entrada_duplicada": "Reenvio da Evolution (n8n lento/reiniciando) faz a mesma mensagem (mesmo wa_message_id) entrar 2-3 vezes e o robô responder de novo (Ginaldo 0321, 08/12 09:38). Proposta: descartar na entrada wa_message_id já registrado."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/grupoLimpeza.cjs",
-    "services/claraComandosServer.cjs",
-    "services/claraComandos.cjs",
-    "services/botMonitorApi.cjs",
-    "services/marketplaceSalesGroup.cjs",
-    "scripts/deploy-grupo-limpeza.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/grupo-limpeza.test.cjs",
-    "tmp-tests/bot-monitor-api.test.cjs",
-    "tmp-tests/clara-comandos.test.cjs",
+    "scripts/n8n-guardiao.sh",
+    "tmp-tests/n8n-guardiao.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1012-grupo-limpeza.md"
+    "docs/versoes/2026-12-08-v1.2.1013-n8n-guardiao.md"
   ],
   "validations": [
-    "grupo-limpeza 6/6, clara-comandos, bot-monitor-api, marketplace-sales-group: 69/69",
-    "API: /status 200; POST /agent/monitor/grupo/limpar 200 com a chave, 401 sem; produção = git antes do deploy",
-    "Painel 1.53.0: 549/549 no servidor"
+    "n8n-guardiao 5/5 (decisão: noturno 1x/dia, memória, lento, presas, intervalo de 30 min)",
+    "VPS: rodada real 09:42 = nada (550 MB, mediana 13 s); cron */5 instalado; md5 VPS = git"
   ],
   "site_release": {
     "status": "publicada",
@@ -257,5 +249,16 @@
       "backup": "/var/www/mdv-api/backups/preco-c85-6128-1796684641093.json",
       "route": "PUT /models/:id/smartphone-price-groups/:groupId"
     }
+  },
+  "n8n_guardiao": {
+    "status": "publicada",
+    "script": "/var/www/mdv-api/scripts/n8n-guardiao.sh",
+    "cron": "*/5 * * * * (root)",
+    "logs": [
+      "/var/log/mdv-n8n-memoria.log (cada rodada)",
+      "/var/log/mdv-n8n-guardiao.log (cada reinício)"
+    ],
+    "estado": "/var/lib/mdv/n8n-guardiao.estado",
+    "note": "Reinício manual em 08/12 09:36 (n8n com 4,3 GB, CPU 240%). Primeiro reinício pela rotina: 00:00 de 09/12."
   }
 }
