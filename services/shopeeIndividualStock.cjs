@@ -130,10 +130,12 @@ function createShopeeIndividualStock({ pool, getAuthHeader, fetchImpl = globalTh
           const cancel = CANCEL_STATUS.test(status);
           if (!cancel && !OUT_STATUS.test(status)) continue;
           const items = new Map();
+          const nomes = new Map(); // shopee-g-devolucao-v2: nome do anúncio (+ variação) para o aviso
           for (const it of json(sale.sale_json).details?.items || []) {
             const sku = String(it.sku || '').trim();
             if (!sku) { result.sem_sku += 1; continue; }
             items.set(sku, (items.get(sku) || 0) + Math.max(1, Number(it.quantity || 1)));
+            if (!nomes.has(sku) && it.name) nomes.set(sku, `${String(it.name).trim()}${it.variation ? ` · ${String(it.variation).trim()}` : ''}`.slice(0, 200));
           }
           for (const [sku, quantity] of items) {
             const backfill = liveSince > 0 && new Date(sale.occurred_at).getTime() < liveSince;
@@ -148,7 +150,11 @@ function createShopeeIndividualStock({ pool, getAuthHeader, fetchImpl = globalTh
                   [base.connectionId, base.orderSn, sku, quantity, 'E', 'devolucao']);
                 if (ins?.affectedRows) {
                   result.devolucao = (result.devolucao || 0) + 1;
-                  await notify([`↩️ *Cancelado depois de enviado · ${conn.display_name || 'Shopee PF'}*`, `🧾 Pedido: ${base.orderSn}`, `🏷️ SKU: ${sku}`, `🔢 ${quantity} un.`, '',
+                  // shopee-g-devolucao-v2 (dono, 08/12): "coloque o nome do produto completo" — nome do cadastro do MdV; sem ele, o do anúncio
+                  let nome = '';
+                  try { const [[pr]] = await pool.query('SELECT name FROM products WHERE sku = ? AND name IS NOT NULL LIMIT 1', [sku]); nome = String(pr?.name || '').trim(); } catch {}
+                  nome = nome || nomes.get(sku) || '';
+                  await notify([`↩️ *Cancelado depois de enviado · ${conn.display_name || 'Shopee PF'}*`, `🧾 Pedido: ${base.orderSn}`, ...(nome ? [`📦 Produto: ${nome}`] : []), `🏷️ SKU: ${sku}`, `🔢 ${quantity} un.`, '',
                     '📦 O estoque NÃO voltou ainda: o pacote vem pelos Correios.', '📱 Quando chegar, leia o QR da etiqueta (ou abra Devoluções no admin) e confira.'].join('\n')).catch(() => {});
                 }
                 continue;

@@ -1,3 +1,10 @@
+# v1.2.1021-aviso-devolucao-nome
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Aviso de cancelado depois de enviado com o nome completo do produto; app 0.16.0 assinado. Registro: `docs/versoes/2026-12-08-v1.2.1021-aviso-devolucao-nome.md`.
+
+---
+
 # v1.2.1020-gestao-devolucoes
 
 Data: 08/12/2026. Branch: `main`. Status: **código no main; APK pendente de assinatura** (app Android).

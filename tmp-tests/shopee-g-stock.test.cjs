@@ -105,6 +105,7 @@ test('devolução: enviado e depois cancelado = espera o pacote (sem entrada) e 
   assert.equal(w.bling.length, 1, 'nada de entrada antes do pacote voltar');
   assert.equal(w.moves.find((m) => m.k === 'g1|261126A8R6W7N2|SLNBKUG|E').status, 'devolucao');
   assert.match(notes[0], /Cancelado depois de enviado/); assert.match(notes[0], /QR da etiqueta/);
+  assert.match(notes[0], /🧾 Pedido: 261126A8R6W7N2\n📦 Produto: Suporte\n🏷️ SKU: SLNBKUG/, 'v2: nome do produto completo (cadastro do MdV)');
   await s.tick(); assert.equal(notes.length, 1, 'avisa uma vez'); assert.equal(w.bling.length, 1);
   assert.equal(await s.liberarDevolucao({ connectionId: 'g1', orderSn: '261126A8R6W7N2', sku: 'SLNBKUG', quantity: 2, shopName: 'Shopee - Gláucia' }), 'ok');
   assert.deepEqual(w.bling[1], { produto: { id: 111 }, deposito: { id: 5 }, operacao: 'E', quantidade: 2, observacoes: 'Devolução conferida Shopee - Gláucia pedido 261126A8R6W7N2' });
