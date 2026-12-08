@@ -4,6 +4,7 @@
 // Só LEITURA. Nada é publicado nem alterado no ML: este módulo só faz GET (tmp-tests/agent-ml-descricao.test.cjs prova com espião).
 // - GET /agent/monitor/ml/publicados?limite=  → anúncios ATIVOS da conta principal para o rodízio da Débora:
 //   itemId, título, vendidos, visitas, categoria, SKU e productId do MdV (vínculo ou SKU). Celular, tablet e IMEI ficam fora
+//   (agent-ml-catalogo-fora-v1, 08/12: anúncio de catálogo também fica fora, contado em `catalogo`; /descricao dele responde 409)
 //   (mesma regra da equipe: motivoExclusao do agentMercadoLivreDraft + categoria do ML de celular/tablet + nome de aparelho).
 // - GET /agent/monitor/ml/descricao?itemId=MLB… → descrição atual (GET /items/{id}/description, texto simples), título,
 //   categoria, atributos do anúncio, vendidos, garantia do anúncio (sale_terms) e do cadastro, SKU e productId.
@@ -140,7 +141,7 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     for (let i = 0; i < ids.length; i += 20) {
       // vírgula LITERAL: com %2C o ML responde 403 "ResourceDeprecated" (visto em produção, 07/12)
       const lote = ids.slice(i, i + 20);
-      const CAMPOS = 'id,title,sold_quantity,category_id,seller_custom_field,attributes,status,seller_id';
+      const CAMPOS = 'id,title,sold_quantity,category_id,seller_custom_field,attributes,status,seller_id,catalog_listing';
       let r = null;
       try { r = await get(`/items?ids=${lote.join(',')}&attributes=${CAMPOS}`); }
       catch (e) {
@@ -168,7 +169,10 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     for (const c of [...new Set(itens.map((it) => String(it.category_id || '')))]) cats.set(c, await categoriaMl(c));
     const out = [];
     let fora = 0;
+    let catalogo = 0;
     for (const it of itens) {
+      // agent-ml-catalogo-fora-v1 (08/12): anúncio de catálogo sai do rodízio: o ML usa a descrição do produto de catálogo e não deixa mudar (#238)
+      if (it.catalog_listing === true) { catalogo++; continue; }
       const sku = skuDoItem(it);
       const prod = pr.porId.get(ctx.porItem.get(String(it.id)) || '') || (sku ? pr.porSku.get(sku) : null) || null;
       const cat = cats.get(String(it.category_id || ''));
@@ -177,7 +181,7 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
         categoria: cat ? { id: cat.id, nome: cat.nome } : null, sku: sku || null, productId: prod ? String(prod.id) : null });
     }
     out.sort((a, b) => (b.vendidos - a.vendidos) || ((b.visitas || 0) - (a.visitas || 0)) || a.itemId.localeCompare(b.itemId));
-    return { atualizadoEm: now(), total: itens.length, fora, semLer, itens: out };
+    return { atualizadoEm: now(), total: itens.length, fora, catalogo, semLer, itens: out };
   }
 
   async function publicados(query = {}) {
@@ -216,8 +220,9 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     const c = cacheDesc.get(itemId);
     if (c && now() - c.em < CACHE_DESCRICAO_MS) return { ...c.v, cache: true };
     const vendedor = await seller();
-    const it = await get(`/items/${itemId}?attributes=id,title,seller_id,category_id,attributes,sold_quantity,sale_terms,status,seller_custom_field,permalink,video_id`);
+    const it = await get(`/items/${itemId}?attributes=id,title,seller_id,category_id,attributes,sold_quantity,sale_terms,status,seller_custom_field,permalink,video_id,catalog_listing`);
     if (!it?.id || String(it.seller_id) !== vendedor) throw fail('Anúncio não é da conta principal.', 404);
+    if (it.catalog_listing === true) throw fail('Anúncio de catálogo: o ML não deixa mudar a descrição dele (vem do produto de catálogo).', 409); // agent-ml-catalogo-fora-v1
     const ctx = await contexto();
     const sku = skuDoItem(it);
     const pr = await produtos([ctx.porItem.get(itemId)].filter(Boolean), sku ? [sku] : []);

@@ -131,3 +131,18 @@ test('rotas: sem chave 401; 429 do ML vira 429 sem detalhe; registro pelo módul
   const src = fs.readFileSync(path.join(__dirname, '../services/agentMercadoLivreDraft.cjs'), 'utf8');
   assert.match(src, /agentMercadoLivreDescricao\.cjs'\)\.registerAgentMlDescricaoRoutes/);
 });
+
+// agent-ml-catalogo-fora-v1 (08/12): anúncio de catálogo sai do rodízio e /descricao responde 409 (caso real #238: o ML não deixa mudar)
+test('catálogo: fora do rodízio (contado em catalogo) e descrição 409', async () => {
+  ITENS.MLB1004 = { id: 'MLB1004', title: 'Kit 10 Adaptador de Tomada', seller_id: 123456, category_id: 'MLB1', sold_quantity: 7, seller_custom_field: 'AT10', status: 'active', attributes: [], catalog_listing: true };
+  try {
+    const ml = fakeMl();
+    const api = createAgentMlDescricao({ pool: fakePool(), request: ml.request, now: () => 1, ...semEspera });
+    const out = await api.publicados({});
+    assert.ok(!out.itens.some((x) => x.itemId === 'MLB1004'));
+    assert.equal(out.catalogo, 1);
+    assert.match(ml.calls.find((c) => c.resource.startsWith('/items?')).resource, /catalog_listing/);
+    await assert.rejects(api.descricao({ itemId: 'MLB1004' }), (e) => e.statusCode === 409 && /catálogo/.test(e.message));
+    assert.ok(!ml.calls.some((c) => c.resource === '/items/MLB1004/description'), 'nem lê a descrição');
+  } finally { delete ITENS.MLB1004; }
+});

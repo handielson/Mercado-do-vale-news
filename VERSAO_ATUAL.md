@@ -1,3 +1,10 @@
+# v1.2.1024-catalogo-fora-debora
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Anúncio de catálogo do ML fora da Débora (descrição vem do catálogo; caso #238). Registro: `docs/versoes/2026-12-08-v1.2.1024-catalogo-fora-debora.md`.
+
+---
+
 # v1.2.1023-insumos-site
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (site + nginx, 08/12).
