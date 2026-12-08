@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1021-aviso-devolucao-nome",
+  "version": "v1.2.1022-insumos-envio",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1021-aviso-devolucao-nome",
+  "tag": "v1.2.1022-insumos-envio",
   "release_vps": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Aviso da Marta \"Cancelado depois de enviado\" (Shopee PF) traz o nome completo do produto (cadastro do MdV; sem ele, o nome do anúncio com a variação). App Gestão MDV 0.16.0 assinado com a chave do celular (Gestao-MDV-v0.16.0.apk + instalar-app-estoque.bat).",
+  "summary": "Insumos e custo de envio no MdV (fonte única): tabelas mdv_insumos*, regra de envio por produto/família/modelo/padrão da categoria, custo por pedido (etiqueta + maior caixa + bolha/fita + gasolina por pacote), imposto %, histórico de custo, estoque de insumos com aviso no grupo. Rotas /admin/insumos* e GET /agent/monitor/insumos.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -68,19 +68,24 @@
     "grupo_limpeza_admin": "Para apagar o comando do dono no grupo, o número do robô precisa ser administrador do grupo; sem isso só saem as mensagens do robô.",
     "grupo_limpeza_antigas": "Comandos do dono e respostas da Clara de antes de 08/12 08h não foram guardados (sem id): ficam no grupo.",
     "devolucao_celular": "Devolução de celular (IMEI) ainda é pela tela de aparelhos: a página de devolução não mexe em aparelho.",
-    "devolucao_shopee_mv_tiktok_antes": "Shopee MV (Bling) e TikTok (cancel-stock) devolvem o estoque no cancelamento, mesmo se o pacote já tinha saído; só a Shopee PF e o ML esperam o pacote voltar."
+    "devolucao_shopee_mv_tiktok_antes": "Shopee MV (Bling) e TikTok (cancel-stock) devolvem o estoque no cancelamento, mesmo se o pacote já tinha saído; só a Shopee PF e o ML esperam o pacote voltar.",
+    "insumos_site": "Página admin \"Insumos e envio\" e bloco Envio no cadastro do produto (em andamento).",
+    "insumos_painel": "Painel 1.56.0 lendo os custos do MdV (em andamento); trava de publicar da Lia só sai com o ok do dono.",
+    "insumos_custos_reais": "Custos dos insumos, imposto %, gasolina da viagem e pacotes por viagem estão zerados: o dono preenche em Insumos e envio."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/shopeeIndividualStock.cjs",
-    "tmp-tests/shopee-g-stock.test.cjs",
+    "services/insumosEnvio.cjs",
+    "tmp-tests/insumos-envio.test.cjs",
+    "scripts/deploy-insumos-envio.cjs",
+    "deploy-vps-server-only.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1021-aviso-devolucao-nome.md"
+    "docs/versoes/2026-12-08-v1.2.1022-insumos-envio.md"
   ],
   "validations": [
-    "shopee-g-stock 8/8 (aviso com \"📦 Produto:\"), marketplace-returns 7/7",
-    "API: produção = git antes; --marketplace-returns-only; backup /var/www/mdv-api/backups/marketplace-returns-1796738828994; /status 200; md5 = git"
+    "insumos-envio 10/10 (núcleo, padrão da categoria, aplicar a todos com confirmação, estoque uma vez, aviso uma vez)",
+    "API: --insumos-envio-check e --insumos-envio-only; rotas 401 sem chave; monitor responde com a etiqueta; 7 insumos criados com custo 0"
   ],
   "site_release": {
     "status": "publicada",
@@ -183,7 +188,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "atributos-escolha-v1: --agent-ml-draft-only (server.js igual). Backup /var/www/mdv-api/backups/agent-ml-draft-1796735593414."
+    "note": "insumos-envio-v1: --insumos-envio-only (server.js com o bloco depois do botMonitorApiVps). Backup /var/www/mdv-api/backups/insumos-envio-1796740561761."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

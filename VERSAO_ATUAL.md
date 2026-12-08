@@ -1,3 +1,10 @@
+# v1.2.1022-insumos-envio
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Insumos e custo de envio no MdV (tabelas, regras, padrão da categoria, estoque, rota do monitor). Registro: `docs/versoes/2026-12-08-v1.2.1022-insumos-envio.md`.
+
+---
+
 # v1.2.1021-aviso-devolucao-nome
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
