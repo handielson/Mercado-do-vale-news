@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1027-preco-grupo-inativos",
+  "version": "v1.2.1028-imagens-complementares",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1027-preco-grupo-inativos",
-  "release_vps": "/var/www/mdv-site/releases/20261208-153000-v1026-lucro-envio",
+  "tag": "v1.2.1028-imagens-complementares",
+  "release_vps": "/var/www/mdv-site/releases/20261208-163000-v1-2-1028-imagens-complementares",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Preços por configuração: cadastro INATIVO não conta mais na divergência do grupo (Realme Note 70 8/256 tinha 2 duplicados inativos com preço velho). Dono corrigiu à mão o 4/256 para R$ 1.179.",
+  "summary": "Imagens complementares dos anúncios do ML (admin > Produtos & Estoque > Imagens complementares dos anúncios): vagas USB-C (Tipo C), Micro USB (V8), Lightning (iPhone), USB-A e \"+ Nova imagem\"; enviar/trocar foto com versão e histórico (nada se apaga), ativar/desativar, ordem, validação JPG/PNG/WEBP com 500 px. Rota GET /agent/monitor/imagens-complementares. Insumos: nome e medidas C×L×A editáveis na linha, tipo Envelope, folga por lado e caixa automática pelo tamanho do produto (menor caixa onde cabe, girando as medidas).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -69,7 +69,10 @@
     "grupo_limpeza_antigas": "Comandos do dono e respostas da Clara de antes de 08/12 08h não foram guardados (sem id): ficam no grupo.",
     "devolucao_celular": "Devolução de celular (IMEI) ainda é pela tela de aparelhos: a página de devolução não mexe em aparelho.",
     "devolucao_shopee_mv_tiktok_antes": "Shopee MV (Bling) e TikTok (cancel-stock) devolvem o estoque no cancelamento, mesmo se o pacote já tinha saído; só a Shopee PF e o ML esperam o pacote voltar.",
-    "insumos_painel": "Publicado no painel 1.56.0. Trava de publicar da Lia (anuncios.travaPublicar) continua LIGADA: só sai com o ok do dono, depois de preencher os custos.",
+    "insumos_painel": "Publicado no painel 1.56.0 (1.57.0 mostra o nome novo do insumo sem recalcular). Trava de publicar da Lia: desligada pelo dono (não mexer).",
+    "complementares_fotos": "Vagas USB-C, Micro USB, Lightning e USB-A nasceram SEM foto: o dono envia em Imagens complementares dos anúncios. Até lá, os rascunhos seguem sem complementares.",
+    "complementares_publicados": "Anúncios já publicados no ML não recebem as complementares sozinhos: só os rascunhos novos ou corrigidos.",
+    "caixa_automatica_medidas": "Caixa automática só liga quando as caixas/envelopes tiverem medidas (C×L×A) em Insumos e envio; até lá vale o padrão da categoria.",
     "insumos_custos_reais": "Custos dos insumos, imposto %, gasolina da viagem e pacotes por viagem estão zerados: o dono preenche em Insumos e envio.",
     "insumos_lucro_venda": "Custo de envio estimado ainda não entra no lucro da venda do MdV (marketplaceSaleFinancials): próximo passo, usando custoEm (histórico) da data da venda.",
     "insumos_tiktok_saiu": "Baixa de estoque de insumos usa status SHIPPED/TO_CONFIRM_RECEIVE/COMPLETED/IN_TRANSIT/DELIVERED e shipment_status do ML; conferir os status reais do TikTok no cache quando o estoque for ligado.",
@@ -77,24 +80,41 @@
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/smartphonePriceGroupsServer.cjs",
-    "tmp-tests/smartphone-price-groups.test.cjs",
+    "services/imagensComplementares.cjs",
+    "services/insumosEnvio.cjs",
+    "scripts/deploy-imagens-complementares.cjs",
+    "deploy-vps-server-only.cjs",
+    "pages/admin/settings/ImagensComplementaresPage.tsx",
+    "components/imagensComplementares/imagensComplementaresApi.ts",
+    "pages/admin/settings/InsumosPage.tsx",
+    "components/insumos/insumosApi.ts",
+    "components/insumos/EnvioProdutoBlock.tsx",
+    "routes/index.tsx",
+    "layouts/AdminLayout.tsx",
+    "infra/nginx/mdv-site-production.conf",
+    "infra/nginx/mdv-site-staging.conf",
+    "tmp-tests/imagens-complementares.test.cjs",
+    "tmp-tests/imagens-complementares-ui-static.test.mjs",
+    "tmp-tests/insumos-envio.test.cjs",
+    "tmp-tests/sale-shipping-supplies.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1027-preco-grupo-inativos.md"
+    "docs/versoes/2026-12-08-v1.2.1028-imagens-complementares.md"
   ],
   "validations": [
-    "smartphone-price-groups 28/28"
+    "imagens-complementares 8/8, insumos-envio 17/17 (nome, medidas, giro, menor volume, sem medida, nada cabe, regra manual vence, cabe deitado), sale-shipping-supplies 8/8, UI estática ok, sync-nginx-spa-routes e seo-soft-404 ok",
+    "tsc dos arquivos novos sem erro; vite build ok (clone fora do Synology)",
+    "painel 1.57.0: node --test test/*.test.js verde"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261208-144600",
-    "previous": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
-    "note": "v1.2.1023: build num clone fora do Synology; VPS_SITE_SKIP_BUILD=1."
+    "release": "/var/www/mdv-site/releases/20261208-163000-v1-2-1028-imagens-complementares",
+    "previous": "/var/www/mdv-site/releases/20261208-153000-v1026-lucro-envio",
+    "note": "v1.2.1028: build num clone fora do Synology; VPS_SITE_SKIP_BUILD=1."
   },
   "nginx_release": {
     "status": "publicada",
-    "note": "/admin/insumos no bloco gerado de rotas SPA (backup *.backup.*-insumos)."
+    "note": "/admin/imagens-complementares no bloco gerado de rotas SPA (backup *.backup.*-imagens-complementares)."
   },
   "evolution_release": {
     "status": "publicada",
@@ -187,7 +207,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "price-group-inativos-v1: arquivo copiado (remoto = HEAD antes; o --smartphone-price-groups-only acusa drift do baseline antigo). Backup /var/www/mdv-api/backups/price-group-inativos-<ts>."
+    "note": "imagens-complementares-v1 + insumos-nome-v1 + insumos-medidas-v1: --imagens-complementares-only (server.js com o bloco depois do insumosEnvioVps.start()). Backup /var/www/mdv-api/backups/imagens-complementares-<ts>."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

@@ -6,9 +6,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Package } from 'lucide-react';
 import { AplicarCategoria } from './AplicarCategoria';
-import { brl, errorText, insumosApi, type EnvioProduto } from './insumosApi';
+import { brl, ehEmbalagem, errorText, insumosApi, medidasTexto, type EnvioProduto } from './insumosApi';
 
-const ORIGEM: Record<string, string> = { 'próprio do produto': 'Próprio do produto', 'da família': 'Da família', 'do modelo': 'Do modelo', 'padrão da categoria': 'Padrão da categoria', nenhuma: 'Sem regra: só a etiqueta' };
+// insumos-medidas-v1 (08/12/2026, pedido do dono): caixa automática pelo tamanho (mostra a caixa e as medidas; trocar à mão vira regra do produto/família).
+const ORIGEM: Record<string, string> = { 'automática pelo tamanho': 'Automática pelo tamanho', 'próprio do produto': 'Próprio do produto', 'da família': 'Da família', 'do modelo': 'Do modelo', 'padrão da categoria': 'Padrão da categoria', nenhuma: 'Sem regra: só a etiqueta' };
 
 export function EnvioProdutoBlock({ productId }: { productId: string }) {
   const [dados, setDados] = useState<EnvioProduto | null>(null);
@@ -32,9 +33,15 @@ export function EnvioProdutoBlock({ productId }: { productId: string }) {
   if (erro && !dados) return <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Envio: {erro}</div>;
   if (!dados) return <div className="rounded-xl border bg-white p-4 text-sm text-slate-500"><Loader2 className="inline h-4 w-4 animate-spin" /> Carregando o envio...</div>;
 
-  const caixas = dados.insumos.filter((i) => i.tipo === 'caixa' && !i.sempre);
+  const caixas = dados.insumos.filter((i) => ehEmbalagem(i) && !i.sempre);
   const sempre = dados.insumos.filter((i) => i.sempre);
-  const marcaveis = dados.insumos.filter((i) => i.tipo !== 'caixa' && !i.sempre);
+  const marcaveis = dados.insumos.filter((i) => !ehEmbalagem(i) && !i.sempre);
+  const auto = dados.automatica;
+  const MOTIVO: Record<string, string> = {
+    'sem medida': 'Sem medida no produto: preencha as dimensões para a caixa automática funcionar.',
+    'nenhuma caixa cabe': `Nenhuma caixa cabe${auto?.medidasTexto ? ` (produto ${auto.medidasTexto})` : ''}: cadastre uma maior em Insumos e envio ou escolha à mão.`,
+    'nenhuma caixa com medidas': 'Caixa automática desligada: as caixas ainda não têm medidas em Insumos e envio.',
+  };
   const cat = dados.produto.categoria || 'da categoria';
 
   const salvar = async () => {
@@ -64,13 +71,16 @@ export function EnvioProdutoBlock({ productId }: { productId: string }) {
       <div className="flex items-center gap-2"><Package className="h-5 w-5 text-slate-600" /><h2 className="text-lg font-semibold">Envio</h2></div>
       <div className="text-sm text-slate-600">Custo do envio: <b>{brl(dados.custo.cents)}</b></div>
     </div>
-    <div className="text-xs text-slate-500">Origem: <b>{ORIGEM[dados.regra.origem] || dados.regra.origem}</b> · <Link to="/admin/insumos" className="text-blue-700 underline">Insumos e envio</Link></div>
+    <div className="text-xs text-slate-500">Origem: <b>{ORIGEM[dados.regra.origem] || dados.regra.origem}</b>{dados.regra.origem === 'automática pelo tamanho' && auto?.caixa ? <>: <b>{auto.caixa}</b>{auto.medidasTexto ? ` (produto ${auto.medidasTexto})` : ''}{auto.deitado ? ' · cabe deitado' : ''}</> : null} · <Link to="/admin/insumos" className="text-blue-700 underline">Insumos e envio</Link></div>
+    {dados.regra.origem === 'automática pelo tamanho' && <div className="text-xs text-slate-500">Para trocar, escolha outra caixa e salve: vira regra do produto (ou da família).</div>}
+    {auto?.motivo && MOTIVO[auto.motivo] && <div className="text-xs text-amber-700">{MOTIVO[auto.motivo]}</div>}
+    {proprio && auto?.caixa && dados.regra.caixaId !== auto.caixaId && <div className="text-xs text-slate-500">Pelo tamanho seria: {auto.caixa}.</div>}
 
     {sempre.map((i) => <label key={i.id} className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked disabled /> {i.nome} <span className="text-xs text-slate-500">(sempre · {brl(i.custo_cents)})</span></label>)}
-    <label className="flex flex-wrap items-center gap-2 text-sm">Caixa:
+    <label className="flex flex-wrap items-center gap-2 text-sm">Caixa/envelope:
       <select value={caixaId ?? ''} onChange={(e) => setCaixaId(e.target.value ? Number(e.target.value) : null)} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm">
         <option value="">Nenhuma</option>
-        {caixas.map((c) => <option key={c.id} value={c.id}>{c.nome} ({brl(c.custo_cents)})</option>)}
+        {caixas.map((c) => <option key={c.id} value={c.id}>{c.nome}{medidasTexto(c) ? ` ${medidasTexto(c)}` : ''} ({brl(c.custo_cents)})</option>)}
       </select></label>
     {marcaveis.map((i) => <label key={i.id} className="flex items-center gap-2 text-sm">
       <input type="checkbox" checked={extras.includes(i.id)} onChange={(e) => setExtras((l) => (e.target.checked ? [...l, i.id] : l.filter((x) => x !== i.id)))} /> {i.nome} <span className="text-xs text-slate-500">({brl(i.custo_cents)})</span></label>)}

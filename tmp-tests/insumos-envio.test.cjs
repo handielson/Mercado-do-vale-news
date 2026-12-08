@@ -2,7 +2,7 @@
 // insumos-envio-v1 (08/12/2026, pedido do dono): insumos e custo de envio por pedido, padrão da categoria, estoque de insumos.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createInsumosEnvio, regraEfetiva, custoPedido, gasolinaPorPacote, custoEm, resumoRegra, itensSaidos } = require('../services/insumosEnvio.cjs');
+const { createInsumosEnvio, regraEfetiva, custoPedido, gasolinaPorPacote, custoEm, resumoRegra, itensSaidos, caixaAutomatica, cabe, medidasProduto, lerMedidas } = require('../services/insumosEnvio.cjs');
 
 const INS = [
   { id: 1, nome: 'Etiqueta', tipo: 'etiqueta', custo_cents: 30, sempre: 1, ativo: 1, ordem: 1 },
@@ -71,11 +71,13 @@ function mundo() {
     const s = sql.replace(/\s+/g, ' ').trim(); st.sqls.push(s);
     assert.doesNotMatch(s, /SELECT \*/, 'nada de SELECT *');
     if (/^CREATE TABLE/.test(s)) return [{}];
+    if (/^ALTER TABLE mdv_insumos ADD COLUMN (comp|larg|alt)_cm DECIMAL\(6,1\) NULL$/.test(s)) return [{}]; // insumos-medidas-v1
     if (/^SELECT COUNT\(\*\) AS n FROM mdv_insumos$/.test(s)) return [[{ n: st.ins.length }]];
     if (/^INSERT INTO mdv_insumos \(nome, tipo, sempre, ordem\)/.test(s)) { st.ins.push({ id: nextId++, nome: a[0], tipo: a[1], sempre: a[2], ordem: a[3], custo_cents: 0, ativo: 1, estoque: null, estoque_min: null, alerta_em: null }); return [{}]; }
     if (/^INSERT INTO mdv_insumos \(nome, tipo, custo_cents/.test(s)) { const id = nextId++; st.ins.push({ id, nome: a[0], tipo: a[1], custo_cents: a[2], sempre: a[3], ordem: a[4], estoque: a[5], estoque_min: a[6], ativo: 1, alerta_em: null }); return [{ insertId: id }]; }
     if (/^INSERT IGNORE INTO mdv_insumos_config \(k, v\) VALUES \('estoque_desde'/.test(s)) { if (!('estoque_desde' in st.cfg)) st.cfg.estoque_desde = a[0]; return [{}]; }
-    if (/^SELECT id, nome, tipo, custo_cents, sempre, ativo, ordem, estoque, estoque_min FROM mdv_insumos/.test(s)) return [st.ins.filter((i) => !/WHERE ativo = 1/.test(s) || i.ativo).sort((x, y) => x.ordem - y.ordem)];
+    if (/^SELECT id, nome, tipo, custo_cents, sempre, ativo, ordem, estoque, estoque_min, comp_cm, larg_cm, alt_cm FROM mdv_insumos/.test(s)) return [st.ins.filter((i) => !/WHERE ativo = 1/.test(s) || i.ativo).sort((x, y) => x.ordem - y.ordem)];
+    if (/^SELECT id, nome FROM mdv_insumos$/.test(s)) return [st.ins.map(({ id, nome }) => ({ id, nome }))]; // insumos-nome-v1
     if (/^SELECT k, v FROM mdv_insumos_config$/.test(s)) return [Object.entries(st.cfg).map(([k, v]) => ({ k, v }))];
     if (/^SELECT escopo, escopo_id, caixa_id, extras FROM mdv_envio_regra$/.test(s)) return [st.regras.map((r) => ({ ...r }))];
     if (/FROM products WHERE id IN/.test(s)) return [st.prods.filter((p) => a[0].includes(p.id))];
@@ -83,7 +85,7 @@ function mundo() {
     if (/FROM categories WHERE id/.test(s)) return [[{ name: a[0] === 'c1' ? 'Capinhas' : 'Suportes' }]];
     if (/^INSERT INTO mdv_insumos_custo/.test(s)) { st.hist.push({ insumo_id: a[0], custo_cents: a[1] }); return [{}]; }
     if (/^SELECT id, tipo, custo_cents, sempre FROM mdv_insumos WHERE id/.test(s)) return [[st.ins.find((i) => i.id === a[0])]];
-    if (/^UPDATE mdv_insumos SET (nome|custo_cents|ativo|sempre|ordem|estoque_min|estoque =)/.test(s) && !/COALESCE|estoque - 1/.test(s)) {
+    if (/^UPDATE mdv_insumos SET (nome|custo_cents|ativo|sempre|ordem|estoque_min|estoque =|comp_cm)/.test(s) && !/COALESCE|estoque - 1/.test(s)) {
       const i = st.ins.find((x) => x.id === a[a.length - 1]);
       const cols = s.match(/SET (.*) WHERE/)[1].split(', ').map((c) => c.split(' = ')[0]);
       cols.forEach((c, k) => { i[c] = a[k]; }); return [{}];
@@ -215,4 +217,131 @@ test('estoque: pedido que saiu dá baixa uma vez (maior caixa); aviso no mínimo
   assert.equal(st.ins.find((i) => i.nome === 'Caixa M').estoque, 2, 'não baixa duas vezes');
   assert.equal(st.avisos.length, 1, 'não repete o aviso');
   await assert.rejects(st.svc.entradaEstoque(id(st, 'Caixa M'), { quantidade: 'x' }), /inválida/);
+});
+
+// insumos-nome-v1 (08/12/2026, pedido do dono): o nome do insumo se edita na linha; os produtos guardam o ID,
+// então o nome novo aparece sozinho no Envio do produto, no painel (rota do monitor) e no Financeiro da venda.
+test('nome editável: vazio não salva, repetido avisa, e o nome novo aparece em todo lugar pelo id', async () => {
+  const st = mundo(); await st.svc.ensure();
+  const caixaP = id(st, 'Caixa P'); const bolha = id(st, 'Plástico bolha');
+  await st.svc.salvarInsumo({ custo: '1,00' }, {}, caixaP);
+  await st.svc.salvarEnvio({ escopo: 'produto', escopoId: 'p1', caixaId: caixaP, extras: [bolha] });
+  // a regra do produto guarda só ids (nenhum nome copiado)
+  assert.deepEqual(Object.keys(st.regras[0]).sort(), ['caixa_id', 'escopo', 'escopo_id', 'extras']);
+  assert.doesNotMatch(JSON.stringify(st.regras), /Caixa P|bolha/);
+
+  await assert.rejects(st.svc.salvarInsumo({ nome: '   ', custo: '1,00' }, {}, caixaP), /não pode ficar vazio/);
+  await assert.rejects(st.svc.salvarInsumo({ nome: 'caixa m' }, {}, caixaP), /Já existe o insumo "Caixa M"/);
+  await assert.rejects(st.svc.salvarInsumo({ nome: 'Plastico Bolha', tipo: 'protecao' }, {}), /Já existe o insumo "Plástico bolha"/, 'criar repetido (sem acento) também avisa');
+  await st.svc.salvarInsumo({ nome: 'Caixa P', custo: '1,00' }, {}, caixaP); // o próprio nome não conta como repetido
+
+  await st.svc.salvarInsumo({ nome: 'Caixa Pequena 10x10', custo: '1,00', estoque_min: '' }, {}, caixaP);
+  await st.svc.salvarInsumo({ nome: 'Bolha (rolo novo)' }, {}, bolha);
+  assert.equal(st.ins.find((i) => i.id === caixaP).nome, 'Caixa Pequena 10x10');
+  assert.equal(st.ins.find((i) => i.id === caixaP).custo_cents, 100, 'renomear não mexe no custo');
+
+  const e = await st.svc.envioDoProduto('p1');
+  assert.deepEqual(e.custo.linhas.map((l) => l.nome), ['Etiqueta', 'Caixa Pequena 10x10', 'Bolha (rolo novo)']);
+  const pn = await st.svc.paraProdutos(['p1']);
+  assert.equal(pn.envio.p1.resumo, 'Etiqueta + Caixa Pequena 10x10 + Bolha (rolo novo)');
+  const v = await st.svc.custoDaVenda({ productIds: ['p1'], receitaCents: 5000 });
+  assert.deepEqual(v.linhas.map((l) => l.nome), ['Etiqueta', 'Caixa Pequena 10x10', 'Bolha (rolo novo)']);
+});
+
+// insumos-medidas-v1 (08/12/2026, pedido do dono): medidas nas caixas/envelopes e caixa automática pelo tamanho do produto.
+const EMB = [
+  { id: 2, nome: 'Caixa P', tipo: 'caixa', custo_cents: 80, sempre: 0, ativo: 1, ordem: 10, comp_cm: 16, larg_cm: 11, alt_cm: 6 },
+  { id: 3, nome: 'Caixa M', tipo: 'caixa', custo_cents: 120, sempre: 0, ativo: 1, ordem: 11, comp_cm: 20, larg_cm: 15, alt_cm: 8 },
+  { id: 4, nome: 'Caixa G', tipo: 'caixa', custo_cents: 200, sempre: 0, ativo: 1, ordem: 12, comp_cm: 30, larg_cm: 22, alt_cm: 12 },
+  { id: 9, nome: 'Envelope bolha', tipo: 'envelope', custo_cents: 40, sempre: 0, ativo: 1, ordem: 9, comp_cm: 25, larg_cm: 18, alt_cm: 2 },
+  { id: 10, nome: 'Caixa sem medida', tipo: 'caixa', custo_cents: 1, sempre: 0, ativo: 1, ordem: 13 },
+  { id: 11, nome: 'Caixa arquivada', tipo: 'caixa', custo_cents: 1, sempre: 0, ativo: 0, ordem: 14, comp_cm: 50, larg_cm: 50, alt_cm: 50 },
+];
+const dims = (h, w, d) => ({ height_cm: h, width_cm: w, depth_cm: d });
+
+test('caixa automática: o produto gira, fica a de menor volume, envelope aceita o fino', () => {
+  // 15 × 10 × 5 (em qualquer ordem) cabe na P (16×11×6) só com folga 0,5: 15+1 ≤ 16, 10+1 ≤ 11, 5+1 ≤ 6
+  assert.equal(caixaAutomatica({ dimensions: dims(5, 15, 10) }, EMB, 0.5).caixa.nome, 'Caixa P', 'gira as medidas');
+  assert.equal(caixaAutomatica({ dimensions: JSON.stringify(dims(10, 5, 15)) }, EMB, 0.5).caixa.nome, 'Caixa P', 'dimensions em texto JSON');
+  // com folga 1 cm já não cabe na P: vai para a M
+  assert.equal(caixaAutomatica({ dimensions: dims(5, 15, 10) }, EMB, 1).caixa.nome, 'Caixa M');
+  // capinha 20 × 14 × 2: envelope (25×18×2, volume 900) é menor que a M (2400) e a espessura 2 entra sem folga
+  assert.equal(caixaAutomatica({ dimensions: dims(20, 14, 2) }, EMB, 0.5).caixa.nome, 'Envelope bolha');
+  // 3 cm de espessura não entra no envelope (altura 2): Caixa M (20+1 > 20? 20,0+1=21 > 20 → não) → Caixa G
+  assert.equal(caixaAutomatica({ dimensions: dims(20, 14, 3) }, EMB, 0.5).caixa.nome, 'Caixa G');
+  assert.equal(cabe(medidasProduto(dims(19, 14, 7)), EMB[1], 0.5), true, '19×14×7 cabe na M 20×15×8 com 0,5 por lado');
+});
+
+test('regra do dono: altura 20 numa caixa de altura 10 e largura 20 CABE deitado (maior com maior, nunca altura com altura)', () => {
+  const caixa = { id: 20, nome: 'Caixa baixa', tipo: 'caixa', custo_cents: 100, sempre: 0, ativo: 1, ordem: 10, comp_cm: 25, larg_cm: 20, alt_cm: 10 };
+  const prod = { dimensions: dims(20, 9, 4) }; // em pé: 20 de altura > 10 da caixa; deitado: 20 → 25, 9 → 20, 4 → 10
+  const a = caixaAutomatica(prod, [caixa], 0.5);
+  assert.equal(a.caixa?.nome, 'Caixa baixa'); assert.equal(a.deitado, true);
+  assert.equal(cabe(medidasProduto(prod.dimensions), caixa, 0), true);
+  assert.equal(caixaAutomatica({ dimensions: dims(8, 20, 4) }, [caixa], 0.5).deitado, false, 'em pé já cabe: não avisa');
+  assert.equal(caixaAutomatica({ dimensions: dims(20, 21, 4) }, [caixa], 0.5).motivo, 'nenhuma caixa cabe', 'girar não faz caber 21 + 1 em 20');
+});
+
+test('caixa automática: sem medida, nada cabe, sem caixa com medidas; arquivada e sem medida ficam fora', () => {
+  assert.deepEqual(caixaAutomatica({ dimensions: null }, EMB).motivo, 'sem medida');
+  assert.deepEqual(caixaAutomatica({ dimensions: dims(10, 0, 5) }, EMB).motivo, 'sem medida');
+  assert.equal(caixaAutomatica({ dimensions: dims(45, 40, 40) }, EMB).motivo, 'nenhuma caixa cabe', 'a arquivada de 50 cm não conta');
+  assert.equal(caixaAutomatica({ dimensions: dims(5, 5, 5) }, [EMB[4]]).motivo, 'nenhuma caixa com medidas');
+});
+
+test('precedência: produto > família > modelo > automática > padrão da categoria > nada', () => {
+  const prod = { id: 'p1', parent_id: 'f1', model_id: 'm1', category_id: 'c1', dimensions: dims(5, 15, 10) };
+  const opts = { insumos: EMB, folgaCm: 0.5 };
+  const rg = [{ escopo: 'categoria', escopo_id: 'c1', caixa_id: 4, extras: '{"ids":[6]}' }];
+  const a = regraEfetiva(prod, rg, opts);
+  assert.equal(a.origem, 'automática pelo tamanho'); assert.equal(a.caixaId, 2); assert.deepEqual(a.extras, [6], 'extras do padrão da categoria seguem');
+  assert.equal(a.auto.caixa, 'Caixa P 16×11×6');
+  assert.equal(regraEfetiva({ ...prod, dimensions: null }, rg, opts).origem, 'padrão da categoria');
+  assert.equal(regraEfetiva({ ...prod, dimensions: null }, rg, opts).semAuto, 'sem medida');
+  assert.equal(regraEfetiva({ ...prod, dimensions: dims(60, 60, 60) }, [], opts).origem, 'nenhuma');
+  assert.equal(regraEfetiva({ ...prod, dimensions: dims(60, 60, 60) }, [], opts).semAuto, 'nenhuma caixa cabe');
+  rg.push({ escopo: 'modelo', escopo_id: 'm1', caixa_id: 3, extras: null });
+  assert.equal(regraEfetiva(prod, rg, opts).origem, 'do modelo', 'regra manual vence a automática');
+  rg.push({ escopo: 'produto', escopo_id: 'p1', caixa_id: 4, extras: null });
+  assert.equal(regraEfetiva(prod, rg, opts).caixaId, 4);
+  assert.equal(regraEfetiva(prod, [], {}).origem, 'nenhuma', 'sem opts: comportamento antigo');
+});
+
+test('pedido com vários itens: a MAIOR embalagem (por volume) entre os itens', () => {
+  const c = custoPedido([{ caixaId: 9, extras: [] }, { caixaId: 2, extras: [] }], [{ id: 1, nome: 'Etiqueta', tipo: 'etiqueta', custo_cents: 30, sempre: 1, ativo: 1, ordem: 1 }, ...EMB], {});
+  assert.deepEqual(c.linhas.map((l) => l.nome), ['Etiqueta', 'Caixa P'], 'Caixa P 16×11×6 (1056 cm³) é maior que o envelope 25×18×2 (900 cm³)');
+  const g = custoPedido([{ caixaId: 4, extras: [] }, { caixaId: 3, extras: [] }, { caixaId: 9, extras: [] }], EMB, {});
+  assert.deepEqual(g.linhas.map((l) => l.nome), ['Caixa G']);
+});
+
+test('medidas: só caixa/envelope, os três de 0,1 a 300, vazio limpa; folga na config; bloco Envio mostra a automática', async () => {
+  assert.equal(lerMedidas({}), undefined); assert.equal(lerMedidas({ comp_cm: '', larg_cm: '', alt_cm: '' }), null);
+  assert.deepEqual(lerMedidas({ comp_cm: '20', larg_cm: '15,5', alt_cm: 8 }), [20, 15.5, 8]);
+  assert.throws(() => lerMedidas({ comp_cm: 20, larg_cm: '', alt_cm: 8 }), /os três/);
+  const st = mundo(); await st.svc.ensure();
+  await st.svc.salvarInsumo({ comp_cm: 20, larg_cm: 15, alt_cm: 8 }, {}, id(st, 'Caixa M'));
+  assert.deepEqual([st.ins.find((i) => i.nome === 'Caixa M').comp_cm, st.ins.find((i) => i.nome === 'Caixa M').alt_cm], [20, 8]);
+  await assert.rejects(st.svc.salvarInsumo({ comp_cm: 1, larg_cm: 1, alt_cm: 1 }, {}, id(st, 'Plástico bolha')), /só em caixa ou envelope/);
+  const env = await st.svc.salvarInsumo({ nome: 'Envelope bolha', tipo: 'envelope', custo: '0,40', comp_cm: 25, larg_cm: 18, alt_cm: 2 }, {});
+  assert.equal(st.ins.find((i) => i.id === env.id).tipo, 'envelope');
+  const r = await st.svc.salvarConfig({ folga_cm: '0,5' });
+  assert.equal(r.config.folga_cm, 0.5);
+  await assert.rejects(st.svc.salvarConfig({ folga_cm: 9 }), /0 a 5/);
+  // produto 19 × 14 × 7: Caixa M; capinha fina vai no envelope; sem medida avisa
+  st.prods[0].dimensions = dims(19, 14, 7); st.prods[1].dimensions = dims(20, 14, 2);
+  const e = await st.svc.envioDoProduto('p1');
+  assert.equal(e.regra.origem, 'automática pelo tamanho'); assert.equal(e.automatica.caixa, 'Caixa M 20×15×8'); assert.equal(e.automatica.medidasTexto, '14 × 19 × 7 cm');
+  assert.equal((await st.svc.envioDoProduto('p2')).automatica.caixa, 'Envelope bolha 25×18×2');
+  const s3 = await st.svc.envioDoProduto('p3');
+  assert.equal(s3.automatica.motivo, 'sem medida'); assert.equal(s3.regra.semAuto, 'sem medida');
+  // trocar à mão vira regra do produto e vence a automática
+  await st.svc.salvarEnvio({ escopo: 'produto', escopoId: 'p1', caixaId: id(st, 'Caixa G'), extras: [] });
+  assert.equal((await st.svc.envioDoProduto('p1')).regra.origem, 'próprio do produto');
+  // envelope é embalagem: entra como caixa, não como extra
+  await assert.rejects(st.svc.salvarEnvio({ escopo: 'produto', escopoId: 'p2', caixaId: id(st, 'Plástico bolha') }), /Caixa inválida/);
+  await st.svc.salvarEnvio({ escopo: 'produto', escopoId: 'p2', caixaId: env.id, extras: [env.id] });
+  assert.equal(JSON.parse(st.regras.find((x) => x.escopo_id === 'p2').extras).ids.length, 0);
+  // painel (rota do monitor) usa a automática
+  const pn = await st.svc.paraProdutos(['p3']);
+  assert.equal(pn.envio.p3.semAuto, 'sem medida');
 });

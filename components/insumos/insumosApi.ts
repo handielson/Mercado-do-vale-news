@@ -1,14 +1,21 @@
 // insumos-envio-v1 (08/12/2026): tipos e chamadas da API de insumos e custo de envio (fonte única do MdV).
 import { vpsClient } from '@/services/vpsClient';
 
-export type Insumo = { id: number; nome: string; tipo: 'etiqueta' | 'caixa' | 'protecao' | 'outro'; custo_cents: number; sempre: number; ativo: number; ordem: number; estoque: number | null; estoque_min: number | null };
-export type InsumosConfig = { imposto_pct: number | null; gasolina_viagem_cents: number; pacotes_por_viagem: number; gasolina_por_pacote_cents: number };
+// insumos-medidas-v1: tipo envelope e medidas C × L × A (cm) nas caixas/envelopes; folga por lado na config.
+export type Insumo = { id: number; nome: string; tipo: 'etiqueta' | 'caixa' | 'envelope' | 'protecao' | 'outro'; custo_cents: number; sempre: number; ativo: number; ordem: number; estoque: number | null; estoque_min: number | null;
+  comp_cm?: number | string | null; larg_cm?: number | string | null; alt_cm?: number | string | null };
+export type InsumosConfig = { imposto_pct: number | null; gasolina_viagem_cents: number; pacotes_por_viagem: number; gasolina_por_pacote_cents: number; folga_cm?: number };
+export const ehEmbalagem = (i: { tipo: string }) => i.tipo === 'caixa' || i.tipo === 'envelope';
+export const cmTexto = (v: unknown) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 10) / 10).replace('.', ','));
+export const medidasTexto = (i: Insumo) => (i.comp_cm && i.larg_cm && i.alt_cm ? `${cmTexto(i.comp_cm)}×${cmTexto(i.larg_cm)}×${cmTexto(i.alt_cm)}` : '');
 export type PadraoCategoria = { categoriaId: string; categoria: string; resumo: string; caixaId: number | null; extras: number[] };
-export type Regra = { origem: string; escopo: string | null; escopoId: string | null; caixaId: number | null; extras: number[] };
+export type Regra = { origem: string; escopo: string | null; escopoId: string | null; caixaId: number | null; extras: number[]; semAuto?: string; auto?: { caixa: string } };
 export type EnvioProduto = {
   produto: { id: string; nome: string; sku: string; categoriaId: string | null; categoria: string; familiaId: string | null };
   regra: Regra; custo: { cents: number; linhas: { id: number | null; nome: string; cents: number }[] };
   insumos: Insumo[]; padraoCategoria: (Regra & { resumo: string }) | null; imposto_pct: number | null;
+  folga_cm?: number;
+  automatica?: { caixaId: number | null; caixa: string | null; motivo: string; medidasTexto: string | null; deitado?: boolean };
 };
 
 export const brl = (c: number | null | undefined) => `R$ ${(Number(c || 0) / 100).toFixed(2).replace('.', ',')}`;

@@ -48,7 +48,7 @@ function poolEstoque(vendas) {
   const st = { mov: [], ins: [{ id: 1, nome: 'Etiqueta', tipo: 'etiqueta', custo_cents: 30, sempre: 1, ativo: 1, ordem: 1, estoque: 10, estoque_min: null }] };
   st.pool = { query: async (sql, a = []) => {
     const s = sql.replace(/\s+/g, ' ').trim();
-    if (/^CREATE TABLE|^INSERT IGNORE INTO mdv_insumos_config/.test(s)) return [{}];
+    if (/^CREATE TABLE|^ALTER TABLE mdv_insumos ADD COLUMN (comp|larg|alt)_cm |^INSERT IGNORE INTO mdv_insumos_config/.test(s)) return [{}]; // insumos-medidas-v1: ALTER das medidas
     if (/^SELECT COUNT\(\*\) AS n FROM mdv_insumos$/.test(s)) return [[{ n: 1 }]];
     if (/^SELECT k, v FROM mdv_insumos_config$/.test(s)) return [[{ k: 'estoque_desde', v: '2026-12-01T00:00:00Z' }]];
     if (/FROM mdv_insumos WHERE ativo = 1 ORDER BY/.test(s)) return [st.ins];
@@ -120,7 +120,7 @@ test('loaders (Shopee/ML/TikTok) passam os produtos, o valor da venda e a data p
 test('custoDaVenda: custo da época pelo histórico e imposto da época', async () => {
   const pool = { query: async (sql, a = []) => {
     const s = sql.replace(/\s+/g, ' ').trim();
-    if (/^CREATE TABLE|^INSERT IGNORE INTO mdv_insumos_config/.test(s)) return [{}];
+    if (/^CREATE TABLE|^ALTER TABLE mdv_insumos ADD COLUMN (comp|larg|alt)_cm |^INSERT IGNORE INTO mdv_insumos_config/.test(s)) return [{}]; // insumos-medidas-v1: ALTER das medidas
     if (/^SELECT COUNT\(\*\) AS n FROM mdv_insumos$/.test(s)) return [[{ n: 1 }]];
     if (/^SELECT k, v FROM mdv_insumos_config$/.test(s)) return [[{ k: 'imposto_pct', v: '8' }]];
     if (/FROM mdv_insumos WHERE ativo = 1 ORDER BY/.test(s)) return [[{ id: 1, nome: 'Etiqueta', tipo: 'etiqueta', custo_cents: 50, sempre: 1, ativo: 1, ordem: 1 }]];

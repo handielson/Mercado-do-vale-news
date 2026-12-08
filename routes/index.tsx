@@ -145,6 +145,7 @@ const SaleReturnsPage = lazy(() => import('../pages/admin/sales/SaleReturnsPage'
 // marketplace-returns-v1: devolução de pedido de marketplace pelo QR da etiqueta (/D/<código> no nginx vem para cá)
 const MarketplaceReturnsPage = lazy(() => import('../pages/admin/sales/MarketplaceReturnsPage'));
 const InsumosPage = lazy(() => import('../pages/admin/settings/InsumosPage')); // insumos-envio-v1
+const ImagensComplementaresPage = lazy(() => import('../pages/admin/settings/ImagensComplementaresPage')); // imagens-complementares-v1
 const BlingPage = lazy(() => import('../pages/admin/settings/BlingPage'));
 const ShopeePage = lazy(() => import('../pages/admin/settings/ShopeePage'));
 const ShopeeTemplatesPage = lazy(() => import('../pages/admin/settings/ShopeeTemplatesPage'));
@@ -352,6 +353,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute requireAdmin={true}>
         <AdminLayout><MarketplaceReturnsPage /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/admin/imagens-complementares",
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><ImagensComplementaresPage /></AdminLayout>
       </ProtectedRoute>
     )
   },

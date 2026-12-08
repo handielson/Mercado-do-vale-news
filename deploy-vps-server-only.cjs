@@ -999,6 +999,16 @@ async function main() {
     });
     conn.end(); return;
   }
+  // imagens-complementares-v1: imagens complementares dos anúncios do ML (/admin/imagens-complementares*, /agent/monitor/imagens-complementares)
+  // + insumosEnvio.cjs (insumos-nome-v1 e insumos-medidas-v1: nome editável, medidas, envelope, caixa automática pelo tamanho)
+  if (process.argv.includes('--imagens-complementares-only') || process.argv.includes('--imagens-complementares-check')) {
+    await require('./scripts/deploy-imagens-complementares.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--imagens-complementares-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // insumos-envio-v1: insumos e custo de envio no MdV (/admin/insumos*, /agent/monitor/insumos)
   if (process.argv.includes('--insumos-envio-only') || process.argv.includes('--insumos-envio-check')) {
     await require('./scripts/deploy-insumos-envio.cjs').deploy({appDir,apiProc,exec,root:__dirname,

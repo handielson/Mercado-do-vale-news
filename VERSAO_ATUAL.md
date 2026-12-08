@@ -1,3 +1,10 @@
+# v1.2.1028-imagens-complementares
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site, 08/12).
+Imagens complementares dos anúncios do ML (admin + rota dos agentes) e insumos com nome/medidas editáveis, Envelope e caixa automática pelo tamanho. Registro: `docs/versoes/2026-12-08-v1.2.1028-imagens-complementares.md`.
+
+---
+
 # v1.2.1027-preco-grupo-inativos
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
