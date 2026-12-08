@@ -1,7 +1,7 @@
 # v1.2.1008-celular-bling-movimentacao
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + .env + dados, 07/12).
-Celulares: Bling igual ao MdV, enviado só quando há movimentação de estoque; `MDV_PHONE_BLING_SYNC_RECONCILE=off` desliga as conferências automáticas e o Bling/cron não enfileira celular. C85 5G repetido juntado (CGXX0001-01/-02 arquivados). Registro: `docs/versoes/2026-12-07-v1.2.1008-celular-bling-movimentacao.md`.
+Celulares: Bling igual ao MdV (acerto inicial de 34). Chave nova `MDV_PHONE_BLING_SYNC_RECONCILE` (off = só movimentação); o dono decidiu deixar `on`, porque a conferência não gasta token. C85 5G repetido juntado (CGXX0001-01/-02 arquivados). Registro: `docs/versoes/2026-12-07-v1.2.1008-celular-bling-movimentacao.md`.
 
 ---
 
