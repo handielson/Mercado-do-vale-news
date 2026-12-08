@@ -266,6 +266,7 @@ function lerEvento(body = {}) {
   const ts = Number(data.messageTimestamp?.low ?? data.messageTimestamp);
   return {
     grupo, id: clean(key.id, 160), fromMe: key.fromMe === true, texto: textoDaMensagem(data.message || {}),
+    participante: clean(key.participant || data.participant, 120), // grupo-limpeza-v1: para apagar o comando do dono depois
     audio: Boolean(data.message?.audioMessage), autores, pushName: clean(data.pushName, 80), citado,
     at: Number.isFinite(ts) && ts > 0 ? ts : null,
   };
@@ -450,7 +451,8 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
     const enviado = await responderGrupo(ev.grupo, r.resposta);
     await store.finish(ev.id, { admin: admin.phone, original: ev.texto, citado: ctx.texto, interpretacao: interp, acao: r.acao,
       resultado: r.resultado || (r.acao === 'perguntar' ? 'pergunta' : ''), resposta: r.resposta, cliente: r.cliente, textoCliente: r.texto,
-      pendente: r.pendente || null, contextoAt: ctx.at, grupoAvisado: enviado });
+      pendente: r.pendente || null, contextoAt: ctx.at, grupoAvisado: enviado,
+      proposta: r.proposta || null, grupo: ev.grupo, participante: ev.participante || null }); // grupo-limpeza-v1
     return r;
   }
 

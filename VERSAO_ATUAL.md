@@ -1,3 +1,10 @@
+# v1.2.1012-grupo-limpeza
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Grupo do WhatsApp: proposta decidida sai do grupo (aviso + divisor, comando do dono e respostas). Painel do servidor 1.53.0 chama a rota nova. Registro: `docs/versoes/2026-12-08-v1.2.1012-grupo-limpeza.md`.
+
+---
+
 # v1.2.1011-lia-catalogo
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API, 07/12).

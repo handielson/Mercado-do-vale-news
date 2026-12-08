@@ -25,7 +25,8 @@ const DIVISOR_DELAY_MS = 1000;
 const semDivisor = (t) => { let s = String(t ?? '').replace(/\s+$/, ''); while (s.endsWith(DIVISOR)) s = s.slice(0, -DIVISOR.length).replace(/\s+$/, ''); return s; };
 const enviou = (r) => r !== false && !(r && typeof r === 'object' && r.ok === false);
 const filasDivisor = new Map(); // jid → último envio: aviso + divisor não se misturam com outro envio ao mesmo grupo neste processo
-function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_MS, logger = console } = {}) {
+// grupo-limpeza-v1 (08/12/2026): onDivisor(resposta) recebe o envio do divisor (o id dele, para apagar junto com o aviso).
+function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_MS, logger = console, onDivisor = null } = {}) {
   const principal = semDivisor(text);
   const run = async () => {
     const result = await postText(jid, principal);
@@ -33,6 +34,7 @@ function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_M
     try {
       if (divisorDelayMs > 0) await new Promise((r) => setTimeout(r, divisorDelayMs));
       const d = await postText(jid, DIVISOR);
+      if (enviou(d) && typeof onDivisor === 'function') { try { await onDivisor(d); } catch {} }
       if (!enviou(d)) logger.warn?.(`[grupo] divisor não foi para ${jid}${d?.status ? ` (Evolution ${d.status})` : ''}`);
     } catch (e) { logger.warn?.(`[grupo] divisor não foi para ${jid}: ${e?.message || e}`); }
     return result;

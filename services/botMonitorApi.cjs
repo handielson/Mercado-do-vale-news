@@ -314,13 +314,16 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
             method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
             body: JSON.stringify({ number: to, text: texto }), signal: AbortSignal.timeout(15000),
           });
-          const res = await sendWithDivisor(post, jid, text, { divisorDelayMs });
+          // grupo-limpeza-v1: o id do divisor vai junto, para sair do grupo com o aviso quando a proposta for decidida
+          let divisorId = null;
+          const res = await sendWithDivisor(post, jid, text, { divisorDelayMs,
+            onDivisor: async (d) => { const o = typeof d?.json === 'function' ? await d.json().catch(() => ({})) : {}; divisorId = clean(o?.key?.id, 160) || null; } });
           noGrupo = !!res?.ok;
           // clara-sucesso-v1: o aviso que foi ao grupo fica guardado para a Clara (resumo da proposta "#N" quando o dono responde).
           // A Evolution não devolve pelo webhook o que a própria API mandou; por isso o registro é aqui, no envio.
           if (noGrupo && typeof api.onGroupSent === 'function') {
             const out = await res.json().catch(() => ({}));
-            Promise.resolve().then(() => api.onGroupSent({ jid, text, id: clean(out?.key?.id, 160) || `alerta-${now()}-${crypto.randomBytes(4).toString('hex')}` }))
+            Promise.resolve().then(() => api.onGroupSent({ jid, text, id: clean(out?.key?.id, 160) || `alerta-${now()}-${crypto.randomBytes(4).toString('hex')}`, divisorId }))
               .catch((e) => console.warn('[bot-monitor] aviso para a Clara:', e?.message || e));
           }
         }

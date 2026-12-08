@@ -7,6 +7,8 @@
 //   POST /agent/monitor/clara/pedidos/:id       → {status, nota, por, proposta_antonio} muda o status do pedido
 //   GET  /agent/monitor/clara/historico?limite= → o que a Clara fez (mensagem, interpretação, ação, resultado)
 const { createClara, createClaraAi, HUMAN_SOURCES } = require('./claraComandos.cjs');
+// grupo-limpeza-v1 (08/12/2026): mensagens de proposta decidida saem do grupo (aviso, divisor, comando do dono e respostas)
+const { createGrupoLimpeza, numerosDoAviso, numeroDaRespostaClara } = require('./grupoLimpeza.cjs');
 
 const clean = (value, limit = 500) => String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, limit);
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
@@ -132,11 +134,18 @@ function createClaraStore(pool, { now = () => Date.now() } = {}) {
 function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call, logger = console, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
   const store = createClaraStore(pool, { now });
   const ai = createClaraAi({ fetchImpl, logger });
+  const limpeza = createGrupoLimpeza({ pool, fetchImpl, logger, now });
+  // o comando do dono ("aprovar #210") que entrou na fila fica guardado para sair do grupo quando a proposta for decidida
+  const storeClara = { ...store, async finish(id, f = {}) {
+    await store.finish(id, f);
+    if (['aprovar', 'recusar'].includes(f.acao) && f.resultado === 'na_fila' && f.proposta && f.grupo)
+      await limpeza.registrar({ grupo: f.grupo, id, nums: [f.proposta], tipo: 'comando', fromMe: false, participant: f.participante });
+  } };
   const modo = () => (['ligada', 'ensaio', 'desligada'].includes(process.env.CLARA_MODO) ? process.env.CLARA_MODO : 'ligada');
   const numero = (c) => (String(c.remote_jid).endsWith('@s.whatsapp.net') ? digits(c.remote_jid) : String(c.remote_jid));
 
   const clara = createClara({
-    store, ai, logger, now, mode: modo,
+    store: storeClara, ai, logger, now, mode: modo,
     findAdmin: async (jid) => {
       const v = String(jid || '');
       if (v.endsWith('@lid')) {
@@ -149,6 +158,8 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
     sendGroup: async (jid, text) => {
       const r = await sendText({ phone: jid, remoteJid: jid }, text);
       if (!r?.ok || r?.body?.error === true) throw new Error(`Evolution ${r?.status}`);
+      const n = numeroDaRespostaClara(text); // grupo-limpeza-v1: "✅ Pronto: #210 aprovada." sai junto com o aviso
+      if (n) await limpeza.registrar({ grupo: jid, id: r?.body?.key?.id, nums: [n], tipo: 'resposta' });
     },
     sendCustomer: async (cliente, text) => {
       const r = await sendText({ phone: numero(cliente), remoteJid: cliente.remote_jid }, text);
@@ -170,9 +181,16 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
 
   // clara-sucesso-v1: avisos que a API manda aos grupos (Alice, Quitéria…) viram contexto da Clara na hora do envio.
   if (monitor && typeof monitor === 'object') {
-    monitor.onGroupSent = async ({ jid, text, id }) => {
+    monitor.onGroupSent = async ({ jid, text, id, divisorId = null }) => {
       const grupos = await store.groups();
-      if (!grupos.has(jid) || !/\*[^*\n]{2,60}\*/.test(String(text || ''))) return;
+      if (!grupos.has(jid)) return;
+      // grupo-limpeza-v1: aviso de proposta e resposta de comando do servidor (+ o divisor) ficam guardados para sair depois
+      const nums = numerosDoAviso(text);
+      if (nums.length) {
+        await limpeza.registrar({ grupo: jid, id, nums, tipo: 'aviso' });
+        if (divisorId) await limpeza.registrar({ grupo: jid, id: divisorId, nums, tipo: 'divisor' });
+      }
+      if (!/\*[^*\n]{2,60}\*/.test(String(text || ''))) return;
       await store.saveGroupMessage({ grupo: jid, id, texto: String(text), at: Math.floor(now() / 1000) });
     };
   }
@@ -236,9 +254,11 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
     route('get', '/agent/monitor/clara/pedidos', (r) => pedidos(r.query || {}));
     route('post', '/agent/monitor/clara/pedidos/:id', (r) => atualizarPedido(r.params?.id, r.body || {}));
     route('get', '/agent/monitor/clara/historico', (r) => historico(r.query || {}));
+    // grupo-limpeza-v1: o painel manda as propostas decididas; sai do grupo o que só falava delas
+    route('post', '/agent/monitor/grupo/limpar', (r) => limpeza.limpar(r.body || {}));
   }
 
-  return { handleWebhook: clara.handleWebhook, register, status, pedidos, atualizarPedido, historico, store };
+  return { handleWebhook: clara.handleWebhook, register, status, pedidos, atualizarPedido, historico, store, limpeza };
 }
 
 module.exports = { createClaraStore, createClaraServer };

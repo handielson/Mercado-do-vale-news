@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1011-lia-catalogo",
-  "date": "2026-12-07",
+  "version": "v1.2.1012-grupo-limpeza",
+  "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1011-lia-catalogo",
+  "tag": "v1.2.1012-grupo-limpeza",
   "release_vps": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Lia: descrição em anúncio de catálogo do ML é recusada com motivo claro (o ML não deixa mudar), em vez de 502 a cada tentativa (caso #219). Inclui a v1.2.1010 (family_name na conta do modelo novo).",
+  "summary": "Grupo do WhatsApp mais limpo: proposta decidida sai do grupo (aviso + divisor, comando do dono e respostas da Clara e do servidor). Rota POST /agent/monitor/grupo/limpar chamada pelo painel 1.53.0; aviso de sistema fica.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -64,26 +64,30 @@
     "video_url_sem_arquivo": "300 produtos (282 ativos) com video_url para arquivo que não existe (07/12). O site já não mostra o botão; limpar os links ou subir os vídeos é decisão do dono.",
     "redmi17_4g_preto_sku": "Redmi 17 4G Preto 6/256 (2f9e3615, sem estoque) ficou MODELO-A11BBFAE1CE10BE75AC1-01: a família não tem letra para Preto. Provável R17G46256P; decisão do dono.",
     "c85_5g_duplicados": "C85 5G: CGXX0001-01 Verde e CGXX0001-02 Roxo 8/256 (2 aparelhos cada) repetem RC855G8256V e RC855G8256R (ativos, sem estoque). Decidir qual fica (provável cadastro repetido).",
-    "c85_6128_grupos": "Roxo PC856128R tem company_id \"default\" e sem versão: fica num grupo de preço separado do Preto/Verde (mesmo preço agora). Acertar se aparecer divergência de novo."
+    "c85_6128_grupos": "Roxo PC856128R tem company_id \"default\" e sem versão: fica num grupo de preço separado do Preto/Verde (mesmo preço agora). Acertar se aparecer divergência de novo.",
+    "grupo_limpeza_admin": "Para apagar o comando do dono no grupo, o número do robô precisa ser administrador do grupo; sem isso só saem as mensagens do robô.",
+    "grupo_limpeza_antigas": "Comandos do dono e respostas da Clara de antes de 08/12 08h não foram guardados (sem id): ficam no grupo."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/familySkuPattern.mjs",
-    "components/products/familyRegistration.js",
-    "services/catalogEntryServer.cjs",
-    "scripts/fix-auto-family-skus.cjs",
-    "scripts/deploy-entry-family-sku.cjs",
+    "services/grupoLimpeza.cjs",
+    "services/claraComandosServer.cjs",
+    "services/claraComandos.cjs",
+    "services/botMonitorApi.cjs",
+    "services/marketplaceSalesGroup.cjs",
+    "scripts/deploy-grupo-limpeza.cjs",
     "deploy-vps-server-only.cjs",
-    "tmp-tests/catalog-entry-family-sku-pattern.test.cjs",
+    "tmp-tests/grupo-limpeza.test.cjs",
+    "tmp-tests/bot-monitor-api.test.cjs",
+    "tmp-tests/clara-comandos.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-07-v1.2.1007-sku-entrada.md"
+    "docs/versoes/2026-12-08-v1.2.1012-grupo-limpeza.md"
   ],
   "validations": [
-    "catalog-entry-family-sku-pattern 4/4 (o caso Verde 6/128 falhava antes: saía MODELO-…-01)",
-    "catalog-entry-server 36, photo 25, routes 14, core 19, product-id 23, bling-quantity 11, preview-stock-location 5, units-guard 1, stock-entry-only 12",
-    "family-legacy-duplicate-sku 6, family-registration 24, family-model-photo 3+2, product-family-images 13, product-archive-server 5, aviso-manutencao 7",
-    "API: /status 200; prévia da Entrada (rollback) Poco C85 Preto 4/128 → PC854128P, nada gravado. Site: /VERSION.json v1.2.1007, admin do C85 200."
+    "grupo-limpeza 6/6, clara-comandos, bot-monitor-api, marketplace-sales-group: 69/69",
+    "API: /status 200; POST /agent/monitor/grupo/limpar 200 com a chave, 401 sem; produção = git antes do deploy",
+    "Painel 1.53.0: 549/549 no servidor"
   ],
   "site_release": {
     "status": "publicada",
@@ -186,7 +190,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "entry-family-sku-v1: --entry-family-sku-only (familySkuPattern.mjs + catalogEntryServer.cjs; server.js igual). Backup /var/www/mdv-api/backups/entry-family-sku-1796686900304; Davi avisado (início e fim)."
+    "note": "grupo-limpeza-v1: --grupo-limpeza-only (só módulos; server.js igual). Backup /var/www/mdv-api/backups/grupo-limpeza-1796727856700; Davi avisado (início e fim). 50 avisos de proposta das últimas 46 h guardados para a limpeza (clara_group_messages)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

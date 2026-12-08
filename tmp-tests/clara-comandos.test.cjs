@@ -227,7 +227,8 @@ test('rotas do painel: só com a chave do monitor; status do pedido só novo/and
   const server = createClaraServer({ pool, monitor, findAdminByIdentity: async () => null, sendText: async () => ({ ok: true }), call: async () => ({ status: 200 }), logger: { warn() {}, error() {} } });
   const routes = {};
   server.register({ get: (u, h) => { routes[`GET ${u}`] = h; }, post: (u, h) => { routes[`POST ${u}`] = h; } });
-  assert.deepEqual(Object.keys(routes).sort(), ['GET /agent/monitor/clara/historico', 'GET /agent/monitor/clara/pedidos', 'GET /agent/monitor/clara/status', 'POST /agent/monitor/clara/pedidos/:id']);
+  assert.deepEqual(Object.keys(routes).sort(), ['GET /agent/monitor/clara/historico', 'GET /agent/monitor/clara/pedidos', 'GET /agent/monitor/clara/status', 'POST /agent/monitor/clara/pedidos/:id',
+    'POST /agent/monitor/grupo/limpar']); // grupo-limpeza-v1
   const reply = () => ({ code(c) { this.c = c; return this; }, send(v) { return { c: this.c, ...v }; }, header() {} });
   assert.equal((await routes['GET /agent/monitor/clara/pedidos']({ headers: {}, query: {} }, reply())).c, 401);
   assert.equal((await routes['POST /agent/monitor/clara/pedidos/:id']({ headers: { 'x-agent-key': 'k' }, params: { id: '7' }, body: { status: 'apagado' } }, reply())).c, 400);
