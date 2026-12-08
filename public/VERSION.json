@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1024-catalogo-fora-debora",
+  "version": "v1.2.1025-insumos-painel",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1024-catalogo-fora-debora",
+  "tag": "v1.2.1025-insumos-painel",
   "release_vps": "/var/www/mdv-site/releases/20261208-144600",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Débora da Descrição: anúncio de catálogo do ML sai do rodízio (publicados conta em \"catalogo\") e /agent/monitor/ml/descricao responde 409, porque o ML usa a descrição do produto de catálogo e não deixa o vendedor mudar (caso #238). Painel 1.55.3: a Lia marca como \"não se aplica\", sem alerta.",
+  "summary": "Painel do servidor 1.56.0 lê os custos de envio do MdV (GET /agent/monitor/insumos): o Paulo desconta imposto % + envio do produto no clássico e no premium; custos no painel só leitura com link para Insumos e envio. Registro (sem código do MdV).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -69,21 +69,20 @@
     "grupo_limpeza_antigas": "Comandos do dono e respostas da Clara de antes de 08/12 08h não foram guardados (sem id): ficam no grupo.",
     "devolucao_celular": "Devolução de celular (IMEI) ainda é pela tela de aparelhos: a página de devolução não mexe em aparelho.",
     "devolucao_shopee_mv_tiktok_antes": "Shopee MV (Bling) e TikTok (cancel-stock) devolvem o estoque no cancelamento, mesmo se o pacote já tinha saído; só a Shopee PF e o ML esperam o pacote voltar.",
-    "insumos_site": "Publicada na v1.2.1023 (admin > Produtos & Estoque > Insumos e envio).",
-    "insumos_painel": "Painel 1.56.0 lendo os custos do MdV (em andamento); trava de publicar da Lia só sai com o ok do dono.",
-    "insumos_custos_reais": "Custos dos insumos, imposto %, gasolina da viagem e pacotes por viagem estão zerados: o dono preenche em Insumos e envio."
+    "insumos_painel": "Publicado no painel 1.56.0. Trava de publicar da Lia (anuncios.travaPublicar) continua LIGADA: só sai com o ok do dono, depois de preencher os custos.",
+    "insumos_custos_reais": "Custos dos insumos, imposto %, gasolina da viagem e pacotes por viagem estão zerados: o dono preenche em Insumos e envio.",
+    "insumos_lucro_venda": "Custo de envio estimado ainda não entra no lucro da venda do MdV (marketplaceSaleFinancials): próximo passo, usando custoEm (histórico) da data da venda.",
+    "insumos_tiktok_saiu": "Baixa de estoque de insumos usa status SHIPPED/TO_CONFIRM_RECEIVE/COMPLETED/IN_TRANSIT/DELIVERED e shipment_status do ML; conferir os status reais do TikTok no cache quando o estoque for ligado."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/agentMercadoLivreDescricao.cjs",
-    "tmp-tests/agent-ml-descricao.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1024-catalogo-fora-debora.md"
+    "docs/versoes/2026-12-08-v1.2.1025-insumos-painel.md"
   ],
   "validations": [
-    "agent-ml-descricao 7/7",
-    "produção: /agent/monitor/ml/descricao?itemId=MLB5337278055 → 409 catálogo"
+    "painel 1.56.0: 563 testes ok no servidor; base md5 = 1.55.3; backup ~/backups/painel-antes-1.56.0-20261208-1155.tgz; Davi avisado (inicio/fim)",
+    "CCE → GET /agent/monitor/insumos 200 com a chave do monitor"
   ],
   "site_release": {
     "status": "publicada",
@@ -264,5 +263,11 @@
     ],
     "estado": "/var/lib/mdv/n8n-guardiao.estado",
     "note": "Reinício manual em 08/12 09:36 (n8n com 4,3 GB, CPU 240%). Primeiro reinício pela rotina: 00:00 de 09/12."
+  },
+  "painel_release": {
+    "status": "publicada",
+    "version": "1.56.0",
+    "backup": "~/backups/painel-antes-1.56.0-20261208-1155.tgz",
+    "note": "custos do MdV na conta do Paulo; POST de custos local responde 410."
   }
 }
