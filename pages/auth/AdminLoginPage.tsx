@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Loader2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { useVpsAuth } from '../../hooks/useVpsAuth';
 import { customerService } from '../../services/customers';
+import { adminLoginDestino } from '../../utils/adminLoginRedirect.mjs';
 
 export const AdminLoginPage: React.FC = () => {
     const [email, setEmail] = useState('');
@@ -11,6 +12,9 @@ export const AdminLoginPage: React.FC = () => {
     const [loading, setLoading] = useState(false);
     const [awaitingAuth, setAwaitingAuth] = useState(false);
     const navigate = useNavigate();
+    const location = useLocation();
+    // admin-login-volta-v1: volta para a página pedida (ex.: QR da devolução), só caminhos /admin.
+    const destino = adminLoginDestino((location.state as { from?: unknown } | null)?.from);
     const { user, customer, isLoading, signInWithEmail, signOut } = useVpsAuth();
 
     useEffect(() => {
@@ -19,7 +23,7 @@ export const AdminLoginPage: React.FC = () => {
 
         if (user && customer?.customer_type === 'ADMIN') {
             toast.success('Login admin realizado com sucesso!');
-            navigate('/admin');
+            navigate(destino, { replace: true });
             return () => { cancelled = true; };
         }
 
@@ -37,7 +41,7 @@ export const AdminLoginPage: React.FC = () => {
                     if (cancelled) return;
                     if (profile?.customer_type === 'ADMIN') {
                         toast.success('Login admin realizado com sucesso!');
-                        navigate('/admin');
+                        navigate(destino, { replace: true });
                         return;
                     }
                     signOut();
@@ -59,7 +63,7 @@ export const AdminLoginPage: React.FC = () => {
         }
 
         return () => { cancelled = true; };
-    }, [user, customer, isLoading, awaitingAuth, navigate, signOut]);
+    }, [user, customer, isLoading, awaitingAuth, navigate, signOut, destino]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

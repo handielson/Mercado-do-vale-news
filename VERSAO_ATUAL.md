@@ -1,3 +1,10 @@
+# v1.2.1032-devolucao-foto
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site, 08/12).
+Devolução de pedido: cada item com foto (toque abre grande), nome com link do produto no site e "ver anúncio"; login admin volta para a página pedida (QR). Registro: `docs/versoes/2026-12-08-v1.2.1032-devolucao-foto.md`.
+
+---
+
 # v1.2.1031-garantia-celular-marca
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + banco + site, 08/12).

@@ -28,6 +28,19 @@ const limpo = (v) => String(v ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 const json = (v) => { if (!v) return {}; if (typeof v === 'object') return v; try { return JSON.parse(v); } catch { return {}; } };
 const txt = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const fail = (statusCode, message) => { throw Object.assign(new Error(message), { statusCode }); };
+// devolucao-foto-v1 (08/12/2026, pedido do dono): "cada item com a FOTO e o LINK do produto, para facilitar a identificação".
+const urlFoto = (v) => { const s = String(v ?? '').trim(); return /^(https?:\/\/|\/(?!\/))/i.test(s) && s.length <= 1000 ? s : null; };
+function primeiraFoto(p) {
+  if (!p) return null;
+  const imgs = json(p.images);
+  for (const i of Array.isArray(imgs) ? imgs : []) { const u = urlFoto(typeof i === 'string' ? i : (i?.url || i?.src)); if (u) return u; }
+  return urlFoto(p.image_url);
+}
+const linkAnuncio = {
+  ml: (id) => { const m = /^MLB-?(\d+)$/i.exec(String(id ?? '').trim()); return m ? `https://produto.mercadolivre.com.br/MLB-${m[1]}` : null; },
+  shopee: (shop, item) => (/^\d+$/.test(String(shop ?? '')) && /^\d+$/.test(String(item ?? '')) ? `https://shopee.com.br/product/${shop}/${item}` : null),
+  tiktok: (id) => (/^\d+$/.test(String(id ?? '')) ? `https://shop.tiktok.com/view/product/${id}?region=BR&locale=pt-BR` : null),
+};
 
 /** Lê o que veio do QR/campo: { prefixo, resto } — "SG W7N2", "SG261126A8R6W7N2", "/D/SG26…", rastreio ou nº do pedido. */
 function lerCodigo(q) {
@@ -137,20 +150,65 @@ function createMarketplaceReturns({ pool, shopeeG = null, notify = async () => {
     return new Map((rows || []).map((r) => [r.sku, r]));
   }
 
+  /** Foto principal (a do pai se a variação não tiver), link do produto no site e link do anúncio no canal do pedido. Falha = sem foto/link. */
+  async function identificar(venda, skus) {
+    const out = new Map();
+    if (!skus.length) return out;
+    try {
+      const [prods] = await pool.query('SELECT id, sku, slug, parent_id, images, image_url FROM products WHERE sku IN (?)', [skus]);
+      const paiIds = [...new Set((prods || []).map((p) => String(p.parent_id || '').trim()).filter(Boolean))];
+      const pais = new Map();
+      if (paiIds.length) {
+        const [rows] = await pool.query('SELECT id, slug, images, image_url FROM products WHERE id IN (?)', [paiIds]);
+        for (const r of rows || []) pais.set(String(r.id), r);
+      }
+      const porSku = new Map((prods || []).map((p) => [String(p.sku), p]));
+      const ids = [...new Set([...(prods || []).map((p) => String(p.id)), ...paiIds])];
+      const anuncio = new Map(); // product_id -> url
+      if (ids.length) {
+        if (venda.canal === 'mercado-livre') {
+          const [rows] = await pool.query('SELECT product_id, item_id FROM mercado_livre_products WHERE product_id IN (?)', [ids]);
+          for (const r of rows || []) { const u = linkAnuncio.ml(r.item_id); if (u && !anuncio.has(String(r.product_id))) anuncio.set(String(r.product_id), u); }
+        } else if (venda.canal === 'shopee-m' || venda.canal === 'shopee-g') {
+          const conn = venda.canal === 'shopee-g' ? String(venda.connection_id || '') : 'primary';
+          const [[loja]] = venda.canal === 'shopee-g'
+            ? await pool.query('SELECT shopee_shop_id FROM shopee_shop_connections WHERE id = ? LIMIT 1', [conn])
+            : await pool.query("SELECT shopee_shop_id FROM company_settings WHERE shopee_shop_id IS NOT NULL AND shopee_shop_id <> '' LIMIT 1");
+          if (loja?.shopee_shop_id) {
+            const [rows] = await pool.query('SELECT product_id, shopee_item_id FROM shopee_products WHERE connection_id = ? AND product_id IN (?) AND shopee_item_id IS NOT NULL', [conn, ids]);
+            for (const r of rows || []) { const u = linkAnuncio.shopee(loja.shopee_shop_id, r.shopee_item_id); if (u && !anuncio.has(String(r.product_id))) anuncio.set(String(r.product_id), u); }
+          }
+        } else if (venda.canal === 'tiktok') {
+          const [rows] = await pool.query("SELECT product_id, tiktok_product_id FROM tiktok_shop_products WHERE product_id IN (?) AND status = 'ACTIVATE'", [ids]);
+          for (const r of rows || []) { const u = linkAnuncio.tiktok(r.tiktok_product_id); if (u && !anuncio.has(String(r.product_id))) anuncio.set(String(r.product_id), u); }
+        }
+      }
+      for (const sku of skus) {
+        const p = porSku.get(sku); if (!p) continue;
+        const pai = pais.get(String(p.parent_id || '').trim()) || null;
+        const slug = String(p.slug || '').trim() || String(pai?.slug || '').trim() || String(p.id);
+        out.set(sku, { foto: primeiraFoto(p) || primeiraFoto(pai), link: `/produto/${encodeURIComponent(slug)}`,
+          anuncio: anuncio.get(String(p.id)) || (pai ? anuncio.get(String(pai.id)) : null) || null });
+      }
+    } catch (e) { logger.warn?.('[devolucao] foto/link:', e?.message || e); }
+    return out;
+  }
+
   async function montar(venda) {
     const j = json(venda.sale_json);
     const itens = new Map();
     for (const it of j.details?.items || []) {
       const sku = txt(it.sku, 120); if (!sku) continue;
-      const atual = itens.get(sku) || { sku, nome: txt(it.name, 160), variacao: txt(it.variation, 80), quantidade: 0 };
+      const atual = itens.get(sku) || { sku, nome: txt(it.name, 160), variacao: txt(it.variation, 80), quantidade: 0, fotoVenda: urlFoto(it.image_url) };
       atual.quantidade += Math.max(1, Number(it.quantity || 1));
       itens.set(sku, atual);
     }
     const ds = await destinos(venda.canal, venda.external_id);
+    const ident = await identificar(venda, [...itens.keys()]);
     const lista = [];
-    for (const it of itens.values()) {
-      const d = ds.get(it.sku);
-      lista.push({ ...it, estoque: await situacao(venda, it.sku),
+    for (const { fotoVenda, ...it } of itens.values()) {
+      const d = ds.get(it.sku); const id = ident.get(it.sku);
+      lista.push({ ...it, foto: id?.foto || fotoVenda || null, link: id?.link || null, anuncio: id?.anuncio || null, estoque: await situacao(venda, it.sku),
         destino: d ? { destino: d.destino, acao: d.acao_estoque, status: d.status, erro: d.erro || null, por: d.por_nome || null, em: d.updated_at || d.created_at } : null });
     }
     const pre = CANAL[venda.canal].prefixo;

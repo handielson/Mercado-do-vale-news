@@ -2,13 +2,15 @@
 // O QR do carimbo da etiqueta abre /admin/devolucao/<código> (o nginx manda /D/<código> para cá). Pedido antigo, sem QR:
 // digite o código da etiqueta ("SG W7N2"), o nº do pedido ou o rastreio. Cada item: "Voltar ao estoque" (chegou bom)
 // ou "Avariado" (não volta), uma vez só. O estoque volta pelo caminho de cada canal (a API decide).
+// devolucao-foto-v1 (08/12/2026): cada item com a foto do produto (toque abre grande), o nome com link para o produto no
+// site (nova aba) e "ver anúncio" no canal do pedido, "para facilitar a identificação".
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Loader2, PackageCheck, ScanLine, Undo2 } from 'lucide-react';
+import { ExternalLink, ImageOff, Loader2, PackageCheck, ScanLine, Undo2, X } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
 
 type Destino = { destino: 'estoque' | 'avariado'; acao: string; status: 'ok' | 'erro' | 'enviando'; erro: string | null; por: string | null; em: string | null };
-type Item = { sku: string; nome: string; variacao: string; quantidade: number; estoque: { situacao: string; texto: string }; destino: Destino | null };
+type Item = { sku: string; nome: string; variacao: string; quantidade: number; foto?: string | null; link?: string | null; anuncio?: string | null; estoque: { situacao: string; texto: string }; destino: Destino | null };
 type Pedido = { canal: string; canalNome: string; codigo: string; pedido: string; status: string; data: string; rastreio: string | null; itens: Item[] };
 type ACaminho = { canal: string; canalNome: string; codigo: string; pedido: string; sku: string | null; quantidade: number | null; desde: string };
 
@@ -31,6 +33,7 @@ export default function MarketplaceReturnsPage() {
   const [salvando, setSalvando] = useState('');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
+  const [fotoGrande, setFotoGrande] = useState<{ src: string; nome: string } | null>(null);
 
   const buscar = async (q: string) => {
     const termo = q.trim();
@@ -84,8 +87,24 @@ export default function MarketplaceReturnsPage() {
       {p.itens.map((it) => {
         const chave = `${p.codigo}|${it.sku}`; const feito = it.destino?.status === 'ok';
         return <div key={it.sku} className="space-y-2 rounded-lg border border-slate-200 p-3">
-          <div className="text-sm font-medium">{it.nome || it.sku}{it.variacao ? ` · ${it.variacao}` : ''}</div>
-          <div className="text-xs text-slate-500">SKU {it.sku} · {it.quantidade} un.</div>
+          <div className="flex items-start gap-3">
+            {it.foto
+              ? <button type="button" onClick={() => setFotoGrande({ src: it.foto!, nome: it.nome || it.sku })} aria-label="Ver foto grande"
+                className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <img src={it.foto} alt={it.nome || it.sku} loading="lazy" className="h-full w-full object-contain"
+                  onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = 'none'; }} /></button>
+              : <div className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-300"><ImageOff className="h-5 w-5" /></div>}
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="break-words text-sm font-medium">
+                {it.link
+                  ? <a href={it.link} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline decoration-blue-200 underline-offset-2">{it.nome || it.sku}</a>
+                  : (it.nome || it.sku)}
+                {it.variacao ? ` · ${it.variacao}` : ''}</div>
+              <div className="text-xs text-slate-500">SKU {it.sku} · {it.quantidade} un.</div>
+              {it.anuncio && <a href={it.anuncio} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 py-1 text-xs font-medium text-slate-600 underline underline-offset-2">ver anúncio <ExternalLink className="h-3 w-3" /></a>}
+            </div>
+          </div>
           <div className="text-xs text-slate-600">{it.estoque.texto}</div>
           {feito ? <div className="flex items-center gap-2 rounded-md bg-slate-50 p-2 text-sm text-slate-700"><PackageCheck className="h-4 w-4" />
             {it.destino!.destino === 'estoque' ? 'Voltou ao estoque' : 'Avariado (não volta)'} · {it.destino!.por || 'admin'} · {quando(it.destino!.em)}</div>
@@ -101,6 +120,14 @@ export default function MarketplaceReturnsPage() {
         </div>;
       })}
     </div>)}
+
+    {fotoGrande && <div role="dialog" aria-modal="true" onClick={() => setFotoGrande(null)}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/85 p-4">
+      <button type="button" onClick={() => setFotoGrande(null)} aria-label="Fechar"
+        className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-slate-800"><X className="h-5 w-5" /></button>
+      <img src={fotoGrande.src} alt={fotoGrande.nome} className="max-h-[80vh] max-w-full rounded-lg bg-white object-contain" />
+      <div className="max-w-full text-center text-sm text-white">{fotoGrande.nome}</div>
+    </div>}
 
     {aCaminho.length > 0 && <div className="space-y-2 rounded-xl border bg-white p-4">
       <div className="text-sm font-semibold">A caminho (cancelados depois de enviados)</div>
