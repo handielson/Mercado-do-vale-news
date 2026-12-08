@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1008-celular-bling-movimentacao",
+  "version": "v1.2.1009-lia-publica-ml",
   "date": "2026-12-07",
-  "status": "publicada",
+  "status": "publicando",
   "branch": "main",
-  "tag": "v1.2.1008-celular-bling-movimentacao",
+  "tag": "v1.2.1009-lia-publica-ml",
   "release_vps": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Celulares: o Bling fica igual ao MdV e só recebe saldo quando há movimentação de estoque (entrada/venda/baixa). Nova chave MDV_PHONE_BLING_SYNC_RECONCILE=off desliga a conferência de 2 min após restart e a de hora em hora, e o cron bling-reconcile/Bling não enfileira mais celular; vigia de 15 s e fila seguem. C85 5G repetido juntado (CGXX0001-01/-02 arquivados). Site não republicado.",
+  "summary": "Mercado Livre, Parte B: rota da Lia do Lançamento publica o anúncio aprovado pelo dono em clássico e premium (ativo, Mercado Envios), com trava de aprovação, de duplicidade, de celular/IMEI, de preço da loja e de estoque; liga o anúncio ao produto e grava a descrição. Rota para aplicar as descrições aprovadas da Débora. Site não republicado.",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67

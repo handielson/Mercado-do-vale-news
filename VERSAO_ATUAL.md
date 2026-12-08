@@ -1,3 +1,10 @@
+# v1.2.1009-lia-publica-ml
+
+Data: 07/12/2026. Branch: `main`. Status: **publicando** (API, 07/12).
+Mercado Livre, Parte B: rota da Lia publica o aprovado em clássico e premium (ativo, Mercado Envios), com travas de aprovação, duplicidade, celular/IMEI, preço da loja e estoque; liga ao produto e grava a descrição. Rota para as descrições aprovadas da Débora. Registro: `docs/versoes/2026-12-07-v1.2.1009-lia-publica-ml.md`.
+
+---
+
 # v1.2.1008-celular-bling-movimentacao
 
 Data: 07/12/2026. Branch: `main`. Status: **publicada** (API + .env + dados, 07/12).

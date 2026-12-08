@@ -11,7 +11,7 @@ const ANCHOR = "const botMonitorApiVps = require('./services/botMonitorApi.cjs')
 // agent-ml-mural-v1 (07/12): o mural do ML é registrado pelo módulo da equipe; o deploy leva os dois.
 // agent-ml-descricao-v1 (07/12): a Débora da Descrição também é registrada pelo módulo da equipe.
 // agent-ml-video-v1 (07/12): o vídeo do produto (base e descrição) vem do módulo de vídeo, que vai junto.
-const MODULES = ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs', 'services/agentMercadoLivreVideo.cjs'];
+const MODULES = ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs', 'services/agentMercadoLivreVideo.cjs', 'services/agentMercadoLivrePublish.cjs'];
 
 function patch(source) {
   const next = String(source).replace(/\r\n/g, '\n');

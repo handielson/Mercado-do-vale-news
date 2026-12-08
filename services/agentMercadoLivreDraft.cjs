@@ -444,7 +444,8 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
   return { candidatos, base, categoria, referencia, custos, validar };
 }
 
-/** request padrão: o mlRequest da conta principal (token do MdV), com timeout. Só GET e /items/validate passam por aqui. */
+/** request padrão: o mlRequest da conta principal (token do MdV), com timeout. Neste módulo só GET e /items/validate;
+ *  o POST /items é só do agentMercadoLivrePublish.cjs (Lia, com aprovação). */
 function requestPadrao(pool) {
   return async (resource, options = {}) => {
     const { mlRequest } = require('./mercadoLivreServer.cjs');
@@ -478,6 +479,9 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   require('./agentMercadoLivreMural.cjs').registerMuralMlRoutes(fastify, { pool, authorize, ...(request ? { request } : {}), now });
   // agent-ml-descricao-v1 (07/12): Débora da Descrição (painel 1.43.0): publicados e descrição atual, só GET. Mesmo registro: o deploy da equipe leva junto.
   require('./agentMercadoLivreDescricao.cjs').registerAgentMlDescricaoRoutes(fastify, { pool, authorize, ...(request ? { request } : {}), now, ...(headVideo ? { headVideo } : {}) });
+  // agent-ml-publish-v1 (07/12): Lia do Lançamento (Parte B) publica o aprovado (clássico e premium). É o ÚNICO módulo da equipe que faz POST /items,
+  // e só com a aprovação do dono registrada (services/agentMercadoLivrePublish.cjs). Mesmo registro: o deploy da equipe leva junto.
+  require('./agentMercadoLivrePublish.cjs').registerAgentMlPublishRoutes(fastify, { pool, authorize, request: request || requestPadrao(pool) });
   return api;
 }
 
