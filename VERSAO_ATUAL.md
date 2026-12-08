@@ -1,3 +1,10 @@
+# v1.2.1011-lia-catalogo
+
+Data: 07/12/2026. Branch: `main`. Status: **publicando** (API, 07/12).
+Lia: descrição em anúncio de catálogo do ML é recusada com motivo claro (o ML não deixa mudar), em vez de 502 (caso #219). Registro: `docs/versoes/2026-12-07-v1.2.1011-lia-catalogo.md`.
+
+---
+
 # v1.2.1010-lia-family-name
 
 Data: 07/12/2026. Branch: `main`. Status: **publicando** (API, 07/12).

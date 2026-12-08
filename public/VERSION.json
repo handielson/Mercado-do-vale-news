@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1010-lia-family-name",
+  "version": "v1.2.1011-lia-catalogo",
   "date": "2026-12-07",
   "status": "publicando",
   "branch": "main",
-  "tag": "v1.2.1010-lia-family-name",
+  "tag": "v1.2.1011-lia-catalogo",
   "release_vps": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Lia (publicação no ML): conta no modelo novo do ML (user_product_seller) publica com family_name no lugar do title, a mesma regra do validar da Parte A. Sem isso o ML recusava com body.required_fields (anúncio #204).",
+  "summary": "Lia: descrição em anúncio de catálogo do ML é recusada com motivo claro (o ML não deixa mudar), em vez de 502 a cada tentativa (caso #219). Inclui a v1.2.1010 (family_name na conta do modelo novo).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67

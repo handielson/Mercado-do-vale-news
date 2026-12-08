@@ -29,12 +29,13 @@ function fakeDb({ produto = {}, unidades = 0, linksExistentes = [] } = {}) {
   const conn = { query, release() {} };
   return { pool: { query, getConnection: async () => conn }, pubs, links, log, produto: p };
 }
-function fakeMl({ falhaPost = false, validacaoFalha = false, tags = [] } = {}) {
+function fakeMl({ falhaPost = false, validacaoFalha = false, tags = [], catalogo = [] } = {}) {
   const calls = []; let seq = 100;
   const request = async (resource, opts = {}) => {
     const method = opts.method || 'GET'; const body = opts.body ? JSON.parse(opts.body) : null;
     calls.push({ method, resource, body });
     if (resource === '/users/me') return { id: 1, tags };
+    if (/^\/items\/MLB\d+\?attributes=/.test(resource)) { const id = resource.split('?')[0].split('/')[2]; return { id, catalog_listing: catalogo.includes(id) }; }
     if (resource === '/items/validate') { if (validacaoFalha) throw Object.assign(new Error('Mercado Livre recusou a validação: item.price.invalid'), { statusCode: 400 }); return null; }
     if (resource === '/items' && method === 'POST') { if (falhaPost) throw Object.assign(new Error('timeout'), { remoteStatus: 504 }); seq++; return { id: `MLB${seq}`, permalink: `https://produto.mercadolivre.com.br/MLB-${seq}-x`, seller_id: 1 }; }
     if (/\/items\/MLB\d+\/description$/.test(resource)) { if (method === 'GET') throw Object.assign(new Error('nf'), { remoteStatus: 404 }); return { ok: true }; }
@@ -130,6 +131,14 @@ test('conta no modelo novo do ML (user_product_seller): vai family_name no lugar
   for (const c of ml.calls.filter((x) => x.method === 'POST' && ['/items/validate', '/items'].includes(x.resource))) {
     assert.equal(c.body.title, undefined, c.resource); assert.equal(c.body.family_name, 'Cabo USB-C 1m Compatível Com Celulares', c.resource);
   }
+});
+
+test('descrição em anúncio de catálogo: recusa com motivo claro, sem tentar escrever (caso real #219)', async () => {
+  const db = fakeDb({ linksExistentes: [{ product_id: PROD, item_id: 'MLB5130529717' }] }); const ml = fakeMl({ catalogo: ['MLB5130529717'] });
+  const api = pub.createAgentMlPublish({ pool: db.pool, request: ml.request });
+  await assert.rejects(api.aplicarDescricao({ propostaId: 'd-219', itemId: 'MLB5130529717', descricao: 'x', aprovacao: { por: 'Dono', em: '2026-12-07T22:00:00Z' } }),
+    (e) => e.statusCode === 409 && /catálogo/.test(e.message));
+  assert.equal(ml.calls.some((c) => /description/.test(c.resource)), false);
 });
 
 (async () => { let f = 0; for (const { n, f: fn } of tests) { try { await fn(); console.log('ok - ' + n); } catch (e) { f++; console.log('FALHOU - ' + n + '\n  ' + (e.stack || e).toString().split('\n').slice(0, 4).join('\n  ')); } } console.log(`${tests.length - f}/${tests.length}`); if (f) process.exit(1); })();

@@ -136,6 +136,9 @@ function createAgentMlPublish({ pool, request }) {
     if (!descricao) throw fail('Descrição vazia.');
     const [ligado] = await pool.query('SELECT product_id FROM mercado_livre_products WHERE item_id = ? LIMIT 1', [itemId]);
     if (!ligado.length) throw fail('Este anúncio não está ligado a um produto do MdV: não mexo.', 409);
+    // Anúncio de catálogo: o ML não deixa mudar a descrição (caso real #219, 07/12: virava 502 a cada tentativa).
+    const item = await request(`/items/${itemId}?attributes=id,catalog_listing`);
+    if (item?.catalog_listing === true) throw fail('Anúncio de catálogo: o ML não deixa mudar a descrição dele.', 409);
     await descricaoNoMl(itemId, descricao);
     return { itemId, aplicada: true };
   }
