@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1014-alerta-falhas-bot",
+  "version": "v1.2.1015-devolucao-qr",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1014-alerta-falhas-bot",
-  "release_vps": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
+  "tag": "v1.2.1015-devolucao-qr",
+  "release_vps": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Alerta de falhas do bot no WhatsApp em linhas (uma ideia por linha): Quantas, Quando (\"às 09:37\" quando é o mesmo minuto), Erro, Última execução e, para erro conhecido (falta de memória, banco sem conexão), o que fazer.",
+  "summary": "Devolução pela etiqueta: carimbo da etiqueta de envio ganha QR (abre o pedido no celular) e página Devolução de marketplace no admin para destinar cada item (voltar ao estoque ou avariado), uma vez só, pelo caminho de estoque de cada canal. Shopee PF cancelada depois de enviada espera o pacote (não devolve sozinha).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67
@@ -67,33 +67,49 @@
     "c85_6128_grupos": "Roxo PC856128R tem company_id \"default\" e sem versão: fica num grupo de preço separado do Preto/Verde (mesmo preço agora). Acertar se aparecer divergência de novo.",
     "grupo_limpeza_admin": "Para apagar o comando do dono no grupo, o número do robô precisa ser administrador do grupo; sem isso só saem as mensagens do robô.",
     "grupo_limpeza_antigas": "Comandos do dono e respostas da Clara de antes de 08/12 08h não foram guardados (sem id): ficam no grupo.",
-    "n8n_entrada_duplicada": "Reenvio da Evolution (n8n lento/reiniciando) faz a mesma mensagem (mesmo wa_message_id) entrar 2-3 vezes e o robô responder de novo (Ginaldo 0321, 08/12 09:38). Proposta: descartar na entrada wa_message_id já registrado."
+    "devolucao_celular": "Devolução de celular (IMEI) ainda é pela tela de aparelhos: a página de devolução não mexe em aparelho.",
+    "devolucao_shopee_mv_tiktok_antes": "Shopee MV (Bling) e TikTok (cancel-stock) devolvem o estoque no cancelamento, mesmo se o pacote já tinha saído; só a Shopee PF e o ML esperam o pacote voltar."
   },
   "site_source_base": "6aa0e43b",
   "changed_files": [
-    "services/botErrorAlerts.cjs",
-    "tmp-tests/bot-error-alerts.test.cjs",
+    "scripts/codigo-separacao.cjs",
+    "scripts/shopee-auto-print.cjs",
+    "scripts/mercado-livre-print-agent.cjs",
+    "scripts/tiktok-shop-print-agent.cjs",
+    "services/marketplaceReturns.cjs",
+    "services/shopeeIndividualStock.cjs",
+    "scripts/deploy-marketplace-returns.cjs",
+    "deploy-vps-server-only.cjs",
+    "pages/admin/sales/MarketplaceReturnsPage.tsx",
+    "routes/index.tsx",
+    "layouts/AdminLayout.tsx",
+    "infra/nginx/mdv-site-production.conf",
+    "infra/nginx/mdv-site-staging.conf",
+    "tmp-tests/codigo-separacao.test.cjs",
+    "tmp-tests/marketplace-returns.test.cjs",
+    "tmp-tests/shopee-g-stock.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1014-alerta-falhas-bot.md"
+    "docs/versoes/2026-12-08-v1.2.1015-devolucao-qr.md"
   ],
   "validations": [
-    "bot-error-alerts 5/5 (inclui o caso de 08/12: 7 falhas out-of-memory às 09:37)",
-    "API: produção = git antes; backup /var/www/mdv-api/backups/alerta-falhas-estilo-1796734284; /status 200 em 6 s; md5 = git"
+    "codigo-separacao 9 (+3 com gs no CCE: 12/12), marketplace-returns 7/7, shopee-g-stock 8/8, comprovante-conferencia 8, zj 7, ML print agent 12, tiktok 1, shopee label/pf/retry e estáticos ok",
+    "QR lido a 203 dpi (zxing) em etiquetas reais: Shopee PF (14x14 entre o logo e o QR da Shopee) e TikTok (34x12 com código)",
+    "API: /admin/devolucoes/buscar 401 sem login; busca real SG W7N2 / QR / nº do pedido acha 261126A8R6W7N2 (SLNBKUG 2 un., estoque fora)"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
-    "previous": "/var/www/mdv-site/releases/20261207-225100-v1-2-1006-sku-familia",
-    "note": "v1.2.1007: build num clone fora do Synology; VPS_SITE_SKIP_BUILD=1 com esse dist."
+    "release": "/var/www/mdv-site/releases/20261208-100833-v1-2-1015-devolucao-qr",
+    "previous": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
+    "note": "v1.2.1015: build num clone fora do Synology (bindings linux do rolldown/lightningcss por NODE_PATH); VPS_SITE_SKIP_BUILD=1 com esse dist."
   },
   "nginx_release": {
     "status": "publicada",
-    "note": "rota /admin/estoque/baixas no bloco SPA de /etc/nginx/sites-available/mdv-site-production.conf (backup *.backup.*-baixas)"
+    "note": "/d/<código> (case-insensitive) → 302 https://www.mercadodovale.com.br/admin/devolucao/<código> e rotas SPA /admin/devolucao(/:codigo) em /etc/nginx/sites-available/mdv-site-production.conf (backups *.backup.*-devolucao e *-devolucao2)"
   },
   "evolution_release": {
     "status": "publicada",
-    "note": "mdv-status-ack-v1: ack de <status> no Baileys rc.9 (evolution-api #2778); container evolution_api corrigido e imagem mdv/evolution-api:2.3.7-statusack no /opt/evolution-api/docker-compose.yml"
+    "note": "08/12 ~10:03: Evolution 2.3.7 (ajuste mdv-status-ack aplicado dentro do container) -> evoapicloud/evolution-api:v2.3.8 oficial (já traz o ack de <status>), proposta #246. /opt/evolution-api/docker-compose.yml (backup docker-compose.yml.bak-2.3.8-202612081300); rollback: imagem mdv/evolution-api:2.3.7-statusack (docker commit do container antigo) + /root/backups/evolution-instances-202612081300. Canary /opt/evolution-canary-status também em 2.3.8. Reconectou sem QR; mensagem de teste 13:07 UTC respondida."
   },
   "tiktok_finance_check": {
     "http_status": 200,
@@ -182,7 +198,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "alerta-falhas-estilo-v1: só services/botErrorAlerts.cjs copiado (server.js igual), pm2 restart; Davi avisado (início e fim)."
+    "note": "marketplace-returns-v1 + shopee-g-devolucao-v1: --marketplace-returns-only. Backup /var/www/mdv-api/backups/marketplace-returns-1796734695109; Davi avisado (início e fim)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

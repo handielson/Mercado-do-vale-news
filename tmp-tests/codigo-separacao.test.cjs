@@ -103,14 +103,14 @@ test('comprovante: código grande no topo e os números da etiqueta do canal', a
 test('ligado nos três caminhos (Shopee M/G, Mercado Livre, TikTok) e na via da ZJ', () => {
   const ler = (f) => fs.readFileSync(path.join(__dirname, '..', 'scripts', f), 'utf8');
   const shopee = ler('shopee-auto-print.cjs');
-  assert.match(shopee, /carimbarEtiqueta\(etiqueta, shopeeSeparationCode\(connection, orderSn\), \{ canal: shopeeCanal\(connection\) \}\)/);
+  assert.match(shopee, /carimbarEtiqueta\(etiqueta, shopeeSeparationCode\(connection, orderSn\), \{ canal: shopeeCanal\(connection\), pedido: orderSn \}\)/); // v3: QR
   assert.equal((shopee.match(/writeShopeeThermalLabel\(\{ pdfBuffer: document\.buffer, connection, labelPath(?:: tempPdfPath)?, orderSn \}\)/g) || []).length, 2);
   assert.match(shopee, /separationCode: shopeeSeparationCode\(connection, orderSn\)/);
   const ml = ler('mercado-livre-print-agent.cjs');
-  assert.match(ml, /carimbarEtiqueta\(buffer, codigoMercadoLivre\(job\), \{ canal: 'mercado-livre'/);
+  assert.match(ml, /carimbarEtiqueta\(buffer, codigoMercadoLivre\(job\), \{ canal: 'mercado-livre', pedido: pedidoMercadoLivre\(job\)/); // v3: QR
   assert.match(ml, /summary\.labelIds = \[`Envio ML: \$\{shipmentId\}`\]/);
   const tk = ler('tiktok-shop-print-agent.cjs');
-  assert.match(tk, /carimbarEtiqueta\(pdf, codigo, \{ canal: 'tiktok'/);
+  assert.match(tk, /carimbarEtiqueta\(pdf, codigo, \{ canal: 'tiktok', pedido: pedidoTikTok\(job\)/); // v3: QR
   assert.match(tk, /labelIds: \[`Pacote: \$\{packageId\}`\]/);
   const zj = require('../scripts/zj-comprovantes.cjs');
   const d = zj.dadosConferenciaZj({ tipo: 'marketplace', canal: 'shopee', conexao: 'primary', pedido: '2612053SWH44NR', itens: [] });
@@ -154,4 +154,44 @@ test('zonas por canal e layout desconhecido sem carimbo', async () => {
   const r = await carimbarEtiqueta(Buffer.from(await doc.save()), 'TK 1569', { canal: 'tiktok' });
   assert.equal(r.carimbado, false); assert.match(r.motivo, /layout desconhecido/);
   assert.equal((await carimbarEtiqueta(Buffer.from(await doc.save()), 'XX 1', {})).carimbado, false, 'sem canal: sem carimbo');
+});
+
+// codigo-separacao-v3 (dono, 08/12/2026): QR de ~12 mm no carimbo para o celular abrir o pedido (devolução pelo celular).
+// "HTTPS://MERCADODOVALE.COM.BR/D/<prefixo><pedido>" em maiúsculas (modo alfanumérico do QR: menor). Carimbo 34 x 12 mm
+// (QR + código menor ao lado); se não couber, o carimbo de antes (30 x 9 / 25 x 8, só o código).
+const { linkDevolucao, CAIXA_QR_MM } = require('../scripts/codigo-separacao.cjs');
+test('v3: link do QR por canal (pedido inteiro, maiúsculas, sem espaço)', () => {
+  assert.equal(linkDevolucao('shopee-g', '261126a8r6w7n2'), 'HTTPS://MERCADODOVALE.COM.BR/D/SG261126A8R6W7N2');
+  assert.equal(linkDevolucao('shopee-m', '2612053SWH44NR'), 'HTTPS://MERCADODOVALE.COM.BR/D/SM2612053SWH44NR');
+  assert.equal(linkDevolucao('mercado-livre', '2000020003561652'), 'HTTPS://MERCADODOVALE.COM.BR/D/ML2000020003561652');
+  assert.equal(linkDevolucao('tiktok', '587586166324954214'), 'HTTPS://MERCADODOVALE.COM.BR/D/TK587586166324954214');
+  assert.equal(linkDevolucao('outro', 'X1'), ''); assert.equal(linkDevolucao('tiktok', ''), '');
+  const QR = require('qrcode');
+  for (const l of [linkDevolucao('shopee-g', '261126A8R6W7N2'), linkDevolucao('tiktok', '587586166324954214')]) {
+    const q = QR.create(l, { errorCorrectionLevel: 'M' });
+    assert.ok(q.modules.size <= 29, `QR versão 3 no máximo (${q.modules.size} módulos) para caber em 11 mm na Zebra 203 dpi`);
+  }
+  assert.deepEqual(CAIXA_QR_MM, [34, 12]);
+});
+
+test('v3: com pedido tenta o carimbo com QR (34 x 12) primeiro; sem espaço para ele, cai para o de antes', () => {
+  const caixas = [CAIXA_QR_MM, [30, 9], [25, 8]];
+  const largo = acharEspaco(paginaPbm(100, 150, [[0, 0, 100, 60], [0, 80, 100, 150], [0, 60, 20, 80], [70, 60, 100, 80]]), 50, caixas);
+  assert.deepEqual([largo.wMm, largo.hMm], [34, 12]);
+  const baixo = acharEspaco(paginaPbm(100, 150, [[0, 0, 100, 60], [0, 76, 100, 150], [0, 60, 20, 76], [70, 60, 100, 76]]), 50, caixas);
+  assert.deepEqual([baixo.wMm, baixo.hMm], [30, 9], 'buraco de 16 mm de altura: QR não cabe, sai só o código');
+});
+
+test('v3: carimbarEtiqueta com pedido desenha o QR (e o código); sem pedido, só o código como antes', { skip: !temGs && 'sem ghostscript' }, async () => {
+  const { PDFDocument, rgb } = require('pdf-lib');
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([288, 432]); // Shopee 101,6 x 152,4
+  page.drawRectangle({ x: 20, y: 330, width: 240, height: 80, color: rgb(0, 0, 0) });
+  const original = Buffer.from(await doc.save());
+  const r = await carimbarEtiqueta(original, 'SG W7N2', { canal: 'shopee-g', pedido: '261126A8R6W7N2' });
+  assert.equal(r.carimbado, true); assert.equal(r.qr, true); assert.equal(r.link, 'HTTPS://MERCADODOVALE.COM.BR/D/SG261126A8R6W7N2');
+  assert.deepEqual([r.espaco.wMm, r.espaco.hMm], [34, 12]);
+  assert.ok(r.espaco.yMm + 12 <= 52 || r.espaco.yMm >= 109, 'fora do destinatário da Shopee');
+  const s = await carimbarEtiqueta(original, 'SG W7N2', { canal: 'shopee-g' });
+  assert.equal(s.carimbado, true); assert.equal(s.qr, false); assert.deepEqual([s.espaco.wMm, s.espaco.hMm], [30, 9]);
 });

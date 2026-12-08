@@ -10,8 +10,10 @@ const { codigoSeparacao, carimbarEtiqueta } = require('./codigo-separacao.cjs');
 
 // codigo-separacao-v1: Mercado Livre = "ML" + os 5 últimos dígitos do nº do envio, que o próprio ML destaca em negrito
 // na etiqueta ("Envio: 487361 69808"). O nº do pedido não aparece na etiqueta.
+// codigo-separacao-v3: o QR leva o nº do pedido do ML (a página de devolução acha o pedido por ele)
+function pedidoMercadoLivre(job = {}) { return buildMercadoLivreSummaryData(job).orderSn || job.shipmentId; }
 function codigoMercadoLivre(job = {}) {
-    const pedido = buildMercadoLivreSummaryData(job).orderSn || job.shipmentId;
+    const pedido = pedidoMercadoLivre(job);
     return codigoSeparacao({ canal: 'mercado-livre', pedido, base: job.shipmentId });
 }
 
@@ -129,7 +131,7 @@ async function executeMercadoLivreJob({ job, settings, request, print, directory
                     buffer = await request(`${prefix}/${step.name}`, { pdf: true });
                     if (step.name === 'label') {
                         buffer = await keepFirstPdfPages(buffer, 2);
-                        buffer = (await carimbarEtiqueta(buffer, codigoMercadoLivre(job), { canal: 'mercado-livre', log: logger })).buffer;
+                        buffer = (await carimbarEtiqueta(buffer, codigoMercadoLivre(job), { canal: 'mercado-livre', pedido: pedidoMercadoLivre(job), log: logger })).buffer;
                     }
                 }
                 const pdf = await PDFDocument.load(buffer);

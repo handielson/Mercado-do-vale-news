@@ -999,6 +999,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // marketplace-returns-v1: devolução pelo QR da etiqueta (/admin/devolucoes/*) + Shopee PF cancelada depois de enviada espera o pacote
+  if (process.argv.includes('--marketplace-returns-only') || process.argv.includes('--marketplace-returns-check')) {
+    await require('./scripts/deploy-marketplace-returns.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--marketplace-returns-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--shopee-g-stock-only') || process.argv.includes('--shopee-g-stock-check')) {
     await require('./scripts/deploy-shopee-g-stock.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--shopee-g-stock-check'),

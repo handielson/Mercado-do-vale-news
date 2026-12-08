@@ -142,6 +142,8 @@ const CatalogConfigPage = lazy(() => import('../pages/admin/CatalogConfigPage'))
 const MarketingPage = lazy(() => import('../pages/admin/settings/MarketingPage'));
 const SalesPage = lazy(() => import('../pages/admin/sales/SalesPage'));
 const SaleReturnsPage = lazy(() => import('../pages/admin/sales/SaleReturnsPage'));
+// marketplace-returns-v1: devolução de pedido de marketplace pelo QR da etiqueta (/D/<código> no nginx vem para cá)
+const MarketplaceReturnsPage = lazy(() => import('../pages/admin/sales/MarketplaceReturnsPage'));
 const BlingPage = lazy(() => import('../pages/admin/settings/BlingPage'));
 const ShopeePage = lazy(() => import('../pages/admin/settings/ShopeePage'));
 const ShopeeTemplatesPage = lazy(() => import('../pages/admin/settings/ShopeeTemplatesPage'));
@@ -333,6 +335,22 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute requireAdmin={true}>
         <AdminLayout><ProductStorefrontOffersPage /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/admin/devolucao",
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><MarketplaceReturnsPage /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/admin/devolucao/:codigo",
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><MarketplaceReturnsPage /></AdminLayout>
       </ProtectedRoute>
     )
   },

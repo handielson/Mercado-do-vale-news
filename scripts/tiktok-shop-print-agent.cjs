@@ -10,8 +10,10 @@ const { codigoSeparacao, carimbarEtiqueta } = require('./codigo-separacao.cjs');
 
 // codigo-separacao-v1: TikTok = "TK" + fim do rastreio TikTok (impresso na etiqueta, ao lado do da transportadora).
 // O nº do pedido e o do pacote não aparecem na etiqueta; sem rastreio, usa o fim do pacote.
+// codigo-separacao-v3: o QR leva o nº do pedido do TikTok (a página de devolução acha o pedido por ele)
+function pedidoTikTok(job = {}) { return job.summary?.orderSn || job.orderId || job.packageId; }
 function codigoTikTok(job = {}) {
-  return codigoSeparacao({ canal: 'tiktok', pedido: job.summary?.orderSn || job.orderId || job.packageId,
+  return codigoSeparacao({ canal: 'tiktok', pedido: pedidoTikTok(job),
     base: job.summary?.trackingNumber || job.packageId });
 }
 const { prepareMercadoLivreSummaryPrinter } = require('./mercado-livre-print-agent.cjs');
@@ -94,7 +96,7 @@ async function executeTikTokPrintJob({ job, settings, request, print, getStockLo
         const codigo = codigoTikTok(job);
         if (step.name === 'label') {
           pdf = await request(`${route}/label`, { pdf: true });
-          pdf = (await carimbarEtiqueta(pdf, codigo, { canal: 'tiktok', log: logger })).buffer;
+          pdf = (await carimbarEtiqueta(pdf, codigo, { canal: 'tiktok', pedido: pedidoTikTok(job), log: logger })).buffer;
         } else {
           const summary = { ...job.summary, marketplaceName: 'TIKTOK SHOP', items: (job.summary?.items || []).map(item => ({ ...item })),
             separationCode: codigo, labelIds: [`Pacote: ${packageId}`] };

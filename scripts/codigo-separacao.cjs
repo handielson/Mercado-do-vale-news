@@ -85,6 +85,32 @@ const LAYOUTS = {
     'shopee-m': { paginaMm: [101.6, 152.4], proibidas: [[0, 52, 101.6, 109]] },
     'shopee-g': { paginaMm: [101.6, 152.4], proibidas: [[0, 52, 101.6, 109]] },
 };
+// codigo-separacao-v3 (dono, 08/12/2026): QR de ~11-12 mm para o celular abrir o pedido (devolução: voltar ao estoque ou não).
+// Link curto em MAIÚSCULAS (modo alfanumérico do QR = versão 2/3, módulo de ~0,4 mm na Zebra 203 dpi). O nginx manda
+// /D/<código> para /admin/devolucao/<código>. Carimbo com QR = 34 x 12 mm (QR + código); se não couber, só o QR em 14 x 14
+// (a etiqueta da Shopee não tem outro branco: cabe entre o logo e o QR dela, e o nº do pedido já está impresso);
+// se nem isso, o carimbo de antes (só código).
+const CAIXA_QR_MM = [34, 12];
+const CAIXA_SO_QR_MM = [14, 14];
+const LINK_QR = 'HTTPS://MERCADODOVALE.COM.BR/D/';
+function linkDevolucao(canal, pedido) {
+    const p = PREFIXO[canal]; const id = limpo(pedido);
+    return p && id ? `${LINK_QR}${p}${id}` : '';
+}
+/** Desenha o QR (quadrados pretos, uma faixa por linha de módulos seguidos) com o canto de baixo/esquerda em (x, y). */
+function desenharQr(page, texto, x, y, lado, rgb) {
+    const q = require('qrcode').create(texto, { errorCorrectionLevel: 'M' });
+    const n = q.modules.size; const m = lado / n;
+    for (let r = 0; r < n; r += 1) {
+        for (let c = 0; c < n; c += 1) {
+            if (!q.modules.get(r, c)) continue;
+            let fim = c; while (fim + 1 < n && q.modules.get(r, fim + 1)) fim += 1;
+            page.drawRectangle({ x: x + c * m, y: y + lado - (r + 1) * m, width: (fim - c + 1) * m + 0.05, height: m + 0.05, color: rgb(0, 0, 0) });
+            c = fim;
+        }
+    }
+    return n;
+}
 const FOLGAS_MM = [6, 3]; // tenta longe de tudo; se não couber, com a folga mínima (zona de silêncio)
 const FOLGA_MM = FOLGAS_MM[FOLGAS_MM.length - 1];
 const BORDA_MM = 3;
@@ -136,7 +162,7 @@ function acharEspaco(pagina, dpi = DPI_BUSCA, caixas = CAIXAS_MM, folgas = FOLGA
  * Carimba o código na 1ª página da etiqueta (PDF do marketplace já pronto para a Zebra).
  * Retorna { buffer, carimbado, espaco }. Nunca lança: em qualquer problema devolve a etiqueta original.
  */
-async function carimbarEtiqueta(pdfBuffer, codigo, { canal, exec, log = console } = {}) {
+async function carimbarEtiqueta(pdfBuffer, codigo, { canal, pedido = '', exec, log = console } = {}) {
     if (!codigo) return { buffer: pdfBuffer, carimbado: false };
     const layout = LAYOUTS[canal];
     if (!layout) return { buffer: pdfBuffer, carimbado: false, motivo: 'canal sem zona do destinatário definida' };
@@ -150,7 +176,8 @@ async function carimbarEtiqueta(pdfBuffer, codigo, { canal, exec, log = console 
         if (Math.abs(wPt * mmPorPt - layout.paginaMm[0]) > 3 || Math.abs(hPt * mmPorPt - layout.paginaMm[1]) > 3) {
             return { buffer: pdfBuffer, carimbado: false, motivo: `etiqueta ${Math.round(wPt * mmPorPt)}x${Math.round(hPt * mmPorPt)} mm: layout desconhecido` };
         }
-        const espaco = acharEspaco(await renderizarPrimeiraPagina(pdfBuffer, { exec }), DPI_BUSCA, CAIXAS_MM, FOLGAS_MM, layout.proibidas);
+        const link = linkDevolucao(canal, pedido);
+        const espaco = acharEspaco(await renderizarPrimeiraPagina(pdfBuffer, { exec }), DPI_BUSCA, link ? [CAIXA_QR_MM, CAIXA_SO_QR_MM, ...CAIXAS_MM] : CAIXAS_MM, FOLGAS_MM, layout.proibidas);
         if (!espaco) return { buffer: pdfBuffer, carimbado: false, motivo: 'sem espaço em branco' };
         const mm = 72 / 25.4;
         const box = page.getMediaBox();
@@ -158,16 +185,25 @@ async function carimbarEtiqueta(pdfBuffer, codigo, { canal, exec, log = console 
         const w = espaco.wMm * mm; const h = espaco.hMm * mm;
         const y = box.y + box.height - espaco.yMm * mm - h;
         const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-        let size = h * 0.72;
-        while (size > 8 && bold.widthOfTextAtSize(codigo, size) > w - 6) size -= 0.5;
+        const comQr = Boolean(link) && [CAIXA_QR_MM, CAIXA_SO_QR_MM].some(([cw, ch]) => espaco.wMm === cw && espaco.hMm === ch);
+        const soQr = comQr && espaco.wMm === CAIXA_SO_QR_MM[0];
         page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1), borderColor: rgb(0, 0, 0), borderWidth: 1.5 });
-        const tw = bold.widthOfTextAtSize(codigo, size);
-        page.drawText(codigo, { x: x + (w - tw) / 2, y: y + (h - size * 0.72) / 2, size, font: bold, color: rgb(0, 0, 0) });
-        return { buffer: Buffer.from(await pdf.save()), carimbado: true, espaco };
+        // com QR: QR de 11 mm à esquerda (0,5 mm da borda = zona branca do próprio carimbo) e o código menor à direita
+        const lado = comQr ? h - 1 * mm : 0;
+        if (comQr) desenharQr(page, link, x + 0.5 * mm, y + 0.5 * mm, lado, rgb);
+        if (!soQr) {
+            const tx0 = comQr ? x + lado + 1.5 * mm : x; const tw0 = comQr ? w - lado - 2 * mm : w;
+            let size = comQr ? h * 0.5 : h * 0.72;
+            while (size > 8 && bold.widthOfTextAtSize(codigo, size) > tw0 - (comQr ? 2 : 6)) size -= 0.5;
+            const tw = bold.widthOfTextAtSize(codigo, size);
+            page.drawText(codigo, { x: tx0 + (tw0 - tw) / 2, y: y + (h - size * 0.72) / 2, size, font: bold, color: rgb(0, 0, 0) });
+        }
+        return { buffer: Buffer.from(await pdf.save()), carimbado: true, espaco, qr: comQr, link: comQr ? link : '' };
     } catch (e) {
         log.warn?.(`[CODIGO] etiqueta sem carimbo (${String(e.message).split('\n')[0]})`);
         return { buffer: pdfBuffer, carimbado: false, motivo: 'erro' };
     }
 }
 
-module.exports = { codigoSeparacao, carimbarEtiqueta, acharEspaco, caminhoRegistro, PREFIXO, CAIXAS_MM, FOLGA_MM, FOLGAS_MM, LAYOUTS };
+module.exports = { codigoSeparacao, carimbarEtiqueta, acharEspaco, caminhoRegistro, PREFIXO, CAIXAS_MM, FOLGA_MM, FOLGAS_MM, LAYOUTS,
+    linkDevolucao, CAIXA_QR_MM, CAIXA_SO_QR_MM, LINK_QR }; // codigo-separacao-v3

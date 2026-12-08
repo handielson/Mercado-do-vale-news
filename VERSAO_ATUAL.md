@@ -1,3 +1,10 @@
+# v1.2.1015-devolucao-qr
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, site, nginx e agente de impressão, 08/12).
+Devolução pela etiqueta: QR no carimbo da etiqueta de envio abre o pedido no celular; página "Devolução de marketplace" no admin destina cada item (voltar ao estoque ou avariado). Registro: `docs/versoes/2026-12-08-v1.2.1015-devolucao-qr.md`.
+
+---
+
 # v1.2.1014-alerta-falhas-bot
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).

@@ -917,7 +917,7 @@ async function writeShopeeThermalLabel({ pdfBuffer, connection, labelPath, order
     }
     const etiqueta = await expandShopeeLabelForThermalPaper(labelSource);
     // codigo-separacao-v1: carimba o código numa área branca da etiqueta (sem área segura, sai como veio)
-    fs.writeFileSync(labelPath, orderSn ? (await carimbarEtiqueta(etiqueta, shopeeSeparationCode(connection, orderSn), { canal: shopeeCanal(connection) })).buffer : etiqueta);
+    fs.writeFileSync(labelPath, orderSn ? (await carimbarEtiqueta(etiqueta, shopeeSeparationCode(connection, orderSn), { canal: shopeeCanal(connection), pedido: orderSn })).buffer : etiqueta);
 }
 
 function delay(ms) { return new Promise(res => setTimeout(res, ms)); }

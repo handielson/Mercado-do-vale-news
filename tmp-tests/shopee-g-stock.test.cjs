@@ -12,9 +12,10 @@ function world() {
     if (/CREATE TABLE/.test(sql)) return [{}];
     if (/FROM shopee_shop_connections/.test(sql)) return [[{ id: 'g1', display_name: 'Shopee - Gláucia' }]];
     if (/FROM marketplace_sales_cache/.test(sql)) return [st.sales];
-    if (/INSERT IGNORE INTO shopee_g_stock_moves/.test(sql)) { const k = [a[0], a[1], a[2], a[4]].join('|'); if (moves.find((m) => m.k === k)) return [{ affectedRows: 0 }]; moves.push({ k, status: 'sending', attempts: 0 }); return [{ affectedRows: 1 }]; }
+    if (/INSERT IGNORE INTO shopee_g_stock_moves/.test(sql)) { const k = [a[0], a[1], a[2], a[4]].join('|'); if (moves.find((m) => m.k === k)) return [{ affectedRows: 0 }]; moves.push({ k, status: a[5] || 'sending', attempts: 0 }); return [{ affectedRows: 1 }]; }
     if (/SELECT status, attempts FROM shopee_g_stock_moves/.test(sql)) return [[moves.find((m) => m.k === a.join('|'))]];
     if (/SELECT attempts FROM shopee_g_stock_moves/.test(sql)) return [[moves.find((m) => m.k === a.join('|'))]];
+    if (/SELECT 1 FROM shopee_g_stock_moves/.test(sql) && /op='V'/.test(sql)) return [[moves.find((x) => x.k === [a[0], a[1], a[2], 'V'].join('|')) ? { 1: 1 } : undefined]];
     if (/SELECT 1 FROM shopee_g_stock_moves/.test(sql)) { const m = moves.find((x) => x.k === [a[0], a[1], a[2], 'S'].join('|')); return [[m && m.status === 'ok' ? { 1: 1 } : undefined]]; }
     if (/UPDATE shopee_g_stock_moves SET status='sending'/.test(sql)) { moves.find((m) => m.k === a.join('|')).status = 'sending'; return [{}]; }
     if (/UPDATE shopee_g_stock_moves SET status='ok'/.test(sql)) { const m = moves.find((x) => x.k === a.slice(1).join('|')); m.status = 'ok'; m.attempts += 1; return [{}]; }
@@ -89,4 +90,43 @@ test('pedido que já está no Bling não baixa de novo', async () => {
   await s.tick();
   assert.equal(w.bling.length, 0);
   assert.equal(w.moves[0].status, 'bling');
+});
+
+// shopee-g-devolucao-v1 (08/12/2026): cancelado DEPOIS de sair da loja não devolve sozinho; volta quando o dono confere (QR)
+test('devolução: enviado e depois cancelado = espera o pacote (sem entrada) e avisa; o dono confere = entrada uma vez', async () => {
+  const w = world(); const notes = [];
+  const s = createShopeeIndividualStock({ pool: w.pool, fetchImpl: w.fetch, getAuthHeader: async () => 'Bearer x', notify: async (t) => notes.push(t), logger: {} });
+  w.sales.push(sale('261126A8R6W7N2', 'SHIPPED', [{ sku: 'SLNBKUG', quantity: 2 }]));
+  await s.tick();
+  assert.equal(w.bling.length, 1, 'saída'); assert.ok(w.moves.find((m) => m.k === 'g1|261126A8R6W7N2|SLNBKUG|V'), 'marcou que saiu da loja');
+  w.sales[0].status = 'CANCELLED';
+  const r = await s.tick();
+  assert.equal(r.entrada, 0); assert.equal(r.devolucao, 1);
+  assert.equal(w.bling.length, 1, 'nada de entrada antes do pacote voltar');
+  assert.equal(w.moves.find((m) => m.k === 'g1|261126A8R6W7N2|SLNBKUG|E').status, 'devolucao');
+  assert.match(notes[0], /Cancelado depois de enviado/); assert.match(notes[0], /QR da etiqueta/);
+  await s.tick(); assert.equal(notes.length, 1, 'avisa uma vez'); assert.equal(w.bling.length, 1);
+  assert.equal(await s.liberarDevolucao({ connectionId: 'g1', orderSn: '261126A8R6W7N2', sku: 'SLNBKUG', quantity: 2, shopName: 'Shopee - Gláucia' }), 'ok');
+  assert.deepEqual(w.bling[1], { produto: { id: 111 }, deposito: { id: 5 }, operacao: 'E', quantidade: 2, observacoes: 'Devolução conferida Shopee - Gláucia pedido 261126A8R6W7N2' });
+  assert.equal(await s.liberarDevolucao({ connectionId: 'g1', orderSn: '261126A8R6W7N2', sku: 'SLNBKUG', quantity: 2 }), 'ja', 'não entra duas vezes');
+  assert.equal(await s.liberarDevolucao({ connectionId: 'g1', orderSn: 'NUNCASAIU', sku: 'SLNBKUG', quantity: 1 }), 'nao_saiu');
+  assert.equal(w.bling.length, 2);
+});
+
+test('cancelado antes de sair da loja (etiqueta impressa, pacote aqui) continua devolvendo sozinho', async () => {
+  const w = world();
+  const s = createShopeeIndividualStock({ pool: w.pool, fetchImpl: w.fetch, getAuthHeader: async () => 'Bearer x', notify: async () => {}, logger: {} });
+  w.sales.push(sale('P2', 'READY_TO_SHIP', [{ sku: 'SLNBKUG', quantity: 1 }]));
+  await s.tick(); w.sales[0].status = 'CANCELLED';
+  assert.equal((await s.tick()).entrada, 1);
+  assert.equal(w.bling.at(-1).operacao, 'E');
+});
+
+test('lancarBling: entrada/saída avulsa pelo SKU (kit = componentes)', async () => {
+  const w = world();
+  const s = createShopeeIndividualStock({ pool: w.pool, fetchImpl: w.fetch, getAuthHeader: async () => 'Bearer x', notify: async () => {}, logger: {} });
+  assert.deepEqual(await s.lancarBling({ sku: 'KIT2', quantity: 1, op: 'E', observacao: 'Devolução conferida ML pedido 1' }), ['111']);
+  assert.deepEqual(w.bling[0], { produto: { id: 111 }, deposito: { id: 5 }, operacao: 'E', quantidade: 2, observacoes: 'Devolução conferida ML pedido 1' });
+  await assert.rejects(() => s.lancarBling({ sku: 'KIT2', quantity: 1, op: 'X' }), /inválida/);
+  await assert.rejects(() => s.lancarBling({ sku: 'NAOEXISTE', quantity: 1, op: 'E' }), /sem produto/);
 });
