@@ -29,11 +29,12 @@ function fakeDb({ produto = {}, unidades = 0, linksExistentes = [] } = {}) {
   const conn = { query, release() {} };
   return { pool: { query, getConnection: async () => conn }, pubs, links, log, produto: p };
 }
-function fakeMl({ falhaPost = false, validacaoFalha = false } = {}) {
+function fakeMl({ falhaPost = false, validacaoFalha = false, tags = [] } = {}) {
   const calls = []; let seq = 100;
   const request = async (resource, opts = {}) => {
     const method = opts.method || 'GET'; const body = opts.body ? JSON.parse(opts.body) : null;
     calls.push({ method, resource, body });
+    if (resource === '/users/me') return { id: 1, tags };
     if (resource === '/items/validate') { if (validacaoFalha) throw Object.assign(new Error('Mercado Livre recusou a validação: item.price.invalid'), { statusCode: 400 }); return null; }
     if (resource === '/items' && method === 'POST') { if (falhaPost) throw Object.assign(new Error('timeout'), { remoteStatus: 504 }); seq++; return { id: `MLB${seq}`, permalink: `https://produto.mercadolivre.com.br/MLB-${seq}-x`, seller_id: 1 }; }
     if (/\/items\/MLB\d+\/description$/.test(resource)) { if (method === 'GET') throw Object.assign(new Error('nf'), { remoteStatus: 404 }); return { ok: true }; }
@@ -121,6 +122,14 @@ test('descrição aprovada da Débora: só em anúncio ligado ao MdV, com aprova
   await assert.rejects(api.aplicarDescricao({ ...corpo, itemId: 'MLB999' }), /não está ligado/);
   await assert.rejects(api.aplicarDescricao({ ...corpo, aprovacao: null }), /aprova/i);
   assert.equal(ml.posts().length, 0, 'descrição nunca cria anúncio');
+});
+
+test('conta no modelo novo do ML (user_product_seller): vai family_name no lugar do title (validate e POST)', async () => {
+  const db = fakeDb(); const ml = fakeMl({ tags: ['normal', 'user_product_seller'] }); const api = pub.createAgentMlPublish({ pool: db.pool, request: ml.request });
+  await api.publicar(pedido());
+  for (const c of ml.calls.filter((x) => x.method === 'POST' && ['/items/validate', '/items'].includes(x.resource))) {
+    assert.equal(c.body.title, undefined, c.resource); assert.equal(c.body.family_name, 'Cabo USB-C 1m Compatível Com Celulares', c.resource);
+  }
 });
 
 (async () => { let f = 0; for (const { n, f: fn } of tests) { try { await fn(); console.log('ok - ' + n); } catch (e) { f++; console.log('FALHOU - ' + n + '\n  ' + (e.stack || e).toString().split('\n').slice(0, 4).join('\n  ')); } } console.log(`${tests.length - f}/${tests.length}`); if (f) process.exit(1); })();

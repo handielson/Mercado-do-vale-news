@@ -1,3 +1,10 @@
+# v1.2.1010-lia-family-name
+
+Data: 07/12/2026. Branch: `main`. Status: **publicando** (API, 07/12).
+Lia: conta no modelo novo do ML publica com family_name no lugar do title (o #204 tinha sido recusado com body.required_fields; nada foi criado). Registro: `docs/versoes/2026-12-07-v1.2.1010-lia-family-name.md`.
+
+---
+
 # v1.2.1009-lia-publica-ml
 
 Data: 07/12/2026. Branch: `main`. Status: **publicando** (API, 07/12).

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1009-lia-publica-ml",
+  "version": "v1.2.1010-lia-family-name",
   "date": "2026-12-07",
   "status": "publicando",
   "branch": "main",
-  "tag": "v1.2.1009-lia-publica-ml",
+  "tag": "v1.2.1010-lia-family-name",
   "release_vps": "/var/www/mdv-site/releases/20261207-234505-v1-2-1007-sku-entrada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Mercado Livre, Parte B: rota da Lia do Lançamento publica o anúncio aprovado pelo dono em clássico e premium (ativo, Mercado Envios), com trava de aprovação, de duplicidade, de celular/IMEI, de preço da loja e de estoque; liga o anúncio ao produto e grava a descrição. Rota para aplicar as descrições aprovadas da Débora. Site não republicado.",
+  "summary": "Lia (publicação no ML): conta no modelo novo do ML (user_product_seller) publica com family_name no lugar do title, a mesma regra do validar da Parte A. Sem isso o ML recusava com body.required_fields (anúncio #204).",
   "gestao_mdv_android": {
     "version_name": "0.14.0",
     "version_code": 67

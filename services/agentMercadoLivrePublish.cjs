@@ -103,6 +103,10 @@ function createAgentMlPublish({ pool, request }) {
       if (!itemId) {
         const [outro] = await conn.query('SELECT item_id FROM agent_ml_publications WHERE product_id = ? AND listing_type = ? AND proposta_id <> ? AND item_id IS NOT NULL', [c.produto.id, c.listingType, c.propostaId]);
         if (outro.length) throw fail(`Este produto já tem anúncio ${c.listingType === 'gold_pro' ? 'premium' : 'clássico'} publicado pela equipe (${outro[0].item_id}).`, 409);
+        // Conta no modelo novo do ML (tag user_product_seller): family_name no lugar do title (mesma regra do validar da Parte A
+        // e do modeOf da publicação). Sem isso o ML responde body.required_fields (caso real #204, 07/12).
+        const eu = await request('/users/me').catch(() => null);
+        if (Array.isArray(eu?.tags) && eu.tags.includes('user_product_seller')) { const { title, ...resto } = c.payload; c.payload = { ...resto, family_name: title }; }
         await request('/items/validate', { method: 'POST', body: JSON.stringify(c.payload) });
         await conn.query(`INSERT INTO agent_ml_publications (proposta_id, listing_type, product_id, sku, aprovado_por, aprovado_em, status)
           VALUES (?, ?, ?, ?, ?, ?, 'enviando')`, [c.propostaId, c.listingType, c.produto.id, c.produto.sku, c.por, c.em]);
