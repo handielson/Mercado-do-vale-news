@@ -34,7 +34,7 @@ test('aplicar: pai e filhos fora do tipo; PUT com o produto inteiro e só o NCM 
   const f = fake(rows); const puts = [];
   const bling = { get: async (path) => ({ status: 200, json: { data: { id: Number(path.split('/')[1]), nome: 'X', estoque: { minimo: 1 }, tributacao: { ncm: '8517.12.32', origem: 0 }, variacoes: [{ id: 1 }] } } }),
     put: async (path, body) => { puts.push([path, body]); return { status: 200, json: {} }; } };
-  const n = createNcmAuto({ pool: f.pool, bling });
+  const n = createNcmAuto({ pool: f.pool, bling, pausaMs: 0 });
   const sim = await n.ajustar({ modo: 'simular' });
   assert.deepEqual(sim.corrigiria.map((x) => [x.sku, x.novo]), [['CSRC75', '3926.90.90'], ['CSRC75PT', '3926.90.90'], ['P3D', '7003.20.00']]);
   assert.deepEqual(sim.paraDono.map((x) => x.sku), ['HID']);
@@ -52,7 +52,7 @@ test('aplicar: pai e filhos fora do tipo; PUT com o produto inteiro e só o NCM 
 test('erro do Bling não grava no MdV e vai para a lista de erros', async () => {
   const f = fake([R('1', 'C1', 'Capa de silicone X', '8517.12.32')]);
   const bling = { get: async () => ({ status: 200, json: { data: { id: 91, tributacao: {} } } }), put: async () => ({ status: 400, json: { error: { description: 'NCM inválido' } } }) };
-  const r = await createNcmAuto({ pool: f.pool, bling }).ajustar({ modo: 'aplicar' });
+  const r = await createNcmAuto({ pool: f.pool, bling, pausaMs: 0 }).ajustar({ modo: 'aplicar' });
   assert.deepEqual(r.erros.map((e) => e.erro), ['NCM inválido']);
   assert.equal(f.updates.length, 0);
 });

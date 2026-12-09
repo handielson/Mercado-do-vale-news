@@ -1,3 +1,10 @@
+# v1.2.1063-ncm-auto-pausa
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.68.5).
+NCM automático com pausa (limite do Bling); 48 peças corrigidas na 1ª rodada; a Cora segue corrigindo a cada 10 min. Registro: `docs/versoes/2026-12-09-v1.2.1063-ncm-auto-pausa.md`.
+
+---
+
 # v1.2.1062-ncm-auto
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

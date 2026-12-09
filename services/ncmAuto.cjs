@@ -44,7 +44,7 @@ function ncmSugerido(nome) {
   return null;
 }
 
-function createNcmAuto({ pool, bling = null, logger = console, now = () => Date.now() } = {}) {
+function createNcmAuto({ pool, bling = null, logger = console, now = () => Date.now(), pausaMs = 900 } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error('ncm-auto-v1: falta pool');
   const q = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
   let pronto = null;
@@ -99,7 +99,8 @@ function createNcmAuto({ pool, bling = null, logger = console, now = () => Date.
     }
     if (modo === 'simular') return { ok: true, modo, corrigiria: corrigir.slice(0, limite), totalCorrigir: corrigir.length, paraDono: paraDono.slice(0, 50), totalParaDono: paraDono.length };
     const feitos = []; const erros = [];
-    for (const it of corrigir.slice(0, limite)) {
+    for (const [k, it] of corrigir.slice(0, limite).entries()) {
+      if (k && pausaMs > 0) await new Promise((r) => setTimeout(r, pausaMs)); // o Bling limita as chamadas por segundo (2 por produto)
       try {
         const antesBling = await trocarNoBling(it.blingId, it.novo);
         await pool.query('UPDATE products SET ncm = ? WHERE id = ?', [it.novo, it.productId]);

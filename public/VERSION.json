@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1062-ncm-auto",
+  "version": "v1.2.1063-ncm-auto-pausa",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1062-ncm-auto",
+  "tag": "v1.2.1063-ncm-auto-pausa",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "NCM automático (ncm-auto-v1, dono 09/12: \"ajuste pela api todos que forem aparecendo\"): película/capa com NCM fora do tipo é corrigida no Bling (GET + PUT só da tributação) e no MdV, pai e variações; o que o nome não afirma (hidrogel, cerâmica, couro, teclado…) fica para o dono. Histórico em mdv_ncm_ajustes. Capa com teclado e case de fone saem do filtro de capa dos combos.",
+  "summary": "NCM automático: pausa de 0,9 s entre produtos (limite de chamadas do Bling). 1ª rodada em 09/12: 48 peças corrigidas no Bling e no MdV (capas 8517.12.32 → 3926.90.90; película sem NCM → 7003.20.00), conferido no Bling. Painel 1.68.5: a Cora corrige até 5 por tique e avisa no grupo de kits.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -105,16 +105,15 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/ncmAuto.cjs",
-    "services/comboAuto.cjs",
-    "scripts/deploy-ncm-auto.cjs",
-    "deploy-vps-server-only.cjs",
     "tmp-tests/ncm-auto.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1062-ncm-auto.md"
+    "docs/versoes/2026-12-09-v1.2.1063-ncm-auto-pausa.md"
   ],
   "validations": [
-    "ncm-auto + combo-auto: 13/13"
+    "ncm-auto: 3/3",
+    "painel 1.68.5: 693/693",
+    "Bling conferido: CSRC75 3926.90.90, P3DPO12P 7003.20.00"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,5 +300,5 @@
     "version": "1.68.0",
     "note": "🧩 Cora dos Combos: 2 combos sempre esperando, foto principal montada ou do dono, aprendizagem (10 seguidas → cria sozinha, até 3/dia). Interruptor anuncios.combos.ligado (scripts/combos.js)."
   },
-  "previous_release": "v1.2.1061-deploy-trava publicada."
+  "previous_release": "v1.2.1062-ncm-auto publicada."
 }
