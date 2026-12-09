@@ -1,3 +1,10 @@
+# v1.2.1057-combos-cores
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Combos por celular: 3 películas + capa, todas as cores (cada cor um item no ML com o mesmo nome de família). Registro: `docs/versoes/2026-12-09-v1.2.1057-combos-cores.md`.
+
+---
+
 # v1.2.1056-combos-nome
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.68.0).

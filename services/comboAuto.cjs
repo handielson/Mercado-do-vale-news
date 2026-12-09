@@ -77,8 +77,9 @@ const modeloBonito = (m) => String(m || '').split(' ').filter(Boolean).map((w) =
 const corDaCapa = (nome) => txt(/\bcor\s*:\s*([^|/,]+)$/i.exec(String(nome || ''))?.[1] || '', 30);
 /** Nome do combo: o modelo em comum (não a lista inteira da película) e a cor da capa. Pura. */
 const nomeCombo = (modelo, cor = '') => txt(`Kit Película + Capa para ${modeloBonito(modelo)}${cor ? ` · Capa ${cor}` : ''}`, 120);
-const skuCombo = (a, b) => txt(`CB-${a}-${b}`, 60).replace(/\s+/g, '');
-const chaveCombo = (ids) => [...ids].map(String).sort().join('+');
+const skuCombo = (a, b, q = 1) => txt(`CB${q > 1 ? q : ''}-${a}-${b}`, 60).replace(/\s+/g, ''); // combos-cores-v1: CB3- = 3 películas
+// combos-cores-v1: a quantidade entra na chave ("<id>x3"); × 1 fica só o id (igual aos combos antigos)
+const chaveCombo = (ids, qtd = {}) => [...ids].map((id) => `${id}${Number(qtd[id]) > 1 ? `x${Number(qtd[id])}` : ''}`).sort().join('+');
 
 function payloadBling(base, { componentes, nome, sku, precoCents, descricaoCurta, pesoLiquido, pesoBruto }) {
   const trib = base.tributacao || {};
@@ -87,16 +88,16 @@ function payloadBling(base, { componentes, nome, sku, precoCents, descricaoCurta
     unidade: txt(base.unidade || 'UN', 6) || 'UN', pesoLiquido: r3(pesoLiquido), pesoBruto: r3(pesoBruto), volumes: 1, itensPorCaixa: 1,
     descricaoCurta: txt(descricaoCurta, 2000),
     tributacao: { origem: Number.isInteger(Number(trib.origem)) ? Number(trib.origem) : 0, ...(trib.ncm ? { ncm: trib.ncm } : {}), ...(trib.cest ? { cest: trib.cest } : {}) },
-    estrutura: { tipoEstoque: 'V', lancamentoEstoque: '', componentes: componentes.map((c) => ({ produto: { id: Number(c.blingId) }, quantidade: 1 })) },
+    estrutura: { tipoEstoque: 'V', lancamentoEstoque: '', componentes: componentes.map((c) => ({ produto: { id: Number(c.blingId) }, quantidade: Math.max(1, Math.trunc(Number(c.quantidade) || 1)) })) },
   };
   if (base.categoria?.id) p.categoria = { id: Number(base.categoria.id) };
   if (base.dimensoes && typeof base.dimensoes === 'object') p.dimensoes = { ...base.dimensoes };
   return p;
 }
-function ehComboCerto(detalhe, blingIds) {
+function ehComboCerto(detalhe, blingIds) { // blingIds: ['10', '20'] (× 1) ou [{id, quantidade}]
   const c = detalhe?.estrutura?.componentes || [];
   const a = c.map((x) => `${x?.produto?.id}:${Number(x?.quantidade)}`).sort().join(',');
-  const b = blingIds.map((id) => `${id}:1`).sort().join(',');
+  const b = blingIds.map((x) => (typeof x === 'object' ? `${x.id}:${Number(x.quantidade) || 1}` : `${x}:1`)).sort().join(',');
   return detalhe?.formato === 'E' && a === b;
 }
 function motivoBling(resp) {
@@ -129,15 +130,24 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
 
   /** Combos que já existem no MdV (product_combos de vários filhos): chave dos filhos. */
   async function chavesExistentes() {
-    const rows = await q(`SELECT pc.combo_product_id, GROUP_CONCAT(pc.child_product_id ORDER BY pc.child_product_id SEPARATOR '+') AS filhos
+    const rows = await q(`SELECT pc.combo_product_id, GROUP_CONCAT(CONCAT(pc.child_product_id, IF(pc.quantity > 1, CONCAT('x', pc.quantity), '')) ORDER BY pc.child_product_id SEPARATOR '+') AS filhos
       FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id WHERE k.status = 'active' GROUP BY pc.combo_product_id`);
     return new Set(rows.map((r) => String(r.filhos || '')));
   }
 
+  /**
+   * combos-cores-v1 (09/12/2026, dono: "não dá para fazer para o anúncio pegar todas as cores de capas?"; "3 películas é bom para o usuário
+   * comum"): UMA sugestão por celular — N películas (padrão 3) + 1 capa, com TODAS as cores de capa em estoque. Cada cor vira um combo
+   * (composição) e um item no ML com o mesmo family_name (o ML junta as cores numa página com o seletor de cor, categoria Capas).
+   * Preço igual em todas as cores (pela capa mais cara): soma − desconto, terminando em ,90, nunca abaixo da margem.
+   * Estoque de cada cor = min(películas ÷ N, capas da cor); no ML no máximo `maxPorCor` (padrão 3).
+   */
   async function sugestoes(query = {}) {
     const limite = Math.min(20, Math.max(1, Number.parseInt(query.limite, 10) || 5));
     const descontoPct = Math.min(30, Math.max(0, Number(query.desconto) || 7));
     const margemPct = Math.min(300, Math.max(0, Number(query.margem) || 20));
+    const qtdPel = Math.min(5, Math.max(1, Number.parseInt(query.qtdPelicula, 10) || 3));
+    const maxPorCor = Math.min(50, Math.max(1, Number.parseInt(query.maxPorCor, 10) || 3));
     const excluir = new Set(String(query.excluir || '').split(',').map((x) => x.trim()).filter(Boolean));
     const rows = await q(`SELECT p.id, p.sku, p.name, p.stock_quantity, p.price_retail, p.price_cost, p.bling_id, p.images, p.image_url, c.name AS cat
       FROM products p LEFT JOIN categories c ON c.id = p.category_id
@@ -145,34 +155,52 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
         AND p.stock_quantity > 0 AND p.price_retail > 0 AND TRIM(COALESCE(p.sku,'')) <> '' AND p.bling_id REGEXP '^[0-9]+$'
         AND (p.name LIKE '%pel%cula%' OR p.name LIKE '%capa%' OR p.name LIKE '%capinha%' OR c.name LIKE '%pel%cula%' OR c.name LIKE '%capa%' OR c.name LIKE '%capinha%')
         AND p.name NOT LIKE 'kit %'`);
-    const porModelo = new Map(); // modelo → { pel, capa, nome }
+    const porModelo = new Map(); // modelo → { pel, capas: Map(id → row) }
     for (const r of rows) {
       const tipo = ehPelicula(r) ? 'pel' : ehCapa(r) ? 'capa' : null;
       if (!tipo) continue;
       for (const m of modelosDoNome(r.name)) {
-        const e = porModelo.get(m) || {};
-        if (!e[tipo] || Number(r.stock_quantity) > Number(e[tipo].stock_quantity)) e[tipo] = r;
+        const e = porModelo.get(m) || { pel: null, capas: new Map() };
+        if (tipo === 'pel') { if (Number(r.stock_quantity) >= qtdPel && (!e.pel || Number(r.stock_quantity) > Number(e.pel.stock_quantity))) e.pel = r; }
+        else e.capas.set(String(r.id), r);
         porModelo.set(m, e);
       }
     }
     const existentes = await chavesExistentes();
+    const item = (r, n = 1) => ({ productId: String(r.id), sku: txt(r.sku, 60), nome: txt(r.name, 160), estoque: Number(r.stock_quantity) || 0, quantidade: n,
+      precoCents: Math.round(Number(r.price_retail) || 0), custoCents: Math.round(Number(r.price_cost) || 0),
+      fotos: (Array.isArray(json(r.images, [])) ? json(r.images, []) : []).filter((u) => typeof u === 'string' && https(u)).slice(0, 4) });
     const out = [];
-    const vistos = new Set();
-    for (const [modelo, e] of porModelo) {
-      if (!e.pel || !e.capa) continue;
-      const chave = chaveCombo([e.pel.id, e.capa.id]);
-      if (vistos.has(chave) || excluir.has(chave) || existentes.has(chave)) continue;
-      vistos.add(chave);
-      const itens = [e.pel, e.capa].map((r) => ({ productId: String(r.id), sku: txt(r.sku, 60), nome: txt(r.name, 160), estoque: Number(r.stock_quantity) || 0,
-        precoCents: Math.round(Number(r.price_retail) || 0), custoCents: Math.round(Number(r.price_cost) || 0),
-        fotos: (Array.isArray(json(r.images, [])) ? json(r.images, []) : []).filter((u) => typeof u === 'string' && https(u)).slice(0, 4) }));
-      const preco = precoCombo(itens, { descontoPct, margemPct });
-      if (!preco.vale) continue; // com a margem mínima o combo sairia mais caro que os dois separados
-      out.push({ chave, modelo, nome: nomeCombo(modelo, corDaCapa(e.capa.name)), sku: skuCombo(e.pel.sku, e.capa.sku), itens, ...preco, estoque: Math.min(...itens.map((i) => i.estoque)),
-        fotos: [...itens[1].fotos.slice(0, 3), ...itens[0].fotos.slice(0, 2)] });
+    const capasUsadas = new Set(); // uma capa entra em um celular só (o de mais estoque vem primeiro)
+    const ordem = [...porModelo].filter(([, e]) => e.pel && e.capas.size).sort((a, b) => Number(b[1].pel.stock_quantity) - Number(a[1].pel.stock_quantity));
+    for (const [modelo, e] of ordem) {
+      const chave = `familia:${e.pel.id}:${modelo}`;
+      if (excluir.has(chave)) continue;
+      const pel = item(e.pel, qtdPel);
+      const cores = [];
+      const vistasCor = new Set();
+      for (const c of [...e.capas.values()].sort((a, b) => Number(b.stock_quantity) - Number(a.stock_quantity))) {
+        if (capasUsadas.has(String(c.id))) continue;
+        const chaveCor = chaveCombo([e.pel.id, c.id], { [e.pel.id]: qtdPel });
+        if (existentes.has(chaveCor) || excluir.has(chaveCor)) continue;
+        const cor = corDaCapa(c.name) || 'Única';
+        if (vistasCor.has(cor.toLowerCase())) continue; // duas capas da mesma cor: fica a de mais estoque
+        vistasCor.add(cor.toLowerCase());
+        const estoque = Math.min(Math.floor(pel.estoque / qtdPel), Number(c.stock_quantity) || 0);
+        if (estoque < 1) continue;
+        cores.push({ cor, chave: chaveCor, capa: item(c), estoque, noMl: Math.min(estoque, maxPorCor), sku: skuCombo(e.pel.sku, c.sku, qtdPel) });
+        if (cores.length >= 10) break;
+      }
+      if (!cores.length) continue;
+      const capaMax = cores.reduce((m, x) => (x.capa.precoCents > m.precoCents ? x.capa : m), cores[0].capa);
+      const preco = precoCombo([{ precoCents: pel.precoCents * qtdPel, custoCents: pel.custoCents * qtdPel }, capaMax], { descontoPct, margemPct });
+      if (!preco.vale) continue; // com a margem mínima sairia mais caro que separado
+      for (const x of cores) capasUsadas.add(x.capa.productId);
+      const titulo = txt(`Kit ${qtdPel > 1 ? `${qtdPel} Películas` : 'Película'} + Capa para ${modeloBonito(modelo)}`, 120);
+      out.push({ chave, modelo, nome: titulo, titulo, qtdPelicula: qtdPel, pelicula: pel, cores, ...preco, estoque: cores.reduce((s, x) => s + x.estoque, 0), maxPorCor });
     }
-    out.sort((a, b) => b.estoque - a.estoque || a.modelo.localeCompare(b.modelo));
-    return { itens: out.slice(0, limite), total: out.length, descontoPct, margemPct };
+    out.sort((a, b) => b.cores.length - a.cores.length || b.estoque - a.estoque || a.modelo.localeCompare(b.modelo));
+    return { itens: out.slice(0, limite), total: out.length, descontoPct, margemPct, qtdPelicula: qtdPel, maxPorCor };
   }
 
   async function itemDoMdv(productId) {
@@ -196,6 +224,8 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     if (!bling || typeof bling.get !== 'function' || typeof bling.post !== 'function') throw fail('Bling indisponível nesta API.', 503);
     await ensure();
     const ids = [...new Set((Array.isArray(body.itens) ? body.itens : []).map((i) => String(i?.productId || '').trim()))];
+    // combos-cores-v1 (dono 09/12: "3 películas é bom para o usuário comum"): quantidade de cada item (1 a 10)
+    const qtd = Object.fromEntries((Array.isArray(body.itens) ? body.itens : []).map((i) => [String(i?.productId || '').trim(), Math.min(10, Math.max(1, Math.trunc(Number(i?.quantidade) || 1)))]));
     const precoCents = Math.round(Number(body.precoCents));
     const modo = body.modo === 'criar' ? 'criar' : 'validar';
     if (ids.length < 2 || ids.length > 5 || !ids.every((x) => UUID.test(x))) throw fail('Combo precisa de 2 a 5 produtos (productId).');
@@ -204,14 +234,15 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     if (modo === 'criar' && !(txt(ap.por) && txt(ap.em) && txt(ap.proposta))) throw fail('Criar combo só com a aprovação do dono registrada (por, em, proposta).', 403);
     const itens = [];
     for (const id of ids) itens.push(await itemDoMdv(id));
-    const chave = chaveCombo(ids);
+    const chave = chaveCombo(ids, qtd);
+    const qOf = (it) => qtd[String(it.id)] || 1;
     const pel = itens.find(ehPelicula) || itens[0];
     const capa = itens.find((x) => x !== pel) || itens[1];
     const comum = modelosDoNome(pel.name).find((m) => modelosDoNome(capa.name).includes(m)) || modelosDoNome(capa.name)[0] || '';
     const nome = txt(body.nome, 120) || nomeCombo(comum, corDaCapa(capa.name));
-    const sku = skuCombo(pel.sku, capa.sku);
+    const sku = skuCombo(pel.sku, capa.sku, qOf(pel));
     const [feito] = await q("SELECT * FROM mdv_combos_criados WHERE chave = ? AND estado = 'criado' ORDER BY id DESC LIMIT 1", [chave]);
-    const estoque = Math.min(...itens.map((i) => Number(i.stock_quantity) || 0));
+    const estoque = Math.min(...itens.map((i) => Math.floor((Number(i.stock_quantity) || 0) / qOf(i))));
     if (feito) return { ok: true, jaExistia: true, sku: feito.sku, blingId: feito.bling_id, comboProductId: feito.combo_product_id, nome, estoque };
     if ((await chavesExistentes()).has(chave)) throw fail('Já existe um combo ativo no MdV com estes mesmos produtos.', 409);
     const [noMdv] = await q('SELECT id, name, is_combo FROM products WHERE UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [sku]);
@@ -234,12 +265,12 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     const achado = (busca.json?.data || [])[0];
     if (achado?.id) {
       const d2 = await blingGet(`produtos/${encodeURIComponent(achado.id)}`);
-      if (!ehComboCerto(d2.json?.data, itens.map((i) => String(i.bling_id)))) throw fail(`SKU ${sku} já existe no Bling ("${txt(achado.nome, 80)}") e não é este combo.`, 409);
+      if (!ehComboCerto(d2.json?.data, itens.map((i) => ({ id: String(i.bling_id), quantidade: qOf(i) })))) throw fail(`SKU ${sku} já existe no Bling ("${txt(achado.nome, 80)}") e não é este combo.`, 409);
       blingId = String(achado.id); adotado = true;
     }
-    const descricaoCurta = ['Kit com:', ...itens.map((i) => `- 1x ${txt(i.name, 150)}`)].join('\n');
-    const payload = payloadBling(base, { componentes: itens.map((i) => ({ blingId: i.bling_id })), nome, sku, precoCents, descricaoCurta,
-      pesoLiquido: detalhes.reduce((s, d) => s + (Number(d.pesoLiquido) || 0), 0), pesoBruto: detalhes.reduce((s, d) => s + (Number(d.pesoBruto) || 0), 0) });
+    const descricaoCurta = ['Kit com:', ...itens.map((i) => `- ${qOf(i)}x ${txt(i.name, 150)}`)].join('\n');
+    const payload = payloadBling(base, { componentes: itens.map((i) => ({ blingId: i.bling_id, quantidade: qOf(i) })), nome, sku, precoCents, descricaoCurta,
+      pesoLiquido: detalhes.reduce((s, d, k) => s + (Number(d.pesoLiquido) || 0) * qOf(itens[k]), 0), pesoBruto: detalhes.reduce((s, d, k) => s + (Number(d.pesoBruto) || 0) * qOf(itens[k]), 0) });
     if (modo === 'validar') return { ok: true, validar: true, sku, nome, adotaria: adotado ? blingId : null, payload, estoque };
     const reg = (estado, extra = {}) => pool.query(`INSERT INTO mdv_combos_criados (chave, sku, bling_id, combo_product_id, preco_cents, estado, erro, proposta, aprovado_por, aprovado_em, dia)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`, [chave, sku, extra.blingId || null, extra.comboProductId || null, precoCents, estado, extra.erro || null, txt(ap.proposta, 40), txt(ap.por, 120), txt(ap.em, 40), diaRecife(now())]);
@@ -257,7 +288,7 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
         const capaPrimeiro = [capa, ...itens.filter((i) => i !== capa)];
         const fotos = [...principal, ...capaPrimeiro.flatMap((i) => fotosDe(i).slice(0, 3))].filter((u, k, a) => a.indexOf(u) === k).slice(0, 8);
         const dims = json(capa.dimensions, null);
-        const peso = itens.reduce((s, i) => s + (Number(i.weight_kg) || 0), 0);
+        const peso = itens.reduce((s, i) => s + (Number(i.weight_kg) || 0) * qOf(i), 0);
         const conn = await pool.getConnection();
         try {
           await conn.beginTransaction();
@@ -265,12 +296,12 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
               status, track_inventory, images, image_url, category_id, brand, brand_id, description, dimensions, weight_kg, ncm, cest, origin,
               warranty_type, warranty_template_id, offer_type, offer_parent_product_id, offer_visibility, shopee_strategy, stock_quantity)
             VALUES (?,?,?,?,?,1,NULL,0,?,?,'active',1,?,?,?,?,?,?,?,?,?,?,?,?,?,'product_combo',NULL,'visible','separate_item',0)`,
-          [comboProductId, nome, `${slugify(nome)}-${slugify(sku)}`, sku, blingId, precoCents, itens.reduce((s, i) => s + Math.round(Number(i.price_cost) || 0), 0),
+          [comboProductId, nome, `${slugify(nome)}-${slugify(sku)}`, sku, blingId, precoCents, itens.reduce((s, i) => s + Math.round(Number(i.price_cost) || 0) * qOf(i), 0),
             JSON.stringify(fotos), fotos[0] || capa.image_url || null, capa.category_id || null, capa.brand || null, capa.brand_id || null,
             descricaoCurta, dims ? JSON.stringify(dims) : null, peso ? r3(peso) : null, capa.ncm || null, capa.cest || null, capa.origin || null,
             capa.warranty_type || null, capa.warranty_template_id || null]);
           for (const it of itens) await conn.query(`INSERT INTO product_combos (id, combo_product_id, child_product_id, quantity, component_type, group_key, parent_product_id, group_label)
-            VALUES (?, ?, ?, 1, 'fixed', NULL, NULL, NULL)`, [crypto.randomUUID(), comboProductId, it.id]);
+            VALUES (?, ?, ?, ?, 'fixed', NULL, NULL, NULL)`, [crypto.randomUUID(), comboProductId, it.id, qOf(it)]);
           await conn.commit();
         } catch (e) { await conn.rollback().catch(() => {}); throw e; } finally { conn.release(); }
       }
@@ -336,7 +367,17 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     const [uc, up] = [fotosDe(capa)[0], fotosDe(pel)[0]];
     if (!uc || !up) throw fail('Um dos produtos está sem foto.', 422);
     const larg = Math.round(LADO * 0.44), alt = Math.round(LADO * 0.8), y = Math.round((LADO - alt) / 2);
-    const [a, b] = [await metade(uc, larg, alt), await metade(up, larg, alt)];
+    // combos-cores-v1: com 3 películas, a película aparece empilhada 3 vezes (a da frente inteira; as de trás deslocadas)
+    const qp = Math.min(3, Math.max(1, Math.trunc(Number((body.itens || []).find((i) => String(i?.productId) === String(pel.id))?.quantidade) || 1)));
+    const a = await metade(uc, larg, alt);
+    let b;
+    if (qp > 1) {
+      const k = 0.8, dx = Math.round(larg * 0.1), dy = Math.round(alt * 0.1);
+      const uma = await metade(up, Math.round(larg * k), Math.round(alt * k));
+      const camadas = [];
+      for (let i = qp - 1; i >= 0; i--) camadas.push({ input: uma, left: Math.round((larg * (1 - k)) / 2) + (i - (qp - 1) / 2) * dx, top: Math.round((alt * (1 - k)) / 2) + (i - (qp - 1) / 2) * dy });
+      b = await sharp({ create: { width: larg, height: alt, channels: 3, background: branco } }).composite(camadas.map((c) => ({ ...c, left: Math.max(0, c.left), top: Math.max(0, c.top) }))).jpeg({ quality: 92 }).toBuffer();
+    } else b = await metade(up, larg, alt);
     const out = await sharp({ create: { width: LADO, height: LADO, channels: 3, background: branco } })
       .composite([{ input: a, left: Math.round(LADO * 0.04), top: y }, { input: b, left: LADO - larg - Math.round(LADO * 0.04), top: y }, { input: svgMais(LADO), left: 0, top: 0 }])
       .jpeg({ quality: 90 }).toBuffer();

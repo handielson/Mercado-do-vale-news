@@ -27,6 +27,9 @@ test('Bling: composição formato E, estoque virtual, cada item × 1; reconhece 
   assert.equal(ehComboCerto({ formato: 'E', estrutura: { componentes: [{ produto: { id: 20 }, quantidade: 1 }, { produto: { id: 10 }, quantidade: 1 }] } }, ['10', '20']), true);
   assert.equal(ehComboCerto({ formato: 'E', estrutura: { componentes: [{ produto: { id: 10 }, quantidade: 2 }] } }, ['10']), false);
   assert.equal(skuCombo('PEL1', 'CAP2'), 'CB-PEL1-CAP2');
+  assert.equal(skuCombo('PEL1', 'CAP2', 3), 'CB3-PEL1-CAP2');
+  assert.equal(payloadBling({}, { componentes: [{ blingId: '10', quantidade: 3 }], nome: 'K', sku: 'S', precoCents: 100 }).estrutura.componentes[0].quantidade, 3);
+  assert.equal(ehComboCerto({ formato: 'E', estrutura: { componentes: [{ produto: { id: 10 }, quantidade: 3 }, { produto: { id: 20 }, quantidade: 1 }] } }, [{ id: '10', quantidade: 3 }, { id: '20', quantidade: 1 }]), true);
   assert.equal(chaveCombo([P2, P1]), `${P1}+${P2}`);
 });
 
@@ -50,16 +53,21 @@ function fakePool(produtos, extra = {}) {
 }
 const prod = (id, name, sku, est, preco, custo, cat) => ({ id, name, sku, stock_quantity: est, price_retail: preco, price_cost: custo, bling_id: id === P1 ? '10' : id === P2 ? '20' : '30', images: '["https://x.com/a.jpg"]', cat });
 
-test('sugestões: película + capa do mesmo modelo, a de mais estoque; pula combo que já existe', async () => {
-  const produtos = [prod(P1, 'Película 3D para Redmi Note 13 4G', 'PEL1', 5, 1990, 300, 'Películas'), prod(P2, 'Capa Silicone Para Redmi Note 13 4G Cor:Preto', 'CAP2', 3, 3990, 900, 'Capinhas'),
-    prod(P3, 'Capa Silicone Para Redmi Note 13 4G Cor:Azul', 'CAP3', 9, 3990, 900, 'Capinhas')];
+test('sugestões (combos-cores-v1): um por celular, 3 películas + capa, todas as cores; máx. 3 por cor no ML; pula cor já criada', async () => {
+  const P4 = '44444444-4444-4444-8444-444444444444';
+  const produtos = [prod(P1, 'Película 3D para Redmi Note 13 4G', 'PEL1', 10, 1490, 300, 'Películas'), prod(P2, 'Capa Silicone Para Redmi Note 13 4G Cor:Preto', 'CAP2', 3, 1490, 400, 'Capinhas'),
+    prod(P3, 'Capa Silicone Para Redmi Note 13 4G Cor:Azul', 'CAP3', 9, 1990, 500, 'Capinhas'), prod(P4, 'Capa Silicone Para Redmi Note 13 4G Cor:Azul', 'CAP4', 1, 1490, 400, 'Capinhas')];
   const c = createComboAuto({ pool: fakePool(produtos) });
   const r = await c.sugestoes({});
   assert.equal(r.itens.length, 1);
-  assert.deepEqual(r.itens[0].itens.map((i) => i.sku), ['PEL1', 'CAP3']);
-  assert.equal(r.itens[0].estoque, 5);
-  const c2 = createComboAuto({ pool: fakePool(produtos, { combos: [{ filhos: chaveCombo([P1, P3]) }] }) });
-  assert.equal((await c2.sugestoes({})).itens.length, 0);
+  const f = r.itens[0];
+  assert.equal(f.titulo, 'Kit 3 Películas + Capa para Redmi Note 13 4G');
+  assert.equal(f.qtdPelicula, 3);
+  assert.deepEqual(f.cores.map((x) => [x.cor, x.capa.sku, x.estoque, x.noMl, x.sku]), [['Azul', 'CAP3', 3, 3, 'CB3-PEL1-CAP3'], ['Preto', 'CAP2', 3, 3, 'CB3-PEL1-CAP2']]); // Azul repetida: fica a de mais estoque
+  assert.equal(f.somaCents, 1490 * 3 + 1990); // preço pela capa mais cara, igual em todas as cores
+  const c2 = createComboAuto({ pool: fakePool(produtos, { combos: [{ filhos: chaveCombo([P1, P3], { [P1]: 3 }) }] }) });
+  assert.deepEqual((await c2.sugestoes({})).itens[0].cores.map((x) => x.capa.sku), ['CAP2', 'CAP4']); // a Azul que já virou combo sai; entra a outra Azul
+  assert.equal(chaveCombo([P3, P1], { [P1]: 3 }), `${P1}x3+${P3}`);
 });
 
 test('criar: só com a aprovação do dono; validar mostra o payload sem gravar no Bling', async () => {
@@ -69,8 +77,10 @@ test('criar: só com a aprovação do dono; validar mostra o payload sem gravar 
     post: async (p, b) => { posts.push(b); return { status: 201, json: { data: { id: 99 } } }; } };
   const c = createComboAuto({ pool: fakePool(produtos), bling });
   await assert.rejects(c.criar({ itens: [{ productId: P1 }, { productId: P3 }], precoCents: 5490, modo: 'criar' }), /aprovação do dono/);
-  const v = await c.criar({ itens: [{ productId: P1 }, { productId: P3 }], precoCents: 5490, modo: 'validar' });
-  assert.equal(v.validar, true); assert.equal(v.sku, 'CB-PEL1-CAP3'); assert.equal(v.estoque, 5);
+  const v = await c.criar({ itens: [{ productId: P1, quantidade: 3 }, { productId: P3 }], precoCents: 5490, modo: 'validar' });
+  assert.equal(v.validar, true); assert.equal(v.sku, 'CB3-PEL1-CAP3'); assert.equal(v.estoque, 1); // 5 películas ÷ 3
+  assert.deepEqual(v.payload.estrutura.componentes.map((x) => x.quantidade).sort(), [1, 3]);
+  assert.match(v.payload.descricaoCurta, /- 3x Película/);
   assert.equal(posts.length, 0);
 });
 

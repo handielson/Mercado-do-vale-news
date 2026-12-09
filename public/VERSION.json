@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1056-combos-nome",
+  "version": "v1.2.1057-combos-cores",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1056-combos-nome",
+  "tag": "v1.2.1057-combos-cores",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Combos: o nome usa só o modelo que a película e a capa têm em comum (não a lista inteira da película) e a cor da capa (\"Kit Película + Capa para Redmi Note 13 4G · Capa Preto\"). Painel 1.68.0: 🧩 Cora dos Combos com modo aprendizagem e troca da foto principal.",
+  "summary": "Combos por celular com todas as cores (combos-cores-v1, dono 09/12): sugestão = 3 películas + 1 capa, uma por celular, com todas as cores de capa em estoque; cada cor = um combo (composição com quantidade) e um item no ML com o mesmo family_name (categoria Capas, seletor de cor). Foto montada com as 3 películas empilhadas.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,11 +108,10 @@
     "tmp-tests/combo-auto.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1056-combos-nome.md"
+    "docs/versoes/2026-12-09-v1.2.1057-combos-cores.md"
   ],
   "validations": [
-    "tmp-tests/combo-auto.test.cjs 8/8",
-    "painel 1.68.0: node --test test/*.test.js 686/686 (test/combos-168.test.js)"
+    "combo-auto + kit-um-produto: 12/12"
   ],
   "site_release": {
     "status": "publicada",
@@ -299,5 +298,5 @@
     "version": "1.68.0",
     "note": "🧩 Cora dos Combos: 2 combos sempre esperando, foto principal montada ou do dono, aprendizagem (10 seguidas → cria sozinha, até 3/dia). Interruptor anuncios.combos.ligado (scripts/combos.js)."
   },
-  "previous_release": "v1.2.1055-combos-auto publicada."
+  "previous_release": "v1.2.1056-combos-nome publicada."
 }
