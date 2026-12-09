@@ -37,6 +37,8 @@ Quando o pedido for `comitar`, `publicar`, `deployar` ou equivalente:
 
 Nunca usar `git add .` neste projeto. Stagear por arquivo.
 
+**Opção de deploy da API (deploy-flag-guard-v1, 09/12/2026):** `deploy-vps-server-only.cjs` só aceita as opções que ele conhece (`--xxx-only`/`--xxx-check`). Opção errada dá "Opção desconhecida" e não publica nada. Antes, ela caía no deploy COMPLETO, que troca o `server.js` de produção pelo do git e perde os blocos que só existem lá (incidente de 09/12). Confira o nome com `grep -n "'--<nome>" deploy-vps-server-only.cjs`. Deploy completo de propósito: sem nenhuma opção, ou com `--full-deploy-confirmado`.
+
 ## Aviso De Manutencao Ao Doutor Davi
 
 Antes de reiniciar ou publicar um sistema, avise o Davi (painel do servidor de casa), para ele nao alertar queda no WhatsApp:

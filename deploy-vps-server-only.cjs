@@ -561,7 +561,18 @@ async function applyMarketingScenesMigration({ appDir, apiProc, exec, upload, ro
   console.log((await exec(`cd ${appDir} && node -e "eval(Buffer.from('${encoded}','base64').toString())"`)).trim());
 }
 
+// deploy-flag-guard-v1 (09/12/2026): opção desconhecida (ex.: --marketplace-stock-check-only, que não existe) caía no deploy COMPLETO,
+// que sobe o server.js do git no lugar do de produção (perde os blocos que só existem lá). Agora: opção que este arquivo não conhece = erro.
+// Deploy completo de propósito: sem nenhuma opção, ou com --full-deploy-confirmado.
+function conferirOpcoes(argv = process.argv.slice(2), fonte = fs.readFileSync(__filename, 'utf8')) {
+  const conhecidas = new Set([...fonte.matchAll(/process\.argv\.includes\('(--[a-z0-9-]+)'\)/g)].map((m) => m[1]));
+  conhecidas.add('--full-deploy-confirmado');
+  const desconhecidas = argv.filter((a) => a.startsWith('--') && !conhecidas.has(a.split('=')[0]));
+  if (desconhecidas.length) throw new Error(`Opção desconhecida: ${desconhecidas.join(', ')}. Nada foi publicado (opção desconhecida faria o deploy completo).`);
+}
+module.exports.conferirOpcoes = conferirOpcoes;
 async function main() {
+  conferirOpcoes();
   await new Promise((resolve, reject) => {
     conn.on('ready', resolve);
     conn.on('error', reject);
@@ -1687,7 +1698,7 @@ async function main() {
   conn.end();
 }
 
-main().catch((err) => {
+if (require.main === module) main().catch((err) => {
   console.error(err.message);
   conn.end();
   process.exit(1);

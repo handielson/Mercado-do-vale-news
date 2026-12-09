@@ -1,3 +1,10 @@
+# v1.2.1061-deploy-trava
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Deploy recusa opção desconhecida (incidente 11:31–11:52: server.js do git subiu no lugar do de produção; restaurado). Registro: `docs/versoes/2026-12-09-v1.2.1061-deploy-trava.md`.
+
+---
+
 # v1.2.1060-combos-ncm
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.68.3).

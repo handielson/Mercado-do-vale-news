@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1060-combos-ncm",
+  "version": "v1.2.1061-deploy-trava",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1060-combos-ncm",
+  "tag": "v1.2.1061-deploy-trava",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Combos e NCM (combos-ncm-v1, dono 09/12: nota desmembrada, cada peça com o NCM dela; \"vamos ajustando os NCM dos produtos quando achar algum divergente\"): película/capa com NCM fora do tipo fica fora do combo e vai para a lista de divergentes (a Cora avisa 1 vez por dia no grupo de kits); criar recusa peça com NCM divergente. Painel 1.68.3.",
+  "summary": "deploy-flag-guard-v1: deploy-vps-server-only.cjs recusa opção desconhecida (antes caía no deploy completo e trocava o server.js de produção pelo do git). Incidente 09/12 11:31–11:52: --marketplace-stock-check-only (inexistente) subiu o server.js do git; restaurado do backup marketplace-auto-link-1796826633114. Miguel com teto (--miguel-only) e combos NCM publicados.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -105,15 +105,15 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/comboAuto.cjs",
-    "tmp-tests/combo-auto.test.cjs",
+    "deploy-vps-server-only.cjs",
+    "publicar.md",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1060-combos-ncm.md"
+    "docs/versoes/2026-12-09-v1.2.1061-deploy-trava.md"
   ],
   "validations": [
-    "combo-auto: 10/10",
-    "painel 1.68.3: 691/691"
+    "opção inexistente: \"Opção desconhecida … Nada foi publicado\" antes de conectar; --miguel-check passa da trava",
+    "produção: server.js 1959279 bytes (clara, kits, combos, auto-link presentes); /status, clara, kits e combos 200"
   ],
   "site_release": {
     "status": "publicada",
@@ -216,7 +216,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --agent-ml-draft-only, --marketplace-auto-link-only e --marketplace-stock-check-only (pm2 restart com aviso ao Davi)."
+    "note": "server.js restaurado do backup marketplace-auto-link-1796826633114 (pm2 restart com aviso ao Davi); depois --miguel-only e --combos-auto-only. Os arquivos trocados por engano ficaram em backups/restauro-servidor-*."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -300,5 +300,5 @@
     "version": "1.68.0",
     "note": "🧩 Cora dos Combos: 2 combos sempre esperando, foto principal montada ou do dono, aprendizagem (10 seguidas → cria sozinha, até 3/dia). Interruptor anuncios.combos.ligado (scripts/combos.js)."
   },
-  "previous_release": "v1.2.1059-ml-teto publicada."
+  "previous_release": "v1.2.1060-combos-ncm publicada."
 }
