@@ -74,7 +74,7 @@ test('publicar: exige aprovação, preço >= loja, publica só nas contas que fa
   await assert.rejects(() => ag.publicar(corpo), /aprovação/);
   await assert.rejects(() => ag.publicar({ ...corpo, preco: 20, aprovacao: { por: 'dono', em: '2026-12-09' } }), /abaixo do preço da loja/);
   const r = await ag.publicar({ ...corpo, aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
-  assert.deepEqual(r.publicados, [{ conta: 'g1', itemId: 777 }]);
+  assert.deepEqual(r.publicados.map((x) => [x.conta, x.itemId]), [['g1', 777]]);
   assert.deepEqual(r.pulados, [{ conta: 'primary', motivo: 'já tem anúncio nessa conta' }]);
   assert.ok(sqls.some((s) => /INSERT INTO shopee_products/.test(s)));
 });

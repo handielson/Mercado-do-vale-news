@@ -259,6 +259,19 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     return out;
   }
 
+  /** grupo-resultado-fica-v1: link público do anúncio (https://shopee.com.br/product/<loja>/<item>); '' sem o id da loja. */
+  const lojas = new Map();
+  async function linkDoAnuncio(conta, itemId) {
+    if (!lojas.has(conta)) {
+      const rows = await (conta === PRIMARY
+        ? q("SELECT shopee_shop_id FROM company_settings WHERE shopee_shop_id IS NOT NULL AND shopee_shop_id <> '' LIMIT 1")
+        : q('SELECT shopee_shop_id FROM shopee_shop_connections WHERE id = ? LIMIT 1', [conta])).catch(() => []);
+      lojas.set(conta, String(rows[0]?.shopee_shop_id || ''));
+    }
+    const loja = lojas.get(conta);
+    return /^\d+$/.test(loja) && /^\d+$/.test(String(itemId)) ? `https://shopee.com.br/product/${loja}/${itemId}` : '';
+  }
+
   async function candidatos(query = {}) {
     const pedido = Number.parseInt(query.limite, 10);
     const limite = Number.isFinite(pedido) && pedido > 0 ? Math.min(pedido, LIMITE_MAXIMO) : LIMITE_PADRAO;
@@ -385,7 +398,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           VALUES (?, ?, ?, ?, ?, NULL, ?, ?, 'active', NOW(), NOW())`, [crypto.randomUUID(), row.company_id || null, conta, String(row.id), itemId, r.categoriaId, r.preco]);
         await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, shopee_item_id, preco, titulo, estado, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           [String(row.id), String(row.sku), conta, itemId, r.preco, r.titulo.slice(0, 200), 'publicado', JSON.stringify(ap)]);
-        resultado.publicados.push({ conta, itemId });
+        resultado.publicados.push({ conta, itemId, link: await linkDoAnuncio(conta, itemId), ...(payload.video_upload_id ? { video: true } : {}) });
       } catch (e) {
         const msg = txt(e?.message || e, 400);
         resultado.erros.push({ conta, motivo: msg });

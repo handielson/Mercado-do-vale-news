@@ -76,3 +76,15 @@ test('sendWithDivisor avisa o gancho com o id do aviso e do divisor (Response do
     assert.deepEqual(vistos, [{ grupo: G, id: 'M1', texto: 'aviso', divisorId: 'M2' }]);
   } finally { setGroupSentHook(null); }
 });
+
+test('grupo-resultado-fica-v1: resultado com link do anúncio publicado não é registrado (fica no grupo)', async () => {
+  const { createGrupoLimpeza, RE_RESULTADO_FICA } = require('../services/grupoLimpeza.cjs');
+  assert.ok(RE_RESULTADO_FICA.test('📣 Anúncio #12 publicado no ML: Capa\n🔗 Clássico · R$ 39,90: https://produto.mercadolivre.com.br/MLB-123'));
+  assert.ok(RE_RESULTADO_FICA.test('🛍️ #356 na Shopee: Película\n✅ Shopee MV: item 1\n🔗 https://shopee.com.br/product/9/1'));
+  assert.ok(!RE_RESULTADO_FICA.test('Evolution API: Fora https://shopee.com.br/x'));
+  const sqls = [];
+  const g = createGrupoLimpeza({ pool: { query: async (sql) => { sqls.push(sql); return [[]]; } }, logger: { warn() {} } });
+  const r = await g.registrarEnvio({ grupo: 'g@g.us', id: 'X1', texto: '🛍️ #356 na Shopee: Película\n🔗 Shopee MV: https://shopee.com.br/product/9/1' });
+  assert.equal(r, false);
+  assert.ok(!sqls.some((s) => /INSERT/i.test(s)));
+});

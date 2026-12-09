@@ -1,3 +1,10 @@
+# v1.2.1070-grupo-resultado-fica
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Resultado com link do anúncio publicado fica no grupo; Shopee devolve o link. Registro: `docs/versoes/2026-12-09-v1.2.1070-grupo-resultado-fica.md`.
+
+---
+
 # v1.2.1069-shopee-sem-gtin
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

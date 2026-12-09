@@ -26,6 +26,9 @@ const RE_AVISO = /(?:Nova proposta|Proposta pronta para aprovar|Proposta em an[a
 const RE_RESPOSTA_SERVIDOR = /\b(?:Aprovada|Recusada)\s*#(\d{1,6})(?!\d)/g;
 const RE_RESPOSTA_CLARA = /✅ Pronto: #(\d{1,6}) (?:aprovada|recusada)\b/;
 
+// grupo-resultado-fica-v1 (09/12/2026, dono: "quando aprovar ou recusar, deve excluir as 2 mensagem e deixar somente a com os links dos anuncios"):
+// o resultado com o link do anúncio publicado (🔗 ... mercadolivre/shopee) não é registrado: fica no grupo (nem o fim do dia apaga).
+const RE_RESULTADO_FICA = /🔗[^\n]*https:\/\/(?:[\w-]+\.)*(?:mercadolivre\.com\.br|mercadolibre\.com|shopee\.com\.br)\//u;
 const RE_RESUMO = /^\s*(?:📋\s*\*Resumo do dia|\S*\s*\*Rosa do Resumo\*)/u;
 const HORA_FIM_DIA = { h: 23, m: 50 }; // Recife
 const MAX_FIM_DIA = 300;
@@ -181,6 +184,7 @@ function createGrupoLimpeza({ pool, fetchImpl = globalThis.fetch, evolution = {}
     try {
       if (RE_RESUMO.test(String(texto ?? ''))) return false; // resumo do dia e resumo da Rosa ficam
       const nums = numerosDoAviso(texto);
+      if (!nums.length && RE_RESULTADO_FICA.test(String(texto ?? ''))) return false; // grupo-resultado-fica-v1
       const { agente, titulo } = agenteETitulo(texto);
       const tipo = nums.length ? 'aviso' : 'dia';
       const ok = await registrar({ grupo, id, nums, tipo, agente, titulo });
@@ -235,4 +239,4 @@ function createGrupoLimpeza({ pool, fetchImpl = globalThis.fetch, evolution = {}
   return { ensure, registrar, limpar, registrarEnvio, fimDoDia, horaDoFimDoDia };
 }
 
-module.exports = { createGrupoLimpeza, numerosDoAviso, numeroDaRespostaClara, JANELA_H, MAX_TENTATIVAS, resumoDoDia, agenteETitulo, assunto, horaRecife, RE_RESUMO };
+module.exports = { RE_RESULTADO_FICA, createGrupoLimpeza, numerosDoAviso, numeroDaRespostaClara, JANELA_H, MAX_TENTATIVAS, resumoDoDia, agenteETitulo, assunto, horaRecife, RE_RESUMO };

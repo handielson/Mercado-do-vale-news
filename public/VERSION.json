@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1069-shopee-sem-gtin",
+  "version": "v1.2.1070-grupo-resultado-fica",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1069-shopee-sem-gtin",
+  "tag": "v1.2.1070-grupo-resultado-fica",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: anúncio sem EAN válido sai marcado \"SEM GTIN\"; edição recusada por GTIN obrigatório refaz com \"SEM GTIN\" (shopee-sem-gtin-v1, dono: \"marca sempre sem GTIN\"). Script scripts/shopee-video-lote.cjs põe o vídeo nos anúncios das duas contas e lista quem ficou sem.",
+  "summary": "Grupo dos agentes: resultado com o link do anúncio publicado (ML/Shopee) fica no grupo (grupo-resultado-fica-v1); aviso e lembrete da proposta saem quando decidida. Publicação da Shopee devolve o link de cada conta.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -106,16 +106,17 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
+    "services/grupoLimpeza.cjs",
     "services/agentShopeeDraft.cjs",
+    "tmp-tests/grupo-fim-do-dia.test.cjs",
     "tmp-tests/agent-shopee.test.cjs",
-    "scripts/shopee-video-lote.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1069-shopee-sem-gtin.md"
+    "docs/versoes/2026-12-09-v1.2.1070-grupo-resultado-fica.md"
   ],
   "validations": [
-    "agent-shopee: 8/8",
-    "shopee-video-lote --simular: 2135 itens, 1507 já com vídeo, 445 a enviar, 173 sem vídeo no MdV"
+    "grupo-fim-do-dia + grupo-limpeza: 12/12",
+    "agent-shopee: 8/8"
   ],
   "site_release": {
     "status": "publicada",
@@ -302,5 +303,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1068-shopee-video publicada."
+  "previous_release": "v1.2.1069-shopee-sem-gtin publicada."
 }
