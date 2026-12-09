@@ -306,7 +306,12 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
 
   async function categoria(body = {}) {
     const titulo = texto(body.titulo, 300);
-    const { suggestions } = await publication.discoverCategory({ body: { title: titulo } });
+    const found = await publication.discoverCategory({ body: { title: titulo } });
+    let suggestions = Array.isArray(found?.suggestions) ? found.suggestions : [];
+    // agent-ml-categoria-fixa-v1 (dono, 09/12/2026 #199: "colocar na mesma categoria de película para celular"): categoria escolhida
+    // pela regra do painel (ou pelo dono) vem primeiro; as sugestões do ML ficam depois, como alternativa.
+    const fixa = /^MLB\d{1,12}$/.test(String(body.categoriaId || '')) ? String(body.categoriaId) : null;
+    if (fixa) suggestions = [{ id: fixa, name: fixa }, ...suggestions.filter((s0) => String(s0?.id) !== fixa)];
     if (!suggestions.length) return { sugestoes: [], obrigatorios: [] };
     const [primeira, ...outras] = suggestions;
     const ficha = await publication.category({ params: { categoryId: primeira.id } });

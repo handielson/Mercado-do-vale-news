@@ -484,3 +484,18 @@ test('mlRequest: /items/validate 400 leva mlCauses (code + message, sem token) e
   const src = fs.readFileSync(path.join(__dirname, '../services/mercadoLivreServer.cjs'), 'utf8');
   assert.match(src, /recusou a validação\$\{codes\.length[^\n]*mlCauses \}\);/);
 });
+
+// agent-ml-categoria-fixa-v1 (dono, 09/12/2026 #199): categoriaId (regra do painel) vem primeiro; a sugestão do ML fica como alternativa.
+test('categoria: categoriaId fixa vem primeiro, com os atributos dela', async () => {
+  const ml = fakeMl({
+    '/sites/MLB/domain_discovery/search': [{ category_id: 'MLB435077', category_name: 'Outros' }],
+    '/categories/MLB12953/attributes': [{ id: 'BRAND', name: 'Marca da película de tela', value_type: 'string', tags: { required: true } }],
+    '/categories/MLB12953': { id: 'MLB12953', name: 'Películas Protetoras', settings: { max_title_length: 60 }, path_from_root: [{ name: 'Celulares e Telefones' }, { name: 'Películas Protetoras' }] },
+    '/categories/MLB435077': { id: 'MLB435077', name: 'Outros', path_from_root: [{ name: 'Saúde' }, { name: 'Outros' }] },
+  });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).categoria({ titulo: 'Película Hidrogel Transparente Corte a Laser', categoriaId: 'MLB12953' });
+  assert.equal(out.sugestoes[0].id, 'MLB12953');
+  assert.equal(out.sugestoes[0].nome, 'Películas Protetoras');
+  assert.ok(out.sugestoes.some((x) => x.id === 'MLB435077'));
+  assert.deepEqual(out.obrigatorios.map((o) => o.id), ['BRAND']);
+});
