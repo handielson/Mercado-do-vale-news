@@ -1,3 +1,10 @@
+# v1.2.1048-ml-certificacao-avisos
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.67.0).
+Só posta no ML o que não precisa de certificação (Anatel, Inmetro, Anvisa) ou já tem o número no cadastro (agent-ml-certificacao-v1); a Cida pesquisa o número e grava em `specs.certificacoes`; a Nina lê os anúncios que o ML parou (agent-ml-avisos-v1) e manda ao Gerson. Registro: `docs/versoes/2026-12-09-v1.2.1048-ml-certificacao-avisos.md`.
+
+---
+
 # v1.2.1047-ml-fotos-prontidao
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.66.0).

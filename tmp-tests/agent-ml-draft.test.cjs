@@ -397,7 +397,7 @@ test('rotas: sem chave → 401; com chave responde sem dado de cliente; erro do 
   const fastify = { get: (u, fn) => { rotas[`GET ${u}`] = fn; }, post: (u, fn) => { rotas[`POST ${u}`] = fn; } };
   const ml = fakeMl();
   registerAgentMlDraftRoutes(fastify, { pool: fakePool(), authorize: (h) => h['x-agent-key'] === 'k', request: ml.request });
-  assert.deepEqual(Object.keys(rotas).sort(), ['GET /agent/monitor/ml/base', 'GET /agent/monitor/ml/candidatos', 'GET /agent/monitor/ml/clip', 'GET /agent/monitor/ml/descricao', 'GET /agent/monitor/ml/mural', 'GET /agent/monitor/ml/publicados', 'GET /agent/monitor/ml/referencia', 'GET /agent/monitor/ml/videos', 'POST /agent/monitor/ml/categoria', 'POST /agent/monitor/ml/custos', 'POST /agent/monitor/ml/descricao/aplicar', 'POST /agent/monitor/ml/publicar', 'POST /agent/monitor/ml/validar']);
+  assert.deepEqual(Object.keys(rotas).sort(), ['GET /agent/monitor/ml/avisos-anuncios', 'GET /agent/monitor/ml/base', 'GET /agent/monitor/ml/candidatos', 'GET /agent/monitor/ml/clip', 'GET /agent/monitor/ml/descricao', 'GET /agent/monitor/ml/mural', 'GET /agent/monitor/ml/publicados', 'GET /agent/monitor/ml/referencia', 'GET /agent/monitor/ml/videos', 'POST /agent/monitor/ml/categoria', 'POST /agent/monitor/ml/certificacao', 'POST /agent/monitor/ml/custos', 'POST /agent/monitor/ml/descricao/aplicar', 'POST /agent/monitor/ml/fotos/aplicar', 'POST /agent/monitor/ml/publicar', 'POST /agent/monitor/ml/validar']);
   const reply = () => { const r = { status: 200, headers: {}, body: undefined, code(c) { r.status = c; return r; }, header(k, v) { r.headers[k] = v; return r; }, send(b) { r.body = b; return r; } }; return r; };
   for (const [nome, fn] of Object.entries(rotas)) {
     const r = reply(); const out = await fn({ headers: {}, query: {}, body: {} }, r);
@@ -428,7 +428,7 @@ test('deploy: só acrescenta a linha depois do registro do monitor, idempotente,
   assert.equal(out.replace(/\n\/\/ agent-ml-draft-v1[^\n]*\nrequire\('\.\/services\/agentMercadoLivreDraft\.cjs'\)[^\n]*/, ''), src);
   assert.throws(() => patch('sem âncora'), /anchor/);
   assert.throws(() => patch(`${ANCHOR}\n${ANCHOR}`), /anchor/);
-  assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs', 'services/agentMercadoLivreVideo.cjs', 'services/agentMercadoLivrePublish.cjs', 'services/mercadoLivrePublication.cjs']); // kit-um-produto-v1: + mercadoLivrePublication.cjs // agent-ml-publish-v1: + Lia (Parte B); agent-ml-mural-v1 + agent-ml-descricao-v1 + agent-ml-video-v1
+  assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs', 'services/agentMercadoLivreVideo.cjs', 'services/agentMercadoLivrePublish.cjs', 'services/mercadoLivrePublication.cjs', 'services/agentMercadoLivreCertificacao.cjs']); // agent-ml-certificacao-v1: + certificação e avisos // kit-um-produto-v1: + mercadoLivrePublication.cjs // agent-ml-publish-v1: + Lia (Parte B); agent-ml-mural-v1 + agent-ml-descricao-v1 + agent-ml-video-v1
 });
 
 // atributos-escolha-v1 (08/12, caso #245): obrigatório com várias respostas (Celular compatível) diz multivalor e traz todas as opções

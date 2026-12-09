@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1047-ml-fotos-prontidao",
-  "date": "2026-12-08",
+  "version": "v1.2.1048-ml-certificacao-avisos",
+  "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1047-ml-fotos-prontidao",
+  "tag": "v1.2.1048-ml-certificacao-avisos",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Fotos do cadastro no anúncio publicado (agent-ml-fotos-v1): POST /agent/monitor/ml/fotos/aplicar {productId, itemId, complementares?, simular?, aprovacao} troca só as fotos (PUT /items/{id} {pictures}) com as fotos do produto no MdV + as complementares; nunca deixa o anúncio com menos fotos; só anúncio ligado ao mesmo produto; catálogo não; simular só conta MdV × ML. Usado pela Lia (painel 1.66.0, nota de prontidão). A v1.2.1045 ficou sem uso (renumeração de 08/12).",
+  "summary": "Certificação e avisos do ML (agent-ml-certificacao-v1 / agent-ml-avisos-v1, pedido do dono 09/12): a rota de categoria traz os campos de certificação (Anatel/Inmetro/Anvisa) que a categoria mostra; a base traz specs.certificacoes do cadastro e põe o número no atributo do ML; POST /agent/monitor/ml/certificacao grava o número achado (fonte https obrigatória; troca só com o dono); GET /agent/monitor/ml/avisos-anuncios lista os anúncios que o ML parou (a corrigir, em revisão, inativo, moderação). Painel 1.67.0: só posta o que não precisa de certificação ou tem o número; Cida da Certificação pesquisa; Nina das Notificações manda ao Gerson.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70

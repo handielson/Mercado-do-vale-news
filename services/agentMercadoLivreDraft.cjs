@@ -14,6 +14,11 @@
 //   Por quê: o Paulo testa vários preços (subir R$ 1 pode mudar a faixa do ML) sem martelar o ML.
 // - categoria traz `compatibilidade` (atributos COMPATIBLE_* opcionais e editáveis). Por quê: a marca do aparelho vai lá, não na marca do produto.
 // - base traz `original` (specs.original no cadastro). Por quê: marca famosa no atributo Marca só com o produto marcado como original.
+// agent-ml-certificacao-v1 (09/12/2026, dono): "só podemos postar o que não precisa de certificação (Anatel, Inmetro, Anvisa), a não ser que tenhamos".
+// - categoria traz `certificacoes`: os atributos de certificação que a categoria mostra (Anatel/Inmetro/Anvisa), mesmo sem a tag required.
+//   Por quê: o ML não exige na publicação, mas derruba e penaliza depois (caso do dono 08/12).
+// - base traz `certificacoes` do cadastro (specs.certificacoes.{anatel|inmetro|anvisa} = {numero, fonte}) e já põe o número no atributo do ML.
+// - POST /agent/monitor/ml/certificacao grava o número achado (agentMercadoLivreCertificacao.cjs). Mesmo registro: o deploy leva junto.
 // agent-ml-video-v1 (07/12/2026): base traz `video` ({url, sku, origem} ou null) pelo agentMercadoLivreVideo.cjs (só leitura).
 // Regras do dono:
 // - Conta: a principal (a de mercado_livre_settings, a mesma das vendas).
@@ -93,6 +98,24 @@ const mysqlUtc = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' 
 const texto = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 /** agent-ml-draft-v4: produto marcado como original no cadastro (specs.original: true, 1 ou "sim"). */
 const originalDe = (row) => { const v = json(row?.specs, {})?.original; return v === true || v === 1 || /^(sim|true|1|s)$/i.test(String(v ?? '').trim()); };
+
+/** agent-ml-certificacao-v1: atributo de certificação do ML → órgão. */
+const CERT_ATRIB = Object.freeze({ ANATEL_HOMOLOGATION_NUMBER: 'anatel', INMETRO_CERTIFICATION_REGISTRATION_NUMBER: 'inmetro',
+  ANVISA_PRODUCT_REGISTRATION_NUMBER: 'anvisa', ANVISA_PRIOR_NOTIFICATION_COMMUNICATION_DOCUMENT_NUMBER: 'anvisa' });
+const ATRIB_DO_ORGAO = Object.freeze({ anatel: 'ANATEL_HOMOLOGATION_NUMBER', inmetro: 'INMETRO_CERTIFICATION_REGISTRATION_NUMBER', anvisa: 'ANVISA_PRODUCT_REGISTRATION_NUMBER' });
+const NUMERO_CERT = /^[0-9][0-9A-Za-z.\-\/ ]{3,39}$/;
+/** specs.certificacoes do cadastro → { anatel: {numero, fonte}, ... } (só número válido). */
+function certificacoesDe(row) {
+  const c = json(row?.specs, {})?.certificacoes;
+  const out = {};
+  if (!plain(c)) return out;
+  for (const o of ['anatel', 'inmetro', 'anvisa']) {
+    const v = plain(c[o]) ? c[o] : typeof c[o] === 'string' ? { numero: c[o] } : null;
+    const numero = texto(v?.numero, 40);
+    if (numero && NUMERO_CERT.test(numero)) out[o] = { numero, ...(https(v.fonte) ? { fonte: String(v.fonte).slice(0, 500) } : {}) };
+  }
+  return out;
+}
 
 /** validGtin de mercadoLivrePreparation.ts. */
 function validGtin(value) {
@@ -264,7 +287,9 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     return {
       productId: String(row.id), sku: String(row.sku), titulo: texto(row.name, 300), descricao: typeof row.description === 'string' ? row.description : '',
       fotos: fotosDe(row), preco: reais(row.price_retail), estoque: estoqueEfetivo(row), // kit-um-produto-v1
+      certificacoes: certificacoesDe(row), // agent-ml-certificacao-v1
       atributos: { ...(ml?.attributes || {}), ...(texto(row.brand_name) ? { BRAND: texto(row.brand_name, 120) } : {}),
+        ...Object.fromEntries(Object.entries(certificacoesDe(row)).map(([o, v]) => [ATRIB_DO_ORGAO[o], v.numero])),
         ...(texto(row.model_name) ? { MODEL: texto(row.model_name, 120) } : {}), ...(texto(row.color) ? { COLOR: texto(row.color, 120) } : {}) },
       categoriaId: ml?.categoryId || null,
       gtin: validGtin(row.ean) ? String(row.ean).trim() : null,
@@ -305,7 +330,11 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     const compatibilidade = (Array.isArray(ficha.attributes) ? ficha.attributes : [])
       .filter((a) => /^COMPATIBLE_/.test(String(a?.id || '')) && !a.tags?.read_only && !(a.tags?.required || a.tags?.catalog_required || a.tags?.new_required))
       .map((a) => ({ id: String(a.id), nome: String(a.name || a.id), multivalor: !!a.tags?.multivalued, ...(a.tags?.multivalued ? {} : { maxValores: 1 }) }));
-    return { sugestoes, obrigatorios, compatibilidade };
+    // agent-ml-certificacao-v1: certificação que a categoria mostra (não escondida), mesmo sem a tag required
+    const certificacoes = (Array.isArray(ficha.attributes) ? ficha.attributes : [])
+      .filter((a) => CERT_ATRIB[String(a?.id || '')] && !a.tags?.hidden)
+      .map((a) => ({ id: String(a.id), nome: String(a.name || a.id), orgao: CERT_ATRIB[String(a.id)], obrigatorio: !!(a.tags?.required || a.tags?.new_required) }));
+    return { sugestoes, obrigatorios, compatibilidade, certificacoes };
   }
 
   // agent-ml-draft-v2 (07/12/2026): o ML fechou a busca pública /sites/MLB/search (403 para todos, com e sem token).
@@ -515,7 +544,9 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   // agent-ml-publish-v1 (07/12): Lia do Lançamento (Parte B) publica o aprovado (clássico e premium). É o ÚNICO módulo da equipe que faz POST /items,
   // e só com a aprovação do dono registrada (services/agentMercadoLivrePublish.cjs). Mesmo registro: o deploy da equipe leva junto.
   require('./agentMercadoLivrePublish.cjs').registerAgentMlPublishRoutes(fastify, { pool, authorize, request: request || requestPadrao(pool) });
+  // agent-ml-certificacao-v1 (09/12): grava no cadastro o número de certificação achado; agent-ml-avisos-v1: anúncios pausados com o motivo
+  require('./agentMercadoLivreCertificacao.cjs').registerAgentMlCertificacaoRoutes(fastify, { pool, authorize, request: request || requestPadrao(pool), now });
   return api;
 }
 
-module.exports = { LIMITES_PRECO, MARK, traduzirCausaMl, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };
+module.exports = { CERT_ATRIB, certificacoesDe, LIMITES_PRECO, MARK, traduzirCausaMl, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };
