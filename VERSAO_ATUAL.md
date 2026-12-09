@@ -1,7 +1,7 @@
-# v1.2.1045-kits-sem-limite
+# v1.2.1046-kits-sem-limite
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.65.0, 08/12).
-Kits sem o limite de 5: criação no Bling só depois da aprovação de cada kit, com trava de segurança de 50 por dia; sempre 2 kits esperando aprovação. Registro: `docs/versoes/2026-12-08-v1.2.1045-kits-sem-limite.md`.
+Kits sem o limite de 5: criação no Bling só depois da aprovação de cada kit, com trava de segurança de 50 por dia; sempre 2 kits esperando aprovação. Registro: `docs/versoes/2026-12-08-v1.2.1046-kits-sem-limite.md`.
 
 ---
 

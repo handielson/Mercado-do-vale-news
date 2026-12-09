@@ -1,9 +1,9 @@
 {
-  "version": "v1.2.1045-kits-sem-limite",
+  "version": "v1.2.1046-kits-sem-limite",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1045-kits-sem-limite",
+  "tag": "v1.2.1046-kits-sem-limite",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Kits sem o limite de 5 (dono: \"tire esse limite, e deixe sempre 2 kits esperando aprovação\"): criação no Bling só depois da aprovação de cada kit, com trava alta de segurança contra laço (50 por dia, env MDV_KITS_LIMITE_DIA; painel bling.porDia = 50). Painel 1.65.0: sempre porDia (2) kits esperando aprovação, repostos a cada tique depois de cada decisão. Outras travas mantidas (aprovação, SKU duplicado, nunca apagar no Bling, motivo real no card).",
@@ -97,7 +97,8 @@
     "kits_custo_kits_antigos": "Kits antigos de um produto (KIT5SLNBKUPG, 2CCRG6100, K5RN12PX5) agora passam a trava do kit, mas estão sem custo no MdV (price_cost 0) e por isso a equipe ainda não pega; o kit da fase 2 nasce com custo = N × custo do avulso.",
     "reajuste_teste_instavel": "test/reajuste.test.js '1.61.1: configReajuste lê diario e o padrão é falso' (painel, agente de reajuste) oscila: o lerConfigEscritorio guarda por mtime e a gravação no mesmo milissegundo volta o cache antigo (passou 1 de 3 vezes).",
     "tiktok_taxa_fixa_extrato": "O extrato do TikTok só mostra a comissão (platform_commission_amount); a taxa fixa por item vem só da página oficial. A Tânia confere a comissão pelos repasses e a fixa pela web.",
-    "prontidao_desligar": "Nota de prontidão LIGADA (painel 1.65.0). Voltar a \"tudo passa por mim\": botão no Escritório (📥 Propostas) ou node ~/painel-servidor/scripts/prontidao.js desligar."
+    "prontidao_desligar": "Nota de prontidão LIGADA (painel 1.65.0). Voltar a \"tudo passa por mim\": botão no Escritório (📥 Propostas) ou node ~/painel-servidor/scripts/prontidao.js desligar.",
+    "kits_renumerado": "v1.2.1045 já estava reservada pelo agente das fotos do ML (docs/versoes/...-v1.2.1045-ml-fotos-prontidao.md): os kits sem limite viraram v1.2.1046 (tag v1.2.1045-kits-sem-limite apagada)."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
@@ -105,7 +106,7 @@
     "tmp-tests/kits-bling.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1045-kits-sem-limite.md"
+    "docs/versoes/2026-12-08-v1.2.1046-kits-sem-limite.md"
   ],
   "validations": [
     "tmp-tests/kits-bling.test.cjs 11/11 (o 6º kit do dia sai; trava de segurança em 50)",
