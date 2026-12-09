@@ -81,3 +81,9 @@ test('foto do dono: recusa imagem pequena e formato errado', async () => {
   await assert.rejects(c.fotoDono({ itens, imagemBase64: Buffer.from('pequena').toString('base64') }), /pelo menos 500 px/);
   await assert.rejects(c.fotoDono({ itens, imagemBase64: Buffer.from('gif').toString('base64') }), /JPG, PNG ou WEBP/);
 });
+
+test('nome do combo: só o modelo em comum, bonito, e a cor da capa', () => {
+  const { nomeCombo, corDaCapa } = require('../services/comboAuto.cjs');
+  assert.equal(nomeCombo('redmi note 13 4g', corDaCapa('Capa Silicone Para Redmi Note 13 4G Cor:Preto')), 'Kit Película + Capa para Redmi Note 13 4G · Capa Preto');
+  assert.equal(nomeCombo('iphone 16 pro max'), 'Kit Película + Capa para iPhone 16 Pro Max');
+});

@@ -71,7 +71,12 @@ function precoCombo(itens, { descontoPct = 7, margemPct = 20 } = {}) {
   if (cents < piso) cents = Math.ceil((piso - 90) / 100) * 100 + 90;
   return { precoCents: cents, somaCents: soma, custoCents: custo, descontoReal: soma > 0 ? Math.round((1 - cents / soma) * 1000) / 10 : 0, pisoMargem: cents > alvo, vale: cents < soma };
 }
-const nomeCombo = (modeloOriginal) => txt(`Kit Película + Capa para ${modeloOriginal}`, 120);
+/** "redmi note 13 4g" → "Redmi Note 13 4G"; "iphone 16 pro max" → "iPhone 16 Pro Max". Pura. */
+const modeloBonito = (m) => String(m || '').split(' ').filter(Boolean).map((w) => (w === 'iphone' ? 'iPhone' : /\d/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))).join(' ');
+/** Cor da capa no nome ("Cor:Preto" → "Preto"). Pura. */
+const corDaCapa = (nome) => txt(/\bcor\s*:\s*([^|/,]+)$/i.exec(String(nome || ''))?.[1] || '', 30);
+/** Nome do combo: o modelo em comum (não a lista inteira da película) e a cor da capa. Pura. */
+const nomeCombo = (modelo, cor = '') => txt(`Kit Película + Capa para ${modeloBonito(modelo)}${cor ? ` · Capa ${cor}` : ''}`, 120);
 const skuCombo = (a, b) => txt(`CB-${a}-${b}`, 60).replace(/\s+/g, '');
 const chaveCombo = (ids) => [...ids].map(String).sort().join('+');
 
@@ -163,8 +168,7 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
         fotos: (Array.isArray(json(r.images, [])) ? json(r.images, []) : []).filter((u) => typeof u === 'string' && https(u)).slice(0, 4) }));
       const preco = precoCombo(itens, { descontoPct, margemPct });
       if (!preco.vale) continue; // com a margem mínima o combo sairia mais caro que os dois separados
-      const modeloBonito = txt(/(?:para|compat[ií]vel com)\s+(.+?)(?:\s+cor\s*:.*)?$/i.exec(e.pel.name)?.[1] || modelo, 80);
-      out.push({ chave, modelo, nome: nomeCombo(modeloBonito), sku: skuCombo(e.pel.sku, e.capa.sku), itens, ...preco, estoque: Math.min(...itens.map((i) => i.estoque)),
+      out.push({ chave, modelo, nome: nomeCombo(modelo, corDaCapa(e.capa.name)), sku: skuCombo(e.pel.sku, e.capa.sku), itens, ...preco, estoque: Math.min(...itens.map((i) => i.estoque)),
         fotos: [...itens[1].fotos.slice(0, 3), ...itens[0].fotos.slice(0, 2)] });
     }
     out.sort((a, b) => b.estoque - a.estoque || a.modelo.localeCompare(b.modelo));
@@ -203,7 +207,8 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     const chave = chaveCombo(ids);
     const pel = itens.find(ehPelicula) || itens[0];
     const capa = itens.find((x) => x !== pel) || itens[1];
-    const nome = txt(body.nome, 120) || nomeCombo(txt(/(?:para|compat[ií]vel com)\s+(.+?)(?:\s+cor\s*:.*)?$/i.exec(pel.name)?.[1] || pel.name, 80));
+    const comum = modelosDoNome(pel.name).find((m) => modelosDoNome(capa.name).includes(m)) || modelosDoNome(capa.name)[0] || '';
+    const nome = txt(body.nome, 120) || nomeCombo(comum, corDaCapa(capa.name));
     const sku = skuCombo(pel.sku, capa.sku);
     const [feito] = await q("SELECT * FROM mdv_combos_criados WHERE chave = ? AND estado = 'criado' ORDER BY id DESC LIMIT 1", [chave]);
     const estoque = Math.min(...itens.map((i) => Number(i.stock_quantity) || 0));
@@ -371,4 +376,4 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
   return { sugestoes, criar, fotoMontada, fotoDono, register, ensure };
 }
 
-module.exports = { MARK, LIMITE_DIA, createComboAuto, modelosDoNome, precoCombo, payloadBling, ehComboCerto, skuCombo, chaveCombo, nomeCombo, pastaCombo, ehFotoCombo, svgMais };
+module.exports = { MARK, LIMITE_DIA, createComboAuto, modelosDoNome, modeloBonito, corDaCapa, precoCombo, payloadBling, ehComboCerto, skuCombo, chaveCombo, nomeCombo, pastaCombo, ehFotoCombo, svgMais };

@@ -1,3 +1,10 @@
+# v1.2.1056-combos-nome
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.68.0).
+Nome do combo com o modelo em comum e a cor da capa; painel com a 🧩 Cora dos Combos (aprendizagem e troca da foto). Registro: `docs/versoes/2026-12-09-v1.2.1056-combos-nome.md`.
+
+---
+
 # v1.2.1055-combos-auto
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
