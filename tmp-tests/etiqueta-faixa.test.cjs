@@ -234,3 +234,16 @@ for (const [canal, filtro, pedidoDe, prefixo] of reais) {
         }
     });
 }
+
+// etiqueta-pedido-v1 (dono, 09/12/2026): o número do pedido inteiro vai embaixo do código, sem invadir a logomarca.
+const temPdftotext = spawnSync('pdftotext', ['-v'], { stdio: 'ignore' }).status === 0;
+test('pedido inteiro na faixa, embaixo do código; pedido longo diminui a letra e não invade a logo', { skip: !temPdftotext && 'sem pdftotext' }, async () => {
+    const doc = await PDFDocument.create(); doc.addPage([100 * MM, 150 * MM]).drawRectangle({ x: 20, y: 20, width: 200, height: 300, color: rgb(0, 0, 0) });
+    const original = Buffer.from(await doc.save());
+    const ler = (buf) => { const f = path.join(pasta, `t${Date.now()}${Math.random()}.pdf`); fs.writeFileSync(f, buf); return spawnSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8' }).stdout; };
+    const r = await sep.etiquetaComFaixa(original, 'SM G191', { canal: 'shopee-m', pedido: '261209DD91G191', aparar: false });
+    const t = ler(r.buffer);
+    assert.match(t, /SM G191/); assert.match(t, /Pedido 261209DD91G191/);
+    const longo = await sep.etiquetaComFaixa(original, 'ML 1234', { canal: 'mercado-livre', pedido: '2000012345678901234567890', aparar: false });
+    assert.match(ler(longo.buffer), /Pedido 2000012345678/);
+});

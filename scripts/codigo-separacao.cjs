@@ -232,7 +232,8 @@ async function carimbarEtiquetaAntigo(pdfBuffer, codigo, { canal, pedido = '', e
 // Qualquer erro no formato novo = cai no carimbo antigo (e esse, em erro, devolve a etiqueta como veio).
 const FAIXA_MM = 14;
 const ROLO_MM = [100, 150]; // rolo da Zebra ZD220 (printer-driver.cjs: Custom.100x150mm, fit-to-page)
-const FAIXA = { qr: { x: 4, y: 1.8, lado: 11 }, texto: { x: 19, base: 8.6, size: 9 }, logo: { altura: 11, margem: 4, y: 1.8 } };
+// etiqueta-pedido-v1 (dono, 09/12/2026): o código de separação sobe um pouco e o número do pedido inteiro vai embaixo dele (achar o pedido sem ler o QR).
+const FAIXA = { qr: { x: 4, y: 1.8, lado: 11 }, texto: { x: 19, base: 7.2, size: 9 }, pedido: { base: 10.6, size: 7, min: 5 }, marca: { base: 13.2, size: 4.5 }, logo: { altura: 11, margem: 4, y: 1.8 } };
 const LOGO_PB = path.join(__dirname, 'etiqueta-logo-mdv-pb.png');
 const SIM = new Set(['1', 'true', 'sim', 'on', 'ligado']);
 const NAO = new Set(['0', 'false', 'nao', 'não', 'off', 'desligado']);
@@ -298,10 +299,19 @@ async function etiquetaComFaixa(pdfBuffer, codigo, opcoes = {}) {
     const link = linkDevolucao(canal, pedido);
     if (link) desenharQr(page, link, FAIXA.qr.x * mm, H - (FAIXA.qr.y + FAIXA.qr.lado) * mm, FAIXA.qr.lado * mm, rgb);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-    page.drawText(codigo, { x: FAIXA.texto.x * mm, y: H - FAIXA.texto.base * mm, size: FAIXA.texto.size, font: bold, color: rgb(0, 0, 0) });
-    if (marca) page.drawText(marca, { x: FAIXA.texto.x * mm, y: H - 12.3 * mm, size: 5, font: bold, color: rgb(0, 0, 0) });
     const logo = await pdf.embedPng(fs.readFileSync(LOGO_PB));
     const lh = FAIXA.logo.altura * mm; const lw = lh * logo.width / logo.height;
+    page.drawText(codigo, { x: FAIXA.texto.x * mm, y: H - FAIXA.texto.base * mm, size: FAIXA.texto.size, font: bold, color: rgb(0, 0, 0) });
+    // etiqueta-pedido-v1: pedido inteiro; diminui a letra até caber antes da logomarca (mínimo 5 pt; ainda maior, corta no fim)
+    const ped = String(pedido || '').replace(/\s+/g, ' ').trim();
+    if (ped) {
+        const livre = W - FAIXA.logo.margem * mm - lw - 2 * mm - FAIXA.texto.x * mm;
+        let sz = FAIXA.pedido.size; let t = `Pedido ${ped}`;
+        while (sz > FAIXA.pedido.min && bold.widthOfTextAtSize(t, sz) > livre) sz -= 0.5;
+        while (t.length > 8 && bold.widthOfTextAtSize(t, sz) > livre) t = t.slice(0, -1);
+        page.drawText(t, { x: FAIXA.texto.x * mm, y: H - FAIXA.pedido.base * mm, size: sz, font: bold, color: rgb(0, 0, 0) });
+    }
+    if (marca) page.drawText(marca, { x: FAIXA.texto.x * mm, y: H - FAIXA.marca.base * mm, size: FAIXA.marca.size, font: bold, color: rgb(0, 0, 0) });
     page.drawImage(logo, { x: W - FAIXA.logo.margem * mm - lw, y: H - FAIXA.logo.y * mm - lh, width: lw, height: lh });
     return { buffer: Buffer.from(await pdf.save()), carimbado: true, formato: 'faixa', escala: s, pagina: [W / mm, H / mm], area, qr: Boolean(link), link };
 }

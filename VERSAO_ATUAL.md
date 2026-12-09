@@ -1,3 +1,10 @@
+# v1.2.1049-etiqueta-pedido
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (agente de impressão do CCE).
+Faixa da etiqueta (QR + código + logo) ligada em todas; agora com o número do pedido inteiro embaixo do código de separação. Registro: `docs/versoes/2026-12-09-v1.2.1049-etiqueta-pedido.md`.
+
+---
+
 # v1.2.1048-ml-certificacao-avisos
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.67.0).

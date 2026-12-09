@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1048-ml-certificacao-avisos",
+  "version": "v1.2.1049-etiqueta-pedido",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1048-ml-certificacao-avisos",
+  "tag": "v1.2.1049-etiqueta-pedido",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Certificação e avisos do ML (agent-ml-certificacao-v1 / agent-ml-avisos-v1, pedido do dono 09/12): a rota de categoria traz os campos de certificação (Anatel/Inmetro/Anvisa) que a categoria mostra; a base traz specs.certificacoes do cadastro e põe o número no atributo do ML; POST /agent/monitor/ml/certificacao grava o número achado (fonte https obrigatória; troca só com o dono); GET /agent/monitor/ml/avisos-anuncios lista os anúncios que o ML parou (a corrigir, em revisão, inativo, moderação). Painel 1.67.0: só posta o que não precisa de certificação ou tem o número; Cida da Certificação pesquisa; Nina das Notificações manda ao Gerson.",
+  "summary": "Etiqueta com faixa (etiqueta-pedido-v1, dono 09/12): a faixa de cima passa a mostrar o número do pedido inteiro embaixo do código de separação (letra diminui até caber antes da logo, mínimo 5 pt). Faixa ligada em todas as etiquetas desde 09/12 09:00 (teste na Zebra aprovado).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
