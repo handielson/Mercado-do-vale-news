@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1067-shopee-atributo-unidade",
+  "version": "v1.2.1068-shopee-video",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1067-shopee-atributo-unidade",
+  "tag": "v1.2.1068-shopee-video",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Rascunho da Shopee: atributo com unidade (ex.: Tamanho do pacote) vai com número e value_unit separados; atributo numérico vai só com o número (shopee-attr-unit-v1). #356 foi recusado nas duas contas por \"Your attribute info is invalid\".",
+  "summary": "Equipe da Shopee manda o vídeo do produto junto no anúncio (shopee-video-v1): vídeo de marketing, do cadastro ou videos.mercadodovale.com.br/SKU.mp4, pela rota upload_video do catálogo; vídeo recusado publica sem e avisa. Rota nova POST /agent/monitor/shopee/video põe o vídeo nos anúncios que já existem.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -109,10 +109,10 @@
     "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1067-shopee-atributo-unidade.md"
+    "docs/versoes/2026-12-09-v1.2.1068-shopee-video.md"
   ],
   "validations": [
-    "agent-shopee: 6/6"
+    "agent-shopee: 7/7"
   ],
   "site_release": {
     "status": "publicada",
@@ -299,5 +299,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1066-grupo-marketplaces publicada."
+  "previous_release": "v1.2.1067-shopee-atributo-unidade publicada."
 }

@@ -32,6 +32,16 @@ const json = (v, d) => { if (v == null) return d; if (typeof v !== 'string') ret
 const reais = (c) => Number((Math.round(Number(c) || 0) / 100).toFixed(2));
 const r2 = (v) => Math.round(Number(v) * 100) / 100;
 const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
+// shopee-video-v1 (09/12, dono: "na shopee podemos mandar o video"): vídeo do produto vai junto no anúncio (10–60 s, até 30 MB).
+const VIDEO_MAX_BYTES = 30 * 1024 * 1024;
+const VIDEO_HOSTS = /(^|\.)(mercadodovale\.com\.br|xiaomipetrolina\.com\.br)$/i;
+/** Endereços possíveis do vídeo do produto, na ordem: vídeo de marketing, vídeo do cadastro, vídeo pelo SKU. Pura. */
+function videosCandidatos(row = {}) {
+  const l = [row.marketing_video_url, row.video_url];
+  const sku = String(row.sku || '').trim().replace(/\s+/g, '');
+  if (sku) l.push(`https://videos.mercadodovale.com.br/${encodeURIComponent(sku)}.mp4`);
+  return [...new Set(l.map((u) => String(u || '').trim()).filter((u) => { try { const x = new URL(u); return x.protocol === 'https:' && VIDEO_HOSTS.test(x.hostname); } catch { return false; } }))];
+}
 const semAcento = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Taxa da Shopee para vendedor CNPJ (Política de Comissão, atualizada em 01/10/2026). Pura. preco em reais.
@@ -162,7 +172,7 @@ const PRODUTO_SQL = `p.id, p.sku, p.name, p.ean, p.price_retail, p.price_cost, p
   p.is_gift, p.is_combo, ${comboColunasSql('p')}, p.category_id, p.parent_id, p.images, p.image_url, p.specs, p.company_id,
   COALESCE((SELECT b.name FROM brands b WHERE b.id = p.brand_id LIMIT 1), NULLIF(p.brand, '')) AS brand_name`;
 
-function createAgentShopee({ pool, shopee, uploadImages, resync = async () => null, logger = console, now = () => Date.now(), acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
+function createAgentShopee({ pool, shopee, uploadImages, resync = async () => null, fetchImpl = globalThis.fetch, logger = console, now = () => Date.now(), acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
   if (typeof shopee !== 'function') throw new Error(`${MARK}: falta o cliente da Shopee`);
   const q = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
@@ -192,6 +202,53 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   }
   const fotosDe = (row) => { const l = json(row.images, []); const f = (Array.isArray(l) ? l : []).filter((u) => typeof u === 'string' && https(u)); if (!f.length && https(row.image_url)) f.push(row.image_url); return f; };
 
+  let app = null; // fastify (register): o envio do vídeo usa a rota do catálogo (/api/shopee-catalog?action=upload_video), que já parte e espera a Shopee processar
+  /** Primeiro vídeo do produto que existe (HEAD 200, video/*, até 30 MB); '' se não tiver. */
+  async function videoDoProduto(row) {
+    for (const u of videosCandidatos(row)) {
+      try {
+        const r = await fetchImpl(u, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(8000) });
+        const tam = Number(r.headers.get('content-length')) || 0;
+        if (r.ok && /^video\//i.test(r.headers.get('content-type') || '') && (!tam || tam <= VIDEO_MAX_BYTES)) return u;
+      } catch {}
+    }
+    return '';
+  }
+  /** Sobe o vídeo na conta e devolve o video_upload_id (já processado pela Shopee). Erro = motivo em texto. */
+  async function subirVideo(conta, url) {
+    if (!app?.inject) throw new Error('envio de vídeo indisponível');
+    const chave = process.env.SYNC_SECRET || '';
+    if (!chave) throw new Error('envio de vídeo sem chave');
+    const res = await app.inject({ method: 'POST', url: `/api/shopee-catalog?action=upload_video${conta === PRIMARY ? '' : `&connection_id=${encodeURIComponent(conta)}`}`,
+      headers: { 'x-sync-key': chave, 'content-type': 'application/json' }, payload: JSON.stringify({ video_url: url }) });
+    let d = {}; try { d = JSON.parse(res.body || '{}'); } catch {}
+    const id = d?.response?.video_upload_id;
+    if (res.statusCode !== 200 || d.error || !id) throw new Error(txt(d.message || d.error || `HTTP ${res.statusCode}`, 200));
+    return String(id);
+  }
+  /** shopee-video-v1: põe o vídeo do produto nos anúncios dele que já existem (todas as contas ou as pedidas). */
+  async function videoEmAnuncios(body = {}) {
+    const id = String(body.productId || '').trim();
+    if (!/^[0-9a-z-]{1,36}$/i.test(id)) throw fail('Informe o productId.');
+    const rows = await q('SELECT id, sku, video_url, marketing_video_url FROM products WHERE id = ?', [id]);
+    if (!rows.length) throw fail('Produto não encontrado.', 404);
+    const url = await videoDoProduto(rows[0]);
+    if (!url) return { productId: id, video: '', atualizados: [], erros: [], motivo: 'produto sem vídeo' };
+    const pedidas = Array.isArray(body.contas) && body.contas.length ? new Set(body.contas.map(String)) : null;
+    const itens = (await q('SELECT DISTINCT connection_id, shopee_item_id FROM shopee_products WHERE product_id = ? AND shopee_item_id IS NOT NULL', [id]))
+      .map((x) => ({ conta: String(x.connection_id || PRIMARY), itemId: Number(x.shopee_item_id) })).filter((x) => x.itemId && (!pedidas || pedidas.has(x.conta)));
+    const out = { productId: id, video: url, atualizados: [], erros: [] };
+    for (const x of itens) {
+      try {
+        const vid = await subirVideo(x.conta, url);
+        const resp = await shopee(x.conta, 'POST', '/api/v2/product/update_item', { item_id: x.itemId, video_upload_id: [vid] });
+        if (resp?.error) throw new Error(txt(resp.message || resp.error, 200));
+        out.atualizados.push(x);
+      } catch (e) { out.erros.push({ ...x, motivo: txt(e?.message || e, 200) }); }
+    }
+    return out;
+  }
+
   async function candidatos(query = {}) {
     const pedido = Number.parseInt(query.limite, 10);
     const limite = Number.isFinite(pedido) && pedido > 0 ? Math.min(pedido, LIMITE_MAXIMO) : LIMITE_PADRAO;
@@ -215,7 +272,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   async function produto(productId) {
     const id = String(productId || '').trim();
     if (!/^[0-9a-z-]{1,36}$/i.test(id)) throw fail('Informe o productId.');
-    const rows = await q(`SELECT ${PRODUTO_SQL}, p.description, p.weight_kg, p.dimensions FROM products p WHERE p.id = ?`, [id]);
+    const rows = await q(`SELECT ${PRODUTO_SQL}, p.description, p.weight_kg, p.dimensions, p.video_url, p.marketing_video_url FROM products p WHERE p.id = ?`, [id]);
     if (!rows.length) throw fail('Produto não encontrado.', 404);
     const row = rows[0];
     const motivo = motivoExclusao(row, await contexto());
@@ -291,7 +348,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const pedidas = (Array.isArray(body.contas) && body.contas.length ? body.contas : (await contas()).map((c) => c.id)).map(String);
     const medidas = catalogMeasures(row);
     const estoque = estoqueEfetivo(row);
-    const resultado = { productId: String(row.id), sku: String(row.sku), publicados: [], pulados: [], erros: [], taxa: t };
+    const resultado = { productId: String(row.id), sku: String(row.sku), publicados: [], pulados: [], erros: [], semVideo: [], taxa: t };
+    const video = body.semVideo ? '' : await videoDoProduto(row);
+    resultado.video = video;
     for (const conta of pedidas) {
       if (links.has(conta)) { resultado.pulados.push({ conta, motivo: 'já tem anúncio nessa conta' }); continue; }
       try {
@@ -305,6 +364,10 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           ...(medidas.height ? { dimension: { package_length: medidas.length, package_width: medidas.width, package_height: medidas.height } } : {}),
           ...(validGtin(row.ean) ? { gtin_code: String(row.ean).trim() } : {}),
         };
+        if (video) {
+          try { payload.video_upload_id = [await subirVideo(conta, video)]; }
+          catch (e) { resultado.semVideo.push({ conta, motivo: txt(e?.message || e, 200) }); } // vídeo recusado (ex.: fora de 10–60 s): publica sem
+        }
         const resp = await shopee(conta, 'POST', '/api/v2/product/add_item', payload);
         const itemId = Number(resp?.response?.item_id);
         if (resp?.error || !itemId) throw new Error(txt(resp?.message || resp?.error || 'a Shopee não devolveu o item', 300));
@@ -325,6 +388,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   }
 
   function register(fastify, { authorize }) {
+    app = fastify;
     const rota = (fn, de) => async (req, reply) => {
       if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
       reply.header('Cache-Control', 'no-store');
@@ -340,8 +404,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/categoria', rota(categoria, 'query'));
     fastify.post('/agent/monitor/shopee/custos', rota(async (b) => taxaShopee(b.preco), 'body'));
     fastify.post('/agent/monitor/shopee/publicar', rota(publicar, 'body'));
+    fastify.post('/agent/monitor/shopee/video', rota(videoEmAnuncios, 'body'));
   }
   return { contas, candidatos, base, categoria, publicar, register, ensure };
 }
 
-module.exports = { MARK, createAgentShopee, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };
+module.exports = { MARK, createAgentShopee, videosCandidatos, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

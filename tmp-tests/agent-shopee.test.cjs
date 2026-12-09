@@ -69,7 +69,7 @@ test('publicar: exige aprovação, preço >= loja, publica só nas contas que fa
     if (/add_item/.test(path)) { assert.equal(corpo.original_price, 35.9); assert.deepEqual(corpo.logistic_info, [{ logistic_id: 90006, enabled: true }]); return { response: { item_id: 777 } }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], resync: async () => null });
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], resync: async () => null, fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const corpo = { productId: 'p1', titulo: 'Cabo USB Tipo C 1 metro carregamento rápido', descricao: 'Cabo USB tipo C de 1 metro para carregar e transferir dados.', preco: 35.9, categoriaId: 1, atributos: { 10: 'Wired', 30: 'PVC' } };
   await assert.rejects(() => ag.publicar(corpo), /aprovação/);
   await assert.rejects(() => ag.publicar({ ...corpo, preco: 20, aprovacao: { por: 'dono', em: '2026-12-09' } }), /abaixo do preço da loja/);
@@ -92,4 +92,38 @@ test('shopee-attr-unit-v1: atributo com unidade manda número e value_unit separ
   assert.equal(valorDoAtributo(ind, 'muitos'), null);
   assert.equal(valorDoAtributo(qtd, '1 unidade').attribute_value_list[0].original_value_name, '1');
   assert.equal(valorDoAtributo(mod, 'Cx-Transp-Cel').attribute_value_list[0].original_value_name, 'Cx-Transp-Cel');
+});
+
+test('shopee-video-v1: candidatos do vídeo e publicar com vídeo (falha no vídeo publica sem)', async () => {
+  const { videosCandidatos } = require('../services/agentShopeeDraft.cjs');
+  assert.deepEqual(videosCandidatos({ sku: 'Cx Transp', video_url: 'https://videos.mercadodovale.com.br/a.mp4', marketing_video_url: 'https://evil.com/x.mp4' }),
+    ['https://videos.mercadodovale.com.br/a.mp4', 'https://videos.mercadodovale.com.br/CxTransp.mp4']);
+  process.env.SYNC_SECRET = process.env.SYNC_SECRET || 'teste';
+  const produto = { id: 'p1', sku: 'S1', name: 'Cabo USB Tipo C 1m', ean: '', price_retail: 3000, price_cost: 1000, stock_quantity: 5, status: 'active', is_parent: 0, is_virtual: 0, is_gift: 0, is_combo: 0,
+    combo_filhos: 0, combo_escolha: 0, combo_estoque: null, category_id: 'c1', parent_id: null, images: '["https://x/a.png"]', specs: '{}', weight_kg: 0.05, dimensions: null, company_id: 'co', brand_name: 'Hoco', video_url: 'https://videos.mercadodovale.com.br/S1.mp4' };
+  const pool = { query: async (sql) => {
+    if (/FROM products p WHERE p.id/.test(sql)) return [[produto]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Cabos', parent_id: null }]];
+    if (/shopee_shop_connections/.test(sql)) return [[{ id: 'g1', nome: 'Gláucia' }]];
+    return [[]];
+  } };
+  const adds = [];
+  const shopee = async (conta, metodo, path, corpo) => {
+    if (/get_attribute_tree/.test(path)) return { response: { list: [{ attribute_tree: [] }] } };
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }] } };
+    if (/add_item/.test(path)) { adds.push([conta, corpo.video_upload_id]); return { response: { item_id: conta === 'primary' ? 1 : 2 } }; }
+    return {};
+  };
+  const fetchImpl = async () => ({ ok: true, headers: new Map([['content-type', 'video/mp4'], ['content-length', '2214173']]) });
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl });
+  const injetados = [];
+  ag.register({ get() {}, post() {}, inject: async (o) => { injetados.push(o.url); return /connection_id=g1/.test(o.url)
+    ? { statusCode: 200, body: JSON.stringify({ error: 'error_param', message: 'video duration too long' }) }
+    : { statusCode: 200, body: JSON.stringify({ error: '', response: { video_upload_id: 'vid9' } }) }; } }, { authorize: () => true });
+  const r = await ag.publicar({ productId: 'p1', titulo: 'Cabo USB Tipo C 1 metro carregamento rápido', descricao: 'Cabo USB tipo C de 1 metro para carregar e transferir dados.', preco: 35.9, categoriaId: 1,
+    aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
+  assert.equal(r.video, 'https://videos.mercadodovale.com.br/S1.mp4');
+  assert.deepEqual(adds, [['primary', ['vid9']], ['g1', undefined]]);
+  assert.equal(r.publicados.length, 2);
+  assert.match(r.semVideo[0].motivo, /duration/);
 });

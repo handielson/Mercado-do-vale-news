@@ -1,3 +1,10 @@
+# v1.2.1068-shopee-video
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Anúncio da Shopee sai com o vídeo do produto; rota para pôr vídeo nos anúncios já publicados. Registro: `docs/versoes/2026-12-09-v1.2.1068-shopee-video.md`.
+
+---
+
 # v1.2.1067-shopee-atributo-unidade
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
