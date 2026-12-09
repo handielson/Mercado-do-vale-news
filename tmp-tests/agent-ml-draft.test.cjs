@@ -192,10 +192,10 @@ test('categoria: preditor do ML, caminho, limite do título e obrigatórios; cat
     { id: 'MLB1055', nome: 'Celulares e Smartphones', caminho: 'Celulares e Telefones > Celulares e Smartphones', limiteTitulo: 60, bloqueada: true },
   ]);
   assert.deepEqual(out.obrigatorios, [
-    { id: 'BRAND', nome: 'Marca', tipo: 'string', preenchido: true },
-    { id: 'MODEL', nome: 'Modelo', tipo: 'string', preenchido: false },
-    { id: 'LENGTH', nome: 'Comprimento', tipo: 'number_unit', unidades: ['m'], preenchido: false },
-    { id: 'CONNECTOR', nome: 'Conector', tipo: 'list', valores: ['HDMI', 'USB-C'], preenchido: false },
+    { id: 'BRAND', nome: 'Marca', tipo: 'string', maxValores: 1, preenchido: true },
+    { id: 'MODEL', nome: 'Modelo', tipo: 'string', maxValores: 1, preenchido: false },
+    { id: 'LENGTH', nome: 'Comprimento', tipo: 'number_unit', maxValores: 1, unidades: ['m'], preenchido: false },
+    { id: 'CONNECTOR', nome: 'Conector', tipo: 'list', valores: ['HDMI', 'USB-C'], maxValores: 1, preenchido: false },
   ]);
   assert.ok(ml.calls.every((c) => c.method === 'GET'));
   await assert.rejects(createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).categoria({ titulo: 'x' }), (e) => e.statusCode === 400);
@@ -442,4 +442,45 @@ test('categoria: obrigatório multivalor e até 500 opções', async () => {
   const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).categoria({ titulo: 'Capa Redmi A5' });
   const o = out.obrigatorios.find((x) => x.id === 'COMPATIBLE_CELLPHONE');
   assert.equal(o.multivalor, true); assert.equal(o.valores.length, 300); assert.equal(o.tipo, 'string');
+});
+
+// ml-limite-valores-v1 + ml-validate-mensagem-v1 (08/12, dono, caso #245 CTRA5 em MLB5095):
+// o ML recusou COMPATIBLE_CELLPHONE com 2 valores ("Maximum values allowed is 1"). Sem a tag multivalued = 1 valor só.
+test('categoria: obrigatório sem multivalued diz maxValores 1 (MLB5095 COMPATIBLE_CELLPHONE real)', async () => {
+  const ml = fakeMl({
+    '/sites/MLB/domain_discovery/search': [{ category_id: 'MLB5095', category_name: 'Capas' }],
+    '/categories/MLB5095/attributes': [
+      { id: 'COMPATIBLE_CELLPHONE', name: 'Celular compatível', value_type: 'string', tags: { required: true } },
+      { id: 'COMPATIBLE_CELLPHONE_MODELS', name: 'Modelos', value_type: 'string', tags: { hidden: true, multivalued: true, read_only: true } },
+    ],
+    '/categories/MLB5095': { id: 'MLB5095', name: 'Capas', settings: { max_title_length: 150 }, path_from_root: [{ name: 'Capas' }] },
+  });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: ml.request, headVideo: async () => false }).categoria({ titulo: 'Capa Compatível com Redmi A5 e Poco C71' });
+  const o = out.obrigatorios.find((x) => x.id === 'COMPATIBLE_CELLPHONE');
+  assert.equal(o.multivalor, undefined); assert.equal(o.maxValores, 1);
+});
+
+test('validar: recusa do ML devolve code + message real + tradução (too many values)', async () => {
+  const { traduzirCausaMl } = require('../services/agentMercadoLivreDraft.cjs');
+  const msg = 'Attribute COMPATIBLE_CELLPHONE has too many values (2). Maximum values allowed is 1.';
+  assert.deepEqual(traduzirCausaMl(msg), { atributo: 'COMPATIBLE_CELLPHONE', maxValores: 1, traducao: 'COMPATIBLE_CELLPHONE aceita só 1 valor (foram 2)' });
+  assert.deepEqual(traduzirCausaMl('outra coisa'), {});
+  const cat = { '/categories/MLB5095': { id: 'MLB5095', name: 'Capas', path_from_root: [] } };
+  const recusa = fakeMl({ ...cat, '/items/validate': () => { throw Object.assign(new Error('Mercado Livre recusou a validação: item.attribute.values.invalid'), { statusCode: 400, remoteStatus: 400,
+    mlCauses: [{ type: 'error', code: 'item.attribute.values.invalid', message: msg, cause_id: 395 }, { type: 'warning', code: 'item.x', message: 'aviso' }] }); } });
+  const out = await createAgentMlDraft({ pool: fakePool(), request: recusa.request, headVideo: async () => false }).validar({ payload: { category_id: 'MLB5095' } });
+  assert.equal(out.ok, false);
+  assert.deepEqual(out.erros, [{ code: 'item.attribute.values.invalid', message: msg, atributo: 'COMPATIBLE_CELLPHONE', maxValores: 1, traducao: 'COMPATIBLE_CELLPHONE aceita só 1 valor (foram 2)' }]);
+  assert.deepEqual(out.avisos, [{ code: 'item.x', message: 'aviso' }]);
+});
+
+test('mlRequest: /items/validate 400 leva mlCauses (code + message, sem token) e mantém a mensagem só com os códigos', async () => {
+  const { mlValidationCauses } = require('../services/mercadoLivreServer.cjs');
+  const c = mlValidationCauses([{ type: 'error', code: 'item.attribute.values.invalid', message: 'Attribute A has too many values (2).\nMaximum values allowed is 1. APP_USR-123-abc', cause_id: 395 }, null, { code: 'x y' }]);
+  assert.deepEqual(c, [
+    { type: 'error', code: 'item.attribute.values.invalid', message: 'Attribute A has too many values (2). Maximum values allowed is 1. [oculto]', cause_id: 395 },
+    { type: 'error', code: 'desconhecido', message: '' },
+  ]);
+  const src = fs.readFileSync(path.join(__dirname, '../services/mercadoLivreServer.cjs'), 'utf8');
+  assert.match(src, /recusou a validação\$\{codes\.length[^\n]*mlCauses \}\);/);
 });

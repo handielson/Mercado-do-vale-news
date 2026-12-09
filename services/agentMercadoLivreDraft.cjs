@@ -293,12 +293,15 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
         // atributos-escolha-v1 (08/12, dono): todas as opções da categoria para o card virar uma escolha (até 500) + se aceita vários valores
         ...(Array.isArray(a.values) && a.values.length ? { valores: a.values.slice(0, 500).map((v) => String(v.name)) } : {}),
         ...(a.tags?.multivalued ? { multivalor: true } : {}),
+        // ml-limite-valores-v1 (08/12, dono, caso #245): sem a tag multivalued o ML aceita 1 valor só (MLB5095 COMPATIBLE_CELLPHONE recusou 2).
+        // Correção: maxValores 1 nesses (o ML não publica o máximo dos multivalor; o painel aprende pelo /items/validate).
+        ...(a.tags?.multivalued ? {} : { maxValores: 1 }),
         ...(Array.isArray(a.allowed_units) && a.allowed_units.length ? { unidades: a.allowed_units.map((u) => String(u.id)) } : {}),
         preenchido: preenchidos.has(String(a.id)) }));
     // agent-ml-draft-v4: compatibilidade (opcional, editável): onde vai a marca/modelo do aparelho
     const compatibilidade = (Array.isArray(ficha.attributes) ? ficha.attributes : [])
       .filter((a) => /^COMPATIBLE_/.test(String(a?.id || '')) && !a.tags?.read_only && !(a.tags?.required || a.tags?.catalog_required || a.tags?.new_required))
-      .map((a) => ({ id: String(a.id), nome: String(a.name || a.id), multivalor: !!a.tags?.multivalued }));
+      .map((a) => ({ id: String(a.id), nome: String(a.name || a.id), multivalor: !!a.tags?.multivalued, ...(a.tags?.multivalued ? {} : { maxValores: 1 }) }));
     return { sugestoes, obrigatorios, compatibilidade };
   }
 
@@ -413,6 +416,12 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
   }
 
   const mensagemDo = (code) => `O ML recusou: ${code}.`;
+  // ml-validate-mensagem-v1 (08/12, dono): cada causa vai com o code E a message real do ML (+ tradução curta quando conhecida).
+  const causa = (c) => {
+    const code = String(c?.code || 'desconhecido');
+    const message = String(c?.message || '').trim() || mensagemDo(code);
+    return { code, message, ...traduzirCausaMl(message) };
+  };
   async function validar(body = {}) {
     const payload = body.payload;
     if (!plain(payload)) throw fail('Envie {payload} com o anúncio a validar.');
@@ -433,18 +442,36 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     try {
       const r = await request('/items/validate', { method: 'POST', body: JSON.stringify(enviar) });
       const causas = Array.isArray(r?.cause) ? r.cause : [];
-      const lista = (tipo) => causas.filter((c) => c?.type === tipo).map((c) => ({ code: String(c.code || 'desconhecido'), message: String(c.message || mensagemDo(c.code)) }));
+      const lista = (tipo) => causas.filter((c) => c?.type === tipo).map(causa);
       const erros = lista('error');
       return { ok: erros.length === 0, erros, avisos: lista('warning') };
     } catch (error) {
       const m = /recusou a validação(?::\s*(.+))?/i.exec(String(error?.message || ''));
       if (!(error?.statusCode === 400 && m)) throw error;
+      if (Array.isArray(error.mlCauses) && error.mlCauses.length) {
+        const erros = error.mlCauses.filter((c) => c?.type !== 'warning').map(causa);
+        return { ok: false, erros: erros.length ? erros : [{ code: 'validation_error', message: mensagemDo('validation_error') }], avisos: error.mlCauses.filter((c) => c?.type === 'warning').map(causa) };
+      }
       const codes = String(m[1] || '').replace(/\.$/, '').split(',').map((c) => c.trim()).filter((c) => /^[a-z0-9_.-]+$/i.test(c));
       return { ok: false, erros: (codes.length ? codes : ['validation_error']).map((code) => ({ code, message: mensagemDo(code) })), avisos: [] };
     }
   }
 
   return { candidatos, base, categoria, referencia, custos, validar };
+}
+
+/**
+ * ml-validate-mensagem-v1: tradução curta das mensagens técnicas do ML que já conhecemos (o resto vai só com a mensagem original).
+ * "Attribute X has too many values (2). Maximum values allowed is 1." → {atributo: 'X', maxValores: 1, traducao: 'X aceita só 1 valor'}.
+ */
+function traduzirCausaMl(message) {
+  const t = String(message || '');
+  const m = /attribute\s+\[?([A-Z][A-Z0-9_]*)\]?\s+has too many values(?:\s*\((\d+)\))?\.?\s*maximum values allowed is\s+(\d+)/i.exec(t);
+  if (m) {
+    const max = Number(m[3]);
+    return { atributo: m[1], maxValores: max, traducao: `${m[1]} aceita só ${max} ${max === 1 ? 'valor' : 'valores'}${m[2] ? ` (foram ${m[2]})` : ''}` };
+  }
+  return {};
 }
 
 /** request padrão: o mlRequest da conta principal (token do MdV), com timeout. Neste módulo só GET e /items/validate;
@@ -488,4 +515,4 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   return api;
 }
 
-module.exports = { LIMITES_PRECO, MARK, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };
+module.exports = { LIMITES_PRECO, MARK, traduzirCausaMl, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };

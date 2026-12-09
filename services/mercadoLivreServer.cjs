@@ -1006,6 +1006,18 @@ function isNonBlockingValidation(resource, status, body) {
     && Array.isArray(body.cause) && body.cause.length > 0 && body.cause.every(cause => cause?.type === 'warning');
 }
 
+/** ml-validate-mensagem-v1: causas do /items/validate sem dado sensível (só tipo, código, mensagem técnica do ML e cause_id). */
+function mlValidationCauses(cause) {
+  if (!Array.isArray(cause)) return [];
+  const limpa = (v) => String(v ?? '').replace(/APP_USR-[\w-]+|Bearer\s+\S+/gi, '[oculto]').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return cause.filter(c => c && typeof c === 'object').slice(0, 20).map(c => ({
+    type: c.type === 'warning' ? 'warning' : 'error',
+    code: typeof c.code === 'string' && /^[a-z0-9_.-]{1,120}$/i.test(c.code) ? c.code : 'desconhecido',
+    message: limpa(c.message),
+    ...(Number.isInteger(c.cause_id) ? { cause_id: c.cause_id } : {}),
+  }));
+}
+
 async function mlRequest(pool, resource, options = {}, retry = true, apiOrigin = ML_API_ORIGIN) {
   const token = await getAccessToken(pool);
   const response = await fetch(`${apiOrigin}${resource}`, {
@@ -1023,7 +1035,11 @@ async function mlRequest(pool, resource, options = {}, retry = true, apiOrigin =
       if (isNonBlockingValidation(resource, response.status, validation)) return response;
       if (validation?.error === 'validation_error') {
         const codes = Array.isArray(validation.cause) ? validation.cause.filter(cause => cause?.type === 'error').map(cause => cause.code).filter(code => typeof code === 'string' && /^[a-z0-9_.-]+$/i.test(code)) : [];
-        throw Object.assign(new Error(`Mercado Livre recusou a validação${codes.length ? ': ' + codes.join(', ') : '. Revise os dados do anúncio.'}`), { statusCode: 400, remoteStatus: 400 });
+        // ml-validate-mensagem-v1 (08/12, dono, caso #245): Correção: além dos códigos, o erro leva `mlCauses` [{type, code, message, cause_id}].
+        // Por quê: o card só mostrava "item.attribute.values.invalid" e a mensagem real ("Attribute X has too many values (2). Maximum values allowed is 1.") se perdia.
+        // A mensagem do erro continua igual (compatível com quem lê só os códigos).
+        const mlCauses = mlValidationCauses(validation.cause);
+        throw Object.assign(new Error(`Mercado Livre recusou a validação${codes.length ? ': ' + codes.join(', ') : '. Revise os dados do anúncio.'}`), { statusCode: 400, remoteStatus: 400, mlCauses });
       }
     }
     const body = await response.text();
@@ -1590,6 +1606,7 @@ module.exports = {
   loadMercadoLivreOrderFinancialSource,
   mercadoLivrePaidOrderToMobileSale,
   isNonBlockingValidation,
+  mlValidationCauses, // ml-validate-mensagem-v1
   listingRows, suggestListingLinks, createListingHandlers,
   ensureMercadoLivreTables,
   registerMercadoLivreRoutes,
