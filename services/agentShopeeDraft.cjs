@@ -580,6 +580,21 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     return resultado;
   }
 
+  /** shopee-publicacoes-v1 (09/12, #363: o Cloudflare corta em ~100 s e a publicação continua): o que saiu do produto nas últimas 3 h. */
+  async function publicacoes(query = {}) {
+    const id = String(query.productId || '').trim();
+    if (!/^[0-9a-z-]{1,36}$/i.test(id)) throw fail('Informe o productId.');
+    await ensure();
+    const rows = await q(`SELECT connection_id, shopee_item_id, estado, erro, created_at FROM mdv_shopee_publicacoes WHERE product_id = ? AND created_at > NOW() - INTERVAL 3 HOUR ORDER BY id`, [id]);
+    const publicados = []; const erros = [];
+    for (const r of rows) {
+      if (r.estado === 'publicado' && r.shopee_item_id) publicados.push({ conta: String(r.connection_id), itemId: Number(r.shopee_item_id), link: await linkDoAnuncio(String(r.connection_id), Number(r.shopee_item_id)) });
+      else if (r.estado === 'erro') erros.push({ conta: String(r.connection_id), motivo: txt(r.erro, 300) });
+    }
+    const ok = new Set(publicados.map((x) => x.conta));
+    return { productId: id, publicados, erros: erros.filter((x) => !ok.has(x.conta)), pulados: [], semVideo: [] };
+  }
+
   function register(fastify, { authorize }) {
     app = fastify;
     const rota = (fn, de) => async (req, reply) => {
@@ -597,6 +612,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/categoria', rota(categoria, 'query'));
     fastify.post('/agent/monitor/shopee/custos', rota(async (b) => taxaShopee(b.preco), 'body'));
     fastify.post('/agent/monitor/shopee/publicar', rota(publicar, 'body'));
+    fastify.get('/agent/monitor/shopee/publicacoes', rota(publicacoes, 'query'));
     fastify.post('/agent/monitor/shopee/video', rota(videoEmAnuncios, 'body'));
     fastify.get('/agent/monitor/shopee/kit/base', rota(kitBase, 'query'));
     fastify.get('/agent/monitor/shopee/kit/candidatos', rota(async (x) => ({ itens: await kitCandidatos(x) }), 'query'));

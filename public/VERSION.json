@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1073-shopee-trava",
+  "version": "v1.2.1074-shopee-publicacoes",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1073-shopee-trava",
+  "tag": "v1.2.1074-shopee-publicacoes",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: o mesmo produto na mesma conta não publica duas vezes ao mesmo tempo (trava antes de qualquer espera + confere o vínculo na hora); vínculo antigo sem anúncio é atualizado (ON DUPLICATE KEY). Caso de 09/12: duas rodadas juntas criaram 3 kits repetidos; a Shopee apagou 2 por \"anúncio duplicado\".",
+  "summary": "GET /agent/monitor/shopee/publicacoes?productId= (shopee-publicacoes-v1): o que saiu do produto nas últimas 3 h, com link. O painel consulta quando o Cloudflare corta a publicação (524, #363 publicou nas duas contas mas o aviso disse que falhou).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,13 +108,12 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/agentShopeeDraft.cjs",
-    "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1073-shopee-trava.md"
+    "docs/versoes/2026-12-09-v1.2.1074-shopee-publicacoes.md"
   ],
   "validations": [
-    "agent-shopee: 10/10 (inclui duas publicações simultâneas = 1 kit)"
+    "agent-shopee: 10/10"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,5 +300,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1072-shopee-kit-pecas publicada."
+  "previous_release": "v1.2.1073-shopee-trava publicada."
 }

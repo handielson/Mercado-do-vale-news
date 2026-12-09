@@ -1,3 +1,10 @@
+# v1.2.1074-shopee-publicacoes
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Rota com o que saiu na Shopee (o painel confere quando a publicação passa do tempo do Cloudflare). Registro: `docs/versoes/2026-12-09-v1.2.1074-shopee-publicacoes.md`.
+
+---
+
 # v1.2.1073-shopee-trava
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
