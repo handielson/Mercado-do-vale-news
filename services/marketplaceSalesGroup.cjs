@@ -88,13 +88,23 @@ function clienteLinhas(sale) {
   const name = sale?.customer_name || addr.name;
   return [name ? `👤 ${name}` : '', city ? `📍 ${city}` : ''].filter(Boolean);
 }
+// estoque-vai-ficar-v1 (dono, 09/12/2026): no WhatsApp também, "Estoque atual" e "Vai ficar" (atual - quantidade do pedido).
+function estoqueLinhas(item, estoque) {
+  if (!estoque) return [];
+  const atual = estoque[String(item?.sku || '').trim().toUpperCase()];
+  if (!Number.isFinite(atual)) return [];
+  const a = Math.max(0, Math.round(atual));
+  const fica = Math.max(0, a - Math.max(1, Number(item?.quantity) || 1));
+  return [`📦 Estoque atual: ${a} un.`, `➡️ Vai ficar: ${fica} un.${fica <= 0 ? ' · ⚠️ última peça' : ''}`];
+}
 /** Itens em blocos separados por linha em branco. comPreco/links só na venda nova. */
-function itensLinhas(items, { comPreco = false, links = null } = {}) {
+function itensLinhas(items, { comPreco = false, links = null, estoque = null } = {}) {
   const out = [];
   for (const item of items || []) {
     if (out.length) out.push('');
     out.push(itemTitulo(item));
     if (item.sku) out.push(`SKU: ${item.sku}`);
+    out.push(...estoqueLinhas(item, estoque));
     if (comPreco && (item.total_cents || item.unit_price_cents)) out.push(brl(item.total_cents || item.unit_price_cents));
     if (links) {
       const link = links[String(item.sku || '').toUpperCase()];
@@ -104,10 +114,10 @@ function itensLinhas(items, { comPreco = false, links = null } = {}) {
   return out;
 }
 
-function saleMessage(sale, { label, links = {} }) {
+function saleMessage(sale, { label, links = {}, estoque = null }) {
   const d = sale.details || {};
   const lines = [`🛒 *Venda nova · ${label}*`, `🧾 Pedido: ${sale.external_id}`, ...clienteLinhas(sale)];
-  lines.push('', '📦 *Itens:*', '', ...itensLinhas(d.items, { comPreco: true, links }));
+  lines.push('', '📦 *Itens:*', '', ...itensLinhas(d.items, { comPreco: true, links, estoque }));
   lines.push('', `💰 Total: *${brl(sale.total_cents)}*`);
   if (d.payment) lines.push(`💳 ${d.payment}`);
   const shipBy = Number(d.ship_by_date || 0);
@@ -116,20 +126,20 @@ function saleMessage(sale, { label, links = {} }) {
 }
 
 // marketplace-sales-group-v3: resumo do pedido (cliente, itens, SKU) também no aviso de etiqueta (sem link: etiqueta-sem-link-v1).
-function orderSummary(sale, links = null) {
+function orderSummary(sale, links = null, estoque = null) {
   if (!sale) return '';
   const d = sale.details || {};
   const lines = [];
   const cliente = clienteLinhas(sale);
   if (cliente.length) lines.push(...cliente, '');
-  lines.push('📦 *Itens:*', '', ...itensLinhas(d.items, { links: links && Object.keys(links).length ? links : null }));
+  lines.push('📦 *Itens:*', '', ...itensLinhas(d.items, { links: links && Object.keys(links).length ? links : null, estoque }));
   if (sale.total_cents) lines.push('', `💰 Total: *${brl(sale.total_cents)}*`);
   return lines.join('\n');
 }
 
 // marketplace-sales-group-v5: se a venda já foi avisada no grupo, a etiqueta traz só os itens (sem repetir cliente, link e total).
-function shortSummary(sale) {
-  return itensLinhas(sale?.details?.items).join('\n');
+function shortSummary(sale, estoque = null) {
+  return itensLinhas(sale?.details?.items, { estoque }).join('\n');
 }
 
 // texto-curto-v1: motivo e instrução vêm de fora (API da Shopee/ML); uma frase por linha.
@@ -231,6 +241,18 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
     return Object.fromEntries((rows || []).map((r) => [String(r.sku).toUpperCase(), `${SITE}/produto/${encodeURIComponent(r.slug || r.id)}`]));
   }
 
+  // estoque-vai-ficar-v1: estoque do produto pelo SKU (o mesmo número do comprovante: products.stock_quantity). Erro = sem as linhas.
+  async function productStock(skus) {
+    const list = [...new Set((skus || []).map((s) => String(s || '').trim()).filter(Boolean))];
+    if (!list.length) return null;
+    try {
+      const [rows] = await pool.query(`SELECT sku, stock_quantity FROM products WHERE sku IN (${list.map(() => '?').join(',')})`, list);
+      const out = {};
+      for (const r of rows || []) { const n = Number(r.stock_quantity); if (Number.isFinite(n)) out[String(r.sku).toUpperCase()] = Math.max(out[String(r.sku).toUpperCase()] ?? 0, n); }
+      return Object.keys(out).length ? out : null;
+    } catch { return null; }
+  }
+
   async function summaryFor(channel, ids) {
     const list = [...new Set((ids || []).map((x) => String(x || '').trim()).filter(Boolean))];
     if (!list.length) return '';
@@ -238,9 +260,10 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
       const [rows] = await pool.query(`SELECT connection_id, external_id, sale_json FROM marketplace_sales_cache WHERE channel = ? AND external_id IN (${list.map(() => '?').join(',')}) LIMIT 1`, [channel, ...list]);
       if (!rows?.length) return '';
       const sale = json(rows[0].sale_json);
-      if (await wasAnnounced(`sale:${channel}:${rows[0].connection_id}:${rows[0].external_id}`)) return shortSummary(sale);
+      const estoque = await productStock((sale?.details?.items || []).map((i) => i.sku));
+      if (await wasAnnounced(`sale:${channel}:${rows[0].connection_id}:${rows[0].external_id}`)) return shortSummary(sale, estoque);
       // etiqueta-sem-link-v1: o link do produto vai só na mensagem da venda; a da etiqueta nunca repete o link.
-      return orderSummary(sale);
+      return orderSummary(sale, null, estoque);
     } catch { return ''; }
   }
 
@@ -294,7 +317,8 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
           const sale = json(it.row.sale_json);
           if (now() - new Date(it.row.occurred_at).getTime() > MAX_AGE_MS) { await markSent(it.ref, it.kind, 0); continue; }
           const links = await productLinks((sale.details?.items || []).map((i) => i.sku));
-          text = saleMessage({ ...sale, external_id: sale.external_id || it.row.external_id }, { label: channelLabel(it.row.channel, it.row.connection_id, names), links });
+          const estoque = await productStock((sale.details?.items || []).map((i) => i.sku));
+          text = saleMessage({ ...sale, external_id: sale.external_id || it.row.external_id }, { label: channelLabel(it.row.channel, it.row.connection_id, names), links, estoque });
         } else text = printMessage({ ...it.print, codigo: it.codigoKey ? await codigoFor(...it.codigoKey) : '', summary: it.lookup ? await summaryFor(...it.lookup) : '' });
         try { await send(cfg.group_jid, text, { agente: 'marta' }); await markSent(it.ref, it.kind); sent += 1; }
         catch (e) { logger.warn?.(`[marketplace-group] envio falhou (${it.ref}): ${e.message}`); break; }

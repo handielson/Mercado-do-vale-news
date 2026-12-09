@@ -71,11 +71,16 @@ function fitSize(text, font, size, minSize, width) {
     return current;
 }
 
-function stockLineOf(item) {
+// estoque-vai-ficar-v1 (dono, 09/12/2026): "ESTOQUE TOTAL" confundia. Agora duas linhas: o estoque de agora no sistema e
+// quanto vai ficar depois de separar este pedido (atual - quantidade do item). Zero ou menos = ULTIMA PECA.
+function stockLinesOf(item) {
     const total = Number(item?.stockTotal);
-    if (item?.stockTotal === null || item?.stockTotal === undefined || !Number.isFinite(total)) return 'ESTOQUE TOTAL: -';
-    return `ESTOQUE TOTAL: ${Math.max(0, Math.round(total))} un.${Math.round(total) <= 0 ? ' - ULTIMA PECA' : ''}`;
+    if (item?.stockTotal === null || item?.stockTotal === undefined || !Number.isFinite(total)) return ['ESTOQUE ATUAL: -'];
+    const atual = Math.max(0, Math.round(total));
+    const fica = Math.max(0, atual - Math.max(1, Number(item?.quantity) || 1));
+    return [`ESTOQUE ATUAL: ${atual} un.`, `VAI FICAR: ${fica} un.${fica <= 0 ? ' - ULTIMA PECA' : ''}`];
 }
+const stockLineOf = (item) => stockLinesOf(item).join(' | '); // compatibilidade (uma linha)
 
 /**
  * @param {object} data  { marketplaceName, orderSn, trackingNumber, buyerName, shippingCarrier, createdAt, note, items[] }
@@ -190,7 +195,7 @@ async function createConferenciaPdf(data, format) {
         const detailLines = wrapText(`SKU: ${sku || '-'}${model ? ` | Var.: ${model}` : ''}`, regular, SIZES.small, cw - 6, 3);
         const boxInner = cw - 10;
         const locationLines = wrapText(`LOCAL: ${item?.stockLocation || 'Nao cadastrada'}`, bold, SIZES.location, boxInner, 6);
-        const stockLines = wrapText(stockLineOf(item), bold, SIZES.stock, boxInner, 2);
+        const stockLines = stockLinesOf(item).flatMap((t) => wrapText(t, bold, SIZES.stock, boxInner, 2)); // estoque-vai-ficar-v1
         const nameH = nameLines.length * (SIZES.item + 2.5);
         const detailH = detailLines.length * (SIZES.small + 2);
         const boxH = locationLines.length * (SIZES.location + 2.5) + stockLines.length * (SIZES.stock + 2.5) + 8;
@@ -388,5 +393,5 @@ const FORMATS = {
     comprovante: { widthMm: 100, heightMm: 0, marginXMm: 17, marginYMm: 4, bottomFeedMm: 10, heightRound: 'mm', showShipping: true, divisor: true },
 };
 
-module.exports = { createConferenciaPdf, qrMatrix, qrModuleDots, safeProductUrl, FORMATS, DIVISOR,
+module.exports = { stockLinesOf, createConferenciaPdf, qrMatrix, qrModuleDots, safeProductUrl, FORMATS, DIVISOR,
     THERMAL_DPI, DOT, QR_MIN_MM, QR_MAX_MM, QR_ECLEVEL, QR_QUIET_MODULES };

@@ -1,3 +1,10 @@
+# v1.2.1050-estoque-vai-ficar
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + agente de impressão do CCE).
+"Estoque atual" e "Vai ficar" no comprovante de separação e nas mensagens do grupo de marketplaces (venda nova e etiqueta impressa). Registro: `docs/versoes/2026-12-09-v1.2.1050-estoque-vai-ficar.md`.
+
+---
+
 # v1.2.1049-etiqueta-pedido
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (agente de impressão do CCE).

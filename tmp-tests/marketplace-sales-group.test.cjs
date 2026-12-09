@@ -163,3 +163,12 @@ test('divisor-separado-v1 deploy: só módulos, confere as âncoras do server.js
   const runner = fs.readFileSync(path.join(__dirname, '..', 'deploy-vps-server-only.cjs'), 'utf8');
   assert.match(runner, /--divisor-separado-only/); assert.match(runner, /--divisor-separado-check/);
 });
+
+// estoque-vai-ficar-v1 (dono, 09/12/2026): no WhatsApp, "Estoque atual" e "Vai ficar" em cada item.
+test('mensagem com estoque atual e vai ficar (atual - quantidade); sem estoque, sem as linhas', () => {
+  const { itensLinhas } = require(require('node:path').join(__dirname, '..', 'services', 'marketplaceSalesGroup.cjs'));
+  const l = itensLinhas([{ name: 'Tomada', sku: 'FLP2P+TF', quantity: 5 }], { estoque: { 'FLP2P+TF': 7 } });
+  assert.ok(l.includes('📦 Estoque atual: 7 un.') && l.includes('➡️ Vai ficar: 2 un.'), l.join(' | '));
+  assert.ok(itensLinhas([{ name: 'X', sku: 'A', quantity: 1 }], { estoque: { A: 1 } }).some((x) => /Vai ficar: 0 un\. · ⚠️ última peça/.test(x)));
+  assert.ok(!itensLinhas([{ name: 'X', sku: 'A', quantity: 1 }]).some((x) => /Estoque/.test(x)));
+});

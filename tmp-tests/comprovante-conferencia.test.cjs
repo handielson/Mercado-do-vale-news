@@ -246,3 +246,11 @@ test('ZJ: só a venda de marketplace muda; PDV, site e caixa seguem no layout an
     assert.ok(f58.widthMm <= 48 && f58.widthMm > 47.8, 'largura útil da bobina 58 (48 mm) em pontos inteiros');
     assert.ok(zj.formatoConferenciaZj(PAPEIS_PADRAO['etiqueta-100x150']).heightMm > 149.8);
 });
+
+// estoque-vai-ficar-v1 (dono, 09/12/2026): "Estoque atual" e "Vai ficar" no quadro do item.
+test('estoque atual e quanto vai ficar depois de separar (última peça no zero)', () => {
+    const { stockLinesOf } = require(require('node:path').join(__dirname, '..', 'scripts', 'comprovante-conferencia.cjs'));
+    assert.deepEqual(stockLinesOf({ stockTotal: 7, quantity: 5 }), ['ESTOQUE ATUAL: 7 un.', 'VAI FICAR: 2 un.']);
+    assert.deepEqual(stockLinesOf({ stockTotal: 1, quantity: 1 }), ['ESTOQUE ATUAL: 1 un.', 'VAI FICAR: 0 un. - ULTIMA PECA']);
+    assert.deepEqual(stockLinesOf({ stockTotal: null, quantity: 1 }), ['ESTOQUE ATUAL: -']);
+});

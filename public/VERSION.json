@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1049-etiqueta-pedido",
+  "version": "v1.2.1050-estoque-vai-ficar",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1049-etiqueta-pedido",
+  "tag": "v1.2.1050-estoque-vai-ficar",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Etiqueta com faixa (etiqueta-pedido-v1, dono 09/12): a faixa de cima passa a mostrar o número do pedido inteiro embaixo do código de separação (letra diminui até caber antes da logo, mínimo 5 pt). Faixa ligada em todas as etiquetas desde 09/12 09:00 (teste na Zebra aprovado).",
+  "summary": "Comprovante de separação e aviso do WhatsApp (estoque-vai-ficar-v1, dono 09/12): no lugar de \"ESTOQUE TOTAL\", duas linhas por item: \"Estoque atual\" (estoque do produto no sistema) e \"Vai ficar\" (atual menos a quantidade do pedido; zero = última peça). Na venda nova e no aviso de etiqueta impressa do grupo de marketplaces.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
