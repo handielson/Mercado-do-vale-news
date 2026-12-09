@@ -51,7 +51,7 @@ function fakePool(produtos, extra = {}) {
     return [[]];
   } };
 }
-const prod = (id, name, sku, est, preco, custo, cat) => ({ id, name, sku, stock_quantity: est, price_retail: preco, price_cost: custo, bling_id: id === P1 ? '10' : id === P2 ? '20' : '30', images: '["https://x.com/a.jpg"]', cat });
+const prod = (id, name, sku, est, preco, custo, cat, ncm) => ({ id, name, sku, ncm: ncm || (/pel/i.test(name) ? '7003.20.00' : '3926.90.90'), stock_quantity: est, price_retail: preco, price_cost: custo, bling_id: id === P1 ? '10' : id === P2 ? '20' : '30', images: '["https://x.com/a.jpg"]', cat });
 
 test('sugestões (combos-cores-v1): um por celular, 3 películas + capa, todas as cores; máx. 3 por cor no ML; pula cor já criada', async () => {
   const P4 = '44444444-4444-4444-8444-444444444444';
@@ -108,4 +108,15 @@ test('cores: com película para 1 kit entra 1 cor; cor sem "Cor:" vem do nome; s
     prod(P3, 'Capa Silicone Para Redmi Note 13 4G Cor:Azul', 'CAP3', 9, 1490, 400, 'Capinhas')];
   const r = await createComboAuto({ pool: fakePool(produtos) }).sugestoes({});
   assert.deepEqual(r.itens[0].cores.map((x) => [x.cor, x.noMl]), [['Azul', 1]]);
+});
+
+test('combos-ncm-v1: peça com NCM fora do tipo fica fora e vai para a lista de divergentes', async () => {
+  const { ncmCoerente } = require('../services/comboAuto.cjs');
+  assert.equal(ncmCoerente('pel', '7003.20.00'), true); assert.equal(ncmCoerente('capa', '42023200'), true);
+  assert.equal(ncmCoerente('capa', '8517.12.32'), false); assert.equal(ncmCoerente('pel', ''), false);
+  const produtos = [prod(P1, 'Película 3D para Redmi Note 13 4G', 'PEL1', 9, 1490, 300, 'Películas'), prod(P2, 'Capa Silicone Para Redmi Note 13 4G Cor:Preto', 'CAP2', 3, 1490, 400, 'Capinhas', '8517.12.32'),
+    prod(P3, 'Capa Silicone Para Redmi Note 13 4G Cor:Azul', 'CAP3', 9, 1490, 400, 'Capinhas')];
+  const r = await createComboAuto({ pool: fakePool(produtos) }).sugestoes({});
+  assert.deepEqual(r.itens[0].cores.map((x) => x.cor), ['Azul']);
+  assert.deepEqual(r.ncmDivergentes.map((x) => [x.sku, x.tipo, x.ncm]), [['CAP2', 'capa', '8517.12.32']]);
 });

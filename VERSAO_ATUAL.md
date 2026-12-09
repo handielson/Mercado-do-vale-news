@@ -1,3 +1,10 @@
+# v1.2.1060-combos-ncm
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.68.3).
+Combos: peça com NCM divergente fica fora e vira aviso diário para corrigir no Bling; nota desmembrada (ligar no Bling). Registro: `docs/versoes/2026-12-09-v1.2.1060-combos-ncm.md`.
+
+---
+
 # v1.2.1059-ml-teto
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

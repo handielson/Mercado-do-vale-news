@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1059-ml-teto",
+  "version": "v1.2.1060-combos-ncm",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1059-ml-teto",
+  "tag": "v1.2.1060-combos-ncm",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Teto do anúncio no ML (ml-teto-v1, dono 09/12): mercado_livre_products.max_quantity; anúncio de combo de vários produtos nasce com teto 3 (MDV_COMBOS_MAX_ML); o envio de estoque do Bling para o ML e o Miguel respeitam o teto.",
+  "summary": "Combos e NCM (combos-ncm-v1, dono 09/12: nota desmembrada, cada peça com o NCM dela; \"vamos ajustando os NCM dos produtos quando achar algum divergente\"): película/capa com NCM fora do tipo fica fora do combo e vai para a lista de divergentes (a Cora avisa 1 vez por dia no grupo de kits); criar recusa peça com NCM divergente. Painel 1.68.3.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -100,23 +100,20 @@
     "prontidao_desligar": "Nota de prontidão LIGADA (painel 1.66.0). Voltar a \"tudo passa por mim\": botão no Escritório (📥 Propostas) ou node ~/painel-servidor/scripts/prontidao.js desligar.",
     "kits_renumerado": "v1.2.1045 já estava reservada pelo agente das fotos do ML (docs/versoes/...-v1.2.1045-ml-fotos-prontidao.md): os kits sem limite viraram v1.2.1046 (tag v1.2.1045-kits-sem-limite apagada).",
     "grupo_fim_do_dia": "Primeiro fim do dia automático: 09/12 23:50 (Recife). Avisos enviados antes da publicação não estão registrados e ficam no grupo. Conferir: POST /agent/monitor/grupo/fim-do-dia {\"simular\": true}.",
-    "combos_onde_vender": "Combos: só ML por enquanto (a equipe só publica lá)."
+    "combos_onde_vender": "Combos: só ML por enquanto (a equipe só publica lá).",
+    "bling_desmembrar_nota": "Ligar no Bling: Todas as configurações > Vendas > Vendas > \"Desmembrar produtos com tipo de estoque Virtual em uma estrutura na nota fiscal\" (combos e kits têm estoque virtual). Decisão do dono: opção 2 (nota com cada peça e o NCM dela)."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/mercadoLivreServer.cjs",
-    "services/agentMercadoLivrePublish.cjs",
-    "services/marketplaceStockCheckServer.cjs",
-    "services/marketplaceStockCheckCore.cjs",
-    "tmp-tests/marketplace-stock-check.test.cjs",
-    "tmp-tests/agent-ml-publish.test.cjs",
+    "services/comboAuto.cjs",
+    "tmp-tests/combo-auto.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1059-ml-teto.md"
+    "docs/versoes/2026-12-09-v1.2.1060-combos-ncm.md"
   ],
   "validations": [
-    "marketplace-stock-check + autofix + agent-ml-publish + kit-um-produto + combo-auto + auto-link: 50/50",
-    "mercado-livre-core, listing-stock-read/write, erp: verdes"
+    "combo-auto: 10/10",
+    "painel 1.68.3: 691/691"
   ],
   "site_release": {
     "status": "publicada",
@@ -303,5 +300,5 @@
     "version": "1.68.0",
     "note": "🧩 Cora dos Combos: 2 combos sempre esperando, foto principal montada ou do dono, aprendizagem (10 seguidas → cria sozinha, até 3/dia). Interruptor anuncios.combos.ligado (scripts/combos.js)."
   },
-  "previous_release": "v1.2.1058-combos-divisao publicada."
+  "previous_release": "v1.2.1059-ml-teto publicada."
 }

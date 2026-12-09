@@ -115,6 +115,14 @@ function motivoBling(resp) {
   return [txt(e.description || e.message || e.type || resp?.text || `Bling respondeu ${resp?.status}`, 300), ...campos].join(' · ').slice(0, 600);
 }
 
+// combos-ncm-v1 (09/12/2026, dono: "vamos ajustando os NCM dos produtos quando achar algum divergente"): com a nota desmembrada
+// (cada peça com o NCM dela), NCM errado vira nota errada. Película: vidro/filme (7003, 7007, 3919, 3920, 3921); capa: plástico,
+// estojo ou borracha (3926, 4202, 3920, 3919, 3921, 4016). Fora disso (ex.: 8517.12.32 = celular), a peça fica fora do combo e vai
+// para a lista de divergentes, que a Cora mostra ao dono para corrigir no Bling.
+const NCM_OK = { pel: ['7003', '7007', '3919', '3920', '3921'], capa: ['3926', '4202', '3920', '3919', '3921', '4016'] };
+/** NCM coerente com o tipo da peça? Pura. */
+const ncmCoerente = (tipo, ncm) => { const d = String(ncm || '').replace(/\D/g, ''); return d.length === 8 && (NCM_OK[tipo] || []).some((x) => d.startsWith(x)); };
+
 /** Pasta do combo (estável pelos produtos): uploads/combos/<12 hex>. Pura. */
 const pastaCombo = (chave) => crypto.createHash('sha1').update(String(chave)).digest('hex').slice(0, 12);
 /** A URL é uma foto de combo nossa? Pura. */
@@ -158,16 +166,18 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     const qtdPel = Math.min(5, Math.max(1, Number.parseInt(query.qtdPelicula, 10) || 3));
     const maxPorCor = Math.min(50, Math.max(1, Number.parseInt(query.maxPorCor, 10) || 3));
     const excluir = new Set(String(query.excluir || '').split(',').map((x) => x.trim()).filter(Boolean));
-    const rows = await q(`SELECT p.id, p.sku, p.name, p.stock_quantity, p.price_retail, p.price_cost, p.bling_id, p.images, p.image_url, c.name AS cat
+    const rows = await q(`SELECT p.id, p.sku, p.name, p.stock_quantity, p.price_retail, p.price_cost, p.bling_id, p.images, p.image_url, p.ncm, c.name AS cat
       FROM products p LEFT JOIN categories c ON c.id = p.category_id
       WHERE p.status = 'active' AND COALESCE(p.is_combo,0) = 0 AND COALESCE(p.is_parent,0) = 0 AND COALESCE(p.is_virtual,0) = 0 AND COALESCE(p.is_gift,0) = 0
         AND p.stock_quantity > 0 AND p.price_retail > 0 AND TRIM(COALESCE(p.sku,'')) <> '' AND p.bling_id REGEXP '^[0-9]+$'
         AND (p.name LIKE '%pel%cula%' OR p.name LIKE '%capa%' OR p.name LIKE '%capinha%' OR c.name LIKE '%pel%cula%' OR c.name LIKE '%capa%' OR c.name LIKE '%capinha%')
         AND p.name NOT LIKE 'kit %'`);
     const porModelo = new Map(); // modelo → { pel, capas: Map(id → row) }
+    const divergentes = []; // combos-ncm-v1
     for (const r of rows) {
       const tipo = ehPelicula(r) ? 'pel' : ehCapa(r) ? 'capa' : null;
       if (!tipo) continue;
+      if (!ncmCoerente(tipo, r.ncm)) { divergentes.push({ productId: String(r.id), sku: txt(r.sku, 60), nome: txt(r.name, 120), tipo: tipo === 'pel' ? 'película' : 'capa', ncm: txt(r.ncm, 20) || '(vazio)', estoque: Number(r.stock_quantity) || 0 }); continue; }
       for (const m of modelosDoNome(r.name)) {
         const e = porModelo.get(m) || { pel: null, capas: new Map() };
         if (tipo === 'pel') { if (Number(r.stock_quantity) >= qtdPel && (!e.pel || Number(r.stock_quantity) > Number(e.pel.stock_quantity))) e.pel = r; }
@@ -217,7 +227,8 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
       out.push({ chave, modelo, nome: titulo, titulo, qtdPelicula: qtdPel, pelicula: pel, cores, ...preco, estoque: cores.reduce((s, x) => s + x.estoque, 0), maxPorCor });
     }
     out.sort((a, b) => b.cores.length - a.cores.length || b.estoque - a.estoque || a.modelo.localeCompare(b.modelo));
-    return { itens: out.slice(0, limite), total: out.length, descontoPct, margemPct, qtdPelicula: qtdPel, maxPorCor };
+    divergentes.sort((a, b) => b.estoque - a.estoque || a.sku.localeCompare(b.sku));
+    return { itens: out.slice(0, limite), total: out.length, descontoPct, margemPct, qtdPelicula: qtdPel, maxPorCor, ncmDivergentes: divergentes.slice(0, 100), ncmDivergentesTotal: divergentes.length };
   }
 
   async function itemDoMdv(productId) {
@@ -255,6 +266,8 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     const qOf = (it) => qtd[String(it.id)] || 1;
     const pel = itens.find(ehPelicula) || itens[0];
     const capa = itens.find((x) => x !== pel) || itens[1];
+    // combos-ncm-v1: a nota sai desmembrada (cada peça com o NCM dela): NCM fora do tipo não entra no combo
+    for (const [it, tipo] of [[pel, 'pel'], [capa, 'capa']]) if (!ncmCoerente(tipo, it.ncm)) throw fail(`"${txt(it.name, 60)}" está com NCM ${txt(it.ncm, 20) || 'vazio'}, que não é de ${tipo === 'pel' ? 'película' : 'capa'}: corrija no Bling antes.`, 409);
     const comum = modelosDoNome(pel.name).find((m) => modelosDoNome(capa.name).includes(m)) || modelosDoNome(capa.name)[0] || '';
     const nome = txt(body.nome, 120) || nomeCombo(comum, corDaCapa(capa.name));
     const sku = skuCombo(pel.sku, capa.sku, qOf(pel));
@@ -426,4 +439,4 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
   return { sugestoes, criar, fotoMontada, fotoDono, register, ensure };
 }
 
-module.exports = { MARK, LIMITE_DIA, createComboAuto, modelosDoNome, modeloBonito, corDaCapa, precoCombo, payloadBling, ehComboCerto, skuCombo, chaveCombo, nomeCombo, pastaCombo, ehFotoCombo, svgMais };
+module.exports = { MARK, LIMITE_DIA, ncmCoerente, createComboAuto, modelosDoNome, modeloBonito, corDaCapa, precoCombo, payloadBling, ehComboCerto, skuCombo, chaveCombo, nomeCombo, pastaCombo, ehFotoCombo, svgMais };
