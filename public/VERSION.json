@@ -1,7 +1,7 @@
 {
   "version": "v1.2.1041-ml-mensagem-real",
   "date": "2026-12-08",
-  "status": "pendente",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1041-ml-mensagem-real",
   "release_vps": "/var/www/mdv-site/releases/20261209-010650",
@@ -209,9 +209,9 @@
     ]
   },
   "api_release": {
-    "status": "pendente",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "ml-validate-mensagem-v1: agentMercadoLivreDraft.cjs por --agent-ml-draft-only; mercadoLivreServer.cjs por cópia com backup em /var/www/mdv-api/backups/ml-mensagem-real-<ts>."
+    "note": "ml-validate-mensagem-v1 (08/12 22:31): agentMercadoLivreDraft.cjs por --agent-ml-draft-only (backup /var/www/mdv-api/backups/agent-ml-draft-1796779875799); mercadoLivreServer.cjs por cópia (remoto = HEAD anterior d4f8da73) com backup /var/www/mdv-api/backups/ml-mensagem-real-*; pm2 restart com aviso ao Davi; /status 200. Conferido: /agent/monitor/ml/validar com o payload antigo do #245 devolve a mensagem real + tradução."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -292,8 +292,9 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.59.0",
-    "backup": "~/backups/painel-antes-1.59.0-20261208-2148.tgz",
-    "note": "reajuste de preços do Paulo DESLIGADO (anuncios.reajuste.ligado=false); ligar: node ~/painel-servidor/scripts/reajuste.js ligar."
-  }
+    "version": "1.61.0",
+    "backup": "~/backups/painel-antes-1.61.0-20261209-0132.tgz",
+    "note": "compatibilidade com 1 valor (o primeiro modelo) e os outros na descrição; #245 virou versão 6 sozinha (consertarPendentes) e passou no validate; segue pendente para o dono."
+  },
+  "previous_release": "v1.2.1040-reajuste-precos publicada (API + painel 1.59.0), rotina DESLIGADA; registro docs/versoes/2026-12-08-v1.2.1040-reajuste-precos.md."
 }

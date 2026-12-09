@@ -1,6 +1,6 @@
 # v1.2.1041-ml-mensagem-real
 
-Data: 08/12/2026. Branch: `main`. Status: **pendente** (API + painel 1.61.0).
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.61.0, 08/12). #245 versão 6 passou no validate, pendente para o dono.
 Equipe de anúncios do ML (caso #245): a validação devolve a mensagem real do ML (code + message + tradução curta) e não só o código; categoria diz maxValores 1 em atributo sem multivalued; painel 1.61.0 manda compatibilidade com 1 valor (o primeiro modelo) e cita os outros na descrição. Registro: `docs/versoes/2026-12-08-v1.2.1041-ml-mensagem-real.md`.
 
 ---
