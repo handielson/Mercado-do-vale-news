@@ -27,7 +27,7 @@
 // - Sem dado de cliente: as consultas só leem produto, categoria, unidade (contagem), vínculo e quantidade vendida.
 // - Dinheiro: o banco guarda centavos; as rotas recebem e devolvem reais (número, 2 casas).
 
-const { publicProduct, catalogMeasures, officialFees, createPublicationHandlers } = require('./mercadoLivrePublication.cjs');
+const { publicProduct, catalogMeasures, officialFees, createPublicationHandlers, comboDeUmProduto, estoqueEfetivo, comboColunasSql } = require('./mercadoLivrePublication.cjs');
 const { createVideoResolver } = require('./agentMercadoLivreVideo.cjs');
 const { brandWarrantySql } = require('./brandWarranty.cjs'); // brand-warranty-phone-v1
 
@@ -134,8 +134,11 @@ function motivoExclusao(row, { categorias = new Map(), unidades = new Map(), ace
 /** Produto vendável (mesma trava do buildPublication) com estoque, foto, preço e custo (custo menor que o preço). */
 function faltaParaAnunciar(row) {
   if (String(row.status || '') !== 'active') return 'inativo';
-  if (Number(row.is_parent) || Number(row.is_virtual) || Number(row.is_gift) || Number(row.is_combo)) return 'pai, virtual, brinde ou kit';
-  if (!(Number(row.stock_quantity) > 0)) return 'sem estoque';
+  // kit-um-produto-v1 (08/12, dono): kit de UM produto só (componente fixo, ex.: o kit da fase 2) passa, com estoque = avulsas ÷ N;
+  // combo de vários produtos diferentes (ou com escolha) continua fora.
+  if (Number(row.is_parent) || Number(row.is_virtual) || Number(row.is_gift)) return 'pai, virtual, brinde ou kit';
+  if (Number(row.is_combo) && !comboDeUmProduto(row)) return 'pai, virtual, brinde ou kit de vários produtos';
+  if (!(estoqueEfetivo(row) > 0)) return 'sem estoque';
   if (!(centavos(row.price_retail) > 0)) return 'sem preço';
   if (!(centavos(row.price_cost) > 0)) return 'sem custo';
   // Decisão 07/12 (por segurança; o dono pode mudar): custo >= preço não vira anúncio (cadastro suspeito ou venda no prejuízo).
@@ -148,7 +151,7 @@ const MARCA_SQL = `COALESCE((SELECT b.name FROM brands b WHERE b.id = p.brand_id
     (SELECT b.name FROM brands b WHERE CAST(b.id AS CHAR) = p.brand OR b.name = p.brand LIMIT 1), NULLIF(p.brand, '')) AS brand_name,
   (SELECT m.name FROM models m WHERE m.id = p.model_id LIMIT 1) AS model_name`;
 const PRODUTO_SQL = `p.id, p.sku, p.name, p.ean, p.price_retail, p.price_cost, p.stock_quantity, p.status, p.is_parent, p.is_virtual,
-  p.is_gift, p.is_combo, p.category_id, p.images, p.image_url, p.specs, ${MARCA_SQL}`;
+  p.is_gift, p.is_combo, ${comboColunasSql('p')}, p.category_id, p.images, p.image_url, p.specs, ${MARCA_SQL}`;
 
 function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasAcessorio = ACCESSORY_CATEGORY_IDS, headVideo } = {}) {
   const acessorios = new Set([...categoriasAcessorio].map(String));
@@ -205,7 +208,7 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
       WHERE s.created_at >= ? AND s.payment_status = 'paid' GROUP BY si.product_id`, [mysqlUtc(now() - 30 * 86400e3)]);
     const vendidos = new Map(vendas.map((v) => [String(v.product_id), Math.max(0, Math.round(Number(v.qtd) || 0))]));
     const rows = await consulta(`SELECT ${PRODUTO_SQL} FROM products p
-      WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0 AND p.stock_quantity > 0`);
+      WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0 AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0`); // kit-um-produto-v1: kit vem só pelo fluxo dos kits
     const aptos = rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx) && !anunciado(r, links))
       .map((r) => ({ r, vendas30d: vendidos.get(String(r.id)) || 0 }))
       .sort((a, b) => (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)));
@@ -260,7 +263,7 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     try { video = await videos.resolverVideo(row); } catch (error) { console.warn('[agent-ml-video] base sem vídeo:', String(error?.message || error).slice(0, 120)); }
     return {
       productId: String(row.id), sku: String(row.sku), titulo: texto(row.name, 300), descricao: typeof row.description === 'string' ? row.description : '',
-      fotos: fotosDe(row), preco: reais(row.price_retail), estoque: Number(row.stock_quantity),
+      fotos: fotosDe(row), preco: reais(row.price_retail), estoque: estoqueEfetivo(row), // kit-um-produto-v1
       atributos: { ...(ml?.attributes || {}), ...(texto(row.brand_name) ? { BRAND: texto(row.brand_name, 120) } : {}),
         ...(texto(row.model_name) ? { MODEL: texto(row.model_name, 120) } : {}), ...(texto(row.color) ? { COLOR: texto(row.color, 120) } : {}) },
       categoriaId: ml?.categoryId || null,

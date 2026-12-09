@@ -428,7 +428,7 @@ test('deploy: só acrescenta a linha depois do registro do monitor, idempotente,
   assert.equal(out.replace(/\n\/\/ agent-ml-draft-v1[^\n]*\nrequire\('\.\/services\/agentMercadoLivreDraft\.cjs'\)[^\n]*/, ''), src);
   assert.throws(() => patch('sem âncora'), /anchor/);
   assert.throws(() => patch(`${ANCHOR}\n${ANCHOR}`), /anchor/);
-  assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs', 'services/agentMercadoLivreVideo.cjs', 'services/agentMercadoLivrePublish.cjs']); // agent-ml-publish-v1: + Lia (Parte B); agent-ml-mural-v1 + agent-ml-descricao-v1 + agent-ml-video-v1
+  assert.deepEqual(MODULES, ['services/agentMercadoLivreDraft.cjs', 'services/agentMercadoLivreMural.cjs', 'services/agentMercadoLivreDescricao.cjs', 'services/agentMercadoLivreVideo.cjs', 'services/agentMercadoLivrePublish.cjs', 'services/mercadoLivrePublication.cjs']); // kit-um-produto-v1: + mercadoLivrePublication.cjs // agent-ml-publish-v1: + Lia (Parte B); agent-ml-mural-v1 + agent-ml-descricao-v1 + agent-ml-video-v1
 });
 
 // atributos-escolha-v1 (08/12, caso #245): obrigatório com várias respostas (Celular compatível) diz multivalor e traz todas as opções

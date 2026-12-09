@@ -16,6 +16,7 @@
 // - mesmo produto + tipo já publicado por outra proposta = recusa (evita anúncio repetido).
 // Depois do POST: liga o anúncio ao produto (mercado_livre_products, para a sincronização de estoque) e grava a descrição.
 const { motivoExclusao, faltaParaAnunciar } = require('./agentMercadoLivreDraft.cjs');
+const { comboColunasSql, estoqueEfetivo } = require('./mercadoLivrePublication.cjs'); // kit-um-produto-v1
 
 const TIPOS = ['gold_special', 'gold_pro'];
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
@@ -47,7 +48,7 @@ function createAgentMlPublish({ pool, request }) {
     if (!/^[a-f0-9-]{36}$/i.test(productId)) throw fail('Produto inválido.');
     const p = body.payload;
     if (!p || typeof p !== 'object' || Array.isArray(p)) throw fail('Falta o anúncio.');
-    const [[produto]] = await pool.query(`SELECT id, sku, name, status, is_parent, is_virtual, is_gift, is_combo, stock_quantity,
+    const [[produto]] = await pool.query(`SELECT id, sku, name, status, is_parent, is_virtual, is_gift, is_combo, stock_quantity, ${comboColunasSql('products')},
       price_retail, price_cost, category_id, specs, images, image_url FROM products WHERE id = ? LIMIT 1`, [productId]);
     if (!produto) throw fail('Produto não encontrado.', 404);
     if (!produto.sku || produto.sku !== body.sku) throw fail('O SKU do produto mudou desde o rascunho.', 409);
@@ -61,7 +62,7 @@ function createAgentMlPublish({ pool, request }) {
     if (!(precoCent > 0)) throw fail('Preço inválido.');
     if (precoCent < Number(produto.price_retail)) throw fail('Preço abaixo do preço da loja.');
     if (precoCent <= Number(produto.price_cost)) throw fail('Preço não cobre o custo.');
-    const estoque = Math.trunc(Number(produto.stock_quantity));
+    const estoque = Math.trunc(estoqueEfetivo(produto)); // kit-um-produto-v1: kit de um produto = avulsas ÷ N
     const quantidade = Math.max(1, Math.min(estoque, Math.trunc(Number(p.available_quantity) || 1)));
     const titulo = texto(p.title, 120), categoria = String(p.category_id || '');
     if (!titulo) throw fail('Falta o título.');

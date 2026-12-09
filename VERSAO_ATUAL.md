@@ -1,3 +1,10 @@
+# v1.2.1043-kit-um-produto-ml
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).
+Equipe de anúncios do ML aceita kit de UM produto só (componente fixo, estoque = avulsas ÷ N); combo de vários produtos continua recusado. Kits continuam desligados. Registro: `docs/versoes/2026-12-08-v1.2.1043-kit-um-produto-ml.md`.
+
+---
+
 # v1.2.1042-kits-bling
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site + painel 1.62.0, 08/12). Fase 2 **DESLIGADA**.

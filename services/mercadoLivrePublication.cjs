@@ -16,7 +16,19 @@ function catalogMeasures(product) {
   };
 }
 const https = v => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
-const PRODUCT_COLUMNS = `id,sku,name,description,
+// kit-um-produto-v1 (08/12/2026, decisões do dono): kit de UM produto só (combo com um componente fixo, ex.: o kit criado pela fase 2
+// dos kits automáticos, "Kit 5 X" = 5 × X) pode virar anúncio no ML. Estoque dele = floor(estoque do avulso ÷ N) (o mesmo do
+// comboStockSql do server.js, que é o que o envio de estoque manda ao ML). Combo de VÁRIOS produtos diferentes (capa + película)
+// ou com escolha continua recusado: o estoque dele precisa de revisão específica.
+const comboFilhosSql = t => `(SELECT COUNT(DISTINCT pcx.child_product_id) FROM product_combos pcx WHERE pcx.combo_product_id=${t}.id)`;
+const comboEscolhaSql = t => `(SELECT COUNT(*) FROM product_combos pcy WHERE pcy.combo_product_id=${t}.id AND COALESCE(pcy.component_type,'fixed')<>'fixed')`;
+const comboEstoqueSql = t => `(SELECT FLOOR(MIN(GREATEST(COALESCE(cz.stock_quantity,0),0) / NULLIF(pcz.quantity,0))) FROM product_combos pcz JOIN products cz ON cz.id=pcz.child_product_id WHERE pcz.combo_product_id=${t}.id)`;
+const comboColunasSql = t => `${comboFilhosSql(t)} AS combo_filhos, ${comboEscolhaSql(t)} AS combo_escolha, ${comboEstoqueSql(t)} AS combo_estoque`;
+/** Combo de UM produto só, componente fixo (ex.: Kit 5 = 5 × o avulso)? Precisa das colunas de comboColunasSql. */
+const comboDeUmProduto = row => Number(row?.is_combo)===1 && Number(row?.combo_filhos)===1 && Number(row?.combo_escolha)===0;
+/** Estoque que vale para anunciar: kit de um produto = avulsas ÷ N; o resto, stock_quantity. */
+const estoqueEfetivo = row => comboDeUmProduto(row) ? Math.max(0, Math.trunc(Number(row.combo_estoque) || 0)) : Number(row?.stock_quantity);
+const PRODUCT_COLUMNS_BASE = `id,sku,name,description,
   (SELECT b.name FROM brands b WHERE CAST(b.id AS CHAR)=products.brand OR b.name=products.brand LIMIT 1) AS brand,
   (SELECT m.name FROM models m WHERE m.id=products.model_id LIMIT 1) AS model_name,
   warranty_type,
@@ -32,6 +44,11 @@ const PRODUCT_COLUMNS = `id,sku,name,description,
   (SELECT JSON_EXTRACT(m.template_values,'$.mercado_livre') FROM models m WHERE m.id=products.model_id LIMIT 1) AS ml_model,
   (SELECT JSON_OBJECT('category_id',JSON_UNQUOTE(JSON_EXTRACT(c.config,'$.mercado_livre.category_id'))) FROM categories c WHERE c.id=products.category_id LIMIT 1) AS ml_category,
   ean,alternative_eans,images,price_retail,stock_quantity,status,is_parent,parent_id,is_virtual,is_gift,is_combo`;
+// kit-um-produto-v1: + quantos produtos o combo tem e o estoque dele (avulsas ÷ N). No modo snapshot do ERP o saldo local não é lido.
+const PRODUCT_COLUMNS = `${PRODUCT_COLUMNS_BASE},
+  ${comboColunasSql('products')}`;
+const PRODUCT_COLUMNS_ERP = `${PRODUCT_COLUMNS_BASE.replace(',stock_quantity,status', ',status')},
+  ${comboFilhosSql('products')} AS combo_filhos, ${comboEscolhaSql('products')} AS combo_escolha`;
 function publicProduct(row) {
   const jsonArray = value => { try { const v=typeof value==='string'?JSON.parse(value):value;return Array.isArray(v)?v:[]; } catch {return [];} };
   const {ml_product,ml_parent,ml_model,ml_category,...product}=row;
@@ -128,7 +145,8 @@ function officialFees(response,listingTypeId,reference) {
 
 function buildPublication(draft, product, mode, category, definitions) {
   if (!draft || draft.productId !== product.id || draft.sku !== product.sku || !product.sku) throw fail('Produto/SKU mudou. Recarregue o catálogo.');
-  if (Number(product.is_parent) || Number(product.is_virtual) || Number(product.is_gift) || Number(product.is_combo) || product.status !== 'active') throw fail('Selecione um produto ativo ou uma variante individual vendável. Kits com estoque composto precisam de revisão específica.');
+  // kit-um-produto-v1: kit de UM produto só passa (estoque = avulsas ÷ N); combo de vários produtos continua recusado.
+  if (Number(product.is_parent) || Number(product.is_virtual) || Number(product.is_gift) || (Number(product.is_combo) && !comboDeUmProduto(product)) || product.status !== 'active') throw fail('Selecione um produto ativo ou uma variante individual vendável. Kits com estoque composto precisam de revisão específica.');
   const fields = draft.fields || {};
   const value = name => fields[name]?.value;
   const confirmed = name => {
@@ -232,11 +250,11 @@ function createPublicationHandlers({pool,settings,request,listingRows,journal=cr
   const live = async (body,erpSnapshot=null) => {
     const a=await account(); if(body.sellerId!==a.sellerId) throw fail('Conta mudou. Recarregue o catálogo.');
     const id=body.draft?.productId; if(!/^[a-f0-9-]{36}$/i.test(id || '')) throw fail('Produto inválido.',400);
-    const liveColumns=erpSnapshot?PRODUCT_COLUMNS.replace(',stock_quantity,status', ',status'):PRODUCT_COLUMNS;
+    const liveColumns=erpSnapshot?PRODUCT_COLUMNS_ERP:PRODUCT_COLUMNS; // kit-um-produto-v1: snapshot não lê saldo local
     const [products]=await pool.query(`SELECT ${liveColumns} FROM products WHERE id=?`,[id]); if(!products.length) throw fail('Produto não encontrado.');
     const catalogProduct=products[0];
     if(erpSnapshot && erpSnapshot.sku!==catalogProduct.sku) throw fail('SKU do snapshot ERP diverge do produto vinculado.',409);
-    const product=erpSnapshot?{...catalogProduct,stock_quantity:erpSnapshot.quantity}:catalogProduct;
+    const product=erpSnapshot?{...catalogProduct,stock_quantity:erpSnapshot.quantity}:{...catalogProduct,stock_quantity:estoqueEfetivo(catalogProduct)}; // kit-um-produto-v1
     const [sameSku]=await pool.query('SELECT id FROM products WHERE sku=?',[product.sku]); if(sameSku.length!==1) throw fail('SKU local ambíguo.');
     const [links]=await pool.query('SELECT item_id FROM mercado_livre_products WHERE product_id=? OR seller_sku=?',[id,product.sku]);
     if(links.length) throw fail('Produto já vinculado. Revise o anúncio existente.');
@@ -394,7 +412,8 @@ function createPublicationHandlers({pool,settings,request,listingRows,journal=cr
             const [catalog]=await pool.query('SELECT sku,status FROM products WHERE id=?',[id]);
             if(catalog[0]?.sku!==ctx.product.sku || catalog[0]?.status!=='active') throw fail('Produto ou SKU mudou antes do envio.');
           } else {
-            const [stock]=await pool.query('SELECT sku,stock_quantity,status,price_cost FROM products WHERE id=?',[id]);
+            const [stock0]=await pool.query(`SELECT sku,stock_quantity,status,price_cost,is_combo,${comboColunasSql('products')} FROM products WHERE id=?`,[id]);
+            const stock=stock0.map(r=>({...r,stock_quantity:estoqueEfetivo(r)})); // kit-um-produto-v1: kit de um produto = avulsas ÷ N
             if(stock[0]?.sku!==ctx.product.sku || stock[0]?.status!=='active' || stock[0]?.stock_quantity==null || !Number.isSafeInteger(Number(stock[0]?.stock_quantity)) || Number(stock[0]?.stock_quantity)<ctx.payload.available_quantity) throw fail('Produto/estoque mudou antes do envio.');
             if(Number(stock[0]?.price_cost)!==pricing.costCents) throw fail('Custo mudou antes do envio. Recalcule o preço.');
           }
@@ -433,4 +452,4 @@ function createPublicationHandlers({pool,settings,request,listingRows,journal=cr
   handlers.publishErp=req=>handlers.publish(req,validateErpSnapshot(req.body || {}));
   return handlers;
 }
-module.exports={buildPublication,createPublicationHandlers,createFileJournal,modeOf,publicProduct,reusableAttributes,pricingPolicy,pricingBreakdown,calculatePrice,officialFees,catalogMeasures};
+module.exports={comboDeUmProduto,estoqueEfetivo,comboColunasSql,buildPublication,createPublicationHandlers,createFileJournal,modeOf,publicProduct,reusableAttributes,pricingPolicy,pricingBreakdown,calculatePrice,officialFees,catalogMeasures};
