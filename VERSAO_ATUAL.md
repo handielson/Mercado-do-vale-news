@@ -1,3 +1,10 @@
+# v1.2.1072-shopee-kit-pecas
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Kit nativo da Shopee funcionando; peça corrigida sozinha; candidatos de kit; peça de kit primeiro. Registro: `docs/versoes/2026-12-09-v1.2.1072-shopee-kit-pecas.md`.
+
+---
+
 # v1.2.1071-shopee-kit
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

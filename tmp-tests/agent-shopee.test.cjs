@@ -174,5 +174,5 @@ test('shopee-kit-v1: kit nativo só na conta com todas as peças; peça principa
     aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
   assert.deepEqual(r.publicados.map((x) => [x.conta, x.itemId]), [['primary', 999]]);
   assert.match(r.pulados[0].motivo, /PEL/);
-  assert.deepEqual(kit.item_setting.model_list[0].component_list, [{ item_id: 11, model_id: 111, quantity: 1, main_component: true }, { item_id: 22, model_id: 222, quantity: 3, main_component: false }]);
+  assert.deepEqual(kit.item_setting.model_list[0].component_list, [{ component_item_id: 11, component_model_id: 111, quantity: 1, main_component: true }, { component_item_id: 22, component_model_id: 222, quantity: 3, main_component: false }]);
 });

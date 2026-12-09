@@ -282,12 +282,15 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     // fase 2 (dono): só produto simples — sem pai e sem ser variação de uma família; combo fica para a fase 3 (kits)
     const rows = await q(`SELECT ${PRODUTO_SQL} FROM products p WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0
       AND p.parent_id IS NULL AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0`);
+    // shopee-kit-v1: peça de kit/combo primeiro (sem ela o kit não nasce na conta)
+    const pecasKit = new Set((await q(`SELECT DISTINCT pc.child_product_id AS id FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id
+      WHERE k.status = 'active' AND COALESCE(pc.component_type, 'fixed') = 'fixed'`).catch(() => [])).map((x) => String(x.id)));
     return rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx))
-      .map((r) => ({ r, faltam: todas.filter((c) => !(links.get(String(r.id)) || new Set()).has(c)), vendas30d: vendidos.get(String(r.id)) || 0 }))
+      .map((r) => ({ r, faltam: todas.filter((c) => !(links.get(String(r.id)) || new Set()).has(c)), vendas30d: vendidos.get(String(r.id)) || 0, peca: pecasKit.has(String(r.id)) }))
       .filter((x) => x.faltam.length)
-      .sort((a, b) => (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)))
+      .sort((a, b) => (Number(b.peca) - Number(a.peca)) || (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)))
       .slice(0, limite)
-      .map(({ r, faltam, vendas30d }) => ({ productId: String(r.id), sku: String(r.sku), nome: txt(r.name, 300), marca: txt(r.brand_name, 120) || null,
+      .map(({ r, faltam, vendas30d, peca }) => ({ pecaDeKit: peca, productId: String(r.id), sku: String(r.sku), nome: txt(r.name, 300), marca: txt(r.brand_name, 120) || null,
         preco: reais(r.price_retail), custo: reais(r.price_cost), estoque: estoqueEfetivo(r), fotos: fotosDe(r), vendas30d, contasFaltando: faltam,
         categoriaMdv: txt(ctx.categorias.get(String(r.category_id || ''))?.name, 80) || null }));
   }
@@ -436,6 +439,50 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     }
     return { pecas: out, faltam };
   }
+  /** Anúncio da peça sem atributo obrigatório novo da categoria: completa o que tem valor seguro e salva (o resto da lista fica igual).
+   *  Seguro hoje: Tipo de Conexão = "Com fio, Sem conexão ou Outros" (capa, película, suporte, cabo). Devolve [nomes que ainda faltam]. */
+  async function corrigirPeca(conta, itemId) {
+    const info = await shopee(conta, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: itemId });
+    const it = info?.response?.item_list?.[0];
+    if (!it?.category_id) return ['anúncio da peça não encontrado'];
+    const arv = (await categoria({ categoriaId: it.category_id })).atributos || [];
+    const tem = new Set((it.attribute_list || []).map((a) => Number(a.attribute_id)));
+    const faltam = arv.filter((a) => a.obrigatorio && !a.pai && !tem.has(a.attributeId));
+    if (!faltam.length) return [];
+    const novos = []; const resto = [];
+    for (const a of faltam) {
+      const op = a.attributeId === 100408 ? (a.opcoes || []).find((o) => /^wired$/i.test(o.nome)) : null;
+      if (op) novos.push({ attribute_id: a.attributeId, attribute_value_list: [{ value_id: op.valueId }] }); else resto.push(a.nomePt || a.nome);
+    }
+    if (!novos.length) return resto;
+    const atual = (it.attribute_list || []).map((a) => ({ attribute_id: a.attribute_id, attribute_value_list: (a.attribute_value_list || []).map((v) => (Number(v.value_id)
+      ? { value_id: Number(v.value_id) } : { value_id: 0, original_value_name: v.original_value_name, ...(v.value_unit ? { value_unit: v.value_unit } : {}) })) }));
+    if (!app?.inject) return resto.concat(novos.map((x) => String(x.attribute_id)));
+    const res = await app.inject({ method: 'POST', url: `/api/shopee-catalog?action=update_item${conta === PRIMARY ? '' : `&connection_id=${encodeURIComponent(conta)}`}`,
+      headers: { 'x-sync-key': process.env.SYNC_SECRET || '', 'content-type': 'application/json' }, payload: JSON.stringify({ item_id: Number(itemId), attribute_list: [...atual, ...novos] }) });
+    let d = {}; try { d = JSON.parse(res.body || '{}'); } catch {}
+    const dd = d?.data && !d.response ? d.data : d;
+    if (res.statusCode !== 200 || dd?.error) return [`não salvou a peça: ${txt(dd?.message || dd?.error || res.statusCode, 120)}`, ...resto];
+    return resto;
+  }
+  /** Kits/combos ativos (peças fixas, com estoque) que faltam em alguma conta da Shopee, com o que falta em cada uma. */
+  async function kitCandidatos(query = {}) {
+    const limite = Math.min(Number.parseInt(query.limite, 10) || 20, 100);
+    const ids = (await q(`SELECT DISTINCT pc.combo_product_id AS id FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id WHERE k.status = 'active'`)).map((x) => String(x.id));
+    const links = await vinculos(); const todas = await contas(); const out = [];
+    for (const id of ids) {
+      if (out.length >= limite) break;
+      const ja = links.get(id) || new Set();
+      if (todas.every((c) => ja.has(c.id))) continue;
+      let pecas; try { pecas = await pecasDoKit(id); } catch { continue; }
+      const [row] = await q(`SELECT ${PRODUTO_SQL} FROM products p WHERE p.id = ?`, [id]);
+      if (!row || faltaParaAnunciar(row) || !(estoqueEfetivo(row) > 0)) continue;
+      const porConta = [];
+      for (const c of todas) { if (ja.has(c.id)) continue; const { faltam } = await pecasNaConta(pecas, c.id); porConta.push({ id: c.id, nome: c.nome, pronta: !faltam.length, faltamPecas: faltam.map((x) => x.sku) }); }
+      out.push({ productId: id, sku: String(row.sku), nome: txt(row.name, 200), estoque: estoqueEfetivo(row), pecas: pecas.map((x) => `${x.qtd}x ${x.sku}`), contas: porConta });
+    }
+    return out;
+  }
   async function kitBase(query = {}) {
     const row = await produto(query.productId, { kit: true });
     const pecas = await pecasDoKit(row.id);
@@ -465,7 +512,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const links = (await vinculos()).get(String(row.id)) || new Set();
     const pedidas = (Array.isArray(body.contas) && body.contas.length ? body.contas : (await contas()).map((c) => c.id)).map(String);
     const medidas = catalogMeasures(row);
-    const principal = [...pecas].sort((a, b) => b.preco - a.preco)[0].id; // a peça mais cara dá a categoria e os atributos
+    const ordemPrincipal = [...pecas].sort((a, b) => b.preco - a.preco).map((x) => x.id); // a peça principal dá a categoria e os atributos: a mais cara primeiro
     const resultado = { productId: String(row.id), sku: String(row.sku), publicados: [], pulados: [], erros: [], taxa: t };
     for (const conta of pedidas) {
       if (links.has(conta)) { resultado.pulados.push({ conta, motivo: 'já tem anúncio nessa conta' }); continue; }
@@ -474,18 +521,33 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       try {
         const imagens = await uploadImages({ images: r.fotos }, conta);
         if (!imagens.length) throw new Error('nenhuma foto subiu para a Shopee');
-        const payload = {
+        const logistica = await canais(conta);
+        const montar = (principal) => ({
           sync_setting: { auto_sync_dts: true },
           item_setting: {
             item_name: r.titulo, description: r.descricao.slice(0, DESCRICAO_MAX), description_type: 'normal', images: { image_id_list: imagens.slice(0, MAX_FOTOS) },
-            logistic_info: await canais(conta), weight: r.pesoKg > 0.01 ? r2(r.pesoKg) : 0.1, item_sku: String(row.sku).slice(0, 100), condition: 'NEW', unlisted: false,
+            logistic_info: logistica, weight: r.pesoKg > 0.01 ? r2(r.pesoKg) : 0.1, item_sku: String(row.sku).slice(0, 100), condition: 'NEW', unlisted: false,
             ...(medidas.height ? { dimension: { package_length: medidas.length, package_width: medidas.width, package_height: medidas.height } } : {}),
             tier_variation_list: [{ name: 'Kit', option_list: [{ option: 'Kit' }] }],
             model_list: [{ tier_index: [0], original_price: r.preco, model_sku: String(row.sku).slice(0, 100),
-              component_list: naConta.pecas.map((pc) => ({ item_id: pc.itemId, model_id: pc.modelId, quantity: pc.qtd, main_component: pc.id === principal })) }],
+              component_list: naConta.pecas.map((pc) => ({ component_item_id: pc.itemId, ...(pc.modelId > 0 ? { component_model_id: pc.modelId } : {}), quantity: pc.qtd, main_component: pc.id === principal })) }], // model 0 é recusado: omite
           },
-        };
-        const resp = await shopee(conta, 'POST', '/api/v2/product/add_kit_item', payload);
+        });
+        // anúncio da peça principal com atributo que a Shopee não aceita mais ("The attribute of ... is incorrect"): tenta a próxima peça como principal
+        let resp; const corrigidas = new Set();
+        for (let volta = 0; volta < 3; volta++) {
+          resp = await shopee(conta, 'POST', '/api/v2/product/add_kit_item', montar(ordemPrincipal[0]));
+          const m = /attribute of "(.+)" is incorrect/i.exec(String(resp?.message || ''));
+          if (!(resp?.error && m)) break;
+          // anúncio de uma peça sem atributo obrigatório novo: corrige a peça (o resto dos atributos fica) e tenta de novo
+          const peca = naConta.pecas.find((pc) => !corrigidas.has(pc.itemId) && txt(m[1], 60).toLowerCase().includes(txt(pc.nome, 25).toLowerCase().slice(0, 15)))
+            || naConta.pecas.find((pc) => !corrigidas.has(pc.itemId));
+          if (!peca) break;
+          corrigidas.add(peca.itemId);
+          const resto = await corrigirPeca(conta, peca.itemId);
+          if (resto.length) { resp = { error: 'peca', message: `o anúncio da peça ${peca.sku} precisa de: ${resto.join(', ')}` }; break; }
+          resultado.pecasCorrigidas = [...(resultado.pecasCorrigidas || []), { conta, sku: peca.sku }];
+        }
         const itemId = Number(resp?.response?.item_id);
         if (resp?.error || !itemId) throw new Error(txt(`${resp?.error || ''} ${resp?.message || ''}`.trim() || 'a Shopee não devolveu o item', 400));
         await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_category_id, shopee_price, status, created_at, updated_at)
@@ -522,9 +584,10 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.post('/agent/monitor/shopee/publicar', rota(publicar, 'body'));
     fastify.post('/agent/monitor/shopee/video', rota(videoEmAnuncios, 'body'));
     fastify.get('/agent/monitor/shopee/kit/base', rota(kitBase, 'query'));
+    fastify.get('/agent/monitor/shopee/kit/candidatos', rota(async (x) => ({ itens: await kitCandidatos(x) }), 'query'));
     fastify.post('/agent/monitor/shopee/kit/publicar', rota(publicarKit, 'body'));
   }
-  return { contas, candidatos, base, categoria, publicar, kitBase, publicarKit, register, ensure };
+  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, corrigirPeca, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1071-shopee-kit",
+  "version": "v1.2.1072-shopee-kit-pecas",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1071-shopee-kit",
+  "tag": "v1.2.1072-shopee-kit-pecas",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Kit nativo da Shopee pela equipe (shopee-kit-v1): GET /agent/monitor/shopee/kit/base e POST /agent/monitor/shopee/kit/publicar (add_kit_item; peças precisam estar anunciadas na mesma conta; a Shopee calcula o estoque do kit pelas peças; peça mais cara é a principal).",
+  "summary": "Kit nativo da Shopee funcionando (1º kit: CB3-P3DR14C-CCSR14C4GAZES, item 58275176800, estoque calculado pela Shopee): peças em component_item_id/component_model_id; peça sem atributo obrigatório novo (Tipo de Conexão) é corrigida e o kit tenta de novo; GET kit/candidatos; peça de kit tem prioridade na rodada dos avulsos.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -110,10 +110,11 @@
     "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1071-shopee-kit.md"
+    "docs/versoes/2026-12-09-v1.2.1072-shopee-kit-pecas.md"
   ],
   "validations": [
-    "agent-shopee: 9/9"
+    "agent-shopee: 9/9",
+    "kit real na Shopee MV: item 58275176800, estoque 2 (= capa Azul Escuro)"
   ],
   "site_release": {
     "status": "publicada",
@@ -300,5 +301,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1070-grupo-resultado-fica publicada."
+  "previous_release": "v1.2.1071-shopee-kit publicada."
 }
