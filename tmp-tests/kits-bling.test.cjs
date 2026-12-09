@@ -109,8 +109,11 @@ test('kit certo já existe no Bling (ex.: falhou só o MdV): adota, sem POST, e 
   assert.ok(f.inserts.some((i) => i.tabela === 'product_combos'));
 });
 
-test('limite de kits por dia: o 6º do dia não sai', async () => {
-  const f = fakes({ criadosHoje: 5 });
+test('kits-auto-v3: sem o limite de 5 — o 6º do dia sai; só a trava alta de segurança (50) para', async () => {
+  const seis = fakes({ criadosHoje: 5 });
+  assert.equal((await createKitBling({ pool: seis.pool, bling: seis.bling }).criar(pedido())).ok, true);
+  assert.equal(require('../services/kitBlingCreate.cjs').LIMITE_DIA, 50);
+  const f = fakes({ criadosHoje: 50 });
   await assert.rejects(createKitBling({ pool: f.pool, bling: f.bling }).criar(pedido()), (e) => e.statusCode === 429);
   assert.equal(f.chamadas.length, 0);
 });

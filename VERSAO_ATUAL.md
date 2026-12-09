@@ -1,3 +1,17 @@
+# v1.2.1045-kits-sem-limite
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.65.0, 08/12).
+Kits sem o limite de 5: criação no Bling só depois da aprovação de cada kit, com trava de segurança de 50 por dia; sempre 2 kits esperando aprovação. Registro: `docs/versoes/2026-12-08-v1.2.1045-kits-sem-limite.md`.
+
+---
+
+# v1.2.1045-ml-fotos-prontidao
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.65.0).
+Fotos do cadastro no anúncio já publicado (agent-ml-fotos-v1): a Lia troca as fotos quando o dono sobe foto nova no MdV (nunca menos fotos; só o produto ligado; catálogo não). Painel 1.65.0: nota de prontidão (nota alta aprova sozinha). Registro: `docs/versoes/2026-12-08-v1.2.1045-ml-fotos-prontidao.md`.
+
+---
+
 # v1.2.1044-agente-taxas
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.63.1).

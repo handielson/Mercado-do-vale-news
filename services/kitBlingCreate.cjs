@@ -12,7 +12,8 @@
 // 2CCRG6100 e AT20ABIK10, 08/12/2026): formato 'E'; estrutura { tipoEstoque: 'V' (estoque virtual, calculado pelos componentes:
 // a venda do kit baixa o avulso), lancamentoEstoque: '' , componentes: [{ produto: { id }, quantidade: N }] }; unidade, pesos
 // (peso = N × avulso, como no AT20ABIK10), dimensões, categoria, marca e tributacao {origem, ncm, cest} copiados do avulso.
-// Travas: no máximo LIMITE_DIA kits criados por dia (fuso de Recife); só com a aprovação do dono registrada; SKU "<avulso>K<N>"
+// Travas: só com a aprovação do dono registrada; trava ALTA de segurança contra laço (LIMITE_DIA, padrão 50 por dia, fuso de Recife,
+// env MDV_KITS_LIMITE_DIA; kits-auto-v3, dono 08/12: "tire esse limite" — quem decide é a aprovação de cada kit); SKU "<avulso>K<N>"
 // (padrão AT20ABIK10/CBHDMI15MK5) sem colidir no MdV nem no Bling; celular/tablet/IMEI e combo/pai ficam fora; nunca apaga nada no
 // Bling (desfazer = inativar, só com o ok do dono, fora desta rota). Repetir o pedido não duplica: kit já criado volta como está;
 // kit que existe no Bling com a mesma composição (ex.: falhou só o MdV) é adotado.
@@ -21,7 +22,8 @@ const { motivoExclusao } = require('./agentMercadoLivreDraft.cjs');
 const { jaEhKit, tituloKit, notaDescricaoKit } = require('./kitAutoCore.cjs');
 
 const MARK = 'kits-auto-v2';
-const LIMITE_DIA = 5;
+const LIMITE_PADRAO = 50; // kits-auto-v3: era 5; agora só segurança contra laço
+const LIMITE_DIA = (() => { const n = Number.parseInt(process.env.MDV_KITS_LIMITE_DIA, 10); return n >= 1 && n <= 1000 ? n : LIMITE_PADRAO; })();
 const FUSO = 'America/Recife';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const fail = (message, statusCode = 400, extra = {}) => Object.assign(new Error(message), { statusCode, ...extra });
@@ -121,7 +123,7 @@ function createKitBling({ pool, bling, now = () => Date.now(), logger = console,
     if (noMdv && !Number(noMdv.is_combo)) throw fail(`SKU ${sku} já é usado no MdV por "${txt(noMdv.name, 80)}" (não é kit). Resolver o cadastro antes.`, 409);
     if (modo === 'criar') {
       const [[c]] = await pool.query("SELECT COUNT(*) AS n FROM mdv_kits_criados WHERE dia = ? AND estado IN ('criado', 'mdv-falhou')", [diaRecife(now())]);
-      if (Number(c?.n) >= limiteDia) throw fail(`Limite de ${limiteDia} kits criados por dia atingido. Fica para amanhã.`, 429);
+      if (Number(c?.n) >= limiteDia) throw fail(`Trava de segurança: ${limiteDia} kits criados hoje (proteção contra laço). Fica para amanhã.`, 429);
     }
     // Bling: o avulso e o SKU do kit
     const det = await blingGet(`produtos/${encodeURIComponent(av.bling_id)}`);
@@ -221,4 +223,4 @@ function createKitBling({ pool, bling, now = () => Date.now(), logger = console,
   return { criar, criados, register, ensure };
 }
 
-module.exports = { MARK, LIMITE_DIA, createKitBling, payloadBling, ehKitCerto, skuDoKit, motivoBling };
+module.exports = { MARK, LIMITE_DIA, LIMITE_PADRAO, createKitBling, payloadBling, ehKitCerto, skuDoKit, motivoBling };
