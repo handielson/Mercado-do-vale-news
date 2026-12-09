@@ -1027,6 +1027,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // kits-auto-v1: sugestões de kit (GET /agent/monitor/kits/sugestoes, só leitura) para a rotina de kits do painel do CCE
+  if (process.argv.includes('--kits-auto-only') || process.argv.includes('--kits-auto-check')) {
+    await require('./scripts/deploy-kits-auto.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--kits-auto-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // insumos-envio-v1: insumos e custo de envio no MdV (/admin/insumos*, /agent/monitor/insumos)
   if (process.argv.includes('--insumos-envio-only') || process.argv.includes('--insumos-envio-check')) {
     await require('./scripts/deploy-insumos-envio.cjs').deploy({appDir,apiProc,exec,root:__dirname,

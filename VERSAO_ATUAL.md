@@ -1,3 +1,10 @@
+# v1.2.1038-kits-auto
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.60.0, 08/12). Rotina **DESLIGADA**.
+Kits automáticos: produtos com estoque acima de 5 viram sugestão de kit (combo do MdV, estoque = avulsas ÷ N), preço por unidade caindo com o tamanho e 20% sobre o custo total do kit. Ligar no CCE: `node ~/painel-servidor/scripts/kits.js ligar`. Registro: `docs/versoes/2026-12-08-v1.2.1038-kits-auto.md`.
+
+---
+
 # v1.2.1037-envelope-2-medidas
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site, 08/12).
