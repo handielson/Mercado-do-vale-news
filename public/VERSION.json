@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1061-deploy-trava",
+  "version": "v1.2.1062-ncm-auto",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1061-deploy-trava",
+  "tag": "v1.2.1062-ncm-auto",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "deploy-flag-guard-v1: deploy-vps-server-only.cjs recusa opção desconhecida (antes caía no deploy completo e trocava o server.js de produção pelo do git). Incidente 09/12 11:31–11:52: --marketplace-stock-check-only (inexistente) subiu o server.js do git; restaurado do backup marketplace-auto-link-1796826633114. Miguel com teto (--miguel-only) e combos NCM publicados.",
+  "summary": "NCM automático (ncm-auto-v1, dono 09/12: \"ajuste pela api todos que forem aparecendo\"): película/capa com NCM fora do tipo é corrigida no Bling (GET + PUT só da tributação) e no MdV, pai e variações; o que o nome não afirma (hidrogel, cerâmica, couro, teclado…) fica para o dono. Histórico em mdv_ncm_ajustes. Capa com teclado e case de fone saem do filtro de capa dos combos.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -100,20 +100,21 @@
     "prontidao_desligar": "Nota de prontidão LIGADA (painel 1.66.0). Voltar a \"tudo passa por mim\": botão no Escritório (📥 Propostas) ou node ~/painel-servidor/scripts/prontidao.js desligar.",
     "kits_renumerado": "v1.2.1045 já estava reservada pelo agente das fotos do ML (docs/versoes/...-v1.2.1045-ml-fotos-prontidao.md): os kits sem limite viraram v1.2.1046 (tag v1.2.1045-kits-sem-limite apagada).",
     "grupo_fim_do_dia": "Primeiro fim do dia automático: 09/12 23:50 (Recife). Avisos enviados antes da publicação não estão registrados e ficam no grupo. Conferir: POST /agent/monitor/grupo/fim-do-dia {\"simular\": true}.",
-    "combos_onde_vender": "Combos: só ML por enquanto (a equipe só publica lá).",
-    "bling_desmembrar_nota": "Ligar no Bling: Todas as configurações > Vendas > Vendas > \"Desmembrar produtos com tipo de estoque Virtual em uma estrutura na nota fiscal\" (combos e kits têm estoque virtual). Decisão do dono: opção 2 (nota com cada peça e o NCM dela)."
+    "combos_onde_vender": "Combos: só ML por enquanto (a equipe só publica lá)."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
+    "services/ncmAuto.cjs",
+    "services/comboAuto.cjs",
+    "scripts/deploy-ncm-auto.cjs",
     "deploy-vps-server-only.cjs",
-    "publicar.md",
+    "tmp-tests/ncm-auto.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1061-deploy-trava.md"
+    "docs/versoes/2026-12-09-v1.2.1062-ncm-auto.md"
   ],
   "validations": [
-    "opção inexistente: \"Opção desconhecida … Nada foi publicado\" antes de conectar; --miguel-check passa da trava",
-    "produção: server.js 1959279 bytes (clara, kits, combos, auto-link presentes); /status, clara, kits e combos 200"
+    "ncm-auto + combo-auto: 13/13"
   ],
   "site_release": {
     "status": "publicada",
@@ -216,7 +217,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "server.js restaurado do backup marketplace-auto-link-1796826633114 (pm2 restart com aviso ao Davi); depois --miguel-only e --combos-auto-only. Os arquivos trocados por engano ficaram em backups/restauro-servidor-*."
+    "note": "node deploy-vps-server-only.cjs --ncm-auto-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -300,5 +301,5 @@
     "version": "1.68.0",
     "note": "🧩 Cora dos Combos: 2 combos sempre esperando, foto principal montada ou do dono, aprendizagem (10 seguidas → cria sozinha, até 3/dia). Interruptor anuncios.combos.ligado (scripts/combos.js)."
   },
-  "previous_release": "v1.2.1060-combos-ncm publicada."
+  "previous_release": "v1.2.1061-deploy-trava publicada."
 }

@@ -1,3 +1,10 @@
+# v1.2.1062-ncm-auto
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+NCM de película/capa fora do tipo corrigido sozinho no Bling e no MdV (pai e variações); o que o nome não afirma fica para o dono. Registro: `docs/versoes/2026-12-09-v1.2.1062-ncm-auto.md`.
+
+---
+
 # v1.2.1061-deploy-trava
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
