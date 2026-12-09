@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1072-shopee-kit-pecas",
+  "version": "v1.2.1073-shopee-trava",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1072-shopee-kit-pecas",
+  "tag": "v1.2.1073-shopee-trava",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Kit nativo da Shopee funcionando (1º kit: CB3-P3DR14C-CCSR14C4GAZES, item 58275176800, estoque calculado pela Shopee): peças em component_item_id/component_model_id; peça sem atributo obrigatório novo (Tipo de Conexão) é corrigida e o kit tenta de novo; GET kit/candidatos; peça de kit tem prioridade na rodada dos avulsos.",
+  "summary": "Shopee: o mesmo produto na mesma conta não publica duas vezes ao mesmo tempo (trava antes de qualquer espera + confere o vínculo na hora); vínculo antigo sem anúncio é atualizado (ON DUPLICATE KEY). Caso de 09/12: duas rodadas juntas criaram 3 kits repetidos; a Shopee apagou 2 por \"anúncio duplicado\".",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -102,7 +102,8 @@
     "grupo_fim_do_dia": "Primeiro fim do dia automático: 09/12 23:50 (Recife). Avisos enviados antes da publicação não estão registrados e ficam no grupo. Conferir: POST /agent/monitor/grupo/fim-do-dia {\"simular\": true}.",
     "combos_onde_vender": "Combos: só ML por enquanto (a equipe só publica lá).",
     "shopee_equipe": "Fase 2 da Shopee no ar (painel 1.70.x). Rotina DESLIGADA até o dono aprovar #356/#357 (#358 precisa da Capacidade da Bateria). Ligar: node ~/painel-servidor/scripts/shopee.js ligar.",
-    "shopee_video_lote": "Lote de vídeos rodando na VPS (tmp/shopee-video-lote.log/.json); no fim, rodar de novo para os erros e mandar a planilha dos que ficaram sem vídeo ao dono."
+    "shopee_video_lote": "Lote de vídeos rodando na VPS (tmp/shopee-video-lote.log/.json); no fim, rodar de novo para os erros e mandar a planilha dos que ficaram sem vídeo ao dono.",
+    "shopee_kits_cores": "Kits de cores diferentes (mesmo título) viram 1 kit com variações na Shopee (add_kit_item até 9 variações). Até lá a rodada de kits fica desligada. C75 Rosa Magenta (58225166181) fora de venda; PX5X5PAZCLA saiu (apagado pela Shopee)."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
@@ -110,11 +111,10 @@
     "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1072-shopee-kit-pecas.md"
+    "docs/versoes/2026-12-09-v1.2.1073-shopee-trava.md"
   ],
   "validations": [
-    "agent-shopee: 9/9",
-    "kit real na Shopee MV: item 58275176800, estoque 2 (= capa Azul Escuro)"
+    "agent-shopee: 10/10 (inclui duas publicações simultâneas = 1 kit)"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,5 +301,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1071-shopee-kit publicada."
+  "previous_release": "v1.2.1072-shopee-kit-pecas publicada."
 }

@@ -1,3 +1,10 @@
+# v1.2.1073-shopee-trava
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Shopee não publica o mesmo produto duas vezes ao mesmo tempo. Registro: `docs/versoes/2026-12-09-v1.2.1073-shopee-trava.md`.
+
+---
+
 # v1.2.1072-shopee-kit-pecas
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

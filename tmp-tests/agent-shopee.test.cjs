@@ -176,3 +176,26 @@ test('shopee-kit-v1: kit nativo só na conta com todas as peças; peça principa
   assert.match(r.pulados[0].motivo, /PEL/);
   assert.deepEqual(kit.item_setting.model_list[0].component_list, [{ component_item_id: 11, component_model_id: 111, quantity: 1, main_component: true }, { component_item_id: 22, component_model_id: 222, quantity: 3, main_component: false }]);
 });
+
+test('shopee-kit-v1: duas publicações do mesmo kit ao mesmo tempo criam um só', async () => {
+  const produto = { id: 'k1', sku: 'KIT-1', name: 'Kit Capa + Película', ean: '', price_retail: 4990, price_cost: 1500, stock_quantity: 0, status: 'active', is_parent: 0, is_virtual: 0, is_gift: 0, is_combo: 1,
+    combo_filhos: 2, combo_escolha: 0, combo_estoque: 7, category_id: 'c1', parent_id: null, images: '["https://x/a.png"]', specs: '{}', weight_kg: 0.1, dimensions: null, company_id: 'co', brand_name: '' };
+  const pool = { query: async (sql, params) => {
+    if (/FROM products p WHERE p.id/.test(sql)) return [[produto]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Capas', parent_id: null }]];
+    if (/FROM product_combos pc JOIN/.test(sql)) return [[{ id: 'cap', qtd: 1, tipo: 'fixed', sku: 'CAP', name: 'Capa', price_retail: 3990 }]];
+    if (/SELECT shopee_item_id, shopee_model_id FROM shopee_products WHERE product_id = \? AND connection_id = \?/.test(sql)) return [[{ shopee_item_id: 11, shopee_model_id: 111 }]];
+    return [[]];
+  } };
+  let criados = 0;
+  const shopee = async (conta, metodo, path) => {
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }] } };
+    if (/add_kit_item/.test(path)) { criados++; await new Promise((r) => setTimeout(r, 30)); return { response: { item_id: 900 + criados } }; }
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const corpo = { productId: 'k1', titulo: 'Kit Capa e Película Compatível com Redmi Note 13', descricao: 'Kit com capa de silicone e três películas para Redmi Note 13.', preco: 49.9, contas: ['primary'], aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } };
+  const [a, b] = await Promise.all([ag.publicarKit(corpo), ag.publicarKit(corpo)]);
+  assert.equal(criados, 1);
+  assert.equal(a.publicados.length + b.publicados.length, 1);
+});

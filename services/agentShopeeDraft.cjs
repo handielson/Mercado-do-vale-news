@@ -204,6 +204,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   }
   const fotosDe = (row) => { const l = json(row.images, []); const f = (Array.isArray(l) ? l : []).filter((u) => typeof u === 'string' && https(u)); if (!f.length && https(row.image_url)) f.push(row.image_url); return f; };
 
+  const emAndamento = new Set(); // shopee-kit-v1 (09/12, kits repetidos): mesmo produto + conta não publica duas vezes ao mesmo tempo
   let app = null; // fastify (register): o envio do vídeo usa a rota do catálogo (/api/shopee-catalog?action=upload_video), que já parte e espera a Shopee processar
   /** Primeiro vídeo do produto que existe (HEAD 200, video/*, até 30 MB); '' se não tiver. */
   async function videoDoProduto(row) {
@@ -380,6 +381,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     resultado.video = video;
     for (const conta of pedidas) {
       if (links.has(conta)) { resultado.pulados.push({ conta, motivo: 'já tem anúncio nessa conta' }); continue; }
+      const trava = `${row.id}|${conta}`;
+      if (emAndamento.has(trava)) { resultado.pulados.push({ conta, motivo: 'já está sendo publicado agora' }); continue; }
+      emAndamento.add(trava);
       try {
         const imagens = await uploadImages({ images: r.fotos }, conta);
         if (!imagens.length) throw new Error('nenhuma foto subiu para a Shopee');
@@ -399,7 +403,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         const itemId = Number(resp?.response?.item_id);
         if (resp?.error || !itemId) throw new Error(txt(resp?.message || resp?.error || 'a Shopee não devolveu o item', 300));
         await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_category_id, shopee_price, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, NULL, ?, ?, 'active', NOW(), NOW())`, [crypto.randomUUID(), row.company_id || null, conta, String(row.id), itemId, r.categoriaId, r.preco]);
+          VALUES (?, ?, ?, ?, ?, NULL, ?, ?, 'active', NOW(), NOW())
+          ON DUPLICATE KEY UPDATE shopee_item_id = VALUES(shopee_item_id), shopee_model_id = NULL, shopee_category_id = VALUES(shopee_category_id), shopee_price = VALUES(shopee_price), status = 'active', updated_at = NOW()`,
+          [crypto.randomUUID(), row.company_id || null, conta, String(row.id), itemId, r.categoriaId, r.preco]);
         await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, shopee_item_id, preco, titulo, estado, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           [String(row.id), String(row.sku), conta, itemId, r.preco, r.titulo.slice(0, 200), 'publicado', JSON.stringify(ap)]);
         resultado.publicados.push({ conta, itemId, link: await linkDoAnuncio(conta, itemId), ...(payload.video_upload_id ? { video: true } : {}) });
@@ -408,7 +414,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         resultado.erros.push({ conta, motivo: msg });
         await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, preco, titulo, estado, erro, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           [String(row.id), String(row.sku), conta, r.preco, r.titulo.slice(0, 200), 'erro', msg, JSON.stringify(ap)]).catch(() => {});
-      }
+      } finally { emAndamento.delete(trava); }
     }
     if (resultado.publicados.length) { try { await resync([String(row.id)]); } catch (e) { logger.warn?.(`[${MARK}] resync:`, txt(e?.message || e, 120)); } }
     return resultado;
@@ -516,6 +522,12 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const resultado = { productId: String(row.id), sku: String(row.sku), publicados: [], pulados: [], erros: [], taxa: t };
     for (const conta of pedidas) {
       if (links.has(conta)) { resultado.pulados.push({ conta, motivo: 'já tem anúncio nessa conta' }); continue; }
+      const trava = `${row.id}|${conta}`;
+      if (emAndamento.has(trava)) { resultado.pulados.push({ conta, motivo: 'já está sendo publicado agora' }); continue; }
+      emAndamento.add(trava); // antes de qualquer await: a outra chamada já vê a trava
+      try {
+      const linkAgora = (await q('SELECT shopee_item_id FROM shopee_products WHERE product_id = ? AND connection_id = ? AND shopee_item_id IS NOT NULL LIMIT 1', [String(row.id), conta]))[0];
+      if (linkAgora) { resultado.pulados.push({ conta, motivo: 'já tem anúncio nessa conta' }); continue; }
       const naConta = await pecasNaConta(pecas, conta);
       if (naConta.faltam.length) { resultado.pulados.push({ conta, motivo: `falta anunciar a peça nessa conta: ${naConta.faltam.map((x) => x.sku).join(', ')}`, faltamPecas: naConta.faltam.map((x) => x.id) }); continue; }
       try {
@@ -551,7 +563,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         const itemId = Number(resp?.response?.item_id);
         if (resp?.error || !itemId) throw new Error(txt(`${resp?.error || ''} ${resp?.message || ''}`.trim() || 'a Shopee não devolveu o item', 400));
         await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_category_id, shopee_price, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, 'active', NOW(), NOW())`, [crypto.randomUUID(), row.company_id || null, conta, String(row.id), itemId, r.preco]);
+          VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, 'active', NOW(), NOW())
+          ON DUPLICATE KEY UPDATE shopee_item_id = VALUES(shopee_item_id), shopee_model_id = NULL, shopee_price = VALUES(shopee_price), status = 'active', updated_at = NOW()`,
+          [crypto.randomUUID(), row.company_id || null, conta, String(row.id), itemId, r.preco]); // linha antiga do produto sem anúncio: atualiza (não duplica o kit)
         await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, shopee_item_id, preco, titulo, estado, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           [String(row.id), String(row.sku), conta, itemId, r.preco, r.titulo.slice(0, 200), 'publicado', JSON.stringify(ap)]);
         resultado.publicados.push({ conta, itemId, link: await linkDoAnuncio(conta, itemId), kit: true });
@@ -561,6 +575,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, preco, titulo, estado, erro, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           [String(row.id), String(row.sku), conta, r.preco, r.titulo.slice(0, 200), 'erro', msg, JSON.stringify(ap)]).catch(() => {});
       }
+      } finally { emAndamento.delete(trava); }
     }
     return resultado;
   }
