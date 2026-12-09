@@ -292,7 +292,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         categoriaMdv: txt(ctx.categorias.get(String(r.category_id || ''))?.name, 80) || null }));
   }
 
-  async function produto(productId) {
+  async function produto(productId, { kit = false } = {}) {
     const id = String(productId || '').trim();
     if (!/^[0-9a-z-]{1,36}$/i.test(id)) throw fail('Informe o productId.');
     const rows = await q(`SELECT ${PRODUTO_SQL}, p.description, p.weight_kg, p.dimensions, p.video_url, p.marketing_video_url FROM products p WHERE p.id = ?`, [id]);
@@ -302,7 +302,8 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     if (motivo) throw fail(`Produto fora da equipe de anúncios: ${motivo} (celular, tablet e IMEI não são publicados).`, 409);
     const falta = faltaParaAnunciar(row);
     if (falta) throw fail(`Produto ainda não pode virar anúncio: ${falta}.`, 409);
-    if (row.parent_id || Number(row.is_combo)) throw fail('Variação ou kit: fica para a próxima fase (só produto simples por enquanto).', 409);
+    if (kit && !Number(row.is_combo)) throw fail('Produto não é kit/combo.', 409);
+    if (!kit && (row.parent_id || Number(row.is_combo))) throw fail('Variação ou kit: use a rota do kit (kit/publicar) ou fica para a próxima fase.', 409);
     return row;
   }
 
@@ -410,6 +411,98 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     return resultado;
   }
 
+  // ---------- shopee-kit-v1 (09/12/2026, dono: kits e combos do ML também na Shopee) ----------
+  // Kit nativo da Shopee (add_kit_item): cada peça precisa estar anunciada e ligada NA MESMA CONTA; a Shopee calcula o estoque
+  // do kit pelas peças (estoque da peça ÷ quantidade) e puxa categoria/atributos da peça principal.
+  async function pecasDoKit(productId) {
+    const rows = await q(`SELECT pc.child_product_id AS id, pc.quantity AS qtd, COALESCE(pc.component_type, 'fixed') AS tipo, p.sku, p.name, p.price_retail
+      FROM product_combos pc JOIN products p ON p.id = pc.child_product_id WHERE pc.combo_product_id = ?`, [String(productId)]);
+    if (!rows.length) throw fail('Produto não é kit/combo (sem peças).', 409);
+    if (rows.some((r) => r.tipo !== 'fixed')) throw fail('Combo com escolha não vira kit da Shopee.', 409);
+    return rows.map((r) => ({ id: String(r.id), qtd: Math.max(1, Number(r.qtd) || 1), sku: String(r.sku), nome: txt(r.name, 120), preco: reais(r.price_retail) }));
+  }
+  /** Peças do kit na conta: [{...peça, itemId, modelId}] e as que faltam anunciar nessa conta. */
+  async function pecasNaConta(pecas, conta) {
+    const out = []; const faltam = [];
+    for (const pc of pecas) {
+      const [l] = await q('SELECT shopee_item_id, shopee_model_id FROM shopee_products WHERE product_id = ? AND connection_id = ? AND shopee_item_id IS NOT NULL ORDER BY updated_at DESC LIMIT 1', [pc.id, conta]);
+      if (!l) { faltam.push(pc); continue; }
+      let modelId = Number(l.shopee_model_id) || 0;
+      if (!modelId) { // item sem variação: a Shopee guarda um model escondido; tenta achar
+        const m = await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: Number(l.shopee_item_id) }).catch(() => ({}));
+        modelId = Number(m?.response?.model?.[0]?.model_id) || 0;
+      }
+      out.push({ ...pc, itemId: Number(l.shopee_item_id), modelId });
+    }
+    return { pecas: out, faltam };
+  }
+  async function kitBase(query = {}) {
+    const row = await produto(query.productId, { kit: true });
+    const pecas = await pecasDoKit(row.id);
+    const links = (await vinculos()).get(String(row.id)) || new Set();
+    const contasKit = [];
+    for (const c of await contas()) {
+      const { faltam } = await pecasNaConta(pecas, c.id);
+      contasKit.push({ ...c, temAnuncio: links.has(c.id), faltamPecas: faltam.map((x) => ({ productId: x.id, sku: x.sku, nome: x.nome })) });
+    }
+    return { productId: String(row.id), sku: String(row.sku), nome: txt(row.name, 200), preco: reais(row.price_retail), custo: reais(row.price_cost), estoque: estoqueEfetivo(row),
+      fotos: fotosDe(row), pesoKg: Number(row.weight_kg) || 0, descricao: String(row.description || ''), pecas, contas: contasKit };
+  }
+  async function publicarKit(body = {}) {
+    await ensure();
+    const ap = body.aprovacao || {};
+    if (!txt(ap.por, 120) || !txt(ap.em, 40)) throw fail('Publicar exige a aprovação registrada (por, em, proposta).', 403);
+    const row = await produto(body.productId, { kit: true });
+    const pecas = await pecasDoKit(row.id);
+    const r = { titulo: txt(body.titulo, 500), descricao: String(body.descricao || '').trim(), preco: r2(body.preco), categoriaId: 1,
+      fotos: (Array.isArray(body.fotos) && body.fotos.length ? body.fotos : fotosDe(row)).filter(https).slice(0, MAX_FOTOS),
+      pesoKg: Number(body.pesoKg) > 0 ? Number(body.pesoKg) : Number(row.weight_kg) };
+    const probs = problemasRascunho(r);
+    if (probs.length) throw fail(`Rascunho com problema: ${probs.map((x) => x.motivo).join('; ')}.`, 422);
+    if (r.preco < reais(row.price_retail)) throw fail(`Preço abaixo do preço da loja (${reais(row.price_retail)}).`, 422);
+    const t = taxaShopee(r.preco);
+    if (t.liquido - reais(row.price_cost) <= 0) throw fail('Preço não cobre o custo e a taxa da Shopee.', 422);
+    const links = (await vinculos()).get(String(row.id)) || new Set();
+    const pedidas = (Array.isArray(body.contas) && body.contas.length ? body.contas : (await contas()).map((c) => c.id)).map(String);
+    const medidas = catalogMeasures(row);
+    const principal = [...pecas].sort((a, b) => b.preco - a.preco)[0].id; // a peça mais cara dá a categoria e os atributos
+    const resultado = { productId: String(row.id), sku: String(row.sku), publicados: [], pulados: [], erros: [], taxa: t };
+    for (const conta of pedidas) {
+      if (links.has(conta)) { resultado.pulados.push({ conta, motivo: 'já tem anúncio nessa conta' }); continue; }
+      const naConta = await pecasNaConta(pecas, conta);
+      if (naConta.faltam.length) { resultado.pulados.push({ conta, motivo: `falta anunciar a peça nessa conta: ${naConta.faltam.map((x) => x.sku).join(', ')}`, faltamPecas: naConta.faltam.map((x) => x.id) }); continue; }
+      try {
+        const imagens = await uploadImages({ images: r.fotos }, conta);
+        if (!imagens.length) throw new Error('nenhuma foto subiu para a Shopee');
+        const payload = {
+          sync_setting: { auto_sync_dts: true },
+          item_setting: {
+            item_name: r.titulo, description: r.descricao.slice(0, DESCRICAO_MAX), description_type: 'normal', images: { image_id_list: imagens.slice(0, MAX_FOTOS) },
+            logistic_info: await canais(conta), weight: r.pesoKg > 0.01 ? r2(r.pesoKg) : 0.1, item_sku: String(row.sku).slice(0, 100), condition: 'NEW', unlisted: false,
+            ...(medidas.height ? { dimension: { package_length: medidas.length, package_width: medidas.width, package_height: medidas.height } } : {}),
+            tier_variation_list: [{ name: 'Kit', option_list: [{ option: 'Kit' }] }],
+            model_list: [{ tier_index: [0], original_price: r.preco, model_sku: String(row.sku).slice(0, 100),
+              component_list: naConta.pecas.map((pc) => ({ item_id: pc.itemId, model_id: pc.modelId, quantity: pc.qtd, main_component: pc.id === principal })) }],
+          },
+        };
+        const resp = await shopee(conta, 'POST', '/api/v2/product/add_kit_item', payload);
+        const itemId = Number(resp?.response?.item_id);
+        if (resp?.error || !itemId) throw new Error(txt(`${resp?.error || ''} ${resp?.message || ''}`.trim() || 'a Shopee não devolveu o item', 400));
+        await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_category_id, shopee_price, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, 'active', NOW(), NOW())`, [crypto.randomUUID(), row.company_id || null, conta, String(row.id), itemId, r.preco]);
+        await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, shopee_item_id, preco, titulo, estado, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [String(row.id), String(row.sku), conta, itemId, r.preco, r.titulo.slice(0, 200), 'publicado', JSON.stringify(ap)]);
+        resultado.publicados.push({ conta, itemId, link: await linkDoAnuncio(conta, itemId), kit: true });
+      } catch (e) {
+        const msg = txt(e?.message || e, 400);
+        resultado.erros.push({ conta, motivo: msg });
+        await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, preco, titulo, estado, erro, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [String(row.id), String(row.sku), conta, r.preco, r.titulo.slice(0, 200), 'erro', msg, JSON.stringify(ap)]).catch(() => {});
+      }
+    }
+    return resultado;
+  }
+
   function register(fastify, { authorize }) {
     app = fastify;
     const rota = (fn, de) => async (req, reply) => {
@@ -428,8 +521,10 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.post('/agent/monitor/shopee/custos', rota(async (b) => taxaShopee(b.preco), 'body'));
     fastify.post('/agent/monitor/shopee/publicar', rota(publicar, 'body'));
     fastify.post('/agent/monitor/shopee/video', rota(videoEmAnuncios, 'body'));
+    fastify.get('/agent/monitor/shopee/kit/base', rota(kitBase, 'query'));
+    fastify.post('/agent/monitor/shopee/kit/publicar', rota(publicarKit, 'body'));
   }
-  return { contas, candidatos, base, categoria, publicar, register, ensure };
+  return { contas, candidatos, base, categoria, publicar, kitBase, publicarKit, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

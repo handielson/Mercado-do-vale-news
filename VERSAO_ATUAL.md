@@ -1,3 +1,10 @@
+# v1.2.1071-shopee-kit
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Kit nativo da Shopee (add_kit_item) pela equipe de anúncios. Registro: `docs/versoes/2026-12-09-v1.2.1071-shopee-kit.md`.
+
+---
+
 # v1.2.1070-grupo-resultado-fica
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

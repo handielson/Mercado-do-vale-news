@@ -147,3 +147,32 @@ test('shopee-sem-gtin-v1: sem EAN válido o anúncio sai com SEM GTIN; erro de G
     aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
   assert.equal(gtin, 'SEM GTIN');
 });
+
+test('shopee-kit-v1: kit nativo só na conta com todas as peças; peça principal = a mais cara; quantidade de cada peça', async () => {
+  const produto = { id: 'k1', sku: 'KIT-1', name: 'Kit Capa + Película', ean: '', price_retail: 4990, price_cost: 1500, stock_quantity: 0, status: 'active', is_parent: 0, is_virtual: 0, is_gift: 0, is_combo: 1,
+    combo_filhos: 2, combo_escolha: 0, combo_estoque: 7, category_id: 'c1', parent_id: null, images: '["https://x/a.png"]', specs: '{}', weight_kg: 0.1, dimensions: null, company_id: 'co', brand_name: '' };
+  const pool = { query: async (sql, params) => {
+    if (/FROM products p WHERE p.id/.test(sql)) return [[produto]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Capas', parent_id: null }]];
+    if (/FROM product_combos pc JOIN/.test(sql)) return [[{ id: 'cap', qtd: 1, tipo: 'fixed', sku: 'CAP', name: 'Capa', price_retail: 3990 }, { id: 'pel', qtd: 3, tipo: 'fixed', sku: 'PEL', name: 'Película', price_retail: 990 }]];
+    if (/SELECT shopee_item_id, shopee_model_id FROM shopee_products WHERE product_id = \? AND connection_id = \?/.test(sql)) {
+      const [pid, conta] = params; if (conta === 'g1' && pid === 'pel') return [[]];
+      return [[{ shopee_item_id: pid === 'cap' ? 11 : 22, shopee_model_id: pid === 'cap' ? 111 : null }]];
+    }
+    if (/shopee_shop_connections/.test(sql)) return [[{ id: 'g1', nome: 'Gláucia' }]];
+    return [[]];
+  } };
+  let kit;
+  const shopee = async (conta, metodo, path, corpo) => {
+    if (/get_model_list/.test(path)) return { response: { model: [{ model_id: 222 }] } };
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }] } };
+    if (/add_kit_item/.test(path)) { kit = corpo; return { response: { item_id: 999 } }; }
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const r = await ag.publicarKit({ productId: 'k1', titulo: 'Kit Capa e Película Compatível com Redmi Note 13', descricao: 'Kit com capa de silicone e três películas para Redmi Note 13.', preco: 49.9,
+    aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
+  assert.deepEqual(r.publicados.map((x) => [x.conta, x.itemId]), [['primary', 999]]);
+  assert.match(r.pulados[0].motivo, /PEL/);
+  assert.deepEqual(kit.item_setting.model_list[0].component_list, [{ item_id: 11, model_id: 111, quantity: 1, main_component: true }, { item_id: 22, model_id: 222, quantity: 3, main_component: false }]);
+});
