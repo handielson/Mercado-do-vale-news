@@ -141,4 +141,28 @@ test('descrição em anúncio de catálogo: recusa com motivo claro, sem tentar 
   assert.equal(ml.calls.some((c) => /description/.test(c.resource)), false);
 });
 
+test('agent-ml-fotos-v1: fotos novas do MdV no anúncio publicado: simular só conta; aplica com aprovação; nunca menos fotos; só o produto ligado; catálogo não', async () => {
+  const db = fakeDb({ produto: { images: '["https://x.com/a.jpg","https://x.com/b.jpg","https://x.com/c.jpg","https://x.com/d.jpg"]' }, linksExistentes: [{ product_id: PROD, item_id: 'MLB777' }, { product_id: PROD, item_id: 'MLB778' }] });
+  const calls = []; let fotosMl = 2;
+  const request = async (resource, opts = {}) => { const method = opts.method || 'GET'; calls.push({ method, resource, body: opts.body ? JSON.parse(opts.body) : null });
+    if (/^\/items\/MLB\d+\?attributes=/.test(resource)) { const id = resource.split('?')[0].split('/')[2]; return { id, catalog_listing: id === 'MLB778', pictures: Array.from({ length: fotosMl }, (_, i) => ({ id: String(i) })) }; }
+    if (method === 'PUT') return { id: resource.split('/')[2] };
+    throw new Error('ML inesperado: ' + method + ' ' + resource); };
+  const api = pub.createAgentMlPublish({ pool: db.pool, request });
+  const ap = { por: 'dono (regra: foto nova do cadastro vai para o anúncio)', em: '2026-12-08T23:00:00Z' };
+  const s = await api.aplicarFotos({ productId: PROD, itemId: 'MLB777', simular: true });
+  assert.deepEqual([s.mdv, s.ml], [4, 2]);
+  assert.equal(calls.some((c) => c.method === 'PUT'), false, 'simular não escreve');
+  await assert.rejects(api.aplicarFotos({ productId: PROD, itemId: 'MLB777' }), /aprovação/);
+  const r = await api.aplicarFotos({ productId: PROD, itemId: 'MLB777', complementares: ['https://x.com/usbc.jpg'], aprovacao: ap });
+  assert.equal(r.fotos, 5);
+  const put = calls.find((c) => c.method === 'PUT');
+  assert.equal(put.resource, '/items/MLB777'); assert.deepEqual(put.body.pictures.map((x) => x.source), ['https://x.com/a.jpg', 'https://x.com/b.jpg', 'https://x.com/c.jpg', 'https://x.com/d.jpg', 'https://x.com/usbc.jpg']);
+  assert.deepEqual(Object.keys(put.body), ['pictures'], 'só as fotos (nada de preço, título ou estoque)');
+  await assert.rejects(api.aplicarFotos({ productId: PROD, itemId: 'MLB999', aprovacao: ap }), /não está ligado/);
+  await assert.rejects(api.aplicarFotos({ productId: PROD, itemId: 'MLB778', aprovacao: ap }), (e) => e.statusCode === 409 && /catálogo/.test(e.message));
+  fotosMl = 8;
+  await assert.rejects(api.aplicarFotos({ productId: PROD, itemId: 'MLB777', aprovacao: ap }), /menos fotos/);
+});
+
 (async () => { let f = 0; for (const { n, f: fn } of tests) { try { await fn(); console.log('ok - ' + n); } catch (e) { f++; console.log('FALHOU - ' + n + '\n  ' + (e.stack || e).toString().split('\n').slice(0, 4).join('\n  ')); } } console.log(`${tests.length - f}/${tests.length}`); if (f) process.exit(1); })();

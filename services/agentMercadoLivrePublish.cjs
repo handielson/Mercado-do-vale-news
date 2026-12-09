@@ -3,6 +3,9 @@
 // o anúncio que o dono APROVOU, em dois tipos: clássico (gold_special) e premium (gold_pro). Mesma chave do monitor (x-agent-key).
 // - POST /agent/monitor/ml/publicar  body {propostaId, listingType, productId, sku, payload, descricao, aprovacao:{por, em}}
 // - POST /agent/monitor/ml/descricao/aplicar body {propostaId, itemId, descricao, aprovacao} (Débora: só texto, só anúncio ligado ao MdV)
+// - POST /agent/monitor/ml/fotos/aplicar body {productId, itemId, complementares?, simular?, propostaId, aprovacao} (agent-ml-fotos-v1, 08/12/2026:
+//   regra do dono "foto nova do cadastro vai para o anúncio": as fotos do produto no MdV + as complementares; nunca menos fotos que o anúncio tem;
+//   só anúncio ligado AO MESMO produto; catálogo não; simular = só conta MdV × ML, sem escrever)
 // Decisões do dono: publica na hora em que aprova; entra ATIVO; frete Mercado Envios (me2); os dois tipos dividem o estoque
 // (os agentes de estoque cuidam). Conta: a principal (mercado_livre_settings), a mesma das vendas.
 // Travas (cada uma reprova antes de qualquer escrita no ML):
@@ -143,7 +146,33 @@ function createAgentMlPublish({ pool, request }) {
     await descricaoNoMl(itemId, descricao);
     return { itemId, aplicada: true };
   }
-  return { publicar, conferir, aplicarDescricao };
+  // agent-ml-fotos-v1: fotos do cadastro do MdV no anúncio já publicado (o dono subiu foto nova no MdV).
+  async function aplicarFotos(body = {}) {
+    const productId = String(body.productId || ''), itemId = String(body.itemId || '');
+    if (!/^[a-f0-9-]{36}$/i.test(productId)) throw fail('Produto inválido.');
+    if (!/^MLB\d+$/.test(itemId)) throw fail('Anúncio inválido.');
+    const [ligado] = await pool.query('SELECT product_id FROM mercado_livre_products WHERE item_id = ? LIMIT 5', [itemId]);
+    if (!ligado.some((x) => String(x.product_id) === productId)) throw fail('Este anúncio não está ligado a este produto do MdV: não mexo.', 409);
+    const [[produto]] = await pool.query('SELECT id, images, image_url FROM products WHERE id = ? LIMIT 1', [productId]);
+    if (!produto) throw fail('Produto não encontrado.', 404);
+    let lista = [];
+    try { lista = typeof produto.images === 'string' ? JSON.parse(produto.images || '[]') : (produto.images || []); } catch { lista = []; }
+    const fotos = [...new Set((Array.isArray(lista) ? lista : []).filter((u) => typeof u === 'string' && /^https:\/\//.test(u)))];
+    if (!fotos.length && /^https:\/\//.test(String(produto.image_url || ''))) fotos.push(produto.image_url);
+    const comp = (Array.isArray(body.complementares) ? body.complementares : []).filter((u) => typeof u === 'string' && /^https:\/\//.test(u) && !fotos.includes(u)).slice(0, 4);
+    const item = await request(`/items/${itemId}?attributes=id,catalog_listing,pictures`);
+    const ml = Array.isArray(item?.pictures) ? item.pictures.length : 0;
+    if (body.simular === true) return { itemId, mdv: fotos.length, ml, simular: true };
+    const por = texto(body.aprovacao?.por, 200), em = texto(body.aprovacao?.em, 40);
+    if (!por || !em || Number.isNaN(Date.parse(em))) throw fail('Sem a aprovação (quem e quando) não troca as fotos.');
+    if (item?.catalog_listing === true) throw fail('Anúncio de catálogo: as fotos são do catálogo do ML.', 409);
+    const novas = [...fotos, ...comp].slice(0, 10);
+    if (!fotos.length) throw fail('O produto não tem foto no MdV.', 409);
+    if (novas.length < ml) throw fail(`O anúncio ficaria com menos fotos (${novas.length} de ${ml}): não troco.`, 409);
+    await request(`/items/${itemId}`, { method: 'PUT', body: JSON.stringify({ pictures: novas.map((source) => ({ source })) }) });
+    return { itemId, fotos: novas.length, antes: ml, aplicada: true };
+  }
+  return { publicar, conferir, aplicarDescricao, aplicarFotos };
 }
 
 function registerAgentMlPublishRoutes(fastify, { pool, authorize, request }) {
@@ -169,6 +198,17 @@ function registerAgentMlPublishRoutes(fastify, { pool, authorize, request }) {
       if (error?.remoteStatus) return reply.code(502).send({ error: `O Mercado Livre não respondeu (status ${Number(error.remoteStatus) || 0}).` });
       console.error('[agent-ml-publish] descrição falhou:', String(error?.message || error).slice(0, 200));
       return reply.code(500).send({ error: 'Falha ao aplicar a descrição no ML.' });
+    }
+  });
+  fastify.post('/agent/monitor/ml/fotos/aplicar', async (req, reply) => { // agent-ml-fotos-v1
+    if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
+    reply.header('Cache-Control', 'no-store');
+    try { return await api.aplicarFotos(req.body || {}); }
+    catch (error) {
+      if (error?.statusCode) return reply.code(error.statusCode).send({ error: error.message });
+      if (error?.remoteStatus) return reply.code(502).send({ error: `O Mercado Livre não respondeu (status ${Number(error.remoteStatus) || 0}): ${String(error.message || '').slice(0, 200)}` });
+      console.error('[agent-ml-publish] fotos falhou:', String(error?.message || error).slice(0, 200));
+      return reply.code(500).send({ error: 'Falha ao trocar as fotos no ML.' });
     }
   });
   return api;
