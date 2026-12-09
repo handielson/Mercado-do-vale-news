@@ -1,3 +1,10 @@
+# v1.2.1034-insumos-layout
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (site, 08/12).
+Admin > Insumos e envio: tabela de Insumos alinhada (colunas fixas, "Salvar" sempre no mesmo lugar, sem quebra de linha, medidas com 3 campos iguais). Só layout. Registro: `docs/versoes/2026-12-08-v1.2.1034-insumos-layout.md`.
+
+---
+
 # v1.2.1033-etiqueta-faixa-qr
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (agente de impressão do CCE, formato DESLIGADO).

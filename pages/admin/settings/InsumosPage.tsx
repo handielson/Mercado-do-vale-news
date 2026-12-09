@@ -11,6 +11,8 @@ import { brl, cmTexto, ehEmbalagem, errorText, insumosApi, reais, type Insumo, t
 // folga por lado nos custos da loja. Com medidas, o MdV escolhe sozinho a menor caixa onde o produto cabe.
 const TIPO: Record<string, string> = { etiqueta: 'Etiqueta (sempre)', caixa: 'Caixa', envelope: 'Envelope', protecao: 'Proteção', outro: 'Outro' };
 const input = 'h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-blue-400';
+// insumos-layout-v1: campos de medida sem o px-2 (as classes de largura/padding brigavam com as do `input`), para caber "22,5".
+const inputMedida = 'h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-0.5 text-center text-sm outline-none focus:border-blue-400';
 
 function LinhaInsumo({ i, onSalvo }: { i: Insumo; onSalvo: (msg: string) => void }) {
   const [nome, setNome] = useState(i.nome);
@@ -31,28 +33,31 @@ function LinhaInsumo({ i, onSalvo }: { i: Insumo; onSalvo: (msg: string) => void
     if (!nome.trim()) { setErro('O nome não pode ficar vazio.'); return; }
     void run(() => insumosApi.salvar(i.id, { nome: nome.trim(), custo, estoque_min: minimo, ...(emb ? { comp_cm: med.c, larg_cm: med.l, alt_cm: med.a } : {}) }), `${nome.trim()} salvo.`);
   };
-  return <tr className={i.ativo ? '' : 'opacity-50'}>
-    <td className="py-2 pr-2 text-sm font-medium"><input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} aria-label={`Nome do insumo ${i.nome}`} className={`${input} min-w-[140px] font-medium`} />
-      <div className="text-xs font-normal text-slate-500">{TIPO[i.tipo] || i.tipo}{i.sempre && i.tipo !== 'etiqueta' ? ' · sempre' : ''}{!i.ativo ? ' · arquivado' : ''}</div></td>
-    <td className="py-2 pr-2">{emb ? <div className="flex items-center gap-1 text-xs text-slate-500">
-      <input value={med.c} onChange={(e) => setMed({ ...med, c: e.target.value })} inputMode="decimal" placeholder="C" aria-label="Comprimento (cm)" className={`${input} w-12 px-1`} />×
-      <input value={med.l} onChange={(e) => setMed({ ...med, l: e.target.value })} inputMode="decimal" placeholder="L" aria-label="Largura (cm)" className={`${input} w-12 px-1`} />×
-      <input value={med.a} onChange={(e) => setMed({ ...med, a: e.target.value })} inputMode="decimal" placeholder="A" aria-label="Altura (cm)" className={`${input} w-12 px-1`} /></div>
-      : <span className="text-xs text-slate-300">—</span>}</td>
-    <td className="py-2 pr-2"><div className="flex items-center gap-1 text-sm">R$<input value={custo} onChange={(e) => setCusto(e.target.value)} inputMode="decimal" className={`${input} w-20`} /></div></td>
-    <td className="py-2 pr-2 text-sm">{i.estoque == null ? <span className="text-xs text-slate-400">sem controle</span> : i.estoque}
+  // insumos-layout-v1 (08/12/2026, pedido do dono): colunas de largura fixa (colgroup na tabela), tudo centrado na vertical,
+  // sem quebra de linha; "Salvar" sempre no mesmo lugar (na Etiqueta, um espaço invisível do tamanho do "Arquivar").
+  const btnAcao = 'h-9 w-[76px] whitespace-nowrap rounded-lg text-xs';
+  return <tr className={`align-middle ${i.ativo ? '' : 'opacity-50'}`}>
+    <td className="py-2 pr-3 text-sm font-medium"><input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} aria-label={`Nome do insumo ${i.nome}`} className={`${input} font-medium`} />
+      <div className="truncate text-xs font-normal text-slate-500">{TIPO[i.tipo] || i.tipo}{i.sempre && i.tipo !== 'etiqueta' ? ' · sempre' : ''}{!i.ativo ? ' · arquivado' : ''}</div></td>
+    <td className="py-2 pr-3">{emb ? <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1 text-xs text-slate-500">
+      <input value={med.c} onChange={(e) => setMed({ ...med, c: e.target.value })} inputMode="decimal" placeholder="C" aria-label="Comprimento (cm)" className={inputMedida} /><span>×</span>
+      <input value={med.l} onChange={(e) => setMed({ ...med, l: e.target.value })} inputMode="decimal" placeholder="L" aria-label="Largura (cm)" className={inputMedida} /><span>×</span>
+      <input value={med.a} onChange={(e) => setMed({ ...med, a: e.target.value })} inputMode="decimal" placeholder="A" aria-label="Altura (cm)" className={inputMedida} /></div>
+      : <div className="text-center text-xs text-slate-300">—</div>}</td>
+    <td className="py-2 pr-3"><div className="flex items-center gap-1 text-sm">R$<input value={custo} onChange={(e) => setCusto(e.target.value)} inputMode="decimal" className={`${input} min-w-0`} /></div></td>
+    <td className="whitespace-nowrap py-2 pr-3 text-sm">{i.estoque == null ? <span className="text-xs text-slate-400">sem controle</span> : i.estoque}
       {i.estoque != null && i.estoque_min != null && i.estoque <= i.estoque_min && <div className="text-xs font-semibold text-red-600">acabando</div>}</td>
-    <td className="py-2 pr-2"><input value={minimo} onChange={(e) => setMinimo(e.target.value)} inputMode="numeric" placeholder="—" className={`${input} w-16`} /></td>
-    <td className="py-2 pr-2"><div className="flex gap-1"><input value={entrada} onChange={(e) => setEntrada(e.target.value)} inputMode="numeric" placeholder="qtd" className={`${input} w-16`} />
-      <button type="button" disabled={ocupado || !entrada} className="rounded-lg border px-2 text-xs disabled:opacity-40"
+    <td className="py-2 pr-3"><input value={minimo} onChange={(e) => setMinimo(e.target.value)} inputMode="numeric" placeholder="—" className={`${input} min-w-0`} /></td>
+    <td className="py-2 pr-3"><div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1"><input value={entrada} onChange={(e) => setEntrada(e.target.value)} inputMode="numeric" placeholder="qtd" className={`${input} min-w-0`} />
+      <button type="button" disabled={ocupado || !entrada} className="h-9 whitespace-nowrap rounded-lg border px-2 text-xs disabled:opacity-40"
         onClick={() => run(async () => { await insumosApi.entrada(i.id, Number.parseInt(entrada, 10)); setEntrada(''); }, `Entrada de ${entrada} em ${i.nome}.`)}>Dar entrada</button></div></td>
-    <td className="py-2 text-right"><div className="flex justify-end gap-1">
-      <button type="button" disabled={ocupado || !mudou} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-30"
+    <td className="py-2"><div className="flex justify-end gap-1">
+      <button type="button" disabled={ocupado || !mudou} className={`${btnAcao} bg-slate-800 font-semibold text-white disabled:opacity-30`}
         onClick={salvarLinha}>Salvar</button>
-      {i.tipo !== 'etiqueta' && <button type="button" disabled={ocupado} className="rounded-lg border px-2 py-1.5 text-xs"
+      {i.tipo !== 'etiqueta' ? <button type="button" disabled={ocupado} className={`${btnAcao} border`}
         onClick={() => { if (i.ativo && !window.confirm(`Arquivar ${i.nome}? Ele sai das listas, mas o histórico fica.`)) return; void run(() => insumosApi.salvar(i.id, { ativo: !i.ativo }), i.ativo ? `${i.nome} arquivado.` : `${i.nome} reativado.`); }}>
-        {i.ativo ? 'Arquivar' : 'Reativar'}</button>}
-    </div>{erro && <div className="text-xs text-red-600">{erro}</div>}</td>
+        {i.ativo ? 'Arquivar' : 'Reativar'}</button> : <span aria-hidden="true" className="invisible inline-block h-9 w-[76px] shrink-0" />}
+    </div>{erro && <div className="text-right text-xs text-red-600">{erro}</div>}</td>
   </tr>;
 }
 
@@ -126,8 +131,9 @@ export default function InsumosPage() {
           <input value={novo.larg_cm} onChange={(e) => setNovo({ ...novo, larg_cm: e.target.value })} inputMode="decimal" placeholder="Largura" className={`${input} w-28`} />×
           <input value={novo.alt_cm} onChange={(e) => setNovo({ ...novo, alt_cm: e.target.value })} inputMode="decimal" placeholder={novo.tipo === 'envelope' ? 'Espessura' : 'Altura'} className={`${input} w-28`} /></div>}
       </div>}
-      <div className="overflow-x-auto"><table className="w-full min-w-[860px]">
-        <thead><tr className="text-left text-xs text-slate-500"><th className="pb-2">Insumo (nome editável)</th><th className="pb-2">Medidas C×L×A (cm)</th><th className="pb-2">Custo</th><th className="pb-2">Estoque</th><th className="pb-2">Mínimo</th><th className="pb-2">Entrada</th><th /></tr></thead>
+      <div className="overflow-x-auto"><table className="w-full min-w-[920px] table-fixed">
+        <colgroup><col /><col className="w-[180px]" /><col className="w-[112px]" /><col className="w-[96px]" /><col className="w-[76px]" /><col className="w-[164px]" /><col className="w-[160px]" /></colgroup>
+        <thead><tr className="whitespace-nowrap text-left align-middle text-xs text-slate-500"><th className="pb-2 pr-3 font-medium">Insumo (nome editável)</th><th className="pb-2 pr-3 text-center font-medium">Medidas C×L×A (cm)</th><th className="pb-2 pr-3 font-medium">Custo</th><th className="pb-2 pr-3 font-medium">Estoque</th><th className="pb-2 pr-3 font-medium">Mínimo</th><th className="pb-2 pr-3 font-medium">Entrada</th><th className="pb-2 text-right font-medium"><span className="sr-only">Ações</span></th></tr></thead>
         <tbody className="divide-y">{insumos.map((i) => <LinhaInsumo key={`${i.id}-${i.nome}-${i.custo_cents}-${i.estoque}-${i.estoque_min}-${i.ativo}-${i.comp_cm}-${i.larg_cm}-${i.alt_cm}`} i={i} onSalvo={ok} />)}</tbody>
       </table></div>
       <ul className="list-disc space-y-1 pl-5 text-xs text-slate-500">

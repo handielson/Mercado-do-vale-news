@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1033-etiqueta-faixa-qr",
+  "version": "v1.2.1034-insumos-layout",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1033-etiqueta-faixa-qr",
-  "release_vps": "/var/www/mdv-site/releases/20261208-210000-v1-2-1032-devolucao-foto",
+  "tag": "v1.2.1034-insumos-layout",
+  "release_vps": "/var/www/mdv-site/releases/20261208-213500-v1-2-1034-insumos-layout",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Etiquetas de envio (Shopee M/G, ML, TikTok): formato fixo com faixa de 14 mm no topo (QR 11 mm, código de separação, logo P&B do Mercado do Vale) e a etiqueta original encolhida proporcionalmente abaixo, sem cortar nada e sem perder leitura de nenhum código. Publicado DESLIGADO (carimbo antigo continua) até o dono aprovar a etiqueta de teste.",
+  "summary": "Admin > Insumos e envio: tabela de Insumos alinhada (colunas de largura fixa, Salvar sempre no mesmo lugar, sem quebra em \"Dar entrada\"/\"sem controle\", medidas C × L × A com 3 campos iguais e \"—\" centralizado; rolagem lateral no celular). Só layout.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -87,24 +87,24 @@
     "etiqueta_faixa_ligar": "Formato com faixa DESLIGADO: depois que o dono aprovar a etiqueta de teste, criar ~/impressao-mdv/scripts/etiqueta-faixa.json com {\"ligado\": true} no CCE (vale na próxima etiqueta, sem reiniciar).",
     "etiqueta_faixa_ml_correios": "ML com Correios sem amostra: conferir a primeira etiqueta no formato com faixa."
   },
-  "site_source_base": "6aa0e43b",
+  "site_source_base": "a6b1d18b",
   "changed_files": [
-    "scripts/codigo-separacao.cjs",
-    "scripts/etiqueta-logo-mdv-pb.png",
-    "tmp-tests/etiqueta-faixa.test.cjs",
+    "pages/admin/settings/InsumosPage.tsx",
+    "tmp-tests/insumos-layout-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1033-etiqueta-faixa-qr.md"
+    "docs/versoes/2026-12-08-v1.2.1034-insumos-layout.md"
   ],
   "validations": [
-    "etiqueta-faixa 12/12 no CCE com todas as amostras reais (Shopee M 33, G 7, ML 13, TikTok 10) a 203 dpi como a Zebra imprime",
-    "codigo-separacao sem mudança"
+    "tmp-tests/insumos-layout-static.test.mjs ok; tmp-tests/insumos-envio-ui-static.test.mjs ok",
+    "screenshot Chromium headless 1500 px e 400 px com dados de teste: 7 linhas com as mesmas larguras de coluna e Salvar na mesma posição",
+    "npm run build ok"
   ],
   "site_release": {
     "status": "publicada",
-    "release": "/var/www/mdv-site/releases/20261208-210000-v1-2-1032-devolucao-foto",
-    "previous": "/var/www/mdv-site/releases/20261208-173000-v1-2-1031-garantia-celular",
-    "note": "v1.2.1032: build num clone fora do Synology; VPS_SITE_SKIP_BUILD=1."
+    "release": "/var/www/mdv-site/releases/20261208-213500-v1-2-1034-insumos-layout",
+    "previous": "/var/www/mdv-site/releases/20261208-210000-v1-2-1032-devolucao-foto",
+    "note": "v1.2.1034: build num clone fora do Synology; VPS_SITE_SKIP_BUILD=1."
   },
   "nginx_release": {
     "status": "publicada",
