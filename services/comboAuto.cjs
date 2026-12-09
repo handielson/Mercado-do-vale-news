@@ -16,7 +16,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 // combos-foto-v1 (09/12/2026, dono: foto principal montada; "coloca a opção de recusar e upar a minha própria imagem principal"):
-// - POST /agent/monitor/combos/foto {itens:[{productId}]}: monta 1200×1200 fundo branco, capa à esquerda, película à direita, "+" no meio,
+// - POST /agent/monitor/combos/foto {itens:[{productId, quantidade?}]}: monta 1200×1200 fundo branco, capa à esquerda, película à direita, "+" no meio,
 //   SEM texto (o ML penaliza texto na foto principal). Grava em uploads/combos/<h>/montada-<ts>.jpg (nunca sobrescreve).
 // - POST /agent/monitor/combos/foto-dono {itens:[{productId}], imagemBase64}: a foto do dono vira 1200×1200 (contida, fundo branco), mínimo 500 px.
 // - criar aceita fotoPrincipal (só URL nossa de /images/combos/): vai em 1º; depois as fotos da capa e da película.
@@ -384,17 +384,9 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     const [uc, up] = [fotosDe(capa)[0], fotosDe(pel)[0]];
     if (!uc || !up) throw fail('Um dos produtos está sem foto.', 422);
     const larg = Math.round(LADO * 0.44), alt = Math.round(LADO * 0.8), y = Math.round((LADO - alt) / 2);
-    // combos-cores-v1: com 3 películas, a película aparece empilhada 3 vezes (a da frente inteira; as de trás deslocadas)
-    const qp = Math.min(3, Math.max(1, Math.trunc(Number((body.itens || []).find((i) => String(i?.productId) === String(pel.id))?.quantidade) || 1)));
-    const a = await metade(uc, larg, alt);
-    let b;
-    if (qp > 1) {
-      const k = 0.8, dx = Math.round(larg * 0.1), dy = Math.round(alt * 0.1);
-      const uma = await metade(up, Math.round(larg * k), Math.round(alt * k));
-      const camadas = [];
-      for (let i = qp - 1; i >= 0; i--) camadas.push({ input: uma, left: Math.round((larg * (1 - k)) / 2) + (i - (qp - 1) / 2) * dx, top: Math.round((alt * (1 - k)) / 2) + (i - (qp - 1) / 2) * dy });
-      b = await sharp({ create: { width: larg, height: alt, channels: 3, background: branco } }).composite(camadas.map((c) => ({ ...c, left: Math.max(0, c.left), top: Math.max(0, c.top) }))).jpeg({ quality: 92 }).toBuffer();
-    } else b = await metade(up, larg, alt);
+    // combos-cores-v1: a película aparece UMA vez (empilhar 3 ficou confuso: a foto da película costuma ter um celular junto);
+    // "3 Películas" vai no título. O dono pode trocar a foto principal pela dele.
+    const [a, b] = [await metade(uc, larg, alt), await metade(up, larg, alt)];
     const out = await sharp({ create: { width: LADO, height: LADO, channels: 3, background: branco } })
       .composite([{ input: a, left: Math.round(LADO * 0.04), top: y }, { input: b, left: LADO - larg - Math.round(LADO * 0.04), top: y }, { input: svgMais(LADO), left: 0, top: 0 }])
       .jpeg({ quality: 90 }).toBuffer();
