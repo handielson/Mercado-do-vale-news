@@ -1,3 +1,10 @@
+# v1.2.1059-ml-teto
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Teto do anúncio no ML: combos nascem com até 3 por cor; o envio de estoque do Bling e o Miguel respeitam. Registro: `docs/versoes/2026-12-09-v1.2.1059-ml-teto.md`.
+
+---
+
 # v1.2.1058-combos-divisao
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

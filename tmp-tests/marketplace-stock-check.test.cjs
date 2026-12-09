@@ -246,3 +246,21 @@ test('propostas: formato único; só "reenviar" vira ação, o resto é aviso; i
   assert.equal(core.propostas(d)[0].acao, null);
   assert.ok(!require('node:fs').readFileSync(require('node:path').join(__dirname, '../services/marketplaceStockCheckServer.cjs'), 'utf8').includes('/aplicar'), 'sem rota de aplicar');
 });
+
+// ml-teto-v1 (09/12/2026): anúncio de combo com teto (até 3 por cor): o certo no anúncio é o menor entre o real e o teto
+test('ml-teto-v1: anúncio com teto 3 e estoque 6 mostrando 3 está certo; mostrando 6 fica acima', () => {
+  const ML = (pub) => L({ canal: 'mercado_livre', connection_id: '', item_id: 'MLB1', model_id: '', publicado: pub, teto: 3 });
+  const ctx = ctxOf({ products: [acc('p1', { stock_quantity: 6 })], targets: { p1: 6 }, bling: { Bp1: 6 } });
+  assert.equal(core.auditListings([ML(3)], ctx).findings.length, 0);
+  const f = core.auditListings([ML(6)], ctx).findings[0];
+  assert.equal(f.type, 'anuncio_acima'); assert.equal(f.prova.real, 3); assert.equal(f.prova.teto_do_anuncio, 3);
+  assert.equal(core.auditListings([ML(2)], ctxOf({ products: [acc('p1', { stock_quantity: 2 })], targets: { p1: 2 }, bling: { Bp1: 2 } })).findings.length, 0); // abaixo do teto: o real
+});
+test('ml-teto-v1: o envio do Bling para o ML e a publicação da Lia respeitam o teto do vínculo', () => {
+  const fs = require('node:fs');
+  const srv = fs.readFileSync(require.resolve('../services/mercadoLivreServer.cjs'), 'utf8');
+  assert.match(srv, /const qtd = Number\.isInteger\(teto\) && teto >= 0 \? Math\.min\(availableQuantity, teto\) : availableQuantity;/);
+  const lia = fs.readFileSync(require.resolve('../services/agentMercadoLivrePublish.cjs'), 'utf8');
+  assert.match(lia, /ALTER TABLE mercado_livre_products ADD COLUMN max_quantity INT NULL/);
+  assert.match(lia, /Number\(c\.produto\.combo_filhos\) > 1\) \/\/ ml-teto-v1/);
+});

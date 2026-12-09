@@ -168,6 +168,10 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
     const shopee = await q(`SELECT connection_id, shopee_item_id, shopee_model_id, product_id FROM shopee_products WHERE shopee_item_id IS NOT NULL`);
     const extra = await qSafe(`SELECT connection_id, shopee_item_id, shopee_model_id, product_id FROM shopee_stock_extra_links`);
     const ml = await qSafe(`SELECT product_id, item_id, variation_id, last_error FROM mercado_livre_products`);
+    // ml-teto-v1: teto do anúncio (consulta à parte: sem a coluna, volta vazio e nada muda)
+    const tetos = await qSafe(`SELECT item_id, variation_id, max_quantity FROM mercado_livre_products WHERE max_quantity IS NOT NULL`);
+    const tetoDe = new Map(tetos.map((t) => [`${t.item_id}:${t.variation_id || ''}`, Number(t.max_quantity)]));
+    for (const l of ml) { const t = tetoDe.get(`${l.item_id}:${l.variation_id || ''}`); if (Number.isInteger(t)) l.teto = t; }
     const tiktok = await qSafe(`SELECT product_id, tiktok_product_id, tiktok_sku_id, status, last_error FROM tiktok_shop_products
       WHERE tiktok_product_id IS NOT NULL AND COALESCE(status, '') NOT IN ('DELETED', 'FREEZE')`);
     const conns = await qSafe(`SELECT id, display_name FROM shopee_shop_connections
@@ -191,7 +195,7 @@ function createMarketplaceStockChecker({ pool, loadTargets, readers = {}, getBli
     const map = new Map(links.ml.map((l) => [`${l.item_id}:${l.variation_id || ''}`, l]));
     return listings.map((l) => {
       const exact = map.get(`${l.item_id}:${l.model_id || ''}`);
-      if (exact) return { ...l, product_id: String(exact.product_id), ultimo_erro: exact.last_error || null };
+      if (exact) return { ...l, product_id: String(exact.product_id), ultimo_erro: exact.last_error || null, ...(Number.isInteger(exact.teto) ? { teto: exact.teto } : {}) };
       const item = l.model_id ? map.get(`${l.item_id}:`) : null;
       return item ? { ...l, product_id: String(item.product_id), ligacao_sem_variacao: true, ultimo_erro: item.last_error || null } : { ...l, product_id: null };
     });

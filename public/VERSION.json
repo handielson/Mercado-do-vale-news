@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1058-combos-divisao",
+  "version": "v1.2.1059-ml-teto",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1058-combos-divisao",
+  "tag": "v1.2.1059-ml-teto",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Combos por cor: a película é dividida entre as cores (K kits de película = no máximo K cores, e o ML mostra somado até K); cor sem \"Cor:\" vem do nome (Transparente…), sem cor fica fora; cor padronizada; desconto abaixo de 3% fica fora.",
+  "summary": "Teto do anúncio no ML (ml-teto-v1, dono 09/12): mercado_livre_products.max_quantity; anúncio de combo de vários produtos nasce com teto 3 (MDV_COMBOS_MAX_ML); o envio de estoque do Bling para o ML e o Miguel respeitam o teto.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -104,14 +104,19 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/comboAuto.cjs",
-    "tmp-tests/combo-auto.test.cjs",
+    "services/mercadoLivreServer.cjs",
+    "services/agentMercadoLivrePublish.cjs",
+    "services/marketplaceStockCheckServer.cjs",
+    "services/marketplaceStockCheckCore.cjs",
+    "tmp-tests/marketplace-stock-check.test.cjs",
+    "tmp-tests/agent-ml-publish.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1058-combos-divisao.md"
+    "docs/versoes/2026-12-09-v1.2.1059-ml-teto.md"
   ],
   "validations": [
-    "combo-auto: 9/9"
+    "marketplace-stock-check + autofix + agent-ml-publish + kit-um-produto + combo-auto + auto-link: 50/50",
+    "mercado-livre-core, listing-stock-read/write, erp: verdes"
   ],
   "site_release": {
     "status": "publicada",
@@ -214,7 +219,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --combos-auto-only, pm2 restart com aviso ao Davi."
+    "note": "node deploy-vps-server-only.cjs --agent-ml-draft-only, --marketplace-auto-link-only e --marketplace-stock-check-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -298,5 +303,5 @@
     "version": "1.68.0",
     "note": "🧩 Cora dos Combos: 2 combos sempre esperando, foto principal montada ou do dono, aprendizagem (10 seguidas → cria sozinha, até 3/dia). Interruptor anuncios.combos.ligado (scripts/combos.js)."
   },
-  "previous_release": "v1.2.1057-combos-cores publicada."
+  "previous_release": "v1.2.1058-combos-divisao publicada."
 }

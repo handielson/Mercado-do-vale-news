@@ -1146,9 +1146,12 @@ async function syncMercadoLivreStockFromBlingTargets(pool, stockTargets = []) {
     const availableQuantity = normalizeAvailableQuantity(target.stock_quantity ?? target.stockQty ?? target.quantity);
     for (const link of links) {
       try {
+        // ml-teto-v1 (09/12/2026, dono: combos "no máximo 3 por cor"): o vínculo pode ter um teto (max_quantity) para o anúncio
+        const teto = link.max_quantity == null ? null : Number(link.max_quantity);
+        const qtd = Number.isInteger(teto) && teto >= 0 ? Math.min(availableQuantity, teto) : availableQuantity;
         const payload = link.variation_id
-          ? { variations: [{ id: Number(link.variation_id), available_quantity: availableQuantity }] }
-          : { available_quantity: availableQuantity };
+          ? { variations: [{ id: Number(link.variation_id), available_quantity: qtd }] }
+          : { available_quantity: qtd };
         await mlRequest(pool, `/items/${encodeURIComponent(link.item_id)}`, { method: 'PUT', body: JSON.stringify(payload) });
         await pool.query('UPDATE mercado_livre_products SET last_synced_at=NOW(), last_error=NULL WHERE product_id=? AND item_id=? AND variation_id=?', [productId, link.item_id, link.variation_id]);
         result.updated += 1;

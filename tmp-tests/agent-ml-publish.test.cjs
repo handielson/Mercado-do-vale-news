@@ -13,6 +13,8 @@ function fakeDb({ produto = {}, unidades = 0, linksExistentes = [] } = {}) {
   const query = async (sql, params = []) => {
     log.push(sql.replace(/\s+/g, ' ').trim());
     if (/^CREATE TABLE/i.test(sql.trim())) return [[]];
+    if (/^ALTER TABLE mercado_livre_products ADD COLUMN max_quantity/i.test(sql.trim())) return [[]]; // ml-teto-v1
+    if (/UPDATE mercado_livre_products SET max_quantity/.test(sql)) { for (const l of links) if (l.product_id === params[1] && l.item_id === params[2]) l.max_quantity = params[0]; return [{ affectedRows: 1 }]; }
     if (/GET_LOCK/.test(sql)) return [[{ acquired: 1 }]];
     if (/RELEASE_LOCK/.test(sql)) return [[{}]];
     if (/FROM categories/.test(sql)) return [[{ id: 'cat-cabo', name: 'Cabos', parent_id: null }, { id: 'cat-cel', name: 'Smartphones', parent_id: null }]];

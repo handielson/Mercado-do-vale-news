@@ -144,11 +144,13 @@ function auditListings(listings, ctx) {
     const bling = product.bling_id && ctx.blingBalances instanceof Map && ctx.blingBalances.has(String(product.bling_id)) ? ctx.blingBalances.get(String(product.bling_id)) : null;
     const n = stockNumbers({ product, target: ctx.targets.get(String(product.id)), bling, serial });
     if (n.certo == null || n.semControle) continue;
+    // ml-teto-v1: anúncio com teto (combos: até 3 por cor) — o certo no anúncio é o menor entre o real e o teto
+    if (Number.isInteger(l.teto) && l.teto >= 0 && n.real > l.teto) { n.real = l.teto; n.teto = l.teto; }
     if (publicado === n.real) continue;
     const type = publicado > n.real ? 'anuncio_acima' : 'anuncio_abaixo';
     const prova = { publicado, certo_pela_conta_do_sistema: n.certo, saldo_bling: n.bling, estoque_mdv: n.mdv, real: n.real,
       fonte: n.fonte === 'bling' ? 'Bling (acessório/produto comum)' : n.fonte === 'mdv_aparelhos' ? 'MdV (aparelhos disponíveis)' : n.fonte === 'mdv_kit' ? 'MdV (kit pelo menor componente)' : 'MdV (sem saldo do Bling)',
-      diferenca: publicado - n.real };
+      diferenca: publicado - n.real, ...(n.teto != null ? { teto_do_anuncio: n.teto } : {}) };
     if (l.ligacao_sem_variacao) prova.ligacao_sem_variacao = true;
     if (l.ultimo_erro) prova.ultimo_erro_envio = String(l.ultimo_erro).slice(0, 200);
     const sev = type === 'anuncio_acima' ? 'erro' : (publicado === 0 ? 'atencao' : 'conferir');

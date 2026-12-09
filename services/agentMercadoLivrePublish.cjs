@@ -34,7 +34,12 @@ async function ensureSchema(db) {
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (proposta_id, listing_type), KEY idx_agent_ml_pub_produto (product_id, listing_type)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  // ml-teto-v1: teto do anúncio no vínculo (MySQL 8 não tem ADD COLUMN IF NOT EXISTS)
+  try { await db.query('ALTER TABLE mercado_livre_products ADD COLUMN max_quantity INT NULL'); } catch (e) { if (!/Duplicate column/i.test(String(e?.message))) throw e; }
 }
+// ml-teto-v1 (09/12/2026, dono: combos "no máximo 3 por cor"): anúncio de combo de VÁRIOS produtos (película + capa) nasce com teto;
+// a atualização de estoque do Bling (mercadoLivreServer) e o Miguel respeitam. Padrão 3 (MDV_COMBOS_MAX_ML).
+const TETO_COMBO = (() => { const n = Number.parseInt(process.env.MDV_COMBOS_MAX_ML, 10); return n >= 1 && n <= 1000 ? n : 3; })();
 
 function createAgentMlPublish({ pool, request }) {
   let pronto = null;
@@ -122,6 +127,8 @@ function createAgentMlPublish({ pool, request }) {
         await conn.query('UPDATE agent_ml_publications SET status = ?, item_id = ?, permalink = ? WHERE proposta_id = ? AND listing_type = ?', ['criado', itemId, permalink, c.propostaId, c.listingType]);
       }
       await conn.query("INSERT IGNORE INTO mercado_livre_products (product_id, item_id, variation_id, seller_sku) VALUES (?, ?, '', ?)", [c.produto.id, itemId, c.produto.sku]);
+      if (Number(c.produto.is_combo) === 1 && Number(c.produto.combo_filhos) > 1) // ml-teto-v1
+        await conn.query("UPDATE mercado_livre_products SET max_quantity = ? WHERE product_id = ? AND item_id = ? AND variation_id = ''", [TETO_COMBO, c.produto.id, itemId]);
       await descricaoNoMl(itemId, c.descricao);
       await conn.query('UPDATE agent_ml_publications SET status = ?, item_id = ?, permalink = ? WHERE proposta_id = ? AND listing_type = ?', ['publicado', itemId, permalink, c.propostaId, c.listingType]);
       return { itemId, permalink, listingType: c.listingType, jaPublicado: false };
