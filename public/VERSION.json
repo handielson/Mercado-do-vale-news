@@ -171,10 +171,10 @@
   },
   "pending_previous": "v1.2.1006-sku-familia publicada (release /var/www/mdv-site/releases/20261207-225100-v1-2-1006-sku-familia).",
   "print_agent_release": {
-    "status": "pendente",
+    "status": "publicada",
     "host": "CCE cotacao-servidor",
     "service": "impressao-mdv + zj-comprovantes (systemd --user)",
-    "note": "codigo-no-aviso-v1 por git pull --ff-only; etiqueta-faixa-v1 continua DESLIGADO (~/impressao-mdv/scripts/etiqueta-faixa.json ausente)."
+    "note": "08/12 22:29: a6b1d18 -> b15156f (codigo-no-aviso-v1, v1.2.1039) por git pull --ff-only, restart com aviso ao Davi; etiqueta-faixa-v1 continua DESLIGADO (~/impressao-mdv/scripts/etiqueta-faixa.json ausente)."
   },
   "n8n_release": {
     "status": "publicada",
