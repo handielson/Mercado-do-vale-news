@@ -318,6 +318,25 @@ async function carimbarEtiqueta(pdfBuffer, codigo, opcoes = {}) {
     return carimbarEtiquetaAntigo(pdfBuffer, codigo, opcoes);
 }
 
-module.exports = { codigoSeparacao, carimbarEtiqueta, acharEspaco, caminhoRegistro, PREFIXO, CAIXAS_MM, FOLGA_MM, FOLGAS_MM, LAYOUTS,
+// codigo-no-aviso-v1 (dono, 08/12/2026): o aviso do grupo de marketplaces mostra o MESMO código da etiqueta.
+// ML/TikTok: o aviso sai pela fila da API, então o agente manda o código já calculado para POST /api/marketplace-group/codigo.
+// Nunca lança erro e tem tempo curto: o aviso nunca atrapalha a impressão.
+function criarAvisoCodigo({ apiUrl, syncKey, requestFetch = global.fetch, logger = console } = {}) {
+    let origem = '';
+    try { const u = new URL(String(apiUrl || '')); if (u.protocol === 'https:') origem = u.origin; } catch { /* sem API: não avisa */ }
+    return async ({ channel, order, ids = [], codigo } = {}) => {
+        if (!origem || !syncKey || !codigo || !order || typeof requestFetch !== 'function') return false;
+        try {
+            const r = await requestFetch(`${origem}/api/marketplace-group/codigo`, {
+                method: 'POST', redirect: 'error', headers: { 'x-sync-key': syncKey, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ channel, order: String(order), ids: ids.map((x) => String(x || '')).filter(Boolean), codigo }),
+                signal: AbortSignal.timeout(15000),
+            });
+            return Boolean(r && r.ok);
+        } catch (e) { logger.warn?.(`[GRUPO VENDAS] Código não enviado (${order}): ${e.message || e}`); return false; }
+    };
+}
+
+module.exports = { criarAvisoCodigo, codigoSeparacao, carimbarEtiqueta, acharEspaco, caminhoRegistro, PREFIXO, CAIXAS_MM, FOLGA_MM, FOLGAS_MM, LAYOUTS,
     linkDevolucao, CAIXA_QR_MM, CAIXA_SO_QR_MM, LINK_QR, // codigo-separacao-v3
     carimbarEtiquetaAntigo, etiquetaComFaixa, formatoFaixaLigado, arquivoInterruptor, FAIXA_MM, FAIXA, LOGO_PB, ROLO_MM, areaComTinta }; // etiqueta-faixa-v1

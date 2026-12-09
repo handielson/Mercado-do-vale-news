@@ -6,7 +6,7 @@ const { PDFDocument } = require('pdf-lib');
 const { buildMercadoLivreSummaryData, createMercadoLivreSummaryPdf, summaryPaperMm,
     ML_SUMMARY_WIDTH_MM, ML_SUMMARY_HEIGHT_MM } = require('./mercado-livre-print-core.cjs');
 const execFileAsync = promisify(execFile);
-const { codigoSeparacao, carimbarEtiqueta } = require('./codigo-separacao.cjs');
+const { codigoSeparacao, carimbarEtiqueta, criarAvisoCodigo } = require('./codigo-separacao.cjs');
 
 // codigo-separacao-v1: Mercado Livre = "ML" + os 5 últimos dígitos do nº do envio, que o próprio ML destaca em negrito
 // na etiqueta ("Envio: 487361 69808"). O nº do pedido não aparece na etiqueta.
@@ -83,7 +83,7 @@ async function prepareMercadoLivreSummaryPrinter(printer, widthMm = ML_SUMMARY_W
 }
 
 async function executeMercadoLivreJob({ job, settings, request, print, directory, journalDirectory,
-    getStockLocations, prepareSummaryPrinter = prepareMercadoLivreSummaryPrinter, logger = console }) {
+    getStockLocations, prepareSummaryPrinter = prepareMercadoLivreSummaryPrinter, reportCodigo = null, logger = console }) {
     const shipmentId = String(job.shipmentId || '');
     if (!/^(?:\d+|TESTE-[A-Z0-9-]+)$/.test(shipmentId)) throw new Error('Remessa invalida.');
     const labelPrinter = String(settings.shopee_printer_thermal || '').trim();
@@ -131,6 +131,9 @@ async function executeMercadoLivreJob({ job, settings, request, print, directory
                     buffer = await request(`${prefix}/${step.name}`, { pdf: true });
                     if (step.name === 'label') {
                         buffer = await keepFirstPdfPages(buffer, 2);
+                        // codigo-no-aviso-v1: o mesmo código vai para o aviso do grupo (antes de imprimir, para a fila já achar)
+                        if (reportCodigo) await reportCodigo({ channel: 'mercado-livre', order: pedidoMercadoLivre(job),
+                            ids: [shipmentId, job.orderId, job.packId], codigo: codigoMercadoLivre(job) }).catch(() => {});
                         buffer = (await carimbarEtiqueta(buffer, codigoMercadoLivre(job), { canal: 'mercado-livre', pedido: pedidoMercadoLivre(job), log: logger })).buffer;
                     }
                 }
@@ -173,7 +176,8 @@ async function executeMercadoLivreJob({ job, settings, request, print, directory
 function startMercadoLivrePrintAgent({ apiUrl, syncKey, getSettings, getStockLocations,
     directory = path.join(__dirname, 'Etiquetas de envio'), journalDirectory = path.join(__dirname, 'mercado_livre_printed'),
     request = createMercadoLivreRequest({ apiUrl, syncKey }),
-    print = (...args) => require('./printer-driver.cjs').print(...args), logger = console, intervalMs = 60000 } = {}) {
+    print = (...args) => require('./printer-driver.cjs').print(...args), logger = console, intervalMs = 60000,
+    reportCodigo = criarAvisoCodigo({ apiUrl, syncKey, logger }) } = {}) {
     if (!syncKey) throw new Error('Chave da API ausente para impressao Mercado Livre.');
     let running = false;
     const tick = async () => {
@@ -185,7 +189,7 @@ function startMercadoLivrePrintAgent({ apiUrl, syncKey, getSettings, getStockLoc
                 throw new Error('Configure as impressoras de etiqueta e comprovante na Shopee.');
             }
             const job = await request('/print-jobs/next');
-            if (job) await executeMercadoLivreJob({ job, settings, request, print, directory, journalDirectory, getStockLocations, logger });
+            if (job) await executeMercadoLivreJob({ job, settings, request, print, directory, journalDirectory, getStockLocations, reportCodigo, logger });
         } catch (error) { logger.error('Mercado Livre Auto Print:', error.message); }
         finally { running = false; }
     };

@@ -6,7 +6,7 @@ const { execFile } = require('child_process');
 const { promisify } = require('util');
 const { PDFDocument } = require('pdf-lib');
 const { createMercadoLivreSummaryPdf, summaryPaperMm } = require('./mercado-livre-print-core.cjs');
-const { codigoSeparacao, carimbarEtiqueta } = require('./codigo-separacao.cjs');
+const { codigoSeparacao, carimbarEtiqueta, criarAvisoCodigo } = require('./codigo-separacao.cjs');
 
 // codigo-separacao-v1: TikTok = "TK" + fim do rastreio TikTok (impresso na etiqueta, ao lado do da transportadora).
 // O nº do pedido e o do pacote não aparecem na etiqueta; sem rastreio, usa o fim do pacote.
@@ -68,7 +68,7 @@ function separationLocation(value) {
 // de 100 mm, altura do conteúdo, retrato e sem escala (antes 90 x 80/90/100 em paisagem).
 
 async function executeTikTokPrintJob({ job, settings, request, print, getStockLocations,
-  directory, journalDirectory, prepareSummaryPrinter = prepareMercadoLivreSummaryPrinter, logger = console }) {
+  directory, journalDirectory, prepareSummaryPrinter = prepareMercadoLivreSummaryPrinter, reportCodigo = null, logger = console }) {
   const packageId = String(job.packageId || '');
   if (!/^\d{8,32}$/.test(packageId)) throw new Error('Pacote TikTok inválido');
   const labelPrinter = String(settings.shopee_printer_thermal || '').trim();
@@ -96,6 +96,8 @@ async function executeTikTokPrintJob({ job, settings, request, print, getStockLo
         const codigo = codigoTikTok(job);
         if (step.name === 'label') {
           pdf = await request(`${route}/label`, { pdf: true });
+          // codigo-no-aviso-v1: o mesmo código vai para o aviso do grupo (antes de imprimir, para a fila já achar)
+          if (reportCodigo) await reportCodigo({ channel: 'tiktok', order: pedidoTikTok(job), ids: [packageId, job.orderId], codigo }).catch(() => {});
           pdf = (await carimbarEtiqueta(pdf, codigo, { canal: 'tiktok', pedido: pedidoTikTok(job), log: logger })).buffer;
         } else {
           const summary = { ...job.summary, marketplaceName: 'TIKTOK SHOP', items: (job.summary?.items || []).map(item => ({ ...item })),
@@ -141,7 +143,8 @@ function startTikTokPrintAgent({ apiUrl, syncKey, getSettings, getStockLocations
   request = requestFactory(apiUrl, syncKey), print = (...args) => require('./printer-driver.cjs').print(...args),
   listPrinters = listWindowsPrinters,
   directory = path.join(__dirname, 'Etiquetas de envio'),
-  journalDirectory = path.join(__dirname, 'tiktok_shop_printed'), logger = console, intervalMs = 60000 } = {}) {
+  journalDirectory = path.join(__dirname, 'tiktok_shop_printed'), logger = console, intervalMs = 60000,
+  reportCodigo = criarAvisoCodigo({ apiUrl, syncKey, logger }) } = {}) {
   if (!syncKey) throw new Error('Chave da API ausente');
   let running = false;
   let missingPrintersWarning = '';
@@ -162,7 +165,7 @@ function startTikTokPrintAgent({ apiUrl, syncKey, getSettings, getStockLocations
       missingPrintersWarning = '';
       const job = await request('/print-jobs/next');
       if (job) await executeTikTokPrintJob({ job, settings, request, print,
-        getStockLocations, directory, journalDirectory, logger });
+        getStockLocations, directory, journalDirectory, reportCodigo, logger });
     } catch (error) { logger.error('TikTok Shop Auto Print:', error.message); }
     finally { running = false; }
   };

@@ -134,9 +134,16 @@ function shortSummary(sale) {
 
 // texto-curto-v1: motivo e instrução vêm de fora (API da Shopee/ML); uma frase por linha.
 const quebra = (prefixo, texto) => require('./agentText.cjs').linhas(prefixo, texto).join('\n');
-function printMessage({ ok, label, order, tracking, stage, reason, instructions, summary = '' }) {
+// codigo-no-aviso-v1 (dono, 08/12/2026): "coloque o código que estamos colocando em cada etiqueta". O código de separação
+// (ex.: "SM X0Y") é calculado pelo agente de impressão (scripts/codigo-separacao.cjs) e chega pronto; aqui só valida.
+function limpaCodigo(v) {
+  const c = String(v || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  return /^[A-Z]{2} [0-9A-Z]{3,40}$/.test(c) ? c : '';
+}
+function printMessage({ ok, label, order, codigo, tracking, stage, reason, instructions, summary = '' }) {
   // avisos-organizados-v1: dados do pedido / etapa e motivo / o que fazer / itens, cada um no seu bloco.
-  const blocos = [[`${ok ? '🖨️✅ *Etiqueta impressa' : '⚠️❌ *Etiqueta NÃO impressa'} · ${label}*`, `🧾 Pedido: ${order}`, tracking ? `🚚 Rastreio: ${tracking}` : '']];
+  const cod = limpaCodigo(codigo);
+  const blocos = [[`${ok ? '🖨️✅ *Etiqueta impressa' : '⚠️❌ *Etiqueta NÃO impressa'} · ${label}*`, `🧾 Pedido: ${order}`, cod ? `🏷️ Código: ${cod}` : '', tracking ? `🚚 Rastreio: ${tracking}` : '']];
   if (!ok) {
     blocos.push([stage ? `📍 Etapa: ${stage}` : '', quebra('❓ Motivo: ', String(reason || 'não informado').slice(0, 600))]);
     if (instructions) blocos.push([quebra('🛠️ O que fazer: ', String(instructions).slice(0, 500))]);
@@ -160,6 +167,9 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`);
       await pool.query(`CREATE TABLE IF NOT EXISTS marketplace_group_sent (ref VARCHAR(190) PRIMARY KEY, kind VARCHAR(20) NOT NULL,
         sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, ok TINYINT NOT NULL DEFAULT 1) DEFAULT CHARSET=utf8mb4`);
+      // codigo-no-aviso-v1: código de separação por pedido (canal:id), para o aviso da fila ML/TikTok.
+      await pool.query(`CREATE TABLE IF NOT EXISTS marketplace_group_codigo (ref VARCHAR(120) PRIMARY KEY, codigo VARCHAR(60) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`);
     })().catch((e) => { ready = null; throw e; });
     return ready;
   }
@@ -184,6 +194,28 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
       return true;
     };
     return sendWithDivisor(post, groupJid, semMeioEmoji(comAgente(agente, text)), { divisorDelayMs, logger }); // divisor-separado-v1
+  }
+
+  // codigo-no-aviso-v1: guarda/acha o código do pedido; falha aqui nunca impede o aviso.
+  const codigoRefs = (channel, ids) => [...new Set((ids || []).map((x) => String(x || '').trim()).filter(Boolean))]
+    .slice(0, 5).map((id) => `${String(channel || '').slice(0, 20)}:${id.slice(0, 90)}`);
+  async function saveCodigo(channel, ids, codigo) {
+    const cod = limpaCodigo(codigo); const refs = codigoRefs(channel, ids);
+    if (!cod || !refs.length) return false;
+    try {
+      await ensure();
+      for (const ref of refs) await pool.query('INSERT INTO marketplace_group_codigo (ref, codigo) VALUES (?, ?) ON DUPLICATE KEY UPDATE codigo = VALUES(codigo)', [ref, cod]);
+      await pool.query('DELETE FROM marketplace_group_codigo WHERE created_at < NOW() - INTERVAL 10 DAY');
+      return true;
+    } catch (e) { logger.warn?.(`[marketplace-group] código não guardado: ${e.message}`); return false; }
+  }
+  async function codigoFor(channel, ids) {
+    const refs = codigoRefs(channel, ids);
+    if (!refs.length) return '';
+    try {
+      const [rows] = await pool.query(`SELECT codigo FROM marketplace_group_codigo WHERE ref IN (${refs.map(() => '?').join(',')}) LIMIT 1`, refs);
+      return limpaCodigo(rows?.[0]?.codigo);
+    } catch { return ''; }
   }
 
   async function shopeeNames() {
@@ -226,7 +258,8 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
       WHERE (status = 'printed' AND label_printed_at > NOW() - INTERVAL 1 DAY) OR (status = 'intervention' AND updated_at > NOW() - INTERVAL 3 DAY)`).catch(() => [[]]);
     for (const j of ml || []) {
       const err = j.status === 'intervention' ? String(j.last_error || 'Remessa não está pronta para imprimir no Mercado Livre.') : '';
-      items.push({ ref: `print:ml:${j.shipment_id}:${j.status}${err ? `:${hashOf(err)}` : ''}`, kind: 'print', lookup: ['mercado_livre', [j.order_id, j.pack_id]], print: {
+      items.push({ ref: `print:ml:${j.shipment_id}:${j.status}${err ? `:${hashOf(err)}` : ''}`, kind: 'print', lookup: ['mercado_livre', [j.order_id, j.pack_id]],
+        codigoKey: ['mercado-livre', [j.order_id, j.shipment_id, j.pack_id]], print: {
         ok: j.status === 'printed', label: 'Mercado Livre', order: j.order_id || j.shipment_id, tracking: j.tracking_number, stage: 'Impressão', reason: err,
         instructions: err ? 'Abra a venda no Mercado Livre, resolva o que está no motivo e imprima de novo pelo painel.' : '' } });
     }
@@ -234,7 +267,8 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
       WHERE (status = 'printed' AND label_printed_at > NOW() - INTERVAL 1 DAY) OR (status = 'intervention' AND updated_at > NOW() - INTERVAL 3 DAY)`).catch(() => [[]]);
     for (const j of tt || []) {
       const err = j.status === 'intervention' ? String(j.last_error || 'Falha na impressão.') : '';
-      items.push({ ref: `print:tiktok:${j.package_id}:${j.status}${err ? `:${hashOf(err)}` : ''}`, kind: 'print', lookup: ['tiktok', [j.order_id]], print: {
+      items.push({ ref: `print:tiktok:${j.package_id}:${j.status}${err ? `:${hashOf(err)}` : ''}`, kind: 'print', lookup: ['tiktok', [j.order_id]],
+        codigoKey: ['tiktok', [j.order_id, j.package_id]], print: {
         ok: j.status === 'printed', label: 'TikTok Shop', order: j.order_id, tracking: j.tracking_number, stage: 'Impressão', reason: err,
         instructions: err ? 'Abra o pedido no TikTok Shop, resolva o que está no motivo e imprima de novo pelo painel.' : '' } });
     }
@@ -261,7 +295,7 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
           if (now() - new Date(it.row.occurred_at).getTime() > MAX_AGE_MS) { await markSent(it.ref, it.kind, 0); continue; }
           const links = await productLinks((sale.details?.items || []).map((i) => i.sku));
           text = saleMessage({ ...sale, external_id: sale.external_id || it.row.external_id }, { label: channelLabel(it.row.channel, it.row.connection_id, names), links });
-        } else text = printMessage({ ...it.print, summary: it.lookup ? await summaryFor(...it.lookup) : '' });
+        } else text = printMessage({ ...it.print, codigo: it.codigoKey ? await codigoFor(...it.codigoKey) : '', summary: it.lookup ? await summaryFor(...it.lookup) : '' });
         try { await send(cfg.group_jid, text, { agente: 'marta' }); await markSent(it.ref, it.kind); sent += 1; }
         catch (e) { logger.warn?.(`[marketplace-group] envio falhou (${it.ref}): ${e.message}`); break; }
         await new Promise((r) => setTimeout(r, delayMs));
@@ -284,7 +318,9 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
     const names = await shopeeNames();
     const label = body.label ? String(body.label).slice(0, 40) : channelLabel('shopee', String(body.connection || ''), names);
     const summary = await summaryFor('shopee', [order]);
-    await send(cfg.group_jid, printMessage({ summary, ok, label, order, tracking: String(body.tracking || '').trim().slice(0, 60), stage: body.stage, reason, instructions: body.instructions }), { agente: 'marta' });
+    const codigo = limpaCodigo(body.codigo);
+    if (codigo) await saveCodigo(String(body.channel || 'shopee'), [order], codigo);
+    await send(cfg.group_jid, printMessage({ summary, ok, label, order, codigo, tracking: String(body.tracking || '').trim().slice(0, 60), stage: body.stage, reason, instructions: body.instructions }), { agente: 'marta' });
     await markSent(ref, 'print', ok);
     return { ok: true };
   }
@@ -299,6 +335,13 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
     fastify.post('/api/marketplace-group/print-event', { preHandler: requireSyncKey }, async (request, reply) => {
       try { return await printEvent(request.body || {}); }
       catch (e) { return reply.code(e.statusCode || 500).send({ error: e.message }); }
+    });
+    // codigo-no-aviso-v1: agentes ML/TikTok mandam o código do pedido (sem aviso no grupo; o aviso sai pela fila).
+    fastify.post('/api/marketplace-group/codigo', { preHandler: requireSyncKey }, async (request, reply) => {
+      const b = request.body || {};
+      const ids = [b.order, ...(Array.isArray(b.ids) ? b.ids : [])];
+      const saved = await saveCodigo(String(b.channel || ''), ids, b.codigo);
+      return saved ? { ok: true } : reply.code(400).send({ error: 'Código ou pedido inválido.' });
     });
     fastify.get('/admin/marketplace-group', { preHandler: requireAdminBearerToken }, async () => {
       const cfg = await config();
@@ -324,9 +367,9 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
     return send(cfg.group_jid, msg.texto, { agente: msg.agente || AGENTE_PADRAO });
   }
 
-  return { tick, printEvent, start, register, config, setConfig, saleMessage, printMessage, notice };
+  return { tick, printEvent, start, register, config, setConfig, saleMessage, printMessage, notice, saveCodigo, codigoFor };
 }
 
 // stock-auditor-v1: o auditor de estoque usa o mesmo divisor e a mesma limpeza de emoji no grupo dele.
-module.exports = { AGENTES, comAgente, temAgente, shortSummary, itensLinhas, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji,
+module.exports = { limpaCodigo, AGENTES, comAgente, temAgente, shortSummary, itensLinhas, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji,
   sendWithDivisor, semDivisor, DIVISOR_DELAY_MS }; // divisor-separado-v1

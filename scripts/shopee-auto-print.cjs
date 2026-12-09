@@ -206,7 +206,8 @@ async function notifySalesGroup(event) {
         await requestFetch(`${VPS_API_URL}/api/marketplace-group/print-event`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-sync-key': VPS_SYNC_KEY },
-            body: JSON.stringify({ channel: 'shopee', ...event }),
+            // codigo-no-aviso-v1: o MESMO código já registrado para a etiqueta/comprovante (sem base = só o que já existe; nunca cria outro)
+            body: JSON.stringify({ channel: 'shopee', ...event, codigo: event.codigo || shopeeCodigoRegistrado(event.connection, event.order) }),
             signal: AbortSignal.timeout(30000),
         });
     } catch (error) {
@@ -903,6 +904,10 @@ function startLocalServer() {
 // pagina passa pelo recorte de quadrante; o original fica salvo ao lado.
 // codigo-separacao-v1: Shopee M/G = "SM"/"SG" + fim do "ID pedido" (impresso na etiqueta da Shopee).
 const shopeeCanal = (connection) => (connection?.id && connection.id !== 'primary' ? 'shopee-g' : 'shopee-m');
+function shopeeCodigoRegistrado(connectionId, orderSn) {
+    try { return codigoSeparacao({ canal: shopeeCanal({ id: connectionId || 'primary' }), pedido: orderSn }) || undefined; }
+    catch { return undefined; }
+}
 function shopeeSeparationCode(connection, orderSn) {
     return codigoSeparacao({ canal: shopeeCanal(connection), pedido: orderSn, base: orderSn });
 }

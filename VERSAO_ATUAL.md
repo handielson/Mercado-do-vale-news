@@ -1,3 +1,10 @@
+# v1.2.1039-codigo-no-aviso
+
+Data: 08/12/2026. Branch: `main`. Status: **pendente** (API + agente de impressão).
+Aviso de etiqueta no grupo de marketplaces traz "🏷️ Código: SM X0Y" (o mesmo da etiqueta e do comprovante) logo depois do Pedido; Shopee M/G, ML e TikTok, impressa e NÃO impressa. Registro: `docs/versoes/2026-12-08-v1.2.1039-codigo-no-aviso.md`.
+
+---
+
 # v1.2.1038-kits-auto
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.60.0, 08/12). Rotina **DESLIGADA**.
