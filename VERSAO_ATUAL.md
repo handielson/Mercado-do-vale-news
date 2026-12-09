@@ -1,3 +1,10 @@
+# v1.2.1036-robo-garantia-contexto
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (n8n, 08/12).
+Robô: garantia da marca com duas garantias responde só uma, pelo contexto da conversa; sem contexto pergunta "celular ou acessório?" (até 2 vezes) e depois chama atendente. Registro: `docs/versoes/2026-12-08-v1.2.1036-robo-garantia-contexto.md`.
+
+---
+
 # v1.2.1035-robo-garantia-celular
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (n8n, 08/12).

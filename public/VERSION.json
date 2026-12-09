@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1035-robo-garantia-celular",
+  "version": "v1.2.1036-robo-garantia-contexto",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1035-robo-garantia-celular",
+  "tag": "v1.2.1036-robo-garantia-contexto",
   "release_vps": "/var/www/mdv-site/releases/20261208-213500-v1-2-1034-insumos-layout",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô n8n do WhatsApp usa a garantia de celular da marca (brands.warranty_days_phone) para celulares e tablets, pela categoria do produto (mesma regra da API); acessórios seguem a garantia padrão. \"Garantia da Samsung?\" informa as duas quando forem diferentes.",
+  "summary": "Robô n8n: pergunta de garantia da marca com duas garantias (celular x padrão) responde UMA só, pelo contexto (pergunta, produto em foco/rascunho, lista ativa, mensagens recentes); sem contexto pergunta \"celular ou acessório?\" (até 2 vezes) e depois chama atendente. Nunca manda as duas.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -84,19 +84,20 @@
     "devolucao_link_tiktok": "Link \"ver anúncio\" do TikTok usa shop.tiktok.com/view/product/<id>?region=BR (formato não conferido com pedido real do TikTok).",
     "devolucao_shopee_mv_loja": "Link da Shopee MV usa company_settings.shopee_shop_id; sem ele, a Shopee MV fica sem \"ver anúncio\".",
     "etiqueta_faixa_ligar": "Formato com faixa DESLIGADO: depois que o dono aprovar a etiqueta de teste, criar ~/impressao-mdv/scripts/etiqueta-faixa.json com {\"ligado\": true} no CCE (vale na próxima etiqueta, sem reiniciar).",
-    "etiqueta_faixa_ml_correios": "ML com Correios sem amostra: conferir a primeira etiqueta no formato com faixa."
+    "etiqueta_faixa_ml_correios": "ML com Correios sem amostra: conferir a primeira etiqueta no formato com faixa.",
+    "robo_garantia_classificador": "Resposta curta à pergunta \"celular ou acessório?\" (ex.: \"celular\") depende do classificador mandar a mensagem para o fluxo de vendas; conferir na primeira conversa real."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "scripts/n8n-warranty-phone-brand.cjs",
-    "tmp-tests/n8n-warranty-phone-brand.test.cjs",
+    "scripts/n8n-warranty-phone-context.cjs",
+    "tmp-tests/n8n-warranty-phone-context.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1035-robo-garantia-celular.md"
+    "docs/versoes/2026-12-08-v1.2.1036-robo-garantia-contexto.md"
   ],
   "validations": [
-    "tmp-tests/n8n-warranty-phone-brand.test.cjs 5/5 contra o fluxo real (antes 90 no celular; depois celular/tablet 365 de teste, capinha e suporte 90, Xiaomi sem valor 90)",
-    "scripts/n8n-sales-regression-gate.cjs ok (20 arquivos) no candidato",
+    "tmp-tests/n8n-warranty-phone-context.test.cjs 7/7 contra o fluxo real (antes mandava as duas; celular no contexto → só celular; capa no contexto → só padrão; sem contexto → pergunta; \"celular\" depois da pergunta → só celular; ambíguo → 2ª pergunta → atendente)",
+    "scripts/n8n-sales-regression-gate.cjs ok (20 arquivos)",
     "n8n-real-conversation-regressions 85/85",
     "deploy-n8n-patch prévia ok; --apply ok; prévia depois = alreadyApplied"
   ],
@@ -169,10 +170,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "564b04fcf67c81f6e8ea0c932c8f3c3926b4d0215f613e62c43eff8b699940d5",
-    "previous_fingerprint": "d05dd5d2cb4a630c0496c375064af109518adbaf755ed5a58df323ffa7c36556",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-09T00-31-27-213Z-4695e36d.aes256gcm.json",
-    "note": "warranty-phone-brand-v1: Vendas - Verificar Pos Lista."
+    "fingerprint": "8e87920858bde658f39da113ef3de1aee52969a805e1ad44d1a1884bb874f8c4",
+    "previous_fingerprint": "564b04fcf67c81f6e8ea0c932c8f3c3926b4d0215f613e62c43eff8b699940d5",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-09T00-42-14-601Z-645ef4b8.aes256gcm.json",
+    "note": "warranty-phone-context-v1: Vendas - Verificar Pos Lista."
   },
   "db_release": {
     "status": "publicada",
