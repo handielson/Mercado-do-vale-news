@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1057-combos-cores",
+  "version": "v1.2.1058-combos-divisao",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1057-combos-cores",
+  "tag": "v1.2.1058-combos-divisao",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Combos por celular com todas as cores (combos-cores-v1, dono 09/12): sugestão = 3 películas + 1 capa, uma por celular, com todas as cores de capa em estoque; cada cor = um combo (composição com quantidade) e um item no ML com o mesmo family_name (categoria Capas, seletor de cor). Foto montada com as 3 películas empilhadas.",
+  "summary": "Combos por cor: a película é dividida entre as cores (K kits de película = no máximo K cores, e o ML mostra somado até K); cor sem \"Cor:\" vem do nome (Transparente…), sem cor fica fora; cor padronizada; desconto abaixo de 3% fica fora.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,10 +108,10 @@
     "tmp-tests/combo-auto.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1057-combos-cores.md"
+    "docs/versoes/2026-12-09-v1.2.1058-combos-divisao.md"
   ],
   "validations": [
-    "combo-auto + kit-um-produto: 12/12"
+    "combo-auto: 9/9"
   ],
   "site_release": {
     "status": "publicada",
@@ -298,5 +298,5 @@
     "version": "1.68.0",
     "note": "🧩 Cora dos Combos: 2 combos sempre esperando, foto principal montada ou do dono, aprendizagem (10 seguidas → cria sozinha, até 3/dia). Interruptor anuncios.combos.ligado (scripts/combos.js)."
   },
-  "previous_release": "v1.2.1056-combos-nome publicada."
+  "previous_release": "v1.2.1057-combos-cores publicada."
 }

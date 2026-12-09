@@ -74,7 +74,16 @@ function precoCombo(itens, { descontoPct = 7, margemPct = 20 } = {}) {
 /** "redmi note 13 4g" → "Redmi Note 13 4G"; "iphone 16 pro max" → "iPhone 16 Pro Max". Pura. */
 const modeloBonito = (m) => String(m || '').split(' ').filter(Boolean).map((w) => (w === 'iphone' ? 'iPhone' : /\d/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))).join(' ');
 /** Cor da capa no nome ("Cor:Preto" → "Preto"). Pura. */
-const corDaCapa = (nome) => txt(/\bcor\s*:\s*([^|/,]+)$/i.exec(String(nome || ''))?.[1] || '', 30);
+const CORES = ['transparente', 'preto', 'preta', 'branco', 'branca', 'azul', 'verde', 'vermelho', 'vermelha', 'rosa', 'pink', 'lilás', 'lilas', 'roxo', 'roxa', 'amarelo', 'laranja', 'cinza', 'marrom', 'vinho', 'dourado', 'prata', 'bege', 'nude', 'grafite', 'salmão'];
+const capitaliza = (t) => String(t || '').toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+/** Cor da capa: "Cor:Preto" no nome; sem isso, a 1ª cor conhecida no nome ("Capa Transparente …"). Vazio se não achar. Pura. */
+const corDaCapa = (nome) => {
+  const m = /\bcor\s*:\s*([^|/,]+)$/i.exec(String(nome || ''));
+  if (m) return txt(capitaliza(m[1]), 30);
+  const t = semAcento(nome);
+  const achou = CORES.find((c) => new RegExp(`\\b${semAcento(c)}\\b`).test(t));
+  return achou ? capitaliza(achou) : '';
+};
 /** Nome do combo: o modelo em comum (não a lista inteira da película) e a cor da capa. Pura. */
 const nomeCombo = (modelo, cor = '') => txt(`Kit Película + Capa para ${modeloBonito(modelo)}${cor ? ` · Capa ${cor}` : ''}`, 120);
 const skuCombo = (a, b, q = 1) => txt(`CB${q > 1 ? q : ''}-${a}-${b}`, 60).replace(/\s+/g, ''); // combos-cores-v1: CB3- = 3 películas
@@ -183,7 +192,8 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
         if (capasUsadas.has(String(c.id))) continue;
         const chaveCor = chaveCombo([e.pel.id, c.id], { [e.pel.id]: qtdPel });
         if (existentes.has(chaveCor) || excluir.has(chaveCor)) continue;
-        const cor = corDaCapa(c.name) || 'Única';
+        const cor = corDaCapa(c.name);
+        if (!cor) continue; // sem cor no nome não dá para o seletor de cor do ML
         if (vistasCor.has(cor.toLowerCase())) continue; // duas capas da mesma cor: fica a de mais estoque
         vistasCor.add(cor.toLowerCase());
         const estoque = Math.min(Math.floor(pel.estoque / qtdPel), Number(c.stock_quantity) || 0);
@@ -191,10 +201,17 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
         cores.push({ cor, chave: chaveCor, capa: item(c), estoque, noMl: Math.min(estoque, maxPorCor), sku: skuCombo(e.pel.sku, c.sku, qtdPel) });
         if (cores.length >= 10) break;
       }
+      // a película é dividida entre as cores: com K kits de película, entram no máximo K cores e o ML mostra, somado, até K
+      const kits = Math.floor(pel.estoque / qtdPel);
+      cores.splice(Math.max(1, kits));
+      let sobra = kits;
+      for (const x of cores) x.noMl = 0;
+      for (let volta = 0; sobra > 0 && volta < 100; volta++) for (const x of cores) { if (sobra > 0 && x.noMl < Math.min(x.estoque, maxPorCor)) { x.noMl++; sobra--; } }
+      for (const x of cores) x.noMl = Math.max(1, x.noMl);
       if (!cores.length) continue;
       const capaMax = cores.reduce((m, x) => (x.capa.precoCents > m.precoCents ? x.capa : m), cores[0].capa);
       const preco = precoCombo([{ precoCents: pel.precoCents * qtdPel, custoCents: pel.custoCents * qtdPel }, capaMax], { descontoPct, margemPct });
-      if (!preco.vale) continue; // com a margem mínima sairia mais caro que separado
+      if (!preco.vale || preco.descontoReal < 3) continue; // com a margem mínima sairia mais caro (ou quase igual) que separado
       for (const x of cores) capasUsadas.add(x.capa.productId);
       const titulo = txt(`Kit ${qtdPel > 1 ? `${qtdPel} Películas` : 'Película'} + Capa para ${modeloBonito(modelo)}`, 120);
       out.push({ chave, modelo, nome: titulo, titulo, qtdPelicula: qtdPel, pelicula: pel, cores, ...preco, estoque: cores.reduce((s, x) => s + x.estoque, 0), maxPorCor });

@@ -63,7 +63,8 @@ test('sugestões (combos-cores-v1): um por celular, 3 películas + capa, todas a
   const f = r.itens[0];
   assert.equal(f.titulo, 'Kit 3 Películas + Capa para Redmi Note 13 4G');
   assert.equal(f.qtdPelicula, 3);
-  assert.deepEqual(f.cores.map((x) => [x.cor, x.capa.sku, x.estoque, x.noMl, x.sku]), [['Azul', 'CAP3', 3, 3, 'CB3-PEL1-CAP3'], ['Preto', 'CAP2', 3, 3, 'CB3-PEL1-CAP2']]); // Azul repetida: fica a de mais estoque
+  // 10 películas = 3 kits divididos entre as cores (Azul 2, Preto 1); Azul repetida: fica a de mais estoque
+  assert.deepEqual(f.cores.map((x) => [x.cor, x.capa.sku, x.estoque, x.noMl, x.sku]), [['Azul', 'CAP3', 3, 2, 'CB3-PEL1-CAP3'], ['Preto', 'CAP2', 3, 1, 'CB3-PEL1-CAP2']]);
   assert.equal(f.somaCents, 1490 * 3 + 1990); // preço pela capa mais cara, igual em todas as cores
   const c2 = createComboAuto({ pool: fakePool(produtos, { combos: [{ filhos: chaveCombo([P1, P3], { [P1]: 3 }) }] }) });
   assert.deepEqual((await c2.sugestoes({})).itens[0].cores.map((x) => x.capa.sku), ['CAP2', 'CAP4']); // a Azul que já virou combo sai; entra a outra Azul
@@ -96,4 +97,15 @@ test('nome do combo: só o modelo em comum, bonito, e a cor da capa', () => {
   const { nomeCombo, corDaCapa } = require('../services/comboAuto.cjs');
   assert.equal(nomeCombo('redmi note 13 4g', corDaCapa('Capa Silicone Para Redmi Note 13 4G Cor:Preto')), 'Kit Película + Capa para Redmi Note 13 4G · Capa Preto');
   assert.equal(nomeCombo('iphone 16 pro max'), 'Kit Película + Capa para iPhone 16 Pro Max');
+});
+
+test('cores: com película para 1 kit entra 1 cor; cor sem "Cor:" vem do nome; sem cor fica fora', async () => {
+  const { corDaCapa } = require('../services/comboAuto.cjs');
+  assert.equal(corDaCapa('Capa Anti Impacto Transparente para Redmi 13C'), 'Transparente');
+  assert.equal(corDaCapa('Capa X Cor:CIANO ESCURO'), 'Ciano Escuro');
+  assert.equal(corDaCapa('Capa lisa para Redmi 13C'), '');
+  const produtos = [prod(P1, 'Película 3D para Redmi Note 13 4G', 'PEL1', 4, 1490, 300, 'Películas'), prod(P2, 'Capa Silicone Para Redmi Note 13 4G Cor:Preto', 'CAP2', 3, 1490, 400, 'Capinhas'),
+    prod(P3, 'Capa Silicone Para Redmi Note 13 4G Cor:Azul', 'CAP3', 9, 1490, 400, 'Capinhas')];
+  const r = await createComboAuto({ pool: fakePool(produtos) }).sugestoes({});
+  assert.deepEqual(r.itens[0].cores.map((x) => [x.cor, x.noMl]), [['Azul', 1]]);
 });

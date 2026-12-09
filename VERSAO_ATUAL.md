@@ -1,3 +1,10 @@
+# v1.2.1058-combos-divisao
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Película dividida entre as cores (K kits = até K cores e K no ML); cor do nome; desconto < 3% fora. Registro: `docs/versoes/2026-12-09-v1.2.1058-combos-divisao.md`.
+
+---
+
 # v1.2.1057-combos-cores
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
