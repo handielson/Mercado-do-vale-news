@@ -26,8 +26,12 @@ const comboEstoqueSql = t => `(SELECT FLOOR(MIN(GREATEST(COALESCE(cz.stock_quant
 const comboColunasSql = t => `${comboFilhosSql(t)} AS combo_filhos, ${comboEscolhaSql(t)} AS combo_escolha, ${comboEstoqueSql(t)} AS combo_estoque`;
 /** Combo de UM produto só, componente fixo (ex.: Kit 5 = 5 × o avulso)? Precisa das colunas de comboColunasSql. */
 const comboDeUmProduto = row => Number(row?.is_combo)===1 && Number(row?.combo_filhos)===1 && Number(row?.combo_escolha)===0;
-/** Estoque que vale para anunciar: kit de um produto = avulsas ÷ N; o resto, stock_quantity. */
-const estoqueEfetivo = row => comboDeUmProduto(row) ? Math.max(0, Math.trunc(Number(row.combo_estoque) || 0)) : Number(row?.stock_quantity);
+// combos-auto-v1 (09/12/2026, dono aprovou a Cora dos Combos): combo FIXO de vários produtos (película + capa, cada um × 1) também
+// pode virar anúncio. Estoque = o menor entre os itens (comboEstoqueSql = MIN(filho ÷ quantidade), o mesmo do envio de estoque).
+// Combo com escolha (componente não fixo) continua recusado.
+const comboFixo = row => Number(row?.is_combo)===1 && Number(row?.combo_filhos)>=1 && Number(row?.combo_escolha)===0;
+/** Estoque que vale para anunciar: combo fixo = MIN(filho ÷ quantidade); o resto, stock_quantity. */
+const estoqueEfetivo = row => comboFixo(row) ? Math.max(0, Math.trunc(Number(row.combo_estoque) || 0)) : Number(row?.stock_quantity);
 const PRODUCT_COLUMNS_BASE = `id,sku,name,description,
   (SELECT b.name FROM brands b WHERE CAST(b.id AS CHAR)=products.brand OR b.name=products.brand LIMIT 1) AS brand,
   (SELECT m.name FROM models m WHERE m.id=products.model_id LIMIT 1) AS model_name,
@@ -146,7 +150,7 @@ function officialFees(response,listingTypeId,reference) {
 function buildPublication(draft, product, mode, category, definitions) {
   if (!draft || draft.productId !== product.id || draft.sku !== product.sku || !product.sku) throw fail('Produto/SKU mudou. Recarregue o catálogo.');
   // kit-um-produto-v1: kit de UM produto só passa (estoque = avulsas ÷ N); combo de vários produtos continua recusado.
-  if (Number(product.is_parent) || Number(product.is_virtual) || Number(product.is_gift) || (Number(product.is_combo) && !comboDeUmProduto(product)) || product.status !== 'active') throw fail('Selecione um produto ativo ou uma variante individual vendável. Kits com estoque composto precisam de revisão específica.');
+  if (Number(product.is_parent) || Number(product.is_virtual) || Number(product.is_gift) || (Number(product.is_combo) && !comboFixo(product)) || product.status !== 'active') throw fail('Selecione um produto ativo ou uma variante individual vendável. Kits com estoque composto precisam de revisão específica.');
   const fields = draft.fields || {};
   const value = name => fields[name]?.value;
   const confirmed = name => {
@@ -452,4 +456,4 @@ function createPublicationHandlers({pool,settings,request,listingRows,journal=cr
   handlers.publishErp=req=>handlers.publish(req,validateErpSnapshot(req.body || {}));
   return handlers;
 }
-module.exports={comboDeUmProduto,estoqueEfetivo,comboColunasSql,buildPublication,createPublicationHandlers,createFileJournal,modeOf,publicProduct,reusableAttributes,pricingPolicy,pricingBreakdown,calculatePrice,officialFees,catalogMeasures};
+module.exports={comboDeUmProduto,comboFixo,estoqueEfetivo,comboColunasSql,buildPublication,createPublicationHandlers,createFileJournal,modeOf,publicProduct,reusableAttributes,pricingPolicy,pricingBreakdown,calculatePrice,officialFees,catalogMeasures};

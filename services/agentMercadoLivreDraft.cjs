@@ -32,7 +32,7 @@
 // - Sem dado de cliente: as consultas só leem produto, categoria, unidade (contagem), vínculo e quantidade vendida.
 // - Dinheiro: o banco guarda centavos; as rotas recebem e devolvem reais (número, 2 casas).
 
-const { publicProduct, catalogMeasures, officialFees, createPublicationHandlers, comboDeUmProduto, estoqueEfetivo, comboColunasSql } = require('./mercadoLivrePublication.cjs');
+const { publicProduct, catalogMeasures, officialFees, createPublicationHandlers, comboFixo, estoqueEfetivo, comboColunasSql } = require('./mercadoLivrePublication.cjs');
 const { createVideoResolver } = require('./agentMercadoLivreVideo.cjs');
 const { brandWarrantySql } = require('./brandWarranty.cjs'); // brand-warranty-phone-v1
 
@@ -160,7 +160,7 @@ function faltaParaAnunciar(row) {
   // kit-um-produto-v1 (08/12, dono): kit de UM produto só (componente fixo, ex.: o kit da fase 2) passa, com estoque = avulsas ÷ N;
   // combo de vários produtos diferentes (ou com escolha) continua fora.
   if (Number(row.is_parent) || Number(row.is_virtual) || Number(row.is_gift)) return 'pai, virtual, brinde ou kit';
-  if (Number(row.is_combo) && !comboDeUmProduto(row)) return 'pai, virtual, brinde ou kit de vários produtos';
+  if (Number(row.is_combo) && !comboFixo(row)) return 'pai, virtual, brinde ou kit com escolha'; // combos-auto-v1: combo fixo de vários produtos passa
   if (!(estoqueEfetivo(row) > 0)) return 'sem estoque';
   if (!(centavos(row.price_retail) > 0)) return 'sem preço';
   if (!(centavos(row.price_cost) > 0)) return 'sem custo';

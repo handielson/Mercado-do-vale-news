@@ -1,3 +1,10 @@
+# v1.2.1055-combos-auto
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Cora dos Combos: sugestões película + capa, foto principal montada ou do dono, composição no Bling; combo fixo pode virar anúncio no ML. Registro: `docs/versoes/2026-12-09-v1.2.1055-combos-auto.md`.
+
+---
+
 # v1.2.1054-grupo-fim-do-dia
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

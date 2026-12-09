@@ -1046,6 +1046,15 @@ async function main() {
     conn.end(); return;
   }
   // kits-auto-v1: sugestões de kit (GET /agent/monitor/kits/sugestoes, só leitura) para a rotina de kits do painel do CCE
+  // combos-auto-v1 (09/12/2026): Cora dos Combos (película + capa) — sugestões, foto principal e composição no Bling
+  if (process.argv.includes('--combos-auto-only') || process.argv.includes('--combos-auto-check')) {
+    await require('./scripts/deploy-combos-auto.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--combos-auto-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--kits-auto-only') || process.argv.includes('--kits-auto-check')) {
     await require('./scripts/deploy-kits-auto.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--kits-auto-check'),

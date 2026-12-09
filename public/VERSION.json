@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1054-grupo-fim-do-dia",
+  "version": "v1.2.1055-combos-auto",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1054-grupo-fim-do-dia",
+  "tag": "v1.2.1055-combos-auto",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Grupos dos agentes (grupo-fim-do-dia-v1, dono 09/12): proposta decidida sai do grupo (como antes); o que não depende de aprovação sai às 23:50 de Recife e cada grupo recebe o 📋 Resumo do dia, que fica. Vale nos 5 grupos (Marketplaces, Estoque, Atendimento, Sistema, Kits e Combos).",
+  "summary": "Cora dos Combos (combos-auto-v1 + combos-foto-v1, dono 09/12): rotas do monitor para sugerir película + capa do mesmo celular, montar a foto principal (1200×1200, fundo branco, sem texto) ou receber a foto do dono, e criar o combo aprovado (composição no Bling + combo no MdV). Combo fixo de vários produtos passa a poder virar anúncio no ML (estoque = o menor entre os itens).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -99,24 +99,25 @@
     "tiktok_taxa_fixa_extrato": "O extrato do TikTok só mostra a comissão (platform_commission_amount); a taxa fixa por item vem só da página oficial. A Tânia confere a comissão pelos repasses e a fixa pela web.",
     "prontidao_desligar": "Nota de prontidão LIGADA (painel 1.66.0). Voltar a \"tudo passa por mim\": botão no Escritório (📥 Propostas) ou node ~/painel-servidor/scripts/prontidao.js desligar.",
     "kits_renumerado": "v1.2.1045 já estava reservada pelo agente das fotos do ML (docs/versoes/...-v1.2.1045-ml-fotos-prontidao.md): os kits sem limite viraram v1.2.1046 (tag v1.2.1045-kits-sem-limite apagada).",
-    "grupo_fim_do_dia": "Primeiro fim do dia automático: 09/12 23:50 (Recife). Avisos enviados antes da publicação não estão registrados e ficam no grupo. Conferir: POST /agent/monitor/grupo/fim-do-dia {\"simular\": true}."
+    "grupo_fim_do_dia": "Primeiro fim do dia automático: 09/12 23:50 (Recife). Avisos enviados antes da publicação não estão registrados e ficam no grupo. Conferir: POST /agent/monitor/grupo/fim-do-dia {\"simular\": true}.",
+    "combos_onde_vender": "Combos: só ML por enquanto (a equipe só publica lá)."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/grupoLimpeza.cjs",
-    "services/claraComandosServer.cjs",
-    "services/marketplaceSalesGroup.cjs",
-    "services/stockAuditServer.cjs",
-    "scripts/deploy-grupo-limpeza.cjs",
-    "tmp-tests/grupo-fim-do-dia.test.cjs",
-    "tmp-tests/clara-comandos.test.cjs",
+    "services/comboAuto.cjs",
+    "scripts/deploy-combos-auto.cjs",
+    "deploy-vps-server-only.cjs",
+    "services/mercadoLivrePublication.cjs",
+    "services/agentMercadoLivreDraft.cjs",
+    "tmp-tests/combo-auto.test.cjs",
+    "tmp-tests/kit-um-produto.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1054-grupo-fim-do-dia.md"
+    "docs/versoes/2026-12-09-v1.2.1055-combos-auto.md"
   ],
   "validations": [
-    "grupo-limpeza + clara + marketplace-sales-group + stock-auditor + bot-monitor-api + marketplace-stock: 125/125",
-    "tmp-tests/grupo-fim-do-dia.test.cjs 5/5 (novo)"
+    "tmp-tests/combo-auto.test.cjs 7/7 (novo)",
+    "kit-um-produto + agent-ml-draft + agent-ml-publish + kits-auto: 47/47"
   ],
   "site_release": {
     "status": "publicada",
@@ -219,7 +220,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "grupo-fim-do-dia-v1: node deploy-vps-server-only.cjs --grupo-limpeza-only (6 módulos), pm2 restart com aviso ao Davi."
+    "note": "node deploy-vps-server-only.cjs --combos-auto-only e --agent-ml-draft-only, pm2 restart com aviso ao Davi."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -303,5 +304,5 @@
     "version": "1.67.11",
     "note": "Avisos de proposta de kit/combo e do anúncio de kit no 🎁 Kits e Combos MdV; regra de categoria fixa lnb → MLB431454."
   },
-  "previous_release": "v1.2.1053-grupo-kits publicada."
+  "previous_release": "v1.2.1054-grupo-fim-do-dia publicada."
 }

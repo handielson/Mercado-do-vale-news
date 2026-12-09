@@ -1,0 +1,374 @@
+'use strict';
+
+// combos-auto-v1 (09/12/2026, dono: "um agente para criar combinações de vendas, como película + capa do mesmo modelo de celular";
+// "no Bling isso é uma composição"; "perfeito, pode seguir"). Rotas da chave do monitor, para a Cora dos Combos (painel do CCE):
+// - GET  /agent/monitor/combos/sugestoes?limite=5&desconto=7&margem=20&excluir=<chaves>
+//   Pares película + capa do MESMO modelo de celular (pelo nome do produto: "para <modelo>", "Compatível com <modelo>"), os dois
+//   ativos, com estoque, ligados ao Bling e com SKU. Por modelo: a película e a capa com mais estoque. Preço do combo = soma dos preços
+//   da loja − desconto (padrão 7%), nunca abaixo do custo × (1 + margem) ÷ 0,70 (taxas + imposto estimados; o Paulo confere de novo no
+//   rascunho do ML com os custos reais). SÓ LEITURA.
+// - POST /agent/monitor/combos/criar {itens: [{productId}], precoCents, modo: 'validar'|'criar', aprovacao: {por, em, proposta}}
+//   Cria no BLING o produto com COMPOSIÇÃO (formato E, estoque virtual, cada componente × 1; NCM/CEST/origem/unidade da capa) e no MdV
+//   o combo (offer_type 'product_combo', o mesmo da importação de kit de vários produtos do Bling; product_combos com cada item × 1).
+//   Estoque do combo = o menor dos itens (comboStockSql do server). Só com a aprovação do dono registrada; trava de segurança de 50 por
+//   dia; repetir não duplica (adota o do Bling com a mesma composição); nunca apaga nada no Bling.
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+// combos-foto-v1 (09/12/2026, dono: foto principal montada; "coloca a opção de recusar e upar a minha própria imagem principal"):
+// - POST /agent/monitor/combos/foto {itens:[{productId}]}: monta 1200×1200 fundo branco, capa à esquerda, película à direita, "+" no meio,
+//   SEM texto (o ML penaliza texto na foto principal). Grava em uploads/combos/<h>/montada-<ts>.jpg (nunca sobrescreve).
+// - POST /agent/monitor/combos/foto-dono {itens:[{productId}], imagemBase64}: a foto do dono vira 1200×1200 (contida, fundo branco), mínimo 500 px.
+// - criar aceita fotoPrincipal (só URL nossa de /images/combos/): vai em 1º; depois as fotos da capa e da película.
+const PUBLIC_BASE = 'https://api.xiaomipetrolina.com.br/images';
+const LADO = 1200;
+const MIN_PX = 500;
+const MAX_BYTES = 15 * 1024 * 1024;
+
+const MARK = 'combos-auto-v1';
+const LIMITE_DIA = (() => { const n = Number.parseInt(process.env.MDV_COMBOS_LIMITE_DIA, 10); return n >= 1 && n <= 1000 ? n : 50; })();
+const FUSO = 'America/Recife';
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const fail = (message, statusCode = 400, extra = {}) => Object.assign(new Error(message), { statusCode, ...extra });
+const json = (v, f) => { if (v == null) return f; if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return f; } };
+const txt = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const semAcento = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
+const diaRecife = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const slugify = (v) => semAcento(v).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 180);
+const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
+const ehPelicula = (p) => /pel[ií]cula/i.test(`${p.name} ${p.cat || ''}`);
+const ehCapa = (p) => !ehPelicula(p) && /\b(capa|capinha|case)\b/i.test(semAcento(`${p.name} ${p.cat || ''}`));
+
+/** Modelos de celular citados no nome ("para Redmi Note 13 4G | Poco X6", "Compatível com Redmi 14C"). Normalizados. Puro. */
+function modelosDoNome(nome) {
+  let t = semAcento(nome).replace(/\bcor\s*:.*$/, ' ').replace(/\s+/g, ' ');
+  const m = /(?:\bpara\b|\bcompativel com\b|\bpra\b)\s+(.+)$/.exec(t);
+  if (!m) return [];
+  t = m[1].replace(/\b(pro|pró)\b/g, 'pro').replace(/["']/g, ' ');
+  const partes = t.split(/\s*(?:\||\/|,|;)\s*/).flatMap((x) => {
+    // "redmi note 13 4g e 5g" → "redmi note 13 4g" e "redmi note 13 5g"
+    const g = /^(.*?)\s+(\d)g\s+e\s+(\d)g$/.exec(x.trim());
+    return g ? [`${g[1]} ${g[2]}g`, `${g[1]} ${g[3]}g`] : x.split(/\s+e\s+/);
+  });
+  const MARCA = /^(iphone|galaxy|redmi note|redmi|poco|moto g|moto e|moto|realme|samsung galaxy|xiaomi)\b/;
+  let prefixo = '';
+  const limpos = partes.map((x) => x.replace(/[^a-z0-9+ ]+/g, ' ').replace(/\s+/g, ' ').trim()).map((x) => {
+    const mm = MARCA.exec(x);
+    if (mm) { prefixo = mm[1]; return x; }
+    return prefixo && /^\d/.test(x) ? `${prefixo} ${x}` : x; // "iphone 16 pro max / 17 pro max" → "iphone 17 pro max"
+  });
+  return [...new Set(limpos.filter((x) => x.length >= 3 && /\d|iphone|galaxy|redmi|poco|moto|realme/.test(x)))];
+}
+/** Preço do combo em centavos: soma − desconto, terminado em ,90; nunca abaixo do piso de margem. Puro. */
+function precoCombo(itens, { descontoPct = 7, margemPct = 20 } = {}) {
+  const soma = itens.reduce((s, i) => s + Math.round(Number(i.precoCents) || 0), 0);
+  const custo = itens.reduce((s, i) => s + Math.round(Number(i.custoCents) || 0), 0);
+  const alvo = soma * (1 - descontoPct / 100);
+  const piso = custo > 0 ? (custo * (1 + margemPct / 100)) / 0.70 : 0;
+  // maior X,90 que não passa do alvo; se isso furar o piso de margem, o menor X,90 acima do piso
+  let cents = Math.floor((alvo - 90) / 100) * 100 + 90;
+  if (cents < piso) cents = Math.ceil((piso - 90) / 100) * 100 + 90;
+  return { precoCents: cents, somaCents: soma, custoCents: custo, descontoReal: soma > 0 ? Math.round((1 - cents / soma) * 1000) / 10 : 0, pisoMargem: cents > alvo, vale: cents < soma };
+}
+const nomeCombo = (modeloOriginal) => txt(`Kit Película + Capa para ${modeloOriginal}`, 120);
+const skuCombo = (a, b) => txt(`CB-${a}-${b}`, 60).replace(/\s+/g, '');
+const chaveCombo = (ids) => [...ids].map(String).sort().join('+');
+
+function payloadBling(base, { componentes, nome, sku, precoCents, descricaoCurta, pesoLiquido, pesoBruto }) {
+  const trib = base.tributacao || {};
+  const p = {
+    nome: txt(nome, 120), codigo: sku, preco: Math.round(Number(precoCents)) / 100, tipo: 'P', situacao: 'A', formato: 'E',
+    unidade: txt(base.unidade || 'UN', 6) || 'UN', pesoLiquido: r3(pesoLiquido), pesoBruto: r3(pesoBruto), volumes: 1, itensPorCaixa: 1,
+    descricaoCurta: txt(descricaoCurta, 2000),
+    tributacao: { origem: Number.isInteger(Number(trib.origem)) ? Number(trib.origem) : 0, ...(trib.ncm ? { ncm: trib.ncm } : {}), ...(trib.cest ? { cest: trib.cest } : {}) },
+    estrutura: { tipoEstoque: 'V', lancamentoEstoque: '', componentes: componentes.map((c) => ({ produto: { id: Number(c.blingId) }, quantidade: 1 })) },
+  };
+  if (base.categoria?.id) p.categoria = { id: Number(base.categoria.id) };
+  if (base.dimensoes && typeof base.dimensoes === 'object') p.dimensoes = { ...base.dimensoes };
+  return p;
+}
+function ehComboCerto(detalhe, blingIds) {
+  const c = detalhe?.estrutura?.componentes || [];
+  const a = c.map((x) => `${x?.produto?.id}:${Number(x?.quantidade)}`).sort().join(',');
+  const b = blingIds.map((id) => `${id}:1`).sort().join(',');
+  return detalhe?.formato === 'E' && a === b;
+}
+function motivoBling(resp) {
+  const e = resp?.json?.error || resp?.json || {};
+  const campos = (Array.isArray(e.fields) ? e.fields : []).map((f) => txt(f?.msg || f?.message || f?.element, 140)).filter(Boolean);
+  return [txt(e.description || e.message || e.type || resp?.text || `Bling respondeu ${resp?.status}`, 300), ...campos].join(' · ').slice(0, 600);
+}
+
+/** Pasta do combo (estável pelos produtos): uploads/combos/<12 hex>. Pura. */
+const pastaCombo = (chave) => crypto.createHash('sha1').update(String(chave)).digest('hex').slice(0, 12);
+/** A URL é uma foto de combo nossa? Pura. */
+const ehFotoCombo = (u, base = PUBLIC_BASE) => typeof u === 'string' && u.startsWith(`${base}/combos/`) && !u.includes('..');
+/** SVG do "+" do meio (círculo cinza-claro, sinal cinza-escuro). Puro. */
+const svgMais = (lado = LADO) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${lado}" height="${lado}">
+  <circle cx="${lado / 2}" cy="${lado / 2}" r="${Math.round(lado * 0.045)}" fill="#f1f1f1" stroke="#d0d0d0" stroke-width="3"/>
+  <rect x="${lado / 2 - Math.round(lado * 0.025)}" y="${lado / 2 - 5}" width="${Math.round(lado * 0.05)}" height="10" rx="5" fill="#555"/>
+  <rect x="${lado / 2 - 5}" y="${lado / 2 - Math.round(lado * 0.025)}" width="10" height="${Math.round(lado * 0.05)}" rx="5" fill="#555"/></svg>`);
+
+function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = console, limiteDia = LIMITE_DIA,
+  sharp = null, uploadsDir = null, publicBase = PUBLIC_BASE, fetchImpl = globalThis.fetch, fsImpl = fs } = {}) {
+  if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
+  const q = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
+  let pronto = null;
+  const ensure = () => (pronto ||= pool.query(`CREATE TABLE IF NOT EXISTS mdv_combos_criados (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY, chave VARCHAR(200) NOT NULL, sku VARCHAR(100) NOT NULL, bling_id VARCHAR(40) NULL,
+      combo_product_id CHAR(36) NULL, preco_cents INT NULL, estado VARCHAR(20) NOT NULL, erro TEXT NULL, proposta VARCHAR(40) NULL,
+      aprovado_por VARCHAR(120) NULL, aprovado_em VARCHAR(40) NULL, dia CHAR(10) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      KEY idx_combos_chave (chave), KEY idx_combos_dia (dia)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`).catch((e) => { pronto = null; throw e; }));
+
+  /** Combos que já existem no MdV (product_combos de vários filhos): chave dos filhos. */
+  async function chavesExistentes() {
+    const rows = await q(`SELECT pc.combo_product_id, GROUP_CONCAT(pc.child_product_id ORDER BY pc.child_product_id SEPARATOR '+') AS filhos
+      FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id WHERE k.status = 'active' GROUP BY pc.combo_product_id`);
+    return new Set(rows.map((r) => String(r.filhos || '')));
+  }
+
+  async function sugestoes(query = {}) {
+    const limite = Math.min(20, Math.max(1, Number.parseInt(query.limite, 10) || 5));
+    const descontoPct = Math.min(30, Math.max(0, Number(query.desconto) || 7));
+    const margemPct = Math.min(300, Math.max(0, Number(query.margem) || 20));
+    const excluir = new Set(String(query.excluir || '').split(',').map((x) => x.trim()).filter(Boolean));
+    const rows = await q(`SELECT p.id, p.sku, p.name, p.stock_quantity, p.price_retail, p.price_cost, p.bling_id, p.images, p.image_url, c.name AS cat
+      FROM products p LEFT JOIN categories c ON c.id = p.category_id
+      WHERE p.status = 'active' AND COALESCE(p.is_combo,0) = 0 AND COALESCE(p.is_parent,0) = 0 AND COALESCE(p.is_virtual,0) = 0 AND COALESCE(p.is_gift,0) = 0
+        AND p.stock_quantity > 0 AND p.price_retail > 0 AND TRIM(COALESCE(p.sku,'')) <> '' AND p.bling_id REGEXP '^[0-9]+$'
+        AND (p.name LIKE '%pel%cula%' OR p.name LIKE '%capa%' OR p.name LIKE '%capinha%' OR c.name LIKE '%pel%cula%' OR c.name LIKE '%capa%' OR c.name LIKE '%capinha%')
+        AND p.name NOT LIKE 'kit %'`);
+    const porModelo = new Map(); // modelo → { pel, capa, nome }
+    for (const r of rows) {
+      const tipo = ehPelicula(r) ? 'pel' : ehCapa(r) ? 'capa' : null;
+      if (!tipo) continue;
+      for (const m of modelosDoNome(r.name)) {
+        const e = porModelo.get(m) || {};
+        if (!e[tipo] || Number(r.stock_quantity) > Number(e[tipo].stock_quantity)) e[tipo] = r;
+        porModelo.set(m, e);
+      }
+    }
+    const existentes = await chavesExistentes();
+    const out = [];
+    const vistos = new Set();
+    for (const [modelo, e] of porModelo) {
+      if (!e.pel || !e.capa) continue;
+      const chave = chaveCombo([e.pel.id, e.capa.id]);
+      if (vistos.has(chave) || excluir.has(chave) || existentes.has(chave)) continue;
+      vistos.add(chave);
+      const itens = [e.pel, e.capa].map((r) => ({ productId: String(r.id), sku: txt(r.sku, 60), nome: txt(r.name, 160), estoque: Number(r.stock_quantity) || 0,
+        precoCents: Math.round(Number(r.price_retail) || 0), custoCents: Math.round(Number(r.price_cost) || 0),
+        fotos: (Array.isArray(json(r.images, [])) ? json(r.images, []) : []).filter((u) => typeof u === 'string' && https(u)).slice(0, 4) }));
+      const preco = precoCombo(itens, { descontoPct, margemPct });
+      if (!preco.vale) continue; // com a margem mínima o combo sairia mais caro que os dois separados
+      const modeloBonito = txt(/(?:para|compat[ií]vel com)\s+(.+?)(?:\s+cor\s*:.*)?$/i.exec(e.pel.name)?.[1] || modelo, 80);
+      out.push({ chave, modelo, nome: nomeCombo(modeloBonito), sku: skuCombo(e.pel.sku, e.capa.sku), itens, ...preco, estoque: Math.min(...itens.map((i) => i.estoque)),
+        fotos: [...itens[1].fotos.slice(0, 3), ...itens[0].fotos.slice(0, 2)] });
+    }
+    out.sort((a, b) => b.estoque - a.estoque || a.modelo.localeCompare(b.modelo));
+    return { itens: out.slice(0, limite), total: out.length, descontoPct, margemPct };
+  }
+
+  async function itemDoMdv(productId) {
+    const [p] = await q(`SELECT id, sku, name, bling_id, status, is_combo, is_parent, is_virtual, is_gift, stock_quantity, price_cost, images, image_url,
+        description, category_id, brand, brand_id, dimensions, weight_kg, ncm, cest, origin, warranty_type, warranty_template_id FROM products WHERE id = ?`, [productId]);
+    if (!p) throw fail('Item do combo não encontrado no MdV.', 404);
+    if (p.status !== 'active') throw fail(`"${txt(p.name, 60)}" não está ativo.`, 409);
+    if (Number(p.is_combo) || Number(p.is_parent) || Number(p.is_virtual) || Number(p.is_gift)) throw fail(`"${txt(p.name, 60)}" é kit, pai, virtual ou brinde.`, 409);
+    if (!String(p.sku || '').trim()) throw fail(`"${txt(p.name, 60)}" não tem SKU.`, 409);
+    if (!/^\d+$/.test(String(p.bling_id || ''))) throw fail(`"${txt(p.name, 60)}" não está ligado ao Bling (sem bling_id).`, 409);
+    if (!(Number(p.stock_quantity) > 0)) throw fail(`"${txt(p.name, 60)}" está sem estoque.`, 409);
+    return p;
+  }
+  async function blingGet(path) {
+    const r = await bling.get(path);
+    if (!r || r.status === 401) throw fail('O Bling não aceitou o acesso (reconectar o Bling no MdV).', 502);
+    return r;
+  }
+
+  async function criar(body = {}) {
+    if (!bling || typeof bling.get !== 'function' || typeof bling.post !== 'function') throw fail('Bling indisponível nesta API.', 503);
+    await ensure();
+    const ids = [...new Set((Array.isArray(body.itens) ? body.itens : []).map((i) => String(i?.productId || '').trim()))];
+    const precoCents = Math.round(Number(body.precoCents));
+    const modo = body.modo === 'criar' ? 'criar' : 'validar';
+    if (ids.length < 2 || ids.length > 5 || !ids.every((x) => UUID.test(x))) throw fail('Combo precisa de 2 a 5 produtos (productId).');
+    if (!(precoCents > 0 && precoCents < 10000000)) throw fail('precoCents inválido.');
+    const ap = body.aprovacao || {};
+    if (modo === 'criar' && !(txt(ap.por) && txt(ap.em) && txt(ap.proposta))) throw fail('Criar combo só com a aprovação do dono registrada (por, em, proposta).', 403);
+    const itens = [];
+    for (const id of ids) itens.push(await itemDoMdv(id));
+    const chave = chaveCombo(ids);
+    const pel = itens.find(ehPelicula) || itens[0];
+    const capa = itens.find((x) => x !== pel) || itens[1];
+    const nome = txt(body.nome, 120) || nomeCombo(txt(/(?:para|compat[ií]vel com)\s+(.+?)(?:\s+cor\s*:.*)?$/i.exec(pel.name)?.[1] || pel.name, 80));
+    const sku = skuCombo(pel.sku, capa.sku);
+    const [feito] = await q("SELECT * FROM mdv_combos_criados WHERE chave = ? AND estado = 'criado' ORDER BY id DESC LIMIT 1", [chave]);
+    const estoque = Math.min(...itens.map((i) => Number(i.stock_quantity) || 0));
+    if (feito) return { ok: true, jaExistia: true, sku: feito.sku, blingId: feito.bling_id, comboProductId: feito.combo_product_id, nome, estoque };
+    if ((await chavesExistentes()).has(chave)) throw fail('Já existe um combo ativo no MdV com estes mesmos produtos.', 409);
+    const [noMdv] = await q('SELECT id, name, is_combo FROM products WHERE UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [sku]);
+    if (noMdv && !Number(noMdv.is_combo)) throw fail(`SKU ${sku} já é usado no MdV por "${txt(noMdv.name, 80)}".`, 409);
+    if (modo === 'criar') {
+      const [[c]] = await pool.query("SELECT COUNT(*) AS n FROM mdv_combos_criados WHERE dia = ? AND estado IN ('criado', 'mdv-falhou')", [diaRecife(now())]);
+      if (Number(c?.n) >= limiteDia) throw fail(`Trava de segurança: ${limiteDia} combos criados hoje. Fica para amanhã.`, 429);
+    }
+    const detalhes = [];
+    for (const it of itens) {
+      const d = await blingGet(`produtos/${encodeURIComponent(it.bling_id)}`);
+      if (d.status !== 200 || !d.json?.data?.id) throw fail(`Não li "${txt(it.name, 60)}" no Bling: ${motivoBling(d)}`, 502);
+      if (d.json.data.formato === 'V' || d.json.data.formato === 'E') throw fail(`"${txt(it.name, 60)}" no Bling tem formato ${d.json.data.formato} (precisa ser simples ou variação).`, 409);
+      detalhes.push(d.json.data);
+    }
+    const base = detalhes[itens.indexOf(capa)] || detalhes[0];
+    const busca = await blingGet(`produtos?codigos%5B%5D=${encodeURIComponent(sku)}`);
+    if (busca.status !== 200) throw fail(`Não consegui conferir o SKU ${sku} no Bling: ${motivoBling(busca)}`, 502);
+    let blingId = null; let adotado = false;
+    const achado = (busca.json?.data || [])[0];
+    if (achado?.id) {
+      const d2 = await blingGet(`produtos/${encodeURIComponent(achado.id)}`);
+      if (!ehComboCerto(d2.json?.data, itens.map((i) => String(i.bling_id)))) throw fail(`SKU ${sku} já existe no Bling ("${txt(achado.nome, 80)}") e não é este combo.`, 409);
+      blingId = String(achado.id); adotado = true;
+    }
+    const descricaoCurta = ['Kit com:', ...itens.map((i) => `- 1x ${txt(i.name, 150)}`)].join('\n');
+    const payload = payloadBling(base, { componentes: itens.map((i) => ({ blingId: i.bling_id })), nome, sku, precoCents, descricaoCurta,
+      pesoLiquido: detalhes.reduce((s, d) => s + (Number(d.pesoLiquido) || 0), 0), pesoBruto: detalhes.reduce((s, d) => s + (Number(d.pesoBruto) || 0), 0) });
+    if (modo === 'validar') return { ok: true, validar: true, sku, nome, adotaria: adotado ? blingId : null, payload, estoque };
+    const reg = (estado, extra = {}) => pool.query(`INSERT INTO mdv_combos_criados (chave, sku, bling_id, combo_product_id, preco_cents, estado, erro, proposta, aprovado_por, aprovado_em, dia)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`, [chave, sku, extra.blingId || null, extra.comboProductId || null, precoCents, estado, extra.erro || null, txt(ap.proposta, 40), txt(ap.por, 120), txt(ap.em, 40), diaRecife(now())]);
+    if (!blingId) {
+      const r = await bling.post('produtos', payload);
+      const id = r?.json?.data?.id;
+      if (!(r && (r.status === 200 || r.status === 201) && id)) { const motivo = motivoBling(r); await reg('bling-falhou', { erro: motivo }); throw fail(`O Bling recusou o combo: ${motivo}`, 422, { bling: true }); }
+      blingId = String(id);
+    }
+    const comboProductId = noMdv ? String(noMdv.id) : crypto.randomUUID();
+    try {
+      if (noMdv) await pool.query("UPDATE products SET bling_id = COALESCE(NULLIF(bling_id, ''), ?) WHERE id = ?", [blingId, comboProductId]);
+      else {
+        const principal = ehFotoCombo(body.fotoPrincipal, publicBase) ? [body.fotoPrincipal] : []; // combos-foto-v1: a montada ou a do dono em 1º
+        const capaPrimeiro = [capa, ...itens.filter((i) => i !== capa)];
+        const fotos = [...principal, ...capaPrimeiro.flatMap((i) => fotosDe(i).slice(0, 3))].filter((u, k, a) => a.indexOf(u) === k).slice(0, 8);
+        const dims = json(capa.dimensions, null);
+        const peso = itens.reduce((s, i) => s + (Number(i.weight_kg) || 0), 0);
+        const conn = await pool.getConnection();
+        try {
+          await conn.beginTransaction();
+          await conn.query(`INSERT INTO products (id, name, slug, sku, bling_id, is_combo, combo_discount_type, combo_discount_value, price_retail, price_cost,
+              status, track_inventory, images, image_url, category_id, brand, brand_id, description, dimensions, weight_kg, ncm, cest, origin,
+              warranty_type, warranty_template_id, offer_type, offer_parent_product_id, offer_visibility, shopee_strategy, stock_quantity)
+            VALUES (?,?,?,?,?,1,NULL,0,?,?,'active',1,?,?,?,?,?,?,?,?,?,?,?,?,?,'product_combo',NULL,'visible','separate_item',0)`,
+          [comboProductId, nome, `${slugify(nome)}-${slugify(sku)}`, sku, blingId, precoCents, itens.reduce((s, i) => s + Math.round(Number(i.price_cost) || 0), 0),
+            JSON.stringify(fotos), fotos[0] || capa.image_url || null, capa.category_id || null, capa.brand || null, capa.brand_id || null,
+            descricaoCurta, dims ? JSON.stringify(dims) : null, peso ? r3(peso) : null, capa.ncm || null, capa.cest || null, capa.origin || null,
+            capa.warranty_type || null, capa.warranty_template_id || null]);
+          for (const it of itens) await conn.query(`INSERT INTO product_combos (id, combo_product_id, child_product_id, quantity, component_type, group_key, parent_product_id, group_label)
+            VALUES (?, ?, ?, 1, 'fixed', NULL, NULL, NULL)`, [crypto.randomUUID(), comboProductId, it.id]);
+          await conn.commit();
+        } catch (e) { await conn.rollback().catch(() => {}); throw e; } finally { conn.release(); }
+      }
+    } catch (e) {
+      const motivo = `combo criado no Bling (${blingId}) mas não entrou no MdV: ${txt(e?.message || e, 200)}. Repetir adota o do Bling.`;
+      await reg('mdv-falhou', { blingId, erro: motivo });
+      throw fail(motivo, 502);
+    }
+    await reg('criado', { blingId, comboProductId });
+    logger.info?.(`[${MARK}] combo ${sku} criado (Bling ${blingId}${adotado ? ', adotado' : ''}; MdV ${comboProductId})`);
+    return { ok: true, sku, nome, blingId, adotado, comboProductId, estoque };
+  }
+
+  const branco = { r: 255, g: 255, b: 255, alpha: 1 };
+  /** Bytes da 1ª foto de um produto: do disco se for nossa (/images/), senão baixa (https, até 15 MB). */
+  async function bytesDaFoto(url) {
+    if (uploadsDir && String(url).startsWith(`${publicBase}/`)) {
+      const rel = decodeURIComponent(String(url).slice(publicBase.length + 1).split('?')[0]);
+      const p = path.resolve(uploadsDir, rel);
+      if (p.startsWith(path.resolve(uploadsDir) + path.sep) && fsImpl.existsSync(p)) return fsImpl.readFileSync(p);
+    }
+    if (!https(url) || typeof fetchImpl !== 'function') throw fail('Foto do produto fora do ar.', 422);
+    const r = await fetchImpl(url, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw fail(`Não baixei a foto (${r.status}).`, 422);
+    const b = Buffer.from(await r.arrayBuffer());
+    if (b.length > MAX_BYTES) throw fail('Foto do produto grande demais.', 422);
+    return b;
+  }
+  const fotosDe = (p) => [...(Array.isArray(json(p.images, [])) ? json(p.images, []) : []), p.image_url].filter((u) => typeof u === 'string' && https(u));
+  /** Uma metade da foto: o produto recortado (trim do fundo) e contido em larg×alt, fundo branco. */
+  async function metade(url, larg, alt) {
+    const b = await bytesDaFoto(url);
+    let img = sharp(b).flatten({ background: branco });
+    try { const t = await img.clone().trim({ threshold: 18 }).toBuffer(); img = sharp(t); } catch { /* sem borda para cortar */ }
+    return img.resize(larg, alt, { fit: 'contain', background: branco }).jpeg({ quality: 92 }).toBuffer();
+  }
+  function gravar(chave, nome, buffer) {
+    if (!uploadsDir) throw fail('Pasta de fotos indisponível nesta API.', 503);
+    const h = pastaCombo(chave);
+    const dir = path.join(uploadsDir, 'combos', h);
+    fsImpl.mkdirSync(dir, { recursive: true });
+    const arquivo = `${nome}-${now().toString(36)}-${crypto.randomBytes(3).toString('hex')}.jpg`;
+    fsImpl.writeFileSync(path.join(dir, arquivo), buffer, { flag: 'wx' }); // nunca sobrescreve
+    return `${publicBase}/combos/${h}/${arquivo}`;
+  }
+  async function itensDaFoto(body) {
+    const ids = [...new Set((Array.isArray(body.itens) ? body.itens : []).map((i) => String(i?.productId || '').trim()))];
+    if (ids.length < 2 || ids.length > 5 || !ids.every((x) => UUID.test(x))) throw fail('Combo precisa de 2 a 5 produtos (productId).');
+    const itens = [];
+    for (const id of ids) {
+      const [p] = await q('SELECT id, name, images, image_url, category_id FROM products WHERE id = ?', [id]);
+      if (!p) throw fail('Item do combo não encontrado no MdV.', 404);
+      const [c] = p.category_id ? await q('SELECT name FROM categories WHERE id = ?', [p.category_id]) : [];
+      itens.push({ ...p, cat: c?.name || '' });
+    }
+    return { itens, chave: chaveCombo(ids) };
+  }
+  async function fotoMontada(body = {}) {
+    if (!sharp) throw fail('Leitor de imagem indisponível no servidor.', 503);
+    const { itens, chave } = await itensDaFoto(body);
+    const capa = itens.find(ehCapa) || itens[0];
+    const pel = itens.find((x) => x !== capa && ehPelicula(x)) || itens.find((x) => x !== capa);
+    const [uc, up] = [fotosDe(capa)[0], fotosDe(pel)[0]];
+    if (!uc || !up) throw fail('Um dos produtos está sem foto.', 422);
+    const larg = Math.round(LADO * 0.44), alt = Math.round(LADO * 0.8), y = Math.round((LADO - alt) / 2);
+    const [a, b] = [await metade(uc, larg, alt), await metade(up, larg, alt)];
+    const out = await sharp({ create: { width: LADO, height: LADO, channels: 3, background: branco } })
+      .composite([{ input: a, left: Math.round(LADO * 0.04), top: y }, { input: b, left: LADO - larg - Math.round(LADO * 0.04), top: y }, { input: svgMais(LADO), left: 0, top: 0 }])
+      .jpeg({ quality: 90 }).toBuffer();
+    return { ok: true, url: gravar(chave, 'montada', out), lado: LADO, chave };
+  }
+  async function fotoDono(body = {}) {
+    if (!sharp) throw fail('Leitor de imagem indisponível no servidor.', 503);
+    const { chave } = await itensDaFoto(body);
+    const b64 = String(body.imagemBase64 || '').replace(/^data:image\/[a-z+]+;base64,/i, '');
+    const buf = Buffer.from(b64, 'base64');
+    if (!buf.length) throw fail('Imagem vazia.');
+    if (buf.length > MAX_BYTES) throw fail('Imagem maior que 15 MB.');
+    let meta;
+    try { meta = await sharp(buf).metadata(); } catch { throw fail('Não consegui ler a imagem: envie JPG, PNG ou WEBP.'); }
+    if (!['jpeg', 'png', 'webp'].includes(meta.format)) throw fail('Envie JPG, PNG ou WEBP.');
+    if (Math.min(meta.width || 0, meta.height || 0) < MIN_PX) throw fail(`A imagem precisa ter pelo menos ${MIN_PX} px de cada lado (tem ${meta.width}×${meta.height}).`);
+    const out = await sharp(buf).rotate().flatten({ background: branco }).resize(LADO, LADO, { fit: 'contain', background: branco }).jpeg({ quality: 90 }).toBuffer();
+    return { ok: true, url: gravar(chave, 'dono', out), lado: LADO, chave, original: { largura: meta.width, altura: meta.height } };
+  }
+
+  function register(fastify, { authorize }) {
+    if (typeof authorize !== 'function') throw new Error(`${MARK}: falta authorize`);
+    const rota = (fn, de) => async (req, reply) => {
+      if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
+      reply.header('Cache-Control', 'no-store');
+      try { return await fn(de === 'body' ? (req.body || {}) : (req.query || {})); } catch (error) {
+        if (error?.statusCode) return reply.code(error.statusCode).send({ error: error.message, ...(error.bling ? { bling: true } : {}) });
+        logger.error?.(`[${MARK}] falhou:`, txt(error?.message || error, 200));
+        return reply.code(500).send({ error: 'Falha na rota de combos.' });
+      }
+    };
+    fastify.get('/agent/monitor/combos/sugestoes', rota(sugestoes, 'query'));
+    fastify.post('/agent/monitor/combos/criar', rota(criar, 'body'));
+    fastify.post('/agent/monitor/combos/foto', rota(fotoMontada, 'body'));
+    fastify.post('/agent/monitor/combos/foto-dono', rota(fotoDono, 'body'));
+  }
+  return { sugestoes, criar, fotoMontada, fotoDono, register, ensure };
+}
+
+module.exports = { MARK, LIMITE_DIA, createComboAuto, modelosDoNome, precoCombo, payloadBling, ehComboCerto, skuCombo, chaveCombo, nomeCombo, pastaCombo, ehFotoCombo, svgMais };
