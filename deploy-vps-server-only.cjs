@@ -1066,6 +1066,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // agent-shopee-v1 (09/12/2026): rotas da equipe de anúncios para a Shopee (as duas contas)
+  if (process.argv.includes('--agent-shopee-only') || process.argv.includes('--agent-shopee-check')) {
+    await require('./scripts/deploy-agent-shopee.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--agent-shopee-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // combos-auto-v1 (09/12/2026): Cora dos Combos (película + capa) — sugestões, foto principal e composição no Bling
   if (process.argv.includes('--combos-auto-only') || process.argv.includes('--combos-auto-check')) {
     await require('./scripts/deploy-combos-auto.cjs').deploy({appDir,apiProc,exec,root:__dirname,

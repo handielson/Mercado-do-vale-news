@@ -1,0 +1,80 @@
+// agent-shopee-v1: rotas da equipe de anúncios para a Shopee (taxa, regras do rascunho, atributos, modelo e publicação).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { taxaShopee, problemasRascunho, atributosDaArvore, montarAtributos, modeloDoProduto, createAgentShopee } = require('../services/agentShopeeDraft.cjs');
+
+test('taxa da Shopee CNPJ por faixa (01/10/2026)', () => {
+  assert.deepEqual([taxaShopee(50).comissao, taxaShopee(50).taxaFixa, taxaShopee(50).liquido], [10, 4.5, 35.5]);
+  assert.equal(taxaShopee(8).taxaFixa, 4); // abaixo de R$ 9: metade do preço
+  assert.deepEqual([taxaShopee(80).comissao, taxaShopee(80).taxaFixa], [11.2, 16]);
+  assert.equal(taxaShopee(150).taxaFixa, 20);
+  assert.equal(taxaShopee(250).taxaFixa, 26);
+});
+
+test('rascunho: título, descrição sem HTML e sem link, preço, categoria, foto e peso', () => {
+  const ok = { titulo: 'Capa de Silicone compatível com Redmi Note 13', descricao: 'Capa de silicone macia, protege contra quedas e riscos.', preco: 30, categoriaId: 100490, fotos: ['https://x/a.png'], pesoKg: 0.1 };
+  assert.deepEqual(problemasRascunho(ok), []);
+  const ruim = problemasRascunho({ ...ok, titulo: 'Capa Original', descricao: '<p>veja www.site.com</p>', fotos: [], pesoKg: 0 });
+  assert.deepEqual(ruim.map((x) => x.campo).sort(), ['descricao', 'descricao', 'descricao', 'fotos', 'pesoKg', 'titulo'].sort());
+});
+
+const arvore = { response: { list: [{ category_id: 1, attribute_tree: [
+  { attribute_id: 10, mandatory: true, name: 'Connection Type', attribute_info: { input_type: 1 }, attribute_value_list: [
+    { value_id: 1, name: 'Wired', multi_lang: [{ language: 'pt-BR', value: 'Com fio' }] },
+    { value_id: 2, name: 'Wireless', child_attribute_list: [{ attribute_id: 11, mandatory: true, name: 'Registration ID', attribute_info: { input_type: 3 } }] }] },
+  { attribute_id: 20, mandatory: false, name: 'Warranty Duration', attribute_info: { input_type: 1 }, attribute_value_list: [{ value_id: 799, name: '3 Months', multi_lang: [{ language: 'pt-BR', value: '3 Meses' }] }] },
+  { attribute_id: 30, mandatory: true, name: 'Material', attribute_info: { input_type: 2 }, attribute_value_list: [{ value_id: 5503, name: 'Silicon' }] },
+] }] } };
+
+test('atributos: opção pelo nome em inglês ou português, texto livre quando a entrada aceita, filho só com a opção do pai', () => {
+  const a = atributosDaArvore(arvore);
+  assert.equal(a.length, 4);
+  const r = montarAtributos(a, { 10: 'Com fio', 30: 'TPU' }, { 20: '3 Months' });
+  assert.deepEqual(r.lista, [{ attribute_id: 10, attribute_value_list: [{ value_id: 1 }] }, { attribute_id: 20, attribute_value_list: [{ value_id: 799 }] },
+    { attribute_id: 30, attribute_value_list: [{ value_id: 0, original_value_name: 'TPU' }] }]);
+  assert.deepEqual(r.faltando, []);
+  const s = montarAtributos(a, { 10: 'Wireless', 30: 'Silicon' }, {});
+  assert.deepEqual(s.faltando, ['Registration ID']);
+});
+
+test('modelo de anúncio: universal por baixo, o específico por cima; {sku} preenchido', () => {
+  const modelos = [
+    { name: 'Defaults universais', priority: 10000, active: 1, rules: '{}', attribute_defaults: '{"100121":"3 meses","101639":"{sku}"}', dangerous_terms: '[]' },
+    { name: 'Capa de celular', priority: 100, active: 1, rules: '{"nameIncludes":["capa"]}', attribute_defaults: '{"100121":"3 Months","100134":"TPU"}', dangerous_terms: '[{"term":"Original","active":true}]' },
+  ];
+  const m = modeloDoProduto(modelos, { nome: 'Capa de Silicone Redmi', sku: 'CC1' });
+  assert.equal(m.nome, 'Capa de celular');
+  assert.deepEqual(m.padroes, { 100121: '3 Months', 101639: 'CC1', 100134: 'TPU' });
+  assert.equal(modeloDoProduto(modelos, { nome: 'Cabo USB', sku: 'X' }).padroes['100121'], '3 meses');
+});
+
+test('publicar: exige aprovação, preço >= loja, publica só nas contas que faltam e liga o anúncio', async () => {
+  const sqls = [];
+  const produto = { id: 'p1', sku: 'S1', name: 'Cabo USB Tipo C 1m', ean: '', price_retail: 3000, price_cost: 1000, stock_quantity: 5, status: 'active', is_parent: 0, is_virtual: 0, is_gift: 0, is_combo: 0,
+    combo_filhos: 0, combo_escolha: 0, combo_estoque: null, category_id: 'c1', parent_id: null, images: '["https://x/a.png"]', specs: '{}', weight_kg: 0.05, dimensions: null, company_id: 'co', brand_name: 'Hoco' };
+  const pool = { query: async (sql, params) => {
+    sqls.push(sql.replace(/\s+/g, ' ').slice(0, 40));
+    if (/FROM products p WHERE p.id/.test(sql)) return [[produto]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Cabos', parent_id: null }]];
+    if (/FROM units/.test(sql)) return [[]];
+    if (/SELECT product_id, connection_id FROM shopee_products/.test(sql)) return [[{ product_id: 'p1', connection_id: 'primary' }]];
+    if (/shopee_shop_connections/.test(sql)) return [[{ id: 'g1', nome: 'Gláucia' }]];
+    return [[]];
+  } };
+  const chamadas = [];
+  const shopee = async (conta, metodo, path, corpo) => {
+    chamadas.push([conta, path]);
+    if (/get_attribute_tree/.test(path)) return arvore;
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }, { logistics_channel_id: 90022, enabled: false }] } };
+    if (/add_item/.test(path)) { assert.equal(corpo.original_price, 35.9); assert.deepEqual(corpo.logistic_info, [{ logistic_id: 90006, enabled: true }]); return { response: { item_id: 777 } }; }
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], resync: async () => null });
+  const corpo = { productId: 'p1', titulo: 'Cabo USB Tipo C 1 metro carregamento rápido', descricao: 'Cabo USB tipo C de 1 metro para carregar e transferir dados.', preco: 35.9, categoriaId: 1, atributos: { 10: 'Wired', 30: 'PVC' } };
+  await assert.rejects(() => ag.publicar(corpo), /aprovação/);
+  await assert.rejects(() => ag.publicar({ ...corpo, preco: 20, aprovacao: { por: 'dono', em: '2026-12-09' } }), /abaixo do preço da loja/);
+  const r = await ag.publicar({ ...corpo, aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
+  assert.deepEqual(r.publicados, [{ conta: 'g1', itemId: 777 }]);
+  assert.deepEqual(r.pulados, [{ conta: 'primary', motivo: 'já tem anúncio nessa conta' }]);
+  assert.ok(sqls.some((s) => /INSERT INTO shopee_products/.test(s)));
+});

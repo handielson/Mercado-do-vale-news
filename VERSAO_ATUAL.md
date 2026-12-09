@@ -1,3 +1,10 @@
+# v1.2.1065-shopee-equipe
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Rotas da equipe de anúncios para a Shopee (as duas contas, produto simples, publicar só com aprovação). Registro: `docs/versoes/2026-12-09-v1.2.1065-shopee-equipe.md`.
+
+---
+
 # v1.2.1064-ncm-dono
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

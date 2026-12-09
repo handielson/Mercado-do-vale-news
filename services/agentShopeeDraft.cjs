@@ -1,0 +1,329 @@
+'use strict';
+
+// agent-shopee-v1 (09/12/2026, dono: "tudo que temos no mercado livre agora vamos fazer para shopee, so que seguindo as regras e
+// valores da shopee"; "tudo nas duas" contas; preço "mesma regra do ML"; fase 2 = produtos simples, sem variação).
+// A mesma equipe de anúncios do painel (CCE) monta o rascunho; aqui ficam as rotas que ela usa (chave do monitor):
+//   GET  /agent/monitor/shopee/contas                      contas conectadas (MV = primary, e as outras de shopee_shop_connections)
+//   GET  /agent/monitor/shopee/candidatos?limite=          produtos simples, ativos, com estoque, sem anúncio em alguma conta
+//   GET  /agent/monitor/shopee/base?productId=             cadastro + modelo de anúncio (shopee_templates) + categoria sugerida pela Shopee
+//   GET  /agent/monitor/shopee/categoria?categoriaId=      atributos da categoria (obrigatórios e opções)
+//   POST /agent/monitor/shopee/custos {preco}              taxa da Shopee para CNPJ (tabela de 01/10/2026)
+//   POST /agent/monitor/shopee/publicar {...}              publica nas contas que faltam e liga o anúncio ao produto
+// Regras (as mesmas do ML, sem inventar): celular/tablet/IMEI fora; sem estoque, preço, custo ou foto fora; custo >= preço fora;
+// produto que já tem anúncio na conta é pulado (vínculo em shopee_products ou shopee_stock_extra_links).
+// Publicar exige `aprovacao` {por, em, proposta}: só o dono (ou a aprovação automática do painel) publica.
+const crypto = require('node:crypto');
+const { motivoExclusao, faltaParaAnunciar, validGtin, ACCESSORY_CATEGORY_IDS } = require('./agentMercadoLivreDraft.cjs');
+const { catalogMeasures, estoqueEfetivo, comboColunasSql } = require('./mercadoLivrePublication.cjs');
+
+const MARK = 'agent-shopee-v1';
+const PRIMARY = 'primary';
+const TITULO_MIN = 10;
+const TITULO_MAX = 120;
+const DESCRICAO_MIN = 25;
+const DESCRICAO_MAX = 3000;
+const MAX_FOTOS = 9;
+const LIMITE_PADRAO = 20;
+const LIMITE_MAXIMO = 100;
+
+const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
+const txt = (v, n = 300) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').replace(/[ \t]+/g, ' ').trim().slice(0, n);
+const json = (v, d) => { if (v == null) return d; if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return d; } };
+const reais = (c) => Number((Math.round(Number(c) || 0) / 100).toFixed(2));
+const r2 = (v) => Math.round(Number(v) * 100) / 100;
+const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
+const semAcento = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Taxa da Shopee para vendedor CNPJ (Política de Comissão, atualizada em 01/10/2026). Pura. preco em reais.
+ *  até R$ 79,99: 20% + R$ 4,50 (abaixo de R$ 9: a parte fixa vira metade do preço); R$ 80–99,99: 14% + R$ 16;
+ *  R$ 100–199,99: 14% + R$ 20; R$ 200 ou mais: 14% + R$ 26. */
+function taxaShopee(preco) {
+  const p = r2(preco);
+  if (!(p > 0)) return { comissao: 0, taxaFixa: 0, total: 0, liquido: 0, faixa: 'sem preço' };
+  let pct; let fixa; let faixa;
+  if (p < 80) { pct = 0.2; fixa = p < 9 ? r2(p / 2) : 4.5; faixa = p < 9 ? 'abaixo de R$ 9' : 'até R$ 79,99'; }
+  else if (p < 100) { pct = 0.14; fixa = 16; faixa = 'R$ 80 a 99,99'; }
+  else if (p < 200) { pct = 0.14; fixa = 20; faixa = 'R$ 100 a 199,99'; }
+  else { pct = 0.14; fixa = 26; faixa = 'R$ 200 ou mais'; }
+  const comissao = r2(p * pct);
+  const total = r2(comissao + fixa);
+  return { comissao, taxaFixa: fixa, total, liquido: r2(p - total), percentual: pct * 100, faixa };
+}
+
+/** Problemas do rascunho que a Shopee recusaria (ou que as regras da loja não deixam). Pura. Devolve [{campo, motivo}]. */
+function problemasRascunho(r = {}) {
+  const out = [];
+  const titulo = txt(r.titulo, 500);
+  if (titulo.length < TITULO_MIN) out.push({ campo: 'titulo', motivo: `título com menos de ${TITULO_MIN} letras` });
+  if (titulo.length > TITULO_MAX) out.push({ campo: 'titulo', motivo: `título com mais de ${TITULO_MAX} letras (${titulo.length})` });
+  if (/\b(original|oficial)\b/i.test(titulo)) out.push({ campo: 'titulo', motivo: '"original"/"oficial" no título (a Shopee derruba sem comprovação)' });
+  const desc = String(r.descricao || '').trim();
+  if (desc.length < DESCRICAO_MIN) out.push({ campo: 'descricao', motivo: `descrição com menos de ${DESCRICAO_MIN} letras` });
+  if (desc.length > DESCRICAO_MAX) out.push({ campo: 'descricao', motivo: `descrição com mais de ${DESCRICAO_MAX} letras (${desc.length})` });
+  if (/<[a-z][^>]*>/i.test(desc)) out.push({ campo: 'descricao', motivo: 'descrição com HTML (a Shopee aceita só texto)' });
+  if (/https?:\/\/|www\./i.test(desc)) out.push({ campo: 'descricao', motivo: 'link na descrição (a Shopee proíbe)' });
+  if (!(Number(r.preco) > 0)) out.push({ campo: 'preco', motivo: 'sem preço' });
+  if (!(Number(r.categoriaId) > 0)) out.push({ campo: 'categoriaId', motivo: 'sem categoria da Shopee' });
+  if (!(Array.isArray(r.fotos) && r.fotos.some(https))) out.push({ campo: 'fotos', motivo: 'sem foto' });
+  if (!(Number(r.pesoKg) > 0)) out.push({ campo: 'pesoKg', motivo: 'sem peso' });
+  return out;
+}
+
+/** Atributos da árvore da Shopee (get_attribute_tree) em lista simples, com os filhos. Pura. */
+function atributosDaArvore(resp) {
+  const lista = resp?.response?.list?.[0]?.attribute_tree || resp?.list?.[0]?.attribute_tree || [];
+  const nomePt = (x) => (Array.isArray(x?.multi_lang) ? x.multi_lang.find((l) => /pt/i.test(l.language))?.value : '') || x?.display_attribute_name || x?.name || '';
+  const out = [];
+  const visitar = (a, pai = null) => {
+    if (!a?.attribute_id) return;
+    const opcoes = (a.attribute_value_list || []).map((v) => ({ valueId: Number(v.value_id), nome: txt(v.name, 120), nomePt: txt(nomePt(v), 120) }));
+    out.push({ attributeId: Number(a.attribute_id), nome: txt(a.name, 120), nomePt: txt(nomePt(a), 120), obrigatorio: a.mandatory === true || a.is_mandatory === true,
+      tipoEntrada: Number(a.attribute_info?.input_type) || 0, opcoes, ...(pai ? { pai } : {}) });
+    for (const v of a.attribute_value_list || []) for (const f of v.child_attribute_list || []) visitar(f, { attributeId: Number(a.attribute_id), valueId: Number(v.value_id) });
+  };
+  for (const a of lista) visitar(a);
+  return out;
+}
+
+/** Um valor (texto do modelo de anúncio ou da IA) para o formato do add_item. Pura.
+ *  Com opções: a opção cujo nome (inglês ou português) bate; sem opção que bata e entrada livre aceita: valor próprio; senão null. */
+function valorDoAtributo(attr, valor) {
+  const bruto = Array.isArray(valor) ? valor[0] : valor;
+  const v = txt(bruto, 200);
+  if (!attr || !v) return null;
+  const alvo = semAcento(v);
+  const op = (attr.opcoes || []).find((o) => semAcento(o.nome) === alvo || semAcento(o.nomePt) === alvo);
+  if (op) return { attribute_id: attr.attributeId, attribute_value_list: [{ value_id: op.valueId }] };
+  // input_type 1 = só lista; 2 = lista ou texto; 3 = texto livre; 4/5 = múltipla
+  if ([2, 3, 5].includes(attr.tipoEntrada) || !(attr.opcoes || []).length) return { attribute_id: attr.attributeId, attribute_value_list: [{ value_id: 0, original_value_name: v }] };
+  return null;
+}
+
+/** Monta attribute_list: o que o rascunho trouxe ({attributeId: valor}) e, por baixo, os padrões do modelo. Pura.
+ *  Devolve { lista, faltando: [nomes obrigatórios sem valor] }. Atributo filho só entra se o pai tiver a opção dele. */
+function montarAtributos(arvore = [], valores = {}, padroes = {}) {
+  const lista = []; const escolhido = new Map();
+  for (const a of arvore.filter((x) => !x.pai)) {
+    const v = valores[a.attributeId] ?? valores[String(a.attributeId)] ?? padroes[a.attributeId] ?? padroes[String(a.attributeId)];
+    const item = valorDoAtributo(a, v);
+    if (item) { lista.push(item); escolhido.set(a.attributeId, item.attribute_value_list[0].value_id); }
+  }
+  for (const a of arvore.filter((x) => x.pai)) {
+    if (escolhido.get(a.pai.attributeId) !== a.pai.valueId) continue;
+    const v = valores[a.attributeId] ?? valores[String(a.attributeId)] ?? padroes[a.attributeId] ?? padroes[String(a.attributeId)];
+    const item = valorDoAtributo(a, v);
+    if (item) { lista.push(item); escolhido.set(a.attributeId, item.attribute_value_list[0].value_id); }
+  }
+  const faltando = arvore.filter((a) => a.obrigatorio && !escolhido.has(a.attributeId) && (!a.pai || escolhido.get(a.pai.attributeId) === a.pai.valueId))
+    .map((a) => a.nomePt || a.nome);
+  return { lista, faltando };
+}
+
+/** Modelo de anúncio que vale para o produto (o de maior prioridade cujas regras batem; "Defaults universais" não tem regra). Pura. */
+function modeloDoProduto(modelos = [], produto = {}) {
+  const nome = semAcento(produto.nome); const sku = semAcento(produto.sku);
+  const bate = (m) => {
+    const r = json(m.rules, {}) || {};
+    const tem = (lista, alvo) => !Array.isArray(lista) || !lista.length || lista.some((t) => alvo.includes(semAcento(t)));
+    if (r.categoryId && String(r.categoryId) !== String(produto.categoriaMdvId || '')) return false;
+    return tem(r.nameIncludes, nome) || (Array.isArray(r.skuIncludes) && r.skuIncludes.length && tem(r.skuIncludes, sku));
+  };
+  const ativos = modelos.filter((m) => Number(m.active) === 1 || m.active === true).sort((a, b) => Number(b.priority) - Number(a.priority));
+  const universais = ativos.filter((m) => !Object.keys(json(m.rules, {}) || {}).length);
+  const especifico = ativos.find((m) => Object.keys(json(m.rules, {}) || {}).length && bate(m)) || null;
+  const padroes = {};
+  for (const m of [...universais].reverse()) Object.assign(padroes, json(m.attribute_defaults, {}) || {});
+  if (especifico) Object.assign(padroes, json(especifico.attribute_defaults, {}) || {});
+  const termos = [...ativos.flatMap((m) => json(m.dangerous_terms, []) || [])].filter((t) => t && t.active !== false);
+  const preencher = (t) => String(t || '').replace(/\{sku\}/g, produto.sku || '').replace(/\{nome\}/g, produto.nome || '');
+  for (const k of Object.keys(padroes)) padroes[k] = Array.isArray(padroes[k]) ? padroes[k].map(preencher) : preencher(padroes[k]);
+  return { nome: especifico?.name || universais[0]?.name || null, categoriaId: Number(especifico?.shopee_category_id) || null, padroes, termos };
+}
+
+const PRODUTO_SQL = `p.id, p.sku, p.name, p.ean, p.price_retail, p.price_cost, p.stock_quantity, p.status, p.is_parent, p.is_virtual,
+  p.is_gift, p.is_combo, ${comboColunasSql('p')}, p.category_id, p.parent_id, p.images, p.image_url, p.specs, p.company_id,
+  COALESCE((SELECT b.name FROM brands b WHERE b.id = p.brand_id LIMIT 1), NULLIF(p.brand, '')) AS brand_name`;
+
+function createAgentShopee({ pool, shopee, uploadImages, resync = async () => null, logger = console, now = () => Date.now(), acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
+  if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
+  if (typeof shopee !== 'function') throw new Error(`${MARK}: falta o cliente da Shopee`);
+  const q = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
+  let pronto = null;
+  const ensure = () => (pronto ||= q(`CREATE TABLE IF NOT EXISTS mdv_shopee_publicacoes (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY, product_id VARCHAR(64) NOT NULL, sku VARCHAR(80) NULL, connection_id VARCHAR(80) NOT NULL,
+      shopee_item_id BIGINT NULL, preco DECIMAL(10,2) NULL, titulo VARCHAR(200) NULL, estado VARCHAR(20) NOT NULL, erro VARCHAR(500) NULL,
+      aprovacao JSON NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_msp_prod (product_id)) DEFAULT CHARSET=utf8mb4`).catch((e) => { pronto = null; throw e; }));
+
+  async function contas() {
+    let outras = [];
+    try { outras = await q("SELECT id, COALESCE(NULLIF(display_name,''), id) AS nome FROM shopee_shop_connections WHERE COALESCE(active, 1) = 1"); }
+    catch { try { outras = await q('SELECT DISTINCT connection_id AS id, connection_id AS nome FROM shopee_products WHERE connection_id <> ?', [PRIMARY]); } catch { outras = []; } }
+    return [{ id: PRIMARY, nome: 'Shopee MV' }, ...outras.filter((c) => c.id && c.id !== PRIMARY).map((c) => ({ id: String(c.id), nome: txt(c.nome, 80) }))];
+  }
+  async function contexto() {
+    const cats = await q('SELECT id, name, parent_id FROM categories');
+    const uni = await q('SELECT product_id, COUNT(*) AS n FROM units GROUP BY product_id');
+    return { acessorios: new Set([...acessorios].map(String)), categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])) };
+  }
+  async function vinculos() {
+    const a = await q('SELECT product_id, connection_id FROM shopee_products');
+    let b = []; try { b = await q('SELECT product_id, connection_id FROM shopee_stock_extra_links'); } catch {}
+    const m = new Map();
+    for (const r of [...a, ...b]) { const k = String(r.product_id); if (!m.has(k)) m.set(k, new Set()); m.get(k).add(String(r.connection_id || PRIMARY)); }
+    return m;
+  }
+  const fotosDe = (row) => { const l = json(row.images, []); const f = (Array.isArray(l) ? l : []).filter((u) => typeof u === 'string' && https(u)); if (!f.length && https(row.image_url)) f.push(row.image_url); return f; };
+
+  async function candidatos(query = {}) {
+    const pedido = Number.parseInt(query.limite, 10);
+    const limite = Number.isFinite(pedido) && pedido > 0 ? Math.min(pedido, LIMITE_MAXIMO) : LIMITE_PADRAO;
+    const ctx = await contexto(); const links = await vinculos(); const todas = (await contas()).map((c) => c.id);
+    const vendas = await q(`SELECT si.product_id, SUM(si.quantity) AS qtd FROM sale_items si JOIN sales s ON s.id = si.sale_id
+      WHERE s.created_at >= ? AND s.payment_status = 'paid' GROUP BY si.product_id`, [new Date(now() - 30 * 86400e3).toISOString().slice(0, 19).replace('T', ' ')]);
+    const vendidos = new Map(vendas.map((v) => [String(v.product_id), Math.max(0, Math.round(Number(v.qtd) || 0))]));
+    // fase 2 (dono): só produto simples — sem pai e sem ser variação de uma família; combo fica para a fase 3 (kits)
+    const rows = await q(`SELECT ${PRODUTO_SQL} FROM products p WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0
+      AND p.parent_id IS NULL AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0`);
+    return rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx))
+      .map((r) => ({ r, faltam: todas.filter((c) => !(links.get(String(r.id)) || new Set()).has(c)), vendas30d: vendidos.get(String(r.id)) || 0 }))
+      .filter((x) => x.faltam.length)
+      .sort((a, b) => (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)))
+      .slice(0, limite)
+      .map(({ r, faltam, vendas30d }) => ({ productId: String(r.id), sku: String(r.sku), nome: txt(r.name, 300), marca: txt(r.brand_name, 120) || null,
+        preco: reais(r.price_retail), custo: reais(r.price_cost), estoque: estoqueEfetivo(r), fotos: fotosDe(r), vendas30d, contasFaltando: faltam,
+        categoriaMdv: txt(ctx.categorias.get(String(r.category_id || ''))?.name, 80) || null }));
+  }
+
+  async function produto(productId) {
+    const id = String(productId || '').trim();
+    if (!/^[0-9a-z-]{1,36}$/i.test(id)) throw fail('Informe o productId.');
+    const rows = await q(`SELECT ${PRODUTO_SQL}, p.description, p.weight_kg, p.dimensions FROM products p WHERE p.id = ?`, [id]);
+    if (!rows.length) throw fail('Produto não encontrado.', 404);
+    const row = rows[0];
+    const motivo = motivoExclusao(row, await contexto());
+    if (motivo) throw fail(`Produto fora da equipe de anúncios: ${motivo} (celular, tablet e IMEI não são publicados).`, 409);
+    const falta = faltaParaAnunciar(row);
+    if (falta) throw fail(`Produto ainda não pode virar anúncio: ${falta}.`, 409);
+    if (row.parent_id || Number(row.is_combo)) throw fail('Variação ou kit: fica para a próxima fase (só produto simples por enquanto).', 409);
+    return row;
+  }
+
+  async function categoria(query = {}) {
+    const id = Number(query.categoriaId);
+    if (!(id > 0)) throw fail('Informe a categoriaId da Shopee.');
+    const r = await shopee(PRIMARY, 'GET', '/api/v2/product/get_attribute_tree', { category_id_list: id, language: 'pt-BR' });
+    if (r?.error) throw fail(`Shopee: ${txt(r.message || r.error, 200)}`, 502);
+    const atributos = atributosDaArvore(r);
+    return { categoriaId: id, atributos, obrigatorios: atributos.filter((a) => a.obrigatorio && !a.pai).map((a) => a.nomePt || a.nome) };
+  }
+
+  async function base(query = {}) {
+    const row = await produto(query.productId);
+    const links = (await vinculos()).get(String(row.id)) || new Set();
+    const todas = await contas();
+    const modelos = await q('SELECT name, priority, active, rules, attribute_defaults, shopee_category_id, dangerous_terms FROM shopee_templates').catch(() => []);
+    const p = { nome: txt(row.name, 300), sku: String(row.sku), categoriaMdvId: row.category_id };
+    const modelo = modeloDoProduto(modelos, p);
+    let sugeridas = [];
+    try {
+      const r = await shopee(PRIMARY, 'GET', '/api/v2/product/category_recommend', { item_name: p.nome.slice(0, TITULO_MAX) });
+      sugeridas = (r?.response?.category_id || []).map(Number).filter((x) => x > 0).slice(0, 5);
+    } catch (e) { logger.warn?.(`[${MARK}] category_recommend:`, txt(e?.message || e, 120)); }
+    const medidas = catalogMeasures(row);
+    return {
+      productId: String(row.id), sku: p.sku, nome: p.nome, descricao: typeof row.description === 'string' ? row.description : '',
+      marca: txt(row.brand_name, 120) || null, gtin: validGtin(row.ean) ? String(row.ean).trim() : null,
+      preco: reais(row.price_retail), custo: reais(row.price_cost), estoque: estoqueEfetivo(row), fotos: fotosDe(row).slice(0, MAX_FOTOS),
+      pesoKg: Number(row.weight_kg) > 0 ? Number(row.weight_kg) : null,
+      medidas: medidas.height ? { comprimento: medidas.length, largura: medidas.width, altura: medidas.height } : null,
+      specs: json(row.specs, {}) || {},
+      modelo: { nome: modelo.nome, padroes: modelo.padroes, termos: modelo.termos },
+      categoriaSugerida: modelo.categoriaId || sugeridas[0] || null, categoriasSugeridas: sugeridas,
+      contas: todas.map((c) => ({ ...c, temAnuncio: links.has(c.id) })),
+    };
+  }
+
+  async function canais(conta) {
+    const r = await shopee(conta, 'GET', '/api/v2/logistics/get_channel_list', {});
+    const lista = (r?.response?.logistics_channel_list || []).filter((c) => c.enabled === true && !Number(c.mask_channel_id));
+    if (!lista.length) throw fail(`A conta ${conta} não tem canal de envio ativo na Shopee.`, 409);
+    return lista.map((c) => ({ logistic_id: Number(c.logistics_channel_id), enabled: true }));
+  }
+
+  /** Publica nas contas pedidas que ainda não têm anúncio do produto. Cada conta é independente (uma falha não para a outra). */
+  async function publicar(body = {}) {
+    await ensure();
+    const ap = body.aprovacao || {};
+    if (!txt(ap.por, 120) || !txt(ap.em, 40)) throw fail('Publicar exige a aprovação registrada (por, em, proposta).', 403);
+    const row = await produto(body.productId);
+    const r = { titulo: txt(body.titulo, 500), descricao: String(body.descricao || '').trim(), preco: r2(body.preco), categoriaId: Number(body.categoriaId),
+      fotos: (Array.isArray(body.fotos) && body.fotos.length ? body.fotos : fotosDe(row)).filter(https).slice(0, MAX_FOTOS),
+      pesoKg: Number(body.pesoKg) > 0 ? Number(body.pesoKg) : Number(row.weight_kg) };
+    const probs = problemasRascunho(r);
+    if (probs.length) throw fail(`Rascunho com problema: ${probs.map((x) => x.motivo).join('; ')}.`, 422);
+    if (r.preco < reais(row.price_retail)) throw fail(`Preço abaixo do preço da loja (${reais(row.price_retail)}).`, 422);
+    const t = taxaShopee(r.preco); const custo = reais(row.price_cost);
+    if (t.liquido - custo <= 0) throw fail('Preço não cobre o custo e a taxa da Shopee.', 422);
+    const arv = (await categoria({ categoriaId: r.categoriaId })).atributos;
+    const modelos = await q('SELECT name, priority, active, rules, attribute_defaults, shopee_category_id, dangerous_terms FROM shopee_templates').catch(() => []);
+    const padroes = modeloDoProduto(modelos, { nome: txt(row.name, 300), sku: String(row.sku), categoriaMdvId: row.category_id }).padroes;
+    const { lista, faltando } = montarAtributos(arv, body.atributos || {}, padroes);
+    if (faltando.length) throw fail(`Faltam atributos obrigatórios da categoria: ${faltando.join(', ')}.`, 422);
+    const links = (await vinculos()).get(String(row.id)) || new Set();
+    const pedidas = (Array.isArray(body.contas) && body.contas.length ? body.contas : (await contas()).map((c) => c.id)).map(String);
+    const medidas = catalogMeasures(row);
+    const estoque = estoqueEfetivo(row);
+    const resultado = { productId: String(row.id), sku: String(row.sku), publicados: [], pulados: [], erros: [], taxa: t };
+    for (const conta of pedidas) {
+      if (links.has(conta)) { resultado.pulados.push({ conta, motivo: 'já tem anúncio nessa conta' }); continue; }
+      try {
+        const imagens = await uploadImages({ images: r.fotos }, conta);
+        if (!imagens.length) throw new Error('nenhuma foto subiu para a Shopee');
+        const payload = {
+          item_name: r.titulo, description: r.descricao.slice(0, DESCRICAO_MAX), original_price: r.preco, seller_stock: [{ stock: estoque }],
+          weight: r.pesoKg > 0.01 ? r2(r.pesoKg) : 0.1, item_status: 'NORMAL', category_id: r.categoriaId,
+          image: { image_id_list: imagens.slice(0, MAX_FOTOS) }, brand: { brand_id: Number(body.marcaId) || 0, original_brand_name: txt(body.marca, 80) || 'NoBrand' },
+          logistic_info: await canais(conta), attribute_list: lista, item_sku: String(row.sku).slice(0, 100), condition: 'NEW',
+          ...(medidas.height ? { dimension: { package_length: medidas.length, package_width: medidas.width, package_height: medidas.height } } : {}),
+          ...(validGtin(row.ean) ? { gtin_code: String(row.ean).trim() } : {}),
+        };
+        const resp = await shopee(conta, 'POST', '/api/v2/product/add_item', payload);
+        const itemId = Number(resp?.response?.item_id);
+        if (resp?.error || !itemId) throw new Error(txt(resp?.message || resp?.error || 'a Shopee não devolveu o item', 300));
+        await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_category_id, shopee_price, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, NULL, ?, ?, 'active', NOW(), NOW())`, [crypto.randomUUID(), row.company_id || null, conta, String(row.id), itemId, r.categoriaId, r.preco]);
+        await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, shopee_item_id, preco, titulo, estado, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [String(row.id), String(row.sku), conta, itemId, r.preco, r.titulo.slice(0, 200), 'publicado', JSON.stringify(ap)]);
+        resultado.publicados.push({ conta, itemId });
+      } catch (e) {
+        const msg = txt(e?.message || e, 400);
+        resultado.erros.push({ conta, motivo: msg });
+        await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, preco, titulo, estado, erro, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [String(row.id), String(row.sku), conta, r.preco, r.titulo.slice(0, 200), 'erro', msg, JSON.stringify(ap)]).catch(() => {});
+      }
+    }
+    if (resultado.publicados.length) { try { await resync([String(row.id)]); } catch (e) { logger.warn?.(`[${MARK}] resync:`, txt(e?.message || e, 120)); } }
+    return resultado;
+  }
+
+  function register(fastify, { authorize }) {
+    const rota = (fn, de) => async (req, reply) => {
+      if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
+      reply.header('Cache-Control', 'no-store');
+      try { return await fn(de === 'body' ? (req.body || {}) : (req.query || {})); } catch (error) {
+        if (error?.statusCode) return reply.code(error.statusCode).send({ error: error.message });
+        logger.error?.(`[${MARK}] falhou:`, txt(error?.message || error, 200));
+        return reply.code(500).send({ error: 'Falha na rota da Shopee da equipe.' });
+      }
+    };
+    fastify.get('/agent/monitor/shopee/contas', rota(async () => ({ contas: await contas() }), 'query'));
+    fastify.get('/agent/monitor/shopee/candidatos', rota(async (x) => ({ itens: await candidatos(x) }), 'query'));
+    fastify.get('/agent/monitor/shopee/base', rota(base, 'query'));
+    fastify.get('/agent/monitor/shopee/categoria', rota(categoria, 'query'));
+    fastify.post('/agent/monitor/shopee/custos', rota(async (b) => taxaShopee(b.preco), 'body'));
+    fastify.post('/agent/monitor/shopee/publicar', rota(publicar, 'body'));
+  }
+  return { contas, candidatos, base, categoria, publicar, register, ensure };
+}
+
+module.exports = { MARK, createAgentShopee, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };
