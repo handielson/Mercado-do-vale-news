@@ -1,3 +1,10 @@
+# v1.2.1069-shopee-sem-gtin
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Shopee: sem EAN válido marca "SEM GTIN"; lote de vídeos nos anúncios existentes. Registro: `docs/versoes/2026-12-09-v1.2.1069-shopee-sem-gtin.md`.
+
+---
+
 # v1.2.1068-shopee-video
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

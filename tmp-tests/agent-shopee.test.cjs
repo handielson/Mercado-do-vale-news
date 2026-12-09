@@ -127,3 +127,23 @@ test('shopee-video-v1: candidatos do vídeo e publicar com vídeo (falha no víd
   assert.equal(r.publicados.length, 2);
   assert.match(r.semVideo[0].motivo, /duration/);
 });
+
+test('shopee-sem-gtin-v1: sem EAN válido o anúncio sai com SEM GTIN; erro de GTIN obrigatório é reconhecido', async () => {
+  const { ehFaltaGtin } = require('../services/agentShopeeDraft.cjs');
+  assert.equal(ehFaltaGtin('The GTIN code is mandatory, please check and upload again.'), true);
+  assert.equal(ehFaltaGtin('Your attribute info is invalid'), false);
+  const produto = { id: 'p1', sku: 'S1', name: 'Cabo', ean: '', price_retail: 3000, price_cost: 1000, stock_quantity: 5, status: 'active', is_parent: 0, is_virtual: 0, is_gift: 0, is_combo: 0,
+    combo_filhos: 0, combo_escolha: 0, combo_estoque: null, category_id: 'c1', parent_id: null, images: '["https://x/a.png"]', specs: '{}', weight_kg: 0.05, dimensions: null, company_id: 'co', brand_name: 'Hoco' };
+  const pool = { query: async (sql) => (/FROM products p WHERE p.id/.test(sql) ? [[produto]] : /FROM categories/.test(sql) ? [[{ id: 'c1', name: 'Cabos', parent_id: null }]] : [[]]) };
+  let gtin;
+  const shopee = async (conta, metodo, path, corpo) => {
+    if (/get_attribute_tree/.test(path)) return { response: { list: [{ attribute_tree: [] }] } };
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }] } };
+    if (/add_item/.test(path)) { gtin = corpo.gtin_code; return { response: { item_id: 1 } }; }
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  await ag.publicar({ productId: 'p1', titulo: 'Cabo USB Tipo C 1 metro carregamento rápido', descricao: 'Cabo USB tipo C de 1 metro para carregar e transferir dados.', preco: 35.9, categoriaId: 1, contas: ['primary'],
+    aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
+  assert.equal(gtin, 'SEM GTIN');
+});

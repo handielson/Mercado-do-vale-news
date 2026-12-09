@@ -33,6 +33,8 @@ const reais = (c) => Number((Math.round(Number(c) || 0) / 100).toFixed(2));
 const r2 = (v) => Math.round(Number(v) * 100) / 100;
 const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
 // shopee-video-v1 (09/12, dono: "na shopee podemos mandar o video"): vídeo do produto vai junto no anúncio (10–60 s, até 30 MB).
+const SEM_GTIN = 'SEM GTIN';
+const ehFaltaGtin = (msg) => /gtin/i.test(String(msg || '')) && /mandatory|obrigat/i.test(String(msg || ''));
 const VIDEO_MAX_BYTES = 30 * 1024 * 1024;
 const VIDEO_HOSTS = /(^|\.)(mercadodovale\.com\.br|xiaomipetrolina\.com\.br)$/i;
 /** Endereços possíveis do vídeo do produto, na ordem: vídeo de marketing, vídeo do cadastro, vídeo pelo SKU. Pura. */
@@ -242,7 +244,15 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       try {
         const vid = await subirVideo(x.conta, url);
         const resp = await shopee(x.conta, 'POST', '/api/v2/product/update_item', { item_id: x.itemId, video_upload_id: [vid] });
-        if (resp?.error) throw new Error(txt(resp.message || resp.error, 200));
+        if (resp?.error && ehFaltaGtin(resp.message)) {
+          // shopee-sem-gtin-v1: a Shopee não deixa editar anúncio sem GTIN; marca "SEM GTIN" (no anúncio e nas variações) pela rota do catálogo
+          const res = await app.inject({ method: 'POST', url: `/api/shopee-catalog?action=update_item${x.conta === PRIMARY ? '' : `&connection_id=${encodeURIComponent(x.conta)}`}`,
+            headers: { 'x-sync-key': process.env.SYNC_SECRET || '', 'content-type': 'application/json' }, payload: JSON.stringify({ item_id: x.itemId, video_upload_id: [vid], gtin_code: SEM_GTIN }) });
+          let d = {}; try { d = JSON.parse(res.body || '{}'); } catch {}
+          const dd = d?.data && !d.response ? d.data : d;
+          if (res.statusCode !== 200 || dd?.error) throw new Error(txt(dd?.message || dd?.error || `HTTP ${res.statusCode}`, 200));
+          x.semGtin = true;
+        } else if (resp?.error) throw new Error(txt(resp.message || resp.error, 200));
         out.atualizados.push(x);
       } catch (e) { out.erros.push({ ...x, motivo: txt(e?.message || e, 200) }); }
     }
@@ -362,7 +372,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           image: { image_id_list: imagens.slice(0, MAX_FOTOS) }, brand: { brand_id: Number(body.marcaId) || 0, original_brand_name: txt(body.marca, 80) || 'NoBrand' },
           logistic_info: await canais(conta), attribute_list: lista, item_sku: String(row.sku).slice(0, 100), condition: 'NEW',
           ...(medidas.height ? { dimension: { package_length: medidas.length, package_width: medidas.width, package_height: medidas.height } } : {}),
-          ...(validGtin(row.ean) ? { gtin_code: String(row.ean).trim() } : {}),
+          gtin_code: validGtin(row.ean) ? String(row.ean).trim() : SEM_GTIN, // shopee-sem-gtin-v1 (dono, 09/12: "marca sempre sem GTIN")
         };
         if (video) {
           try { payload.video_upload_id = [await subirVideo(conta, video)]; }
@@ -409,4 +419,4 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   return { contas, candidatos, base, categoria, publicar, register, ensure };
 }
 
-module.exports = { MARK, createAgentShopee, videosCandidatos, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };
+module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

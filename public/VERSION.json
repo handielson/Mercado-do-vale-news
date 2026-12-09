@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1068-shopee-video",
+  "version": "v1.2.1069-shopee-sem-gtin",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1068-shopee-video",
+  "tag": "v1.2.1069-shopee-sem-gtin",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Equipe da Shopee manda o vídeo do produto junto no anúncio (shopee-video-v1): vídeo de marketing, do cadastro ou videos.mercadodovale.com.br/SKU.mp4, pela rota upload_video do catálogo; vídeo recusado publica sem e avisa. Rota nova POST /agent/monitor/shopee/video põe o vídeo nos anúncios que já existem.",
+  "summary": "Shopee: anúncio sem EAN válido sai marcado \"SEM GTIN\"; edição recusada por GTIN obrigatório refaz com \"SEM GTIN\" (shopee-sem-gtin-v1, dono: \"marca sempre sem GTIN\"). Script scripts/shopee-video-lote.cjs põe o vídeo nos anúncios das duas contas e lista quem ficou sem.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -101,18 +101,21 @@
     "kits_renumerado": "v1.2.1045 já estava reservada pelo agente das fotos do ML (docs/versoes/...-v1.2.1045-ml-fotos-prontidao.md): os kits sem limite viraram v1.2.1046 (tag v1.2.1045-kits-sem-limite apagada).",
     "grupo_fim_do_dia": "Primeiro fim do dia automático: 09/12 23:50 (Recife). Avisos enviados antes da publicação não estão registrados e ficam no grupo. Conferir: POST /agent/monitor/grupo/fim-do-dia {\"simular\": true}.",
     "combos_onde_vender": "Combos: só ML por enquanto (a equipe só publica lá).",
-    "shopee_equipe": "Fase 2 da Shopee no ar (painel 1.70.x). Rotina DESLIGADA até o dono aprovar #356/#357 (#358 precisa da Capacidade da Bateria). Ligar: node ~/painel-servidor/scripts/shopee.js ligar."
+    "shopee_equipe": "Fase 2 da Shopee no ar (painel 1.70.x). Rotina DESLIGADA até o dono aprovar #356/#357 (#358 precisa da Capacidade da Bateria). Ligar: node ~/painel-servidor/scripts/shopee.js ligar.",
+    "shopee_video_lote": "Lote de vídeos rodando na VPS (tmp/shopee-video-lote.log/.json); no fim, rodar de novo para os erros e mandar a planilha dos que ficaram sem vídeo ao dono."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/agentShopeeDraft.cjs",
     "tmp-tests/agent-shopee.test.cjs",
+    "scripts/shopee-video-lote.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1068-shopee-video.md"
+    "docs/versoes/2026-12-09-v1.2.1069-shopee-sem-gtin.md"
   ],
   "validations": [
-    "agent-shopee: 7/7"
+    "agent-shopee: 8/8",
+    "shopee-video-lote --simular: 2135 itens, 1507 já com vídeo, 445 a enviar, 173 sem vídeo no MdV"
   ],
   "site_release": {
     "status": "publicada",
@@ -299,5 +302,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1067-shopee-atributo-unidade publicada."
+  "previous_release": "v1.2.1068-shopee-video publicada."
 }
