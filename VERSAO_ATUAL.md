@@ -1,3 +1,10 @@
+# v1.2.1035-robo-garantia-celular
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (n8n, 08/12).
+Robô do WhatsApp usa a garantia de celular da marca (warranty_days_phone) para celulares e tablets, pela categoria do produto; acessórios seguem a padrão. Registro: `docs/versoes/2026-12-08-v1.2.1035-robo-garantia-celular.md`.
+
+---
+
 # v1.2.1034-insumos-layout
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (site, 08/12).
