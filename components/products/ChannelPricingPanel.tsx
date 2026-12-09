@@ -68,7 +68,7 @@ export function ChannelFeeSettingsModal({ onClose, initialChannel = 'shopee_m' }
               <button type="button" onClick={() => setDraft(structuredClone(TIKTOK_PUBLISHED_FEE) as ChannelFee)} className="rounded bg-blue-600 px-2 py-1 text-xs font-semibold text-white">Usar tabela oficial</button>
             </div>}
             {channel === 'tiktok' && <TikTokRealFees onApply={(patch) => set(patch)} />}
-            {fees && !fees[channel].saved && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Ainda não salvo — mostrando o padrão{channel.startsWith('shopee') ? ' (tabela Shopee 20% + taxa fixa CNPJ usada hoje no sistema)' : ' (sem taxas)'}. Confira e salve.</p>}
+            {fees && !fees[channel].saved && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Ainda não salvo — mostrando o padrão{channel.startsWith('shopee') ? ' (tabela Shopee desde 01/10/2026: até R$ 79,99 = 20% + R$ 4,50 por item; acima 14% + R$ 16/20/26; abaixo de R$ 9 a taxa fixa é metade do preço' + (channel === 'shopee_m' ? '; +5% em Outras taxas, conferido nos repasses da Shopee M' : '') + ')' : ' (sem taxas)'}. Confira e salve.</p>}
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-sm">Comissão (%)<input inputMode="decimal" className="mt-1 block w-full rounded-lg border p-2" value={pctInput(draft.commissionPct)} onChange={e => set({ commissionPct: parsePct(e.target.value) })} /></label>
               <label className="text-sm">Teto da comissão (opcional)<CurrencyInput value={draft.commissionCapCents ?? 0} onChange={value => set({ commissionCapCents: value > 0 ? value : null })} /></label>
@@ -79,6 +79,8 @@ export function ChannelFeeSettingsModal({ onClose, initialChannel = 'shopee_m' }
               <label className="text-sm">Frete pago pela loja por unidade<CurrencyInput value={draft.shippingCents} onChange={value => set({ shippingCents: value })} /></label>
               <label className="text-sm">Programa de frete (% do preço)<input inputMode="decimal" className="mt-1 block w-full rounded-lg border p-2" value={pctInput(draft.shippingProgramPct || 0)} onChange={e => set({ shippingProgramPct: parsePct(e.target.value) })} /></label>
               <label className="text-sm">Teto do programa de frete por produto (opcional)<CurrencyInput value={draft.shippingProgramCapCents ?? 0} onChange={value => set({ shippingProgramCapCents: value > 0 ? value : null })} /></label>
+              {/* shopee-fee-2026-10-v1: abaixo deste preço a taxa fixa da faixa vira metade do preço (Shopee: R$ 9,00) */}
+              <label className="text-sm">Abaixo de (taxa fixa = metade do preço)<CurrencyInput value={draft.fixedHalfBelowCents ?? 0} onChange={value => set({ fixedHalfBelowCents: value > 0 ? value : null })} /></label>
             </div>
             <div className="rounded-lg border border-slate-200 p-3">
               <div className="flex items-center justify-between"><p className="text-sm font-semibold text-slate-700">Faixas de preço (taxa fixa e comissão)</p>

@@ -16,6 +16,7 @@
 //   o kit maior tem que ficar com preço por unidade ESTRITAMENTE menor que o do kit menor (senão sai, com o motivo);
 //   se nem sem desconto (N × preço avulso) dá a margem, o kit não é criado (relatório "não compensa").
 const MARK = 'kits-auto-v1';
+const MARK_V2 = 'kits-auto-v2'; // 08/12 22:22: "não compensa no ML (frete)" + criação no Bling (kitBlingCreate.cjs)
 
 const CONFIG_PADRAO = Object.freeze({
   estoqueMinimo: 6, // "acima de 5 unidades"
@@ -198,6 +199,13 @@ function precificarKits({ canal, precoAvulsoCents, custoUnitCents, tamanhos, mod
       naoCompensa.push({ n, motivo: `o preço por unidade (${(unit / 100).toFixed(2)}) não fica menor que o do kit anterior (${(anteriorUnit / 100).toFixed(2)}) com a margem mínima` });
       continue;
     }
+    // kits-auto-v2 (dono, 08/12 22:22): no ML, kit a partir de R$ 79 paga o frete do vendedor; se o lucro por unidade fica MENOR
+    // que o da avulsa, não vira proposta ("não compensa no ML (frete)"). Por quê: em 53 de 172 kits da 1ª simulação o kit
+    // dava menos por unidade do que vender avulso (a avulsa abaixo de R$ 79 não paga frete).
+    if (String(canal).startsWith('ml_') && escolhido.freteCents > 0 && Math.round(escolhido.lucroCents / n) < avulso.lucroCents) {
+      naoCompensa.push({ n, motivo: `não compensa no ML (frete): ${(escolhido.lucroCents / n / 100).toFixed(2)} por unidade no kit contra ${(avulso.lucroCents / 100).toFixed(2)} na avulsa (frete do vendedor ${(escolhido.freteCents / 100).toFixed(2)})`, freteML: true });
+      continue;
+    }
     anteriorUnit = unit;
     const descontoReal = Math.round((1 - escolhido.precoCents / teto) * 1000) / 10;
     kits.push({ ...escolhido, descontoEscadaPct: d, descontoRealPct: descontoReal, limitadoPelaMargem: escolhido.precoCents > alvo,
@@ -304,6 +312,6 @@ function ordenarPrioridade(lista) {
     || String(a.sku || '').localeCompare(String(b.sku || '')));
 }
 
-module.exports = { MARK, CONFIG_PADRAO, SHOPEE_FAIXAS, SHOPEE_EXTRA_PCT, TIKTOK_PADRAO, CANAIS, ML_FRETE_A_PARTIR_CENTS, ML_FIXA_ABAIXO_CENTS,
+module.exports = { MARK, MARK_V2, CONFIG_PADRAO, SHOPEE_FAIXAS, SHOPEE_EXTRA_PCT, TIKTOK_PADRAO, CANAIS, ML_FRETE_A_PARTIR_CENTS, ML_FIXA_ABAIXO_CENTS,
   normConfig, descontoDe, tamanhosDoKit, noventaAbaixo, taxasCanal, lucroPedido, precificarKits, tokensNome, parecido, jaEhKit,
   kitExistente, arranjosKit, caixaDoKit, tituloKit, notaDescricaoKit, motivoForaKit, ordenarPrioridade };

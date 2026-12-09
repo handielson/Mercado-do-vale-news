@@ -1,3 +1,10 @@
+# v1.2.1042-kits-bling
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site + painel 1.62.0, 08/12). Fase 2 **DESLIGADA**.
+Kit aprovado pelo dono vira produto com composição no Bling (formato E, componente = avulso × N) e combo no MdV (estoque derivado); no máximo 5 por dia; Bling recusou = a proposta volta com o motivo. Só ML por enquanto (kit que perde para a avulsa pelo frete do ML não vira proposta). Taxas por canal da Shopee na regra de 01/10/2026. Ligar no CCE: `node ~/painel-servidor/scripts/kits.js bling ligar`. Registro: `docs/versoes/2026-12-08-v1.2.1042-kits-bling.md`.
+
+---
+
 # v1.2.1041-ml-mensagem-real
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.61.0, 08/12). #245 versão 6 passou no validate, pendente para o dono.

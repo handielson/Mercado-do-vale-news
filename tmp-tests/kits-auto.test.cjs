@@ -38,7 +38,8 @@ test('tamanho pelo estoque com folga de 2 kits: 5 fora; 6–9 → 3 (senão 2); 
 });
 
 test('escada: preço por unidade cai quando o kit cresce e respeita a margem mínima', () => {
-  const r = k.precificarKits({ canal: 'ml_classico', precoAvulsoCents: 3900, custoUnitCents: 750, tamanhos: [5, 10], modelo: ml, cfg });
+  const freteBaixo = { mlClassico: { pct: 12, freteCents: 0 } }; // sem frete (a regra do frete tem teste próprio)
+  const r = k.precificarKits({ canal: 'ml_classico', precoAvulsoCents: 3900, custoUnitCents: 750, tamanhos: [5, 10], modelo: freteBaixo, cfg });
   assert.equal(r.kits.length, 2);
   const [k5, k10] = r.kits;
   assert.ok(k10.unidade.precoCents < k5.unidade.precoCents);
@@ -68,6 +69,17 @@ test('kit maior com preço por unidade igual ou maior que o menor sai, com o mot
   const r = k.precificarKits({ canal: 'ml_classico', precoAvulsoCents: 1500, custoUnitCents: 500, tamanhos: [5, 10], modelo: caro, cfg });
   assert.ok(r.kits.length <= 2);
   for (let i = 1; i < r.kits.length; i++) assert.ok(r.kits[i].unidade.precoCents < r.kits[i - 1].unidade.precoCents);
+});
+
+test('kits-auto-v2: no ML, kit ≥ R$ 79 que dá menos por unidade que a avulsa (frete) não vira proposta', () => {
+  const r = k.precificarKits({ canal: 'ml_classico', precoAvulsoCents: 3900, custoUnitCents: 750, tamanhos: [5, 10], modelo: ml, cfg });
+  assert.equal(r.kits.length, 0);
+  assert.ok(r.naoCompensa.every((x) => /não compensa no ML \(frete\)/.test(x.motivo) && x.freteML));
+  // abaixo de R$ 79 (sem frete) segue; e na Shopee a regra não vale
+  const barato = k.precificarKits({ canal: 'ml_classico', precoAvulsoCents: 1490, custoUnitCents: 300, tamanhos: [5], modelo: ml, cfg });
+  assert.equal(barato.kits.length, 1); assert.ok(barato.kits[0].precoCents < 7900);
+  const sh = k.precificarKits({ canal: 'shopee_m', precoAvulsoCents: 3900, custoUnitCents: 750, tamanhos: [5, 10], cfg });
+  assert.equal(sh.kits.length, 2);
 });
 
 test('ML sem comissão real da categoria não calcula (nada inventado)', () => {
@@ -135,11 +147,12 @@ test('escada configurável (texto do painel) e título do kit', () => {
 });
 
 test('patch do server.js: guarda a api da equipe ML e registra a rota só-leitura (idempotente)', () => {
-  const src = `const insumosEnvioVps = 1; const botMonitorApiVps = 2;\n${ANCHOR}\ny\n`;
+  const src = `const insumosEnvioVps = 1; const botMonitorApiVps = 2;\nasync function getBlingProductDetailAuthHeaderVps() {}\nasync function readBlingProxyResponse() {}\n${ANCHOR}\ny\n`;
   const out = patch(src);
   assert.ok(out.includes(MARK));
   assert.ok(out.includes("require('./services/kitAutoServer.cjs').createKitAuto("));
   assert.ok(out.includes('const agentMlDraftApiVps = '));
+  assert.ok(out.includes("require('./services/kitBlingCreate.cjs').createKitBling(")); // kits-auto-v2
   assert.equal(patch(out), out);
   assert.throws(() => patch('sem âncora'), /âncora/);
 });

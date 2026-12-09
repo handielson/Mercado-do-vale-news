@@ -188,8 +188,9 @@ function createKitAuto({ pool, mlDraft = null, insumos = null, now = () => Date.
         }
         porCanal[canal] = res;
       }
-      // o kit vira proposta quando fecha no ML clássico (canal da equipe de anúncios); sem ML, pela Shopee M (só informação)
-      const base = porCanal.ml_classico?.kits?.length || !porCanal.shopee_m ? 'ml_classico' : 'shopee_m';
+      // kits-auto-v2 (dono, 08/12 22:22): por enquanto só ML (a equipe só publica lá). O kit vira proposta só quando fecha no ML
+      // clássico; Shopee M e TikTok ficam como informação. Kit ≥ R$ 79 que dá menos por unidade que a avulsa (frete) não vira proposta.
+      const base = 'ml_classico';
       const kitsOk = (porCanal[base]?.kits || []).map((k) => k.n);
       const item = {
         productId: String(r.id), sku: String(r.sku || ''), nome: String(r.name || ''), categoriaMdv: cat?.name || null,

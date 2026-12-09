@@ -7,18 +7,24 @@ export const CHANNELS = [
   { id: 'tiktok', label: 'TikTok Shop' },
 ];
 
-// Tabela usada hoje na tela da Shopee (20% + taxa fixa CNPJ por faixa de preço).
+// shopee-fee-2026-10-v1 (08/12/2026, pedido do dono): Política de Comissão da Shopee para CNPJ e CPF, vigente desde 01/10/2026
+// (Central de Educação do Vendedor): até R$ 79,99 = 20% + R$ 4,50 POR ITEM; R$ 80 a 99,99 = 14% + R$ 16; R$ 100 a 199,99 = 14% + R$ 20;
+// a partir de R$ 200 = 14% + R$ 26; abaixo de R$ 9 a parte fixa é METADE do preço do item (fixedHalfBelowCents).
+// Conferida com os repasses reais (get_escrow_detail, 08/12/2026): a Shopee M (loja principal, CNPJ) paga +5% sobre a faixa
+// (5 × R$ 5,99 → R$ 22,47; 79,00 → 24,25; 150,00 → 48,50; 199,00 → 57,81): vai em "Outras taxas %" (otherPct 5) só na Shopee M.
+// A Shopee G (CPF) paga a tabela pura. Antes: R$ 4,00 e 20% em todas as faixas (errado acima de R$ 80).
 const SHOPEE_DEFAULT = {
   commissionPct: 20, commissionCapCents: null, fixedFeeCents: 0,
   tiers: [
-    { upToCents: 7999, fixedCents: 400 },
-    { upToCents: 9999, fixedCents: 1600 },
-    { upToCents: 19999, fixedCents: 2000 },
-    { upToCents: 49999, fixedCents: 2600 },
-    { upToCents: null, fixedCents: 2800 },
+    { upToCents: 7999, fixedCents: 450, commissionPct: 20 },
+    { upToCents: 9999, fixedCents: 1600, commissionPct: 14 },
+    { upToCents: 19999, fixedCents: 2000, commissionPct: 14 },
+    { upToCents: null, fixedCents: 2600, commissionPct: 14 },
   ],
+  fixedHalfBelowCents: 900,
   taxPct: 0, otherPct: 0, packagingCents: 0, shippingCents: 0,
 };
+export const SHOPEE_EXTRA_PCT = { shopee_m: 5, shopee_g: 0 };
 
 // channel-fee-exact-v1: tabela publicada pelo TikTok Shop Brasil (vigente desde 15/07/2026):
 // abaixo de R$ 50 → 10% + R$ 4 por item; a partir de R$ 50 → 6% + R$ 6 por item;
@@ -34,8 +40,8 @@ export const TIKTOK_PUBLISHED_FEE = {
 };
 
 export function defaultChannelFee(channel) {
-  if (channel === 'shopee_m' || channel === 'shopee_g') return { ...structuredClone(SHOPEE_DEFAULT), shippingProgramPct: 0, shippingProgramCapCents: null };
-  return { commissionPct: 0, commissionCapCents: null, fixedFeeCents: 0, tiers: [], taxPct: 0, otherPct: 0, packagingCents: 0, shippingCents: 0, shippingProgramPct: 0, shippingProgramCapCents: null };
+  if (channel === 'shopee_m' || channel === 'shopee_g') return { ...structuredClone(SHOPEE_DEFAULT), otherPct: SHOPEE_EXTRA_PCT[channel] || 0, shippingProgramPct: 0, shippingProgramCapCents: null };
+  return { commissionPct: 0, commissionCapCents: null, fixedFeeCents: 0, tiers: [], fixedHalfBelowCents: null, taxPct: 0, otherPct: 0, packagingCents: 0, shippingCents: 0, shippingProgramPct: 0, shippingProgramCapCents: null };
 }
 
 const num = (value) => { const parsed = Number(value); return Number.isFinite(parsed) ? parsed : 0; };
@@ -63,6 +69,9 @@ export function normalizeChannelFee(channel, raw) {
     shippingCents: cents(raw.shippingCents),
     shippingProgramPct: pct(raw.shippingProgramPct),
     shippingProgramCapCents: programCap === null || programCap === undefined || programCap === '' || Number(programCap) <= 0 ? null : cents(programCap),
+    // shopee-fee-2026-10-v1: abaixo deste preço a taxa fixa da faixa vira metade do preço (Shopee: R$ 9). Vazio = não se aplica.
+    fixedHalfBelowCents: raw.fixedHalfBelowCents === undefined ? (base.fixedHalfBelowCents ?? null)
+      : raw.fixedHalfBelowCents === null || raw.fixedHalfBelowCents === '' || Number(raw.fixedHalfBelowCents) <= 0 ? null : cents(raw.fixedHalfBelowCents),
   };
 }
 
@@ -88,7 +97,9 @@ export function calculateChannelProfit({ priceCents, costCents, fee }) {
   const commissionPct = tier && tier.commissionPct !== null && tier.commissionPct !== undefined ? tier.commissionPct : f.commissionPct;
   let commissionCents = Math.round(price * (commissionPct / 100));
   if (f.commissionCapCents !== null && f.commissionCapCents !== undefined) commissionCents = Math.min(commissionCents, f.commissionCapCents);
-  const fixedCents = (f.fixedFeeCents || 0) + (tier ? tier.fixedCents : 0);
+  const tierFixed = tier ? tier.fixedCents : 0;
+  const half = f.fixedHalfBelowCents && price < f.fixedHalfBelowCents ? Math.round(price / 2) : null; // shopee-fee-2026-10-v1
+  const fixedCents = (f.fixedFeeCents || 0) + (half !== null && tier ? Math.min(tierFixed, half) : tierFixed);
   const taxCents = Math.round(price * (f.taxPct / 100));
   const otherCents = Math.round(price * (f.otherPct / 100));
   let shippingProgramCents = Math.round(price * ((f.shippingProgramPct || 0) / 100));

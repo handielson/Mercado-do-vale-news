@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1041-ml-mensagem-real",
+  "version": "v1.2.1042-kits-bling",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1041-ml-mensagem-real",
-  "release_vps": "/var/www/mdv-site/releases/20261209-010650",
+  "tag": "v1.2.1042-kits-bling",
+  "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Equipe de anúncios do ML (caso #245): o /items/validate devolve a mensagem real do ML em cada causa (code + message + tradução curta, ex.: \"COMPATIBLE_CELLPHONE aceita só 1 valor (foram 2)\"), não só o código (ml-validate-mensagem-v1, mercadoLivreServer.cjs mlCauses + agentMercadoLivreDraft.cjs validar). A rota de categoria diz maxValores 1 em atributo sem a tag multivalued (ml-limite-valores-v1). Painel 1.61.0: compatibilidade SEMPRE com 1 valor (o primeiro modelo) e os outros na compatibilidade da descrição (regra do dono).",
+  "summary": "Kits fase 2 (kits-auto-v2): kit aprovado pelo dono é criado no BLING como produto com composição (formato E, estoque virtual, componente = avulso × N, SKU <avulso>K<N>, NCM/CEST/origem/unidade do avulso, peso × N) pela rota POST /agent/monitor/kits/criar, que também cria o combo no MdV (estoque derivado); no máximo 5 por dia; Bling recusou = a proposta volta com o motivo real. Painel 1.62.0 com interruptor próprio (kits.js bling ligar), DESLIGADO. Só ML por enquanto: kit ≥ R$ 79 que dá menos por unidade que a avulsa (frete) não vira proposta. Taxas por canal da Shopee na regra de 01/10/2026 (20% + R$ 4,50 até R$ 79,99; 14% + 16/20/26 acima; metade do preço abaixo de R$ 9; +5% na Shopee M pelos repasses).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -88,33 +88,42 @@
     "robo_garantia_classificador": "Resposta curta à pergunta \"celular ou acessório?\" (ex.: \"celular\") depende do classificador mandar a mensagem para o fluxo de vendas; conferir na primeira conversa real.",
     "envelope_custo_zero": "Caixa/envelope com medidas e custo R$ 0,00 vence a escolha automática (menor custo): preencher o custo antes de pôr medidas.",
     "kits_auto_ligar": "Rotina de kits DESLIGADA: depois que o dono olhar Claude outputs/kits-simulacao.csv, ligar no CCE com node ~/painel-servidor/scripts/kits.js ligar (ou anuncios.kits.ligado = true no escritorio-config.json; vale sem reiniciar). Testar antes: scripts/kits.js simular.",
-    "kits_auto_cadastro": "Aprovar a proposta de kit só marca em data/kits.json. Falta a fase 2: criar o kit aprovado no Bling (formato E, composição N × avulso) e importar como combo no MdV (o padrão de hoje: kit do Bling vira combo), e liberar combo de 1 filho nas rotas da equipe ML (agentMercadoLivreDraft faltaParaAnunciar e mercadoLivrePublication recusam is_combo).",
-    "kits_auto_ml_frete": "No ML, kit a partir de R$ 79 paga o frete do vendedor: em 53 de 172 kits o lucro por unidade fica MENOR que vender avulso (continua acima de 20%). Na Shopee M o kit ganha em 139 de 145 (taxa fixa por item paga uma vez). Decisão do dono: priorizar Shopee/TikTok para kit ou limitar kit no ML abaixo de R$ 79.",
-    "channel_fee_shopee_desatualizada": "channel_fee_settings shopee_g ainda com R$ 4,00 e 20% em todas as faixas; a regra real (desde 01/10/2026) é 20% + R$ 4,50 até R$ 79,99 e 14% + R$ 16/20/26 acima, metade do preço abaixo de R$ 9; a Shopee M (CNPJ) paga +5% (repasse real). kitAutoCore e agentRepricing já usam a regra certa; a tela de Taxas por canal não.",
-    "version_json_truncado": "0f1c690d gravou public/VERSION.json cortado em 8192 bytes (JSON inválido); v1.2.1038 restaurou a partir de b4b41a90 + release_vps da v1.2.1037.",
     "reajuste_ligar": "Reajuste de preços DESLIGADO: depois que o dono ver a simulação, rodar no CCE node ~/painel-servidor/scripts/reajuste.js ligar (ligado + modo aplicar; vale sem reiniciar).",
     "reajuste_custo_preco": "845 anúncios ficam fora do reajuste por custo >= preço e 392 por produto sem custo: corrigir o custo no cadastro.",
-    "reajuste_shopee_tabela_admin": "Tabela de taxas da Shopee no admin (channel_fee_settings shopee_g, e padrão shopee_m) ainda é a antiga (20% + R$ 4 em todas as faixas); o reajuste usa a oficial de 01/10/2026 calibrada. Atualizar a tabela do admin."
+    "reajuste_shopee_tabela_admin": "Tabela de taxas da Shopee no admin (channel_fee_settings shopee_g, e padrão shopee_m) ainda é a antiga (20% + R$ 4 em todas as faixas); o reajuste usa a oficial de 01/10/2026 calibrada. Atualizar a tabela do admin.",
+    "kits_bling_ligar": "Fase 2 DESLIGADA: testar com 1 kit real só depois do ok do dono (principal confirma). Ligar no CCE: node ~/painel-servidor/scripts/kits.js bling ligar (e a rotina de propostas: scripts/kits.js ligar). Antes, a rota aceita modo 'validar' (mostra o payload do Bling sem gravar).",
+    "kits_equipe_combo": "A equipe de anúncios ainda recusa combo (agentMercadoLivreDraft.faltaParaAnunciar e mercadoLivrePublication.buildPublication: is_combo). Kit criado fica 'esperando a equipe aceitar kit' e o painel tenta de novo a cada dia. Liberar combo de UM produto só (product_combos com 1 filho fixo) nesses dois pontos quando o outro agente terminar de mexer no agentMercadoLivreDraft.cjs.",
+    "kits_onde_vender": "Onde vender os kits: sem decisão do dono. Hoje só ML (a equipe só publica lá); na simulação de 08/12 22h: 130 kits viáveis no ML (114 produtos), 30 produtos 'não compensa no ML (frete)'. Na Shopee M o kit ganha na maioria (taxa fixa por item paga uma vez).",
+    "kits_bling_doc": "Campos do Bling conferidos nos kits reais da conta (GET /produtos de KIT5SLNBKUPG, 2CCRG6100, AT20ABIK10): formato E, estrutura.tipoEstoque V, componentes [{produto:{id}, quantidade}]. A página oficial (developer.bling.com.br/referencia) não abriu daqui: conferir lá se quiser a citação formal.",
+    "channel_fee_site": "Taxas por canal: tabela da Shopee no banco já corrigida (backup /var/www/mdv-api/backups/channel-fee-settings-antes-shopee-2026-10-1796780814321.json); a tela nova (campo 'metade abaixo de') vai no site da v1.2.1042."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/mercadoLivreServer.cjs",
-    "services/agentMercadoLivreDraft.cjs",
-    "tmp-tests/agent-ml-draft.test.cjs",
+    "services/kitBlingCreate.cjs",
+    "services/kitAutoCore.cjs",
+    "services/kitAutoServer.cjs",
+    "scripts/deploy-kits-auto.cjs",
+    "tmp-tests/kits-bling.test.cjs",
+    "tmp-tests/kits-auto.test.cjs",
+    "utils/channelProfit.js",
+    "components/products/ChannelPricingPanel.tsx",
+    "tmp-tests/shopee-fee-2026.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1041-ml-mensagem-real.md"
+    "docs/versoes/2026-12-08-v1.2.1042-kits-bling.md"
   ],
   "validations": [
-    "tmp-tests/agent-ml-draft.test.cjs 25/25",
-    "agent-ml-* 54/54",
-    "mercado-livre-* + marketplace-sale* 182/182"
+    "tmp-tests/kits-bling.test.cjs 11/11 (espião do Bling: validar não grava; sem aprovação 403; criar = 1 POST + combo no MdV; Bling recusa com o motivo real; SKU colide; adota kit certo; limite 5/dia; idempotente; celular/kit de kit/sem bling_id fora; sem DELETE)",
+    "tmp-tests/kits-auto.test.cjs 16/16 (frete do ML)",
+    "tmp-tests/shopee-fee-2026.test.mjs 5/5 + marketplace-sale-estimate + tiktok-net-shipping ok",
+    "produção: POST /agent/monitor/kits/criar sem chave 401; modo validar 200 com o payload (HKA024120200K5); criar sem aprovação 403; nada gravado",
+    "painel 1.62.0: 607 testes ok; kits.js bling status = DESLIGADA"
   ],
   "site_release": {
-    "status": "pendente",
-    "release": "/var/www/mdv-site/releases/20261208-213500-v1-2-1034-insumos-layout",
-    "previous": "/var/www/mdv-site/releases/20261208-210000-v1-2-1032-devolucao-foto",
-    "note": "v1.2.1037: build fora do Synology; VPS_SITE_SKIP_BUILD=1."
+    "status": "publicada",
+    "release": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
+    "previous": "/var/www/mdv-site/releases/20261209-010650",
+    "note": "v1.2.1042: build num clone fora do Synology (com os .env do repo); VPS_SITE_SKIP_BUILD=1; /VERSION.json conferido."
   },
   "nginx_release": {
     "status": "publicada",
@@ -211,7 +220,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "ml-validate-mensagem-v1 (08/12 22:31): agentMercadoLivreDraft.cjs por --agent-ml-draft-only (backup /var/www/mdv-api/backups/agent-ml-draft-1796779875799); mercadoLivreServer.cjs por cópia (remoto = HEAD anterior d4f8da73) com backup /var/www/mdv-api/backups/ml-mensagem-real-*; pm2 restart com aviso ao Davi; /status 200. Conferido: /agent/monitor/ml/validar com o payload antigo do #245 devolve a mensagem real + tradução."
+    "note": "kits-auto-v2: node deploy-vps-server-only.cjs --kits-auto-only (2 vezes: módulos + server.js; depois só o kitAutoServer). Backups /var/www/mdv-api/backups/kits-auto-1796780462934 e kits-auto-1796780639755. Davi avisado pelo script."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -292,9 +301,9 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.61.0",
-    "backup": "~/backups/painel-antes-1.61.0-20261209-0132.tgz",
-    "note": "compatibilidade com 1 valor (o primeiro modelo) e os outros na descrição; #245 virou versão 6 sozinha (consertarPendentes) e passou no validate; segue pendente para o dono."
+    "version": "1.62.0",
+    "backup": "~/backups/painel-antes-1.62.0-20261208-2252.tgz",
+    "note": "kits fase 2 (criar no Bling) com interruptor próprio, DESLIGADA; teste test/reajuste.test.js '1.61.1: configReajuste lê diario' é instável (cache por mtime), não é desta versão."
   },
   "previous_release": "v1.2.1040-reajuste-precos publicada (API + painel 1.59.0), rotina DESLIGADA; registro docs/versoes/2026-12-08-v1.2.1040-reajuste-precos.md."
 }
