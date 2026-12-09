@@ -1,3 +1,10 @@
+# v1.2.1040-reajuste-precos
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.59.0), rotina **DESLIGADA**.
+Reajuste de preços dos anúncios com prejuízo (Paulo do Preço): sobe sozinho para o menor preço que dá a margem mínima, com travas; liga com `node ~/painel-servidor/scripts/reajuste.js ligar`. Registro: `docs/versoes/2026-12-08-v1.2.1040-reajuste-precos.md`.
+
+---
+
 # v1.2.1039-codigo-no-aviso
 
 Data: 08/12/2026. Branch: `main`. Status: **pendente** (API + agente de impressão).

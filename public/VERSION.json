@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1039-codigo-no-aviso",
+  "version": "v1.2.1040-reajuste-precos",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1039-codigo-no-aviso",
+  "tag": "v1.2.1040-reajuste-precos",
   "release_vps": "/var/www/mdv-site/releases/20261209-010650",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Código de separação no aviso do grupo de marketplaces (codigo-no-aviso-v1): aviso de etiqueta impressa e NÃO impressa traz \"🏷️ Código: SM X0Y\" logo depois do Pedido, o MESMO da etiqueta e do comprovante. Shopee manda no print-event; ML e TikTok mandam para POST /api/marketplace-group/codigo e o aviso da fila busca. Sem código, o aviso fica como antes.",
+  "summary": "Reajuste de preços dos anúncios com prejuízo (Paulo do Preço): rotas /agent/monitor/reajuste/* na API (validar | aplicar, com travas) e rotina no painel do CCE 1.59.0 (semanal + a cada venda com prejuízo, 30 por rodada, teto +60%, kit sugerido). Publicado DESLIGADO; simulação gerada.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -91,23 +91,26 @@
     "kits_auto_cadastro": "Aprovar a proposta de kit só marca em data/kits.json. Falta a fase 2: criar o kit aprovado no Bling (formato E, composição N × avulso) e importar como combo no MdV (o padrão de hoje: kit do Bling vira combo), e liberar combo de 1 filho nas rotas da equipe ML (agentMercadoLivreDraft faltaParaAnunciar e mercadoLivrePublication recusam is_combo).",
     "kits_auto_ml_frete": "No ML, kit a partir de R$ 79 paga o frete do vendedor: em 53 de 172 kits o lucro por unidade fica MENOR que vender avulso (continua acima de 20%). Na Shopee M o kit ganha em 139 de 145 (taxa fixa por item paga uma vez). Decisão do dono: priorizar Shopee/TikTok para kit ou limitar kit no ML abaixo de R$ 79.",
     "channel_fee_shopee_desatualizada": "channel_fee_settings shopee_g ainda com R$ 4,00 e 20% em todas as faixas; a regra real (desde 01/10/2026) é 20% + R$ 4,50 até R$ 79,99 e 14% + R$ 16/20/26 acima, metade do preço abaixo de R$ 9; a Shopee M (CNPJ) paga +5% (repasse real). kitAutoCore e agentRepricing já usam a regra certa; a tela de Taxas por canal não.",
-    "version_json_truncado": "0f1c690d gravou public/VERSION.json cortado em 8192 bytes (JSON inválido); v1.2.1038 restaurou a partir de b4b41a90 + release_vps da v1.2.1037."
+    "version_json_truncado": "0f1c690d gravou public/VERSION.json cortado em 8192 bytes (JSON inválido); v1.2.1038 restaurou a partir de b4b41a90 + release_vps da v1.2.1037.",
+    "reajuste_ligar": "Reajuste de preços DESLIGADO: depois que o dono ver a simulação, rodar no CCE node ~/painel-servidor/scripts/reajuste.js ligar (ligado + modo aplicar; vale sem reiniciar).",
+    "reajuste_custo_preco": "845 anúncios ficam fora do reajuste por custo >= preço e 392 por produto sem custo: corrigir o custo no cadastro.",
+    "reajuste_shopee_tabela_admin": "Tabela de taxas da Shopee no admin (channel_fee_settings shopee_g, e padrão shopee_m) ainda é a antiga (20% + R$ 4 em todas as faixas); o reajuste usa a oficial de 01/10/2026 calibrada. Atualizar a tabela do admin."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/marketplaceSalesGroup.cjs",
-    "scripts/codigo-separacao.cjs",
-    "scripts/shopee-auto-print.cjs",
-    "scripts/mercado-livre-print-agent.cjs",
-    "scripts/tiktok-shop-print-agent.cjs",
-    "tmp-tests/marketplace-group-codigo.test.cjs",
+    "services/agentRepricing.cjs",
+    "scripts/deploy-agent-reajuste.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/agent-reajuste.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1039-codigo-no-aviso.md"
+    "docs/versoes/2026-12-08-v1.2.1040-reajuste-precos.md"
   ],
   "validations": [
-    "tmp-tests/marketplace-group-codigo.test.cjs 9/9",
-    "marketplace-sales-group 12/12, mercado-livre-print-agent 12/12, codigo-separacao 9/9, tiktok-auto-print OK, central-printing 18/18, shopee-retry-until-printed 4/4"
+    "tmp-tests/agent-reajuste.test.cjs 12/12",
+    "painel node --test 593/593 (CCE)",
+    "validar real nos 4 canais: 200, nada mudado",
+    "simulação com custos reais dos insumos"
   ],
   "site_release": {
     "status": "pendente",
@@ -208,9 +211,9 @@
     ]
   },
   "api_release": {
-    "status": "pendente",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "codigo-no-aviso-v1: node deploy-vps-server-only.cjs --grupo-limpeza-only (só módulos)."
+    "note": "agent-reajuste-v1: node deploy-vps-server-only.cjs --agent-reajuste-only (backup /var/www/mdv-api/backups/agent-reajuste-1796778466303)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -291,8 +294,8 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.60.0",
-    "backup": "~/backups/painel-antes-1.60.0-20261208-2208.tgz",
-    "note": "kits automáticos (src/kits.js, scripts/kits.js) DESLIGADO (anuncios.kits.ligado = false)."
+    "version": "1.59.0",
+    "backup": "~/backups/painel-antes-1.59.0-20261208-2148.tgz",
+    "note": "reajuste de preços do Paulo DESLIGADO (anuncios.reajuste.ligado=false); ligar: node ~/painel-servidor/scripts/reajuste.js ligar."
   }
 }

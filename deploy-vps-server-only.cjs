@@ -1027,6 +1027,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // agent-reajuste-v1: reajuste de preços do Paulo (/agent/monitor/reajuste/*; validar | aplicar com travas na API)
+  if (process.argv.includes('--agent-reajuste-only') || process.argv.includes('--agent-reajuste-check')) {
+    await require('./scripts/deploy-agent-reajuste.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--agent-reajuste-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // kits-auto-v1: sugestões de kit (GET /agent/monitor/kits/sugestoes, só leitura) para a rotina de kits do painel do CCE
   if (process.argv.includes('--kits-auto-only') || process.argv.includes('--kits-auto-check')) {
     await require('./scripts/deploy-kits-auto.cjs').deploy({appDir,apiProc,exec,root:__dirname,
