@@ -1,3 +1,10 @@
+# v1.2.1066-grupo-marketplaces
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Setor "marketplaces" nos avisos do painel (grupo Vendas Marketplaces MdV); rascunhos da Shopee vão lá. Registro: `docs/versoes/2026-12-09-v1.2.1066-grupo-marketplaces.md`.
+
+---
+
 # v1.2.1065-shopee-equipe
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
