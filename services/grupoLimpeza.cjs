@@ -179,6 +179,29 @@ function createGrupoLimpeza({ pool, fetchImpl = globalThis.fetch, evolution = {}
     return { ok: true, apagadas, falhas, aguardando: Number(c?.n || 0), ...(erros.length ? { erros } : {}) };
   }
 
+  /** grupo-resolvido-v1 (09/12/2026, dono: "se saiu preciso que apague a mensagem, para não confundir"): o painel avisa que o assunto
+   *  de um aviso de falha se resolveu (o kit saiu, o anúncio publicou) e sai do grupo o aviso que falava dele (e o divisor logo depois).
+   *  `contem`: trechos da 1ª linha do aviso (ex.: "kit 10 de CTT473B"); só avisos sem proposta (tipo 'dia'), ainda no grupo, até 48 h. */
+  async function resolver({ contem = [] } = {}) {
+    const trechos = (Array.isArray(contem) ? contem : [contem]).map((x) => clean(x, 120)).filter((x) => x.length >= 6).slice(0, 20);
+    if (!trechos.length) return { ok: true, apagadas: 0 };
+    if (!evo.url || !evo.key || !evo.instance || typeof fetchImpl !== 'function') throw Object.assign(new Error('Evolution não configurada.'), { statusCode: 503 });
+    await ensure();
+    const [linhas] = await pool.query(`SELECT id, group_jid, wa_message_id, from_me, participant, tipo, titulo FROM agent_group_cleanup
+      WHERE estado = 'aguarda' AND tipo = 'dia' AND created_at > NOW() - INTERVAL ${JANELA_H} HOUR AND (${trechos.map(() => 'titulo LIKE ?').join(' OR ')}) ORDER BY id LIMIT 30`,
+      trechos.map((t) => `%${t.replace(/[\\%_]/g, (c) => `\\${c}`)}%`));
+    let apagadas = 0; const erros = [];
+    for (const l of linhas || []) {
+      const [[div]] = await pool.query("SELECT id, group_jid, wa_message_id, from_me, participant FROM agent_group_cleanup WHERE id = ? AND group_jid = ? AND titulo = '—' AND estado = 'aguarda'", [Number(l.id) + 1, l.group_jid]);
+      for (const x of [l, div].filter(Boolean)) {
+        let erro; try { erro = await apagarNoWhatsApp(x); } catch (e) { erro = clean(e?.message || e, 200); }
+        if (!erro || /item-not-found/i.test(erro)) { apagadas++; await pool.query("UPDATE agent_group_cleanup SET estado = 'apagada', apagada_em = CURRENT_TIMESTAMP, erro = NULL WHERE id = ?", [x.id]); }
+        else if (erros.length < 3) erros.push(erro);
+      }
+    }
+    return { ok: true, apagadas, ...(erros.length ? { erros } : {}) };
+  }
+
   /** grupo-fim-do-dia-v1: todo envio do robô a um grupo dos agentes (aviso + divisor). Nunca lança. */
   async function registrarEnvio({ grupo, id, texto, divisorId = null }) {
     try {
@@ -236,7 +259,7 @@ function createGrupoLimpeza({ pool, fetchImpl = globalThis.fetch, evolution = {}
   /** É hora do fim do dia (23:50 de Recife em diante)? */
   const horaDoFimDoDia = () => { const t = horaRecife(now()); return t.h > HORA_FIM_DIA.h || (t.h === HORA_FIM_DIA.h && t.m >= HORA_FIM_DIA.m); };
 
-  return { ensure, registrar, limpar, registrarEnvio, fimDoDia, horaDoFimDoDia };
+  return { ensure, registrar, limpar, resolver, registrarEnvio, fimDoDia, horaDoFimDoDia };
 }
 
 module.exports = { RE_RESULTADO_FICA, createGrupoLimpeza, numerosDoAviso, numeroDaRespostaClara, JANELA_H, MAX_TENTATIVAS, resumoDoDia, agenteETitulo, assunto, horaRecife, RE_RESUMO };

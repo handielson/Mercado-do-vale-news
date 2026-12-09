@@ -1,3 +1,10 @@
+# v1.2.1075-grupo-resolvido
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Aviso de falha resolvida sai do grupo (rota grupo/resolver). Registro: `docs/versoes/2026-12-09-v1.2.1075-grupo-resolvido.md`.
+
+---
+
 # v1.2.1074-shopee-publicacoes
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

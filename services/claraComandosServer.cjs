@@ -278,6 +278,7 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
     route('get', '/agent/monitor/clara/historico', (r) => historico(r.query || {}));
     // grupo-limpeza-v1: o painel manda as propostas decididas; sai do grupo o que só falava delas
     route('post', '/agent/monitor/grupo/limpar', (r) => limpeza.limpar(r.body || {}));
+    route('post', '/agent/monitor/grupo/resolver', (r) => limpeza.resolver(r.body || {})); // grupo-resolvido-v1: aviso de falha resolvida sai do grupo
     // grupo-fim-do-dia-v1: {simular: true} mostra o resumo e quantas sairiam; {forcar: true} refaz mesmo já feito hoje
     route('post', '/agent/monitor/grupo/fim-do-dia', (r) => fimDoDia(r.body || {}));
   }

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1074-shopee-publicacoes",
+  "version": "v1.2.1075-grupo-resolvido",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1074-shopee-publicacoes",
+  "tag": "v1.2.1075-grupo-resolvido",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "GET /agent/monitor/shopee/publicacoes?productId= (shopee-publicacoes-v1): o que saiu do produto nas últimas 3 h, com link. O painel consulta quando o Cloudflare corta a publicação (524, #363 publicou nas duas contas mas o aviso disse que falhou).",
+  "summary": "POST /agent/monitor/grupo/resolver {contem: [...]} (grupo-resolvido-v1): o painel avisa que a falha se resolveu (kit saiu, anúncio publicou) e o aviso que falava dela sai do grupo, com o divisor.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,13 +107,15 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/agentShopeeDraft.cjs",
+    "services/grupoLimpeza.cjs",
+    "services/claraComandosServer.cjs",
+    "tmp-tests/grupo-limpeza.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1074-shopee-publicacoes.md"
+    "docs/versoes/2026-12-09-v1.2.1075-grupo-resolvido.md"
   ],
   "validations": [
-    "agent-shopee: 10/10"
+    "grupo-limpeza + grupo-fim-do-dia: 13/13"
   ],
   "site_release": {
     "status": "publicada",
@@ -300,5 +302,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1073-shopee-trava publicada."
+  "previous_release": "v1.2.1074-shopee-publicacoes publicada."
 }

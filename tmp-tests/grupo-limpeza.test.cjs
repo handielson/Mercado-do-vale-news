@@ -142,3 +142,22 @@ test('fluxo da Clara: "aprovar #210" do dono → comando e resposta guardados pa
   const guardadas = pool.linhas.map((x) => [x.wa_message_id, x.tipo, x.nums, x.from_me, x.participant]);
   assert.deepEqual(guardadas, [['CLARA1', 'resposta', '210', 1, null], ['DONO1', 'comando', '210', 0, DONO]]);
 });
+
+test('grupo-resolvido-v1: aviso de falha resolvida sai do grupo (e o divisor logo depois)', async () => {
+  const { createGrupoLimpeza } = require('../services/grupoLimpeza.cjs');
+  const apagados = []; const sqls = [];
+  const pool = { query: async (sql, params) => {
+    sqls.push([sql, params]);
+    if (/FROM agent_group_cleanup\s+WHERE estado = 'aguarda' AND tipo = 'dia'/.test(sql)) return [[{ id: 10, group_jid: 'g@g.us', wa_message_id: 'A1', from_me: 1, titulo: '• Sabrina: 📦 Não criei o kit 10 de CTT473B no Bling.' }]];
+    if (/WHERE id = \? AND group_jid = \? AND titulo = '—'/.test(sql)) return [[{ id: 11, group_jid: 'g@g.us', wa_message_id: 'D1', from_me: 1 }]];
+    return [[]];
+  } };
+  const fetchImpl = async (url, o) => { apagados.push(JSON.parse(o.body).id); return { ok: true, json: async () => ({}) }; };
+  const g = createGrupoLimpeza({ pool, fetchImpl, evolution: { url: 'http://evo', key: 'k', instance: 'i' }, logger: { warn() {} } });
+  const r = await g.resolver({ contem: ['kit 10 de CTT473B'] });
+  assert.equal(r.apagadas, 2);
+  assert.deepEqual(apagados, ['A1', 'D1']);
+  const sel = sqls.find(([s]) => /titulo LIKE/.test(s));
+  assert.deepEqual(sel[1], ['%kit 10 de CTT473B%']);
+  assert.equal((await g.resolver({ contem: ['abc'] })).apagadas, 0, 'trecho curto não apaga nada');
+});
