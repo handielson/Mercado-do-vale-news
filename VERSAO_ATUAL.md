@@ -1,3 +1,10 @@
+# v1.2.1051-comprovante-organizado
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (agente de impressão do CCE: Comprovante e ZJ).
+Comprovante de separação com uma informação por linha: cada local, estoque atual, vai ficar, SKU, variação e cada item da conferência. Registro: `docs/versoes/2026-12-09-v1.2.1051-comprovante-organizado.md`.
+
+---
+
 # v1.2.1050-estoque-vai-ficar
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + agente de impressão do CCE).

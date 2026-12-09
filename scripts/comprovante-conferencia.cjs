@@ -81,6 +81,13 @@ function stockLinesOf(item) {
     return [`ESTOQUE ATUAL: ${atual} un.`, `VAI FICAR: ${fica} un.${fica <= 0 ? ' - ULTIMA PECA' : ''}`];
 }
 const stockLineOf = (item) => stockLinesOf(item).join(' | '); // compatibilidade (uma linha)
+// comprovante-organizado-v1 (dono, 09/12/2026: "organize com quebras de linhas, está parecendo uma redação"):
+// cada local numa linha ("Loja Principal / Estoque Geral: 5 un."), sem o "|" no meio do texto.
+function locationLinesOf(item) {
+    const raw = String(item?.stockLocation || '').trim();
+    if (!raw) return ['Nao cadastrado'];
+    return raw.split(/\s*\|\s*/).filter(Boolean).map((l) => l.replace(/\s*\((\d+\s*un\.)\)\s*$/, ': $1'));
+}
 
 /**
  * @param {object} data  { marketplaceName, orderSn, trackingNumber, buyerName, shippingCarrier, createdAt, note, items[] }
@@ -175,8 +182,10 @@ async function createConferenciaPdf(data, format) {
         blocks.push(textLines([`Data: ${formatOrderDate(data?.createdAt)}`], regular, SIZES.small, SIZES.small + 3));
     }
     for (const extra of format.extraLines || []) {
-        const lines = wrapText(extra, bold, SIZES.small, cw, 3);
-        blocks.push(textLines(lines, bold, SIZES.small, SIZES.small + 3));
+        // comprovante-organizado-v1: data e hora juntas numa linha (a letra diminui um pouco antes de quebrar)
+        const sz = fitSize(extra, bold, SIZES.small, SIZES.small - 2, cw);
+        const lines = wrapText(extra, bold, sz, cw, 3);
+        blocks.push(textLines(lines, bold, sz, sz + 3));
     }
     const note = printableText(data?.note);
     if (note) blocks.push(textLines(wrapText(`Obs.: ${note}`, bold, SIZES.small, cw, 3), bold, SIZES.small, SIZES.small + 3));
@@ -192,13 +201,16 @@ async function createConferenciaPdf(data, format) {
         const nameLines = wrapText(`${quantity}x ${item?.name || 'Item'}`, bold, SIZES.item, cw, Number.POSITIVE_INFINITY);
         const sku = printableText(item?.sku);
         const model = printableText(item?.modelName);
-        const detailLines = wrapText(`SKU: ${sku || '-'}${model ? ` | Var.: ${model}` : ''}`, regular, SIZES.small, cw - 6, 3);
+        // comprovante-organizado-v1: SKU e variação em linhas separadas; LOCAL em cima e cada local na sua linha
+        const detailLines = [...wrapText(`SKU: ${sku || '-'}`, regular, SIZES.small, cw - 6, 2), ...(model ? wrapText(`Var.: ${model}`, regular, SIZES.small, cw - 6, 2) : [])];
         const boxInner = cw - 10;
-        const locationLines = wrapText(`LOCAL: ${item?.stockLocation || 'Nao cadastrada'}`, bold, SIZES.location, boxInner, 6);
+        // cada local numa linha: a letra diminui um pouco antes de quebrar (a quantidade não fica sozinha na linha de baixo)
+        const locSize = Math.min(...locationLinesOf(item).map((l) => fitSize(`- ${l}`, bold, SIZES.location, SIZES.location - 3, boxInner)));
+        const locationLines = ['LOCAL:', ...locationLinesOf(item).flatMap((l) => wrapText(`- ${l}`, bold, locSize, boxInner, 2))].slice(0, 9);
         const stockLines = stockLinesOf(item).flatMap((t) => wrapText(t, bold, SIZES.stock, boxInner, 2)); // estoque-vai-ficar-v1
         const nameH = nameLines.length * (SIZES.item + 2.5);
         const detailH = detailLines.length * (SIZES.small + 2);
-        const boxH = locationLines.length * (SIZES.location + 2.5) + stockLines.length * (SIZES.stock + 2.5) + 8;
+        const boxH = locationLines.length * (SIZES.location + 2.5) + stockLines.length * (SIZES.stock + 2.5) + 12;
         blocks.push({
             height: nameH + detailH + 3 + boxH + 7,
             draw: (page, top) => {
@@ -208,19 +220,16 @@ async function createConferenciaPdf(data, format) {
                 y -= 3;
                 page.drawRectangle({ x: left, y: y - boxH, width: cw, height: boxH, borderColor: black, borderWidth: 1.3 });
                 y -= 4;
-                for (const line of locationLines) { page.drawText(line, { x: left + 5, y: y - SIZES.location, size: SIZES.location, font: bold, color: black }); y -= SIZES.location + 2.5; }
+                for (const line of locationLines) { page.drawText(line, { x: left + 5, y: y - SIZES.location, size: line === 'LOCAL:' ? SIZES.location : locSize, font: bold, color: black }); y -= SIZES.location + 2.5; }
+                y -= 2; page.drawLine({ start: { x: left + 5, y: y + 1 }, end: { x: right - 5, y: y + 1 }, thickness: 0.6, color: black }); y -= 2; // separa LOCAL do estoque
                 for (const line of stockLines) { page.drawText(line, { x: left + 5, y: y - SIZES.stock, size: SIZES.stock, font: bold, color: black }); y -= SIZES.stock + 2.5; }
             },
         });
     }
 
     // Conferência.
-    const checkLines = [
-        ...wrapText('[ ] Produto  [ ] Qtde  [ ] Modelo/Cor', regular, SIZES.small, cw, 2),
-        ...(regular.widthOfTextAtSize('Separado: _______  Conferido: _______', SIZES.small) <= cw
-            ? ['Separado: _______  Conferido: _______']
-            : [underline('Separado: ', regular, SIZES.small, cw), underline('Conferido: ', regular, SIZES.small, cw)]),
-    ];
+    // comprovante-organizado-v1: um item por linha
+    const checkLines = ['[ ] Produto', '[ ] Quantidade', '[ ] Modelo/Cor', underline('Separado: ', regular, SIZES.small, cw), underline('Conferido: ', regular, SIZES.small, cw)];
     blocks.push({
         height: 6 + (SIZES.item + 3) + checkLines.length * (SIZES.small + 4),
         draw: (page, top) => {
@@ -393,5 +402,5 @@ const FORMATS = {
     comprovante: { widthMm: 100, heightMm: 0, marginXMm: 17, marginYMm: 4, bottomFeedMm: 10, heightRound: 'mm', showShipping: true, divisor: true },
 };
 
-module.exports = { stockLinesOf, createConferenciaPdf, qrMatrix, qrModuleDots, safeProductUrl, FORMATS, DIVISOR,
+module.exports = { stockLinesOf, locationLinesOf, createConferenciaPdf, qrMatrix, qrModuleDots, safeProductUrl, FORMATS, DIVISOR,
     THERMAL_DPI, DOT, QR_MIN_MM, QR_MAX_MM, QR_ECLEVEL, QR_QUIET_MODULES };

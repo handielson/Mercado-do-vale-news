@@ -254,3 +254,10 @@ test('estoque atual e quanto vai ficar depois de separar (última peça no zero)
     assert.deepEqual(stockLinesOf({ stockTotal: 1, quantity: 1 }), ['ESTOQUE ATUAL: 1 un.', 'VAI FICAR: 0 un. - ULTIMA PECA']);
     assert.deepEqual(stockLinesOf({ stockTotal: null, quantity: 1 }), ['ESTOQUE ATUAL: -']);
 });
+
+// comprovante-organizado-v1 (dono, 09/12/2026): cada local numa linha, sem "|".
+test('locais um por linha: "Local: N un."', () => {
+    const { locationLinesOf } = require(require('node:path').join(__dirname, '..', 'scripts', 'comprovante-conferencia.cjs'));
+    assert.deepEqual(locationLinesOf({ stockLocation: 'Loja Principal / Estoque Geral (5 un.) | Deposito / Caixa 44 (2 un.)' }), ['Loja Principal / Estoque Geral: 5 un.', 'Deposito / Caixa 44: 2 un.']);
+    assert.deepEqual(locationLinesOf({ stockLocation: '' }), ['Nao cadastrado']);
+});
