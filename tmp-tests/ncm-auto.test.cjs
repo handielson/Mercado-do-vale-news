@@ -56,3 +56,23 @@ test('erro do Bling não grava no MdV e vai para a lista de erros', async () => 
   assert.deepEqual(r.erros.map((e) => e.erro), ['NCM inválido']);
   assert.equal(f.updates.length, 0);
 });
+
+test('ncm-auto-v2: decisão do dono — troca (pai + variações) ou mantém; decidido não volta; máquina de película não é película', async () => {
+  assert.equal(tipoDaPeca('Máquina Laminadora a Vácuo UV Película Sunshine S-918B'), null);
+  const prods = { CPATC: { id: '7', sku: 'CPATC', name: 'Capa Protetora para AirTag', ncm: '4205.00.00', bling_id: '97' }, NBL: { id: '8', sku: 'NBL', name: 'Capa com Teclado', ncm: '8471.60.90', bling_id: '98' } };
+  const reg = []; const upd = []; const puts = [];
+  const pool = { async query(sql, p = []) {
+    if (/CREATE TABLE/.test(sql)) return [[]];
+    if (/WHERE UPPER\(TRIM\(sku\)\)/.test(sql)) return [[Object.values(prods).find((x) => x.sku === p[0])].filter(Boolean)];
+    if (/WHERE parent_id = \?/.test(sql)) return [[]];
+    if (/UPDATE products SET ncm/.test(sql)) { upd.push(p); return [{}]; }
+    if (/INSERT INTO mdv_ncm_ajustes/.test(sql)) { reg.push([sql.match(/'(dono[a-z-]*)'/)[1], ...p]); return [{}]; }
+    return [[]];
+  } };
+  const bling = { get: async () => ({ status: 200, json: { data: { id: 97, tributacao: { ncm: '4205.00.00' } } } }), put: async (path, b) => { puts.push(b.tributacao.ncm); return { status: 200 }; } };
+  const r = await createNcmAuto({ pool, bling, pausaMs: 0 }).definir({ itens: [{ sku: 'CPATC', ncm: '3926.90.90' }, { sku: 'NBL', ncm: 'manter' }, { sku: 'X', ncm: '1' }] });
+  assert.deepEqual(puts, ['3926.90.90']);
+  assert.deepEqual(upd, [['3926.90.90', '7']]);
+  assert.deepEqual(reg.map((x) => x[0]), ['dono', 'dono-manter']);
+  assert.deepEqual(r.itens.map((x) => x.erro || x.para || x.manteve), ['3926.90.90', '8471.60.90', 'NCM precisa de 8 dígitos']);
+});

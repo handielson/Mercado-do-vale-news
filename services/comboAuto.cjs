@@ -37,7 +37,7 @@ const r3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
 const diaRecife = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const slugify = (v) => semAcento(v).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 180);
 const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
-const ehPelicula = (p) => /pel[ií]cula/i.test(`${p.name} ${p.cat || ''}`);
+const ehPelicula = (p) => /pel[ií]cula/i.test(`${p.name} ${p.cat || ''}`) && !/m[aá]quina|laminadora|plotter|cortadora/i.test(p.name); // ncm-auto-v2: máquina de película não é película
 const ehCapa = (p) => !ehPelicula(p) && /\b(capa|capinha|case)\b/i.test(semAcento(`${p.name} ${p.cat || ''}`)) && !/teclado|fone|earbud/i.test(semAcento(p.name)); // ncm-auto-v1: capa com teclado e case de fone não são capa de celular
 
 /** Modelos de celular citados no nome ("para Redmi Note 13 4G | Poco X6", "Compatível com Redmi 14C"). Normalizados. Puro. */

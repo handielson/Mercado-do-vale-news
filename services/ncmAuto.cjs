@@ -23,6 +23,7 @@ const fail = (message, statusCode = 400) => Object.assign(new Error(message), { 
 /** Tipo da peça pelo nome: 'pel' | 'capa' | null. Pura. */
 function tipoDaPeca(nome) {
   const t = semAcento(nome);
+  if (/maquina|laminadora|plotter|cortadora/.test(t)) return null; // máquina de película não é película
   if (/pelicula/.test(t)) return 'pel';
   if (/\b(capa|capinha)\b/.test(t)) return 'capa';
   return null;
@@ -58,10 +59,12 @@ function createNcmAuto({ pool, bling = null, logger = console, now = () => Date.
     const rows = await q(`SELECT p.id, p.sku, p.name, p.ncm, p.bling_id, p.parent_id, p.is_parent FROM products p
       WHERE p.status = 'active' AND COALESCE(p.is_combo,0) = 0 AND (p.name LIKE '%pel%cula%' OR p.name LIKE '%capa%' OR p.name LIKE '%capinha%')`);
     const porId = new Map(rows.map((r) => [String(r.id), r]));
+    // ncm-auto-v2: o que o dono já decidiu (trocar ou manter) não volta
+    const decididos = new Set((await q("SELECT DISTINCT product_id FROM mdv_ncm_ajustes WHERE estado IN ('dono', 'dono-manter')").catch(() => [])).map((x) => String(x.product_id)));
     const alvo = new Map();
     for (const r of rows) {
       const tipo = tipoDaPeca(r.name);
-      if (!tipo || ncmCoerente(tipo, r.ncm)) continue;
+      if (!tipo || ncmCoerente(tipo, r.ncm) || decididos.has(String(r.id))) continue;
       alvo.set(String(r.id), r);
       const pai = r.parent_id ? porId.get(String(r.parent_id)) : null; // o pai da família também, se estiver fora do tipo
       if (pai && !ncmCoerente(tipoDaPeca(pai.name) || tipo, pai.ncm)) alvo.set(String(pai.id), pai);
@@ -118,6 +121,42 @@ function createNcmAuto({ pool, bling = null, logger = console, now = () => Date.
     return { ok: true, modo, feitos, erros, restam: Math.max(0, corrigir.length - limite), paraDono: paraDono.slice(0, 50), totalParaDono: paraDono.length };
   }
 
+  /**
+   * ncm-auto-v2 (dono, 09/12: "CPATC capa de silicone… NBLKM-2025 pode colocar essa mesmo… S-918B pode deixar a que está"):
+   * decisão do dono por SKU. {itens: [{sku, ncm}]} troca no Bling e no MdV (e nas variações do pai); ncm null/'manter' só registra.
+   * Decidido não volta para a lista do dono nem para o ajuste automático.
+   */
+  async function definir(body = {}) {
+    if (!bling || typeof bling.get !== 'function' || typeof bling.put !== 'function') throw fail('Bling indisponível nesta API.', 503);
+    await ensure();
+    const itens = (Array.isArray(body.itens) ? body.itens : []).slice(0, 50);
+    if (!itens.length) throw fail('Mande itens: [{sku, ncm}] (ncm "manter" para deixar como está).');
+    const out = [];
+    for (const it of itens) {
+      const sku = txt(it?.sku, 100); const manter = it?.ncm == null || String(it.ncm).toLowerCase() === 'manter';
+      const ncm = manter ? null : txt(it.ncm, 20);
+      if (!manter && digitos(ncm).length !== 8) { out.push({ sku, erro: 'NCM precisa de 8 dígitos' }); continue; }
+      const [p] = await q('SELECT id, sku, name, ncm, bling_id FROM products WHERE UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [sku]);
+      if (!p) { out.push({ sku, erro: 'SKU não encontrado no MdV' }); continue; }
+      const familia = [p, ...(await q("SELECT id, sku, name, ncm, bling_id FROM products WHERE parent_id = ? AND status = 'active'", [p.id]))];
+      for (const x of familia) {
+        if (manter) {
+          await pool.query("INSERT INTO mdv_ncm_ajustes (product_id, sku, bling_id, ncm_antes, ncm_depois, estado, por) VALUES (?,?,?,?,?,'dono-manter','dono')", [x.id, x.sku, x.bling_id, x.ncm || null, x.ncm || '']);
+          out.push({ sku: x.sku, manteve: x.ncm || '(vazio)' });
+          continue;
+        }
+        try {
+          if (out.length) await new Promise((r) => setTimeout(r, pausaMs));
+          const antes = /^\d+$/.test(String(x.bling_id || '')) ? await trocarNoBling(x.bling_id, ncm) : null;
+          await pool.query('UPDATE products SET ncm = ? WHERE id = ?', [ncm, x.id]);
+          await pool.query("INSERT INTO mdv_ncm_ajustes (product_id, sku, bling_id, ncm_antes, ncm_depois, estado, por) VALUES (?,?,?,?,?,'dono','dono')", [x.id, x.sku, x.bling_id, antes || x.ncm || null, ncm]);
+          out.push({ sku: x.sku, de: x.ncm || '(vazio)', para: ncm, bling: !!antes || antes === null && /^\d+$/.test(String(x.bling_id || '')) });
+        } catch (e) { out.push({ sku: x.sku, erro: txt(e?.message || e, 200) }); }
+      }
+    }
+    return { ok: true, itens: out };
+  }
+
   async function historico(query = {}) {
     await ensure();
     const n = Math.min(500, Math.max(1, Number.parseInt(query.limite, 10) || 50));
@@ -136,8 +175,9 @@ function createNcmAuto({ pool, bling = null, logger = console, now = () => Date.
     };
     fastify.post('/agent/monitor/ncm/ajustar', rota(ajustar, 'body'));
     fastify.get('/agent/monitor/ncm/ajustes', rota(historico, 'query'));
+    fastify.post('/agent/monitor/ncm/definir', rota(definir, 'body')); // ncm-auto-v2
   }
-  return { ajustar, historico, candidatos, register, ensure };
+  return { ajustar, definir, historico, candidatos, register, ensure };
 }
 
 module.exports = { createNcmAuto, tipoDaPeca, ncmCoerente, ncmSugerido, NCM_PELICULA, NCM_CAPA };

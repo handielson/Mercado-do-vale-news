@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1063-ncm-auto-pausa",
+  "version": "v1.2.1064-ncm-dono",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1063-ncm-auto-pausa",
+  "tag": "v1.2.1064-ncm-dono",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "NCM automático: pausa de 0,9 s entre produtos (limite de chamadas do Bling). 1ª rodada em 09/12: 48 peças corrigidas no Bling e no MdV (capas 8517.12.32 → 3926.90.90; película sem NCM → 7003.20.00), conferido no Bling. Painel 1.68.5: a Cora corrige até 5 por tique e avisa no grupo de kits.",
+  "summary": "NCM decidido pelo dono (ncm-auto-v2): POST /agent/monitor/ncm/definir {itens:[{sku, ncm|\"manter\"}]} troca no Bling e no MdV (pai + variações) ou só registra; decidido não volta. Máquina de película não conta como película. Aplicado em 09/12: CPATC e CPFI16PMAXCNZ → 3926.90.90; NBLKM-2025, TCKM5-2025 e S-918B mantidos.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -105,15 +105,14 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/ncmAuto.cjs",
+    "services/comboAuto.cjs",
     "tmp-tests/ncm-auto.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1063-ncm-auto-pausa.md"
+    "docs/versoes/2026-12-09-v1.2.1064-ncm-dono.md"
   ],
   "validations": [
-    "ncm-auto: 3/3",
-    "painel 1.68.5: 693/693",
-    "Bling conferido: CSRC75 3926.90.90, P3DPO12P 7003.20.00"
+    "ncm-auto + combo-auto: 14/14"
   ],
   "site_release": {
     "status": "publicada",
@@ -300,5 +299,5 @@
     "version": "1.68.0",
     "note": "🧩 Cora dos Combos: 2 combos sempre esperando, foto principal montada ou do dono, aprendizagem (10 seguidas → cria sozinha, até 3/dia). Interruptor anuncios.combos.ligado (scripts/combos.js)."
   },
-  "previous_release": "v1.2.1062-ncm-auto publicada."
+  "previous_release": "v1.2.1063-ncm-auto-pausa publicada."
 }

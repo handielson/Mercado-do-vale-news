@@ -1,3 +1,10 @@
+# v1.2.1064-ncm-dono
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+NCM decidido pelo dono (trocar ou manter) pela API; decidido não volta. Registro: `docs/versoes/2026-12-09-v1.2.1064-ncm-dono.md`.
+
+---
+
 # v1.2.1063-ncm-auto-pausa
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.68.5).
