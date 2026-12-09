@@ -295,8 +295,8 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.63.1",
-    "note": "Tânia das Taxas, Gerson Gerente e pesquisa diária do ML (Regina), todos ligados."
+    "version": "1.64.2",
+    "note": "Tânia das Taxas, Gerson Gerente e pesquisa diária do ML ligados. 1ª rodada (08/12 ~23:15): Shopee M/G certas; TikTok: a rodada zerou o programa de frete (página não citava) e a tabela voltou na hora pelo PUT com histórico; 1.64.2 corrige (campo não citado fica o salvo)."
   },
   "previous_release": "v1.2.1043-kit-um-produto-ml publicada."
 }
