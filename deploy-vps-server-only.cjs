@@ -1036,6 +1036,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // agent-taxas-v1: tabela "Taxas por canal" para a Tânia das Taxas (/agent/monitor/taxas*, gravação com histórico, repasses reais)
+  if (process.argv.includes('--agent-taxas-only') || process.argv.includes('--agent-taxas-check')) {
+    await require('./scripts/deploy-agent-taxas.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--agent-taxas-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // kits-auto-v1: sugestões de kit (GET /agent/monitor/kits/sugestoes, só leitura) para a rotina de kits do painel do CCE
   if (process.argv.includes('--kits-auto-only') || process.argv.includes('--kits-auto-check')) {
     await require('./scripts/deploy-kits-auto.cjs').deploy({appDir,apiProc,exec,root:__dirname,

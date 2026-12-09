@@ -1,3 +1,10 @@
+# v1.2.1044-agente-taxas
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.63.1).
+Tânia das Taxas: rotas do monitor para ler e gravar a tabela "Taxas por canal" com histórico e ler os repasses reais (agent-taxas-v1). No painel: Tânia (taxas 1×/dia), Gerson Gerente (tarefas de anúncios) e pesquisa diária do ML (base de conhecimento). Registro: `docs/versoes/2026-12-08-v1.2.1044-agente-taxas.md`.
+
+---
+
 # v1.2.1043-kit-um-produto-ml
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API, 08/12).

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1043-kit-um-produto-ml",
+  "version": "v1.2.1044-agente-taxas",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1043-kit-um-produto-ml",
+  "tag": "v1.2.1044-agente-taxas",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Equipe de anúncios do ML aceita kit de UM produto só (combo com um componente fixo, ex.: o kit criado pela fase 2): faltaParaAnunciar, base, Lia (agentMercadoLivrePublish) e buildPublication; estoque do kit = avulsas ÷ N. Combo de vários produtos (ou com escolha) continua recusado. Candidatos automáticos da Sabrina continuam sem combo (kit entra só pelo fluxo dos kits). Kits continuam DESLIGADOS (kits.js e kits.js bling).",
+  "summary": "Tânia das Taxas (painel 1.63.1): rotas do monitor para a tabela \"Taxas por canal\" (agent-taxas-v1, services/agentChannelFees.cjs): GET /agent/monitor/taxas, PUT /agent/monitor/taxas/:canal com histórico (channel_fee_history: antes/depois/fonte/motivo/quem; trava 409 se a tabela mudou; no máx. 6 mudanças por canal em 24 h) e GET /agent/monitor/taxas/repasses (repasses reais Shopee M/G e TikTok, só números, cache 6 h). Painel: Tânia confere 1×/dia (ML por listing_prices + frete, Shopee/TikTok pela web e repasses) e atualiza a tabela sozinha; Gerson Gerente encaminha as correções; pesquisa diária do ML na base de conhecimento.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -90,30 +90,28 @@
     "kits_auto_ligar": "Rotina de kits DESLIGADA: depois que o dono olhar Claude outputs/kits-simulacao.csv, ligar no CCE com node ~/painel-servidor/scripts/kits.js ligar (ou anuncios.kits.ligado = true no escritorio-config.json; vale sem reiniciar). Testar antes: scripts/kits.js simular.",
     "reajuste_ligar": "Reajuste de preços DESLIGADO: depois que o dono ver a simulação, rodar no CCE node ~/painel-servidor/scripts/reajuste.js ligar (ligado + modo aplicar; vale sem reiniciar).",
     "reajuste_custo_preco": "845 anúncios ficam fora do reajuste por custo >= preço e 392 por produto sem custo: corrigir o custo no cadastro.",
-    "reajuste_shopee_tabela_admin": "Tabela de taxas da Shopee no admin (channel_fee_settings shopee_g, e padrão shopee_m) ainda é a antiga (20% + R$ 4 em todas as faixas); o reajuste usa a oficial de 01/10/2026 calibrada. Atualizar a tabela do admin.",
     "kits_bling_ligar": "Fase 2 DESLIGADA: testar com 1 kit real só depois do ok do dono (principal confirma). Ligar no CCE: node ~/painel-servidor/scripts/kits.js bling ligar (e a rotina de propostas: scripts/kits.js ligar). Antes, a rota aceita modo 'validar' (mostra o payload do Bling sem gravar).",
     "kits_onde_vender": "Onde vender os kits: sem decisão do dono. Hoje só ML (a equipe só publica lá); na simulação de 08/12 22h: 130 kits viáveis no ML (114 produtos), 30 produtos 'não compensa no ML (frete)'. Na Shopee M o kit ganha na maioria (taxa fixa por item paga uma vez).",
     "kits_bling_doc": "Campos do Bling conferidos nos kits reais da conta (GET /produtos de KIT5SLNBKUPG, 2CCRG6100, AT20ABIK10): formato E, estrutura.tipoEstoque V, componentes [{produto:{id}, quantidade}]. A página oficial (developer.bling.com.br/referencia) não abriu daqui: conferir lá se quiser a citação formal.",
     "channel_fee_site": "Taxas por canal: tabela da Shopee no banco já corrigida (backup /var/www/mdv-api/backups/channel-fee-settings-antes-shopee-2026-10-1796780814321.json); a tela nova (campo 'metade abaixo de') vai no site da v1.2.1042.",
     "kits_custo_kits_antigos": "Kits antigos de um produto (KIT5SLNBKUPG, 2CCRG6100, K5RN12PX5) agora passam a trava do kit, mas estão sem custo no MdV (price_cost 0) e por isso a equipe ainda não pega; o kit da fase 2 nasce com custo = N × custo do avulso.",
-    "reajuste_teste_instavel": "test/reajuste.test.js '1.61.1: configReajuste lê diario e o padrão é falso' (painel, agente de reajuste) oscila: o lerConfigEscritorio guarda por mtime e a gravação no mesmo milissegundo volta o cache antigo (passou 1 de 3 vezes)."
+    "reajuste_teste_instavel": "test/reajuste.test.js '1.61.1: configReajuste lê diario e o padrão é falso' (painel, agente de reajuste) oscila: o lerConfigEscritorio guarda por mtime e a gravação no mesmo milissegundo volta o cache antigo (passou 1 de 3 vezes).",
+    "tiktok_taxa_fixa_extrato": "O extrato do TikTok só mostra a comissão (platform_commission_amount); a taxa fixa por item vem só da página oficial. A Tânia confere a comissão pelos repasses e a fixa pela web."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/mercadoLivrePublication.cjs",
-    "services/agentMercadoLivreDraft.cjs",
-    "services/agentMercadoLivrePublish.cjs",
-    "scripts/deploy-agent-ml-draft.cjs",
-    "tmp-tests/kit-um-produto.test.cjs",
-    "tmp-tests/agent-ml-draft.test.cjs",
+    "services/agentChannelFees.cjs",
+    "scripts/deploy-agent-taxas.cjs",
+    "tmp-tests/agent-taxas.test.cjs",
+    "deploy-vps-server-only.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1043-kit-um-produto-ml.md"
+    "docs/versoes/2026-12-08-v1.2.1044-agente-taxas.md"
   ],
   "validations": [
-    "tmp-tests/kit-um-produto.test.cjs 4/4 (kit de um produto passa; vários produtos e escolha recusados; estoque = avulsas ÷ N; buildPublication)",
-    "agent-ml-draft + agent-ml-publish + mercado-livre-publication (snapshot do ERP sem ler saldo local) + kits-bling + kits-auto: 93/93",
-    "produção: KIT5SLNBKUPG/2CCRG6100/K5RN12PX5 passam a trava do kit (param em 'sem custo'); K1P1CA e KITRN14P3D seguem 'kit de vários produtos'; candidatos 200"
+    "tmp-tests/agent-taxas.test.cjs 7/7",
+    "painel 1.63.1: node --test test/*.test.js 619/619 (25 pulados: tela/playwright)",
+    "produção: GET /agent/monitor/taxas 200; repasses Shopee M 8, Shopee G 8, TikTok 8 (batem com a tabela da v1.2.1042)"
   ],
   "site_release": {
     "status": "publicada",
@@ -216,7 +214,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "kit-um-produto-v1: node deploy-vps-server-only.cjs --agent-ml-draft-only (agora leva o mercadoLivrePublication.cjs); backup /var/www/mdv-api/backups/agent-ml-draft-1796781662995; Davi avisado pelo script."
+    "note": "agent-taxas-v1 (08/12 ~22:58): --agent-taxas-only (backups /var/www/mdv-api/backups/agent-taxas-1796780887727 e -1796780965305); pm2 restart com aviso ao Davi."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -297,9 +295,8 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.62.0",
-    "backup": "~/backups/painel-antes-1.62.0-20261208-2252.tgz",
-    "note": "kits fase 2 (criar no Bling) com interruptor próprio, DESLIGADA; teste test/reajuste.test.js '1.61.1: configReajuste lê diario' é instável (cache por mtime), não é desta versão."
+    "version": "1.63.1",
+    "note": "Tânia das Taxas, Gerson Gerente e pesquisa diária do ML (Regina), todos ligados."
   },
-  "previous_release": "v1.2.1040-reajuste-precos publicada (API + painel 1.59.0), rotina DESLIGADA; registro docs/versoes/2026-12-08-v1.2.1040-reajuste-precos.md."
+  "previous_release": "v1.2.1043-kit-um-produto-ml publicada."
 }
