@@ -1,3 +1,10 @@
+# v1.2.1033-etiqueta-faixa-qr
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (agente de impressão do CCE, formato DESLIGADO).
+Etiquetas de envio com faixa de 14 mm no topo (QR, código de separação, logo P&B) e a etiqueta original encolhida embaixo; liga com `~/impressao-mdv/scripts/etiqueta-faixa.json` `{"ligado": true}`. Registro: `docs/versoes/2026-12-08-v1.2.1033-etiqueta-faixa-qr.md`.
+
+---
+
 # v1.2.1032-devolucao-foto
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site, 08/12).

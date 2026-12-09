@@ -167,7 +167,7 @@ function acharEspaco(pagina, dpi = DPI_BUSCA, caixas = CAIXAS_MM, folgas = FOLGA
  * Carimba o código na 1ª página da etiqueta (PDF do marketplace já pronto para a Zebra).
  * Retorna { buffer, carimbado, espaco }. Nunca lança: em qualquer problema devolve a etiqueta original.
  */
-async function carimbarEtiqueta(pdfBuffer, codigo, { canal, pedido = '', exec, log = console } = {}) {
+async function carimbarEtiquetaAntigo(pdfBuffer, codigo, { canal, pedido = '', exec, log = console } = {}) {
     if (!codigo) return { buffer: pdfBuffer, carimbado: false };
     const layout = LAYOUTS[canal];
     if (!layout) return { buffer: pdfBuffer, carimbado: false, motivo: 'canal sem zona do destinatário definida' };
@@ -215,5 +215,109 @@ async function carimbarEtiqueta(pdfBuffer, codigo, { canal, pedido = '', exec, l
     }
 }
 
+// ---------- etiqueta-faixa-v1 (dono, 08/12/2026 20:27): formato fixo com faixa de 14 mm no topo ----------
+// Em vez de procurar espaço em branco (falhou na Shopee "PAC/Correios com DANFE simplificado", pedido 261209DD91G191),
+// a etiqueta original ENCOLHE proporcionalmente para caber abaixo de uma faixa de 14 mm (página inteira: s = (H - 14 mm) / H,
+// Shopee 152,4 mm → 90,8%), centralizada, nada cortado. Antes de encolher sai só o papel em BRANCO em volta (gs bbox + 0,5 mm):
+// com a página inteira o código da NF-e (44 dígitos) da TikTok parava de ler a 203 dpi; aparando, Shopee fica ~96%,
+// ML 90,9% (já vem sem margem) e TikTok ~95,5% (o que já saía era 95,1%, pelo fit-to-page). Na faixa:
+// QR 11 x 11 mm em (4; 1,8) mm (nada desenhado a menos de 1,6 mm = 4 módulos), o código de separação em Helvetica Bold 9 pt
+// em x = 19 mm (base em 8,6 mm) e a logomarca P&B (etiqueta-logo-mdv-pb.png, feita do public/brand/mercado-do-vale-logo.png
+// com limiar 170) com 11 mm de altura, à direita com 4 mm de margem. Vale para qualquer tamanho de etiqueta (conta pela página).
+// TikTok (105,2 mm, mais largo que o rolo de 100 mm): a página nova é o próprio rolo 100 x 150 (faixa em mm de verdade),
+// senão o fit-to-page da impressão reduziria mais 5% em cima da faixa e o código da NF-e parava de ler.
+// Só a 1ª página muda (ML: a 2ª página segue igual). Interruptor (padrão DESLIGADO = carimbo antigo):
+//   MDV_ETIQUETA_FAIXA=1 / 0 no ambiente do serviço (vale depois de reiniciar), ou, sem a variável, o arquivo
+//   etiqueta-faixa.json {"ligado": true} na pasta do registro de códigos (lido a cada etiqueta, sem reiniciar).
+// Qualquer erro no formato novo = cai no carimbo antigo (e esse, em erro, devolve a etiqueta como veio).
+const FAIXA_MM = 14;
+const ROLO_MM = [100, 150]; // rolo da Zebra ZD220 (printer-driver.cjs: Custom.100x150mm, fit-to-page)
+const FAIXA = { qr: { x: 4, y: 1.8, lado: 11 }, texto: { x: 19, base: 8.6, size: 9 }, logo: { altura: 11, margem: 4, y: 1.8 } };
+const LOGO_PB = path.join(__dirname, 'etiqueta-logo-mdv-pb.png');
+const SIM = new Set(['1', 'true', 'sim', 'on', 'ligado']);
+const NAO = new Set(['0', 'false', 'nao', 'não', 'off', 'desligado']);
+const arquivoInterruptor = (env = process.env) => env.MDV_ETIQUETA_FAIXA_ARQUIVO || path.join(path.dirname(caminhoRegistro(env)), 'etiqueta-faixa.json');
+/** O formato com faixa está ligado? formato: 'faixa' | 'antigo' força (teste); senão variável de ambiente; senão arquivo. */
+function formatoFaixaLigado({ formato, env = process.env } = {}) {
+    if (formato === 'faixa') return true;
+    if (formato === 'antigo') return false;
+    const v = String(env.MDV_ETIQUETA_FAIXA ?? '').trim().toLowerCase();
+    if (SIM.has(v)) return true;
+    if (NAO.has(v)) return false;
+    try { return JSON.parse(fs.readFileSync(arquivoInterruptor(env), 'utf8'))?.ligado === true; } catch { return false; }
+}
+
+const MARGEM_TINTA_MM = 0.5; // >= 0,45 mm: a tinta da etiqueta fica a >= 1,6 mm do QR (4 módulos)
+/** Retângulo com tinta da 1ª página (pontos, a partir do canto de baixo/esquerda da página), pelo gs -sDEVICE=bbox. */
+async function areaComTinta(pdfBuffer, { exec = promisify(execFile) } = {}) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'faixa-'));
+    try {
+        const entrada = path.join(dir, 'e.pdf');
+        fs.writeFileSync(entrada, pdfBuffer);
+        const r = await exec('gs', ['-q', '-dBATCH', '-dNOPAUSE', '-dSAFER', '-sDEVICE=bbox', '-dFirstPage=1', '-dLastPage=1', entrada], { timeout: 30000 });
+        const m = /%%HiResBoundingBox:\s*([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)/.exec(`${r?.stderr || ''}\n${r?.stdout || ''}`);
+        if (!m) return null;
+        const [x0, y0, x1, y1] = m.slice(1).map(Number);
+        return x1 - x0 > 50 && y1 - y0 > 50 ? { x0, y0, x1, y1 } : null;
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** Monta a 1ª página no formato com faixa. Retorna { buffer, carimbado: true, formato: 'faixa', escala, link }. Lança em erro. */
+async function etiquetaComFaixa(pdfBuffer, codigo, opcoes = {}) {
+    const { canal, pedido = '', marca = '' } = opcoes;
+    const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+    const mm = 72 / 25.4;
+    const pdf = await PDFDocument.load(pdfBuffer);
+    const original = pdf.getPage(0);
+    if ((original.getRotation().angle || 0) % 360 !== 0) throw new Error('página girada');
+    const caixa = original.getCropBox();
+    const w0 = caixa.width; const h0 = caixa.height;
+    if (!(w0 > 100 && h0 > FAIXA_MM * mm * 3)) throw new Error(`página de ${Math.round(w0 / mm)}x${Math.round(h0 / mm)} mm`);
+    // Etiqueta mais larga que o rolo da Zebra (TikTok/Jadlog 105,2 x 148,3): a página nova já é o rolo (100 x 150 mm),
+    // senão o fit-to-page da impressão encolheria tudo de novo (95%) e o código de barras da NF-e (44 dígitos) não leria.
+    const noRolo = w0 / mm > ROLO_MM[0] + 2;
+    const W = noRolo ? ROLO_MM[0] * mm : w0; const H = noRolo ? ROLO_MM[1] * mm : h0;
+    // Só o papel em branco em volta sai (o que tem tinta, + 0,5 mm, fica inteiro): a etiqueta encolhe menos e os
+    // códigos de barras continuam do tamanho que liam. Sem gs (ou erro), usa a página inteira (s = (H - 14 mm) / H).
+    let area = { x0: 0, y0: 0, x1: w0, y1: h0 };
+    if (opcoes.aparar !== false) {
+        try {
+            const t = await areaComTinta(pdfBuffer, opcoes);
+            if (t) {
+                const m = MARGEM_TINTA_MM * mm;
+                area = { x0: Math.max(0, t.x0 - m), y0: Math.max(0, t.y0 - m), x1: Math.min(w0, t.x1 + m), y1: Math.min(h0, t.y1 + m) };
+            }
+        } catch { /* página inteira */ }
+    }
+    const aw = area.x1 - area.x0; const ah = area.y1 - area.y0;
+    const s = Math.min(1, W / aw, (H - FAIXA_MM * mm) / ah);
+    const embutida = await pdf.embedPage(original, { left: caixa.x + area.x0, bottom: caixa.y + area.y0, right: caixa.x + area.x1, top: caixa.y + area.y1 });
+    const page = pdf.insertPage(0, [W, H]);
+    pdf.removePage(1);
+    page.drawPage(embutida, { x: (W - aw * s) / 2, y: (H - FAIXA_MM * mm - ah * s) / 2, xScale: s, yScale: s });
+    const link = linkDevolucao(canal, pedido);
+    if (link) desenharQr(page, link, FAIXA.qr.x * mm, H - (FAIXA.qr.y + FAIXA.qr.lado) * mm, FAIXA.qr.lado * mm, rgb);
+    const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+    page.drawText(codigo, { x: FAIXA.texto.x * mm, y: H - FAIXA.texto.base * mm, size: FAIXA.texto.size, font: bold, color: rgb(0, 0, 0) });
+    if (marca) page.drawText(marca, { x: FAIXA.texto.x * mm, y: H - 12.3 * mm, size: 5, font: bold, color: rgb(0, 0, 0) });
+    const logo = await pdf.embedPng(fs.readFileSync(LOGO_PB));
+    const lh = FAIXA.logo.altura * mm; const lw = lh * logo.width / logo.height;
+    page.drawImage(logo, { x: W - FAIXA.logo.margem * mm - lw, y: H - FAIXA.logo.y * mm - lh, width: lw, height: lh });
+    return { buffer: Buffer.from(await pdf.save()), carimbado: true, formato: 'faixa', escala: s, pagina: [W / mm, H / mm], area, qr: Boolean(link), link };
+}
+
+/**
+ * Entrada única dos agentes (Shopee M/G, Mercado Livre, TikTok): formato com faixa se ligado, senão o carimbo antigo.
+ * Mesmo contrato de sempre: retorna { buffer, carimbado, ... } e nunca lança.
+ */
+async function carimbarEtiqueta(pdfBuffer, codigo, opcoes = {}) {
+    if (codigo && formatoFaixaLigado(opcoes)) {
+        try { return await etiquetaComFaixa(pdfBuffer, codigo, opcoes); }
+        catch (e) { (opcoes.log || console).warn?.(`[CODIGO] formato com faixa falhou, vai o carimbo antigo (${String(e.message).split('\n')[0]})`); }
+    }
+    return carimbarEtiquetaAntigo(pdfBuffer, codigo, opcoes);
+}
+
 module.exports = { codigoSeparacao, carimbarEtiqueta, acharEspaco, caminhoRegistro, PREFIXO, CAIXAS_MM, FOLGA_MM, FOLGAS_MM, LAYOUTS,
-    linkDevolucao, CAIXA_QR_MM, CAIXA_SO_QR_MM, LINK_QR }; // codigo-separacao-v3
+    linkDevolucao, CAIXA_QR_MM, CAIXA_SO_QR_MM, LINK_QR, // codigo-separacao-v3
+    carimbarEtiquetaAntigo, etiquetaComFaixa, formatoFaixaLigado, arquivoInterruptor, FAIXA_MM, FAIXA, LOGO_PB, ROLO_MM, areaComTinta }; // etiqueta-faixa-v1
