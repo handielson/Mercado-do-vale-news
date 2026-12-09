@@ -3,7 +3,7 @@
 // bot-monitor-v1 (21/11/2026): leitura para os agentes de monitoramento do robô (painel do servidor de casa).
 // - só leitura; acesso com a chave MDV_MONITOR_KEY no cabeçalho x-agent-key (sem a variável, a rota fica desligada);
 // - POST /agent/monitor/alert {text}: manda o alerta dos agentes no WhatsApp para os admins ativos (com freio);
-//   agent-groups-v1 (02/12/2026): {text, grupo: 'atendimento'|'sistema', privado?} manda no grupo do setor (jid na tabela
+//   agent-groups-v1 (02/12/2026): {text, grupo: 'atendimento'|'sistema'|'kits', privado?} manda no grupo do setor (jid na tabela
 //   agent_monitor_groups); com privado=true vai também para os admins; grupo sem jid ou que falhou cai no privado (nada se perde).
 // - GET /agent/monitor/snapshot?horas=N (1 a 48, padrão 24): conversas recentes do robô (n8n_bot_messages),
 //   controles por cliente (pausa humana/bloqueio), atendimentos humanos abertos, respostas repetidas,
@@ -58,7 +58,8 @@ const { createBotFocusOffer } = require('./botFocusOffer.cjs');
 const clean = (value, limit) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, limit);
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
 // agent-groups-v1: setores com grupo próprio e o divisor usado nos grupos (o mesmo do grupo de marketplaces)
-const GROUP_SETORES = ['atendimento', 'sistema'];
+// grupo-kits-v1 (09/12/2026, dono: "vamos criar o grupo só para kits aprovação"): 🎁 Kits e Combos MdV — propostas de kit e combo.
+const GROUP_SETORES = ['atendimento', 'sistema', 'kits'];
 // divisor-separado-v1 (05/12/2026): o divisor vem do marketplaceSalesGroup e vai numa mensagem só dele (sendWithDivisor), não no fim do aviso.
 const { sendWithDivisor, DIVISOR_DELAY_MS } = require('./marketplaceSalesGroup.cjs');
 const num = (value) => (value == null ? null : Number(value));

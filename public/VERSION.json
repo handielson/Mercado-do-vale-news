@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1052-categoria-fixa",
+  "version": "v1.2.1053-grupo-kits",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1052-categoria-fixa",
+  "tag": "v1.2.1053-grupo-kits",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Categoria fixa por tipo de produto (agent-ml-categoria-fixa-v1, dono 09/12 #199): POST /agent/monitor/ml/categoria aceita categoriaId (MLB...), que vem primeiro com os atributos dela; as sugestões do ML ficam depois. Painel 1.67.9: película vai sempre em Películas Protetoras (MLB12953).",
+  "summary": "Grupo 🎁 Kits e Combos MdV (grupo-kits-v1, dono 09/12): POST /agent/monitor/alert aceita grupo \"kits\"; a Clara lê o grupo (setor 🎁 Kits e Combos). Grupo criado pelo número do robô com os mesmos participantes do 🛒 Marketplaces; jid em agent_monitor_groups (setor kits). Painel 1.67.11: propostas de kit/combo e anúncio de kit vão nesse grupo; LNB em Antenas Parabólicas (#283).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -102,15 +102,18 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/agentMercadoLivrePublish.cjs",
-    "tmp-tests/agent-ml-publish.test.cjs",
+    "services/botMonitorApi.cjs",
+    "services/claraComandos.cjs",
+    "tmp-tests/bot-monitor-api.test.cjs",
+    "docs/grupos/kits.svg",
+    "docs/grupos/kits.png",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1047-ml-fotos-prontidao.md"
+    "docs/versoes/2026-12-09-v1.2.1053-grupo-kits.md"
   ],
   "validations": [
-    "tmp-tests/agent-ml-publish.test.cjs 10/10 (novo: agent-ml-fotos-v1)",
-    "painel 1.66.0: node --test test/*.test.js (test/prontidao-166.test.js)"
+    "tmp-tests/bot-monitor-api.test.cjs + clara-comandos.test.cjs 52/52 (novo: grupo-kits-v1)",
+    "painel 1.67.11: node --test test/*.test.js 679/679 (test/grupo-kits-16711.test.js)"
   ],
   "site_release": {
     "status": "publicada",
@@ -213,7 +216,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "agent-ml-fotos-v1: node deploy-vps-server-only.cjs --agent-ml-draft-only (leva services/agentMercadoLivrePublish.cjs), pm2 restart com aviso ao Davi."
+    "note": "grupo-kits-v1: node deploy-vps-server-only.cjs --bot-monitor-only e --clara-only, pm2 restart com aviso ao Davi."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -294,8 +297,8 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.66.0",
-    "note": "🧮 nota de prontidão LIGADA (nota 9, trava de segurança 200/dia): nota alta sem falta obrigatória = aprovada sozinha e a Lia publica; foto/vídeo viram aviso (📸 lista + troca automática); resumo diário às 20h."
+    "version": "1.67.11",
+    "note": "Avisos de proposta de kit/combo e do anúncio de kit no 🎁 Kits e Combos MdV; regra de categoria fixa lnb → MLB431454."
   },
-  "previous_release": "v1.2.1046-kits-sem-limite publicada."
+  "previous_release": "v1.2.1052-categoria-fixa publicada."
 }

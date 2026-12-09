@@ -1,3 +1,10 @@
+# v1.2.1053-grupo-kits
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.67.11).
+Grupo 🎁 Kits e Combos MdV: propostas de kit e combo vão só nele; a Clara aprova/recusa por lá. LNB em Antenas Parabólicas. Registro: `docs/versoes/2026-12-09-v1.2.1053-grupo-kits.md`.
+
+---
+
 # v1.2.1052-categoria-fixa
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.67.9).

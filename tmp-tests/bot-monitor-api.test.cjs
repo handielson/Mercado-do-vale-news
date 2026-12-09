@@ -378,3 +378,11 @@ test('bot-monitor-ajustar-v1: "agentes ajustar 183: …" chega ao painel com o t
   assert.deepEqual(p('agentes pausar Alertas'), { action: 'pausar', target: 'alertas' }, 'os outros continuam iguais');
   assert.equal(p('ajustar 183'), null);
 });
+
+// grupo-kits-v1 (09/12/2026): propostas de kit e combo vão no grupo 🎁 Kits e Combos MdV
+test('grupo-kits-v1: grupo kits configurado recebe o aviso', async () => {
+  const { api, envios } = apiGrupos({ jids: { kits: '120363000000000009@g.us' } });
+  const r = await api.alert({ text: 'Proposta #300: kit 2', grupo: 'kits' });
+  assert.deepEqual([r.ok, r.sent, r.grupo], [true, 1, 'kits']);
+  assert.equal(envios[0].number, '120363000000000009@g.us');
+});
