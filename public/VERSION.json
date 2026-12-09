@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1036-robo-garantia-contexto",
+  "version": "v1.2.1037-envelope-2-medidas",
   "date": "2026-12-08",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1036-robo-garantia-contexto",
+  "tag": "v1.2.1037-envelope-2-medidas",
   "release_vps": "/var/www/mdv-site/releases/20261208-213500-v1-2-1034-insumos-layout",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô n8n: pergunta de garantia da marca com duas garantias (celular x padrão) responde UMA só, pelo contexto (pergunta, produto em foco/rascunho, lista ativa, mensagens recentes); sem contexto pergunta \"celular ou acessório?\" (até 2 vezes) e depois chama atendente. Nunca manda as duas.",
+  "summary": "Insumos e envio: envelope com só 2 medidas (C × L, altura NULL). Caixa automática: envelope estica com a espessura (maior+menor ≤ C, média+menor ≤ L, com folga, pode girar; espessura até o máximo configurável, padrão 4 cm). Escolha entre caixas e envelopes pela mais barata que cabe (empate: menor área C×L, depois volume).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -72,7 +72,7 @@
     "insumos_painel": "Publicado no painel 1.56.0 (1.57.0 mostra o nome novo do insumo sem recalcular). Trava de publicar da Lia: desligada pelo dono (não mexer).",
     "complementares_fotos": "Vagas USB-C, Micro USB, Lightning e USB-A nasceram SEM foto: o dono envia em Imagens complementares dos anúncios. Até lá, os rascunhos seguem sem complementares.",
     "complementares_publicados": "Anúncios já publicados no ML não recebem as complementares sozinhos: só os rascunhos novos ou corrigidos.",
-    "caixa_automatica_medidas": "Caixa automática só liga quando as caixas/envelopes tiverem medidas (C×L×A) em Insumos e envio; até lá vale o padrão da categoria.",
+    "caixa_automatica_medidas": "Caixa automática liga com caixas (C×L×A) e envelopes (C×L) com medidas em Insumos e envio; sem medidas vale o padrão da categoria.",
     "insumos_custos_reais": "Custos dos insumos, imposto %, gasolina da viagem e pacotes por viagem estão zerados: o dono preenche em Insumos e envio.",
     "insumos_lucro_venda": "Custo de envio estimado ainda não entra no lucro da venda do MdV (marketplaceSaleFinancials): próximo passo, usando custoEm (histórico) da data da venda.",
     "insumos_tiktok_saiu": "Baixa de estoque de insumos usa status SHIPPED/TO_CONFIRM_RECEIVE/COMPLETED/IN_TRANSIT/DELIVERED e shipment_status do ML; conferir os status reais do TikTok no cache quando o estoque for ligado.",
@@ -85,27 +85,30 @@
     "devolucao_shopee_mv_loja": "Link da Shopee MV usa company_settings.shopee_shop_id; sem ele, a Shopee MV fica sem \"ver anúncio\".",
     "etiqueta_faixa_ligar": "Formato com faixa DESLIGADO: depois que o dono aprovar a etiqueta de teste, criar ~/impressao-mdv/scripts/etiqueta-faixa.json com {\"ligado\": true} no CCE (vale na próxima etiqueta, sem reiniciar).",
     "etiqueta_faixa_ml_correios": "ML com Correios sem amostra: conferir a primeira etiqueta no formato com faixa.",
-    "robo_garantia_classificador": "Resposta curta à pergunta \"celular ou acessório?\" (ex.: \"celular\") depende do classificador mandar a mensagem para o fluxo de vendas; conferir na primeira conversa real."
+    "robo_garantia_classificador": "Resposta curta à pergunta \"celular ou acessório?\" (ex.: \"celular\") depende do classificador mandar a mensagem para o fluxo de vendas; conferir na primeira conversa real.",
+    "envelope_custo_zero": "Caixa/envelope com medidas e custo R$ 0,00 vence a escolha automática (menor custo): preencher o custo antes de pôr medidas."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "scripts/n8n-warranty-phone-context.cjs",
-    "tmp-tests/n8n-warranty-phone-context.test.cjs",
+    "services/insumosEnvio.cjs",
+    "pages/admin/settings/InsumosPage.tsx",
+    "components/insumos/insumosApi.ts",
+    "tmp-tests/insumos-envio.test.cjs",
+    "tmp-tests/insumos-envelope-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1036-robo-garantia-contexto.md"
+    "docs/versoes/2026-12-08-v1.2.1037-envelope-2-medidas.md"
   ],
   "validations": [
-    "tmp-tests/n8n-warranty-phone-context.test.cjs 7/7 contra o fluxo real (antes mandava as duas; celular no contexto → só celular; capa no contexto → só padrão; sem contexto → pergunta; \"celular\" depois da pergunta → só celular; ambíguo → 2ª pergunta → atendente)",
-    "scripts/n8n-sales-regression-gate.cjs ok (20 arquivos)",
-    "n8n-real-conversation-regressions 85/85",
-    "deploy-n8n-patch prévia ok; --apply ok; prévia depois = alreadyApplied"
+    "tmp-tests/insumos-envio.test.cjs 22/22 (5 novos: capinha 16×8×1,5 no envelope 20×28; 30×20×10 não cabe pela espessura; envelope girado; custo envelope × Caixa PP e empate; API alt NULL e espessura máxima)",
+    "tmp-tests/insumos-envelope-static.test.mjs, insumos-layout-static, insumos-envio-ui-static ok",
+    "sale-shipping-supplies + marketplace-sale-financials 13/13"
   ],
   "site_release": {
-    "status": "publicada",
+    "status": "pendente",
     "release": "/var/www/mdv-site/releases/20261208-213500-v1-2-1034-insumos-layout",
     "previous": "/var/www/mdv-site/releases/20261208-210000-v1-2-1032-devolucao-foto",
-    "note": "v1.2.1034: build num clone fora do Synology; VPS_SITE_SKIP_BUILD=1."
+    "note": "v1.2.1037: build fora do Synology; VPS_SITE_SKIP_BUILD=1."
   },
   "nginx_release": {
     "status": "publicada",
@@ -200,9 +203,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "pendente",
     "service": "mdv-api",
-    "note": "devolucao-foto-v1: node deploy-vps-server-only.cjs --marketplace-returns-only (só o módulo services/marketplaceReturns.cjs muda; o patch do server.js já existia)."
+    "note": "envelope-2-medidas-v1: node deploy-vps-server-only.cjs --insumos-envio-only (só services/insumosEnvio.cjs muda)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

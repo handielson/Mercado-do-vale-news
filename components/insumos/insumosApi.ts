@@ -4,10 +4,12 @@ import { vpsClient } from '@/services/vpsClient';
 // insumos-medidas-v1: tipo envelope e medidas C × L × A (cm) nas caixas/envelopes; folga por lado na config.
 export type Insumo = { id: number; nome: string; tipo: 'etiqueta' | 'caixa' | 'envelope' | 'protecao' | 'outro'; custo_cents: number; sempre: number; ativo: number; ordem: number; estoque: number | null; estoque_min: number | null;
   comp_cm?: number | string | null; larg_cm?: number | string | null; alt_cm?: number | string | null };
-export type InsumosConfig = { imposto_pct: number | null; gasolina_viagem_cents: number; pacotes_por_viagem: number; gasolina_por_pacote_cents: number; folga_cm?: number };
+export type InsumosConfig = { imposto_pct: number | null; gasolina_viagem_cents: number; pacotes_por_viagem: number; gasolina_por_pacote_cents: number; folga_cm?: number; envelope_esp_max_cm?: number };
 export const ehEmbalagem = (i: { tipo: string }) => i.tipo === 'caixa' || i.tipo === 'envelope';
 export const cmTexto = (v: unknown) => (v == null || v === '' ? '' : String(Math.round(Number(v) * 10) / 10).replace('.', ','));
-export const medidasTexto = (i: Insumo) => (i.comp_cm && i.larg_cm && i.alt_cm ? `${cmTexto(i.comp_cm)}×${cmTexto(i.larg_cm)}×${cmTexto(i.alt_cm)}` : '');
+// envelope-2-medidas-v1: envelope é plano (só C × L).
+export const medidasTexto = (i: Insumo) => (i.tipo === 'envelope' ? (i.comp_cm && i.larg_cm ? `${cmTexto(i.comp_cm)}×${cmTexto(i.larg_cm)}` : '')
+  : i.comp_cm && i.larg_cm && i.alt_cm ? `${cmTexto(i.comp_cm)}×${cmTexto(i.larg_cm)}×${cmTexto(i.alt_cm)}` : '');
 export type PadraoCategoria = { categoriaId: string; categoria: string; resumo: string; caixaId: number | null; extras: number[] };
 export type Regra = { origem: string; escopo: string | null; escopoId: string | null; caixaId: number | null; extras: number[]; semAuto?: string; auto?: { caixa: string } };
 export type EnvioProduto = {

@@ -45,7 +45,7 @@ const PADRAO = [
   { nome: 'Plástico bolha', tipo: 'protecao', sempre: 0, ordem: 20 },
   { nome: 'Fita adesiva', tipo: 'protecao', sempre: 0, ordem: 21 },
 ];
-const CONFIG_KEYS = { imposto_pct: 'pct', gasolina_viagem_cents: 'cents', pacotes_por_viagem: 'int', folga_cm: 'cm' };
+const CONFIG_KEYS = { imposto_pct: 'pct', gasolina_viagem_cents: 'cents', pacotes_por_viagem: 'int', folga_cm: 'cm', envelope_esp_max_cm: 'cm' };
 
 const txt = (v, n = 120) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const fail = (statusCode, message) => { throw Object.assign(new Error(message), { statusCode }); };
@@ -62,37 +62,55 @@ function medidasProduto(dimensions) {
   const m = [num(d?.height_cm), num(d?.width_cm), num(d?.depth_cm)];
   return m.every((x) => x != null && x > 0) ? m.sort((a, b) => b - a) : null;
 }
-/** Medidas da embalagem (comp_cm × larg_cm × alt_cm) em ordem decrescente, ou null. */
+// envelope-2-medidas-v1 (08/12/2026, pedido do dono: "para envelope não tem as 3 medidas"): envelope é PLANO, só C × L.
+//   alt_cm do envelope fica NULL (e é ignorado se vier). O envelope estica com a espessura do produto:
+//   produto ordenado (maior ≥ média ≥ menor) cabe se maior + menor ≤ C − 2·folga, média + menor ≤ L − 2·folga
+//   (ou com o envelope girado, C↔L) e menor ≤ "Espessura máxima no envelope" (config envelope_esp_max_cm, padrão 4 cm).
+//   Escolha da automática: a MAIS BARATA entre as que cabem (caixa ou envelope); empate: menor área C × L, depois menor volume, depois ordem.
+const ESP_MAX_PADRAO_CM = 4;
+const ehEnvelope = (i) => i?.tipo === 'envelope';
+/** Medidas da embalagem em ordem decrescente, ou null. Caixa: [3 medidas]. Envelope: [C, L] (plano). */
 function medidasInsumo(i) {
-  const m = [num(i?.comp_cm), num(i?.larg_cm), num(i?.alt_cm)];
+  const m = ehEnvelope(i) ? [num(i?.comp_cm), num(i?.larg_cm)] : [num(i?.comp_cm), num(i?.larg_cm), num(i?.alt_cm)];
   return m.every((x) => x != null && x > 0) ? m.sort((a, b) => b - a) : null;
 }
-const volume = (m) => (m ? m[0] * m[1] * m[2] : 0);
-/** O produto (medidas ordenadas) cabe na embalagem? Caixa: folga nos 3 lados. Envelope: folga no comprimento e na largura. */
-function cabe(prodMedidas, insumo, folgaCm = FOLGA_PADRAO_CM) {
-  const b = medidasInsumo(insumo); if (!prodMedidas || !b) return false;
+const volume = (m) => (m && m.length === 3 ? m[0] * m[1] * m[2] : 0);
+const area = (m) => (m ? m[0] * m[1] : 0);
+/** O produto (medidas ordenadas) cabe na embalagem? Caixa: folga nos 3 lados. Envelope: estica com a espessura (regra acima). */
+function cabe(prodMedidas, insumo, folgaCm = FOLGA_PADRAO_CM, espMaxCm = ESP_MAX_PADRAO_CM) {
+  if (!prodMedidas || !insumo) return false;
   const f = Math.max(0, Number(folgaCm) || 0);
-  const folgas = insumo.tipo === 'envelope' ? [2 * f, 2 * f, 0] : [2 * f, 2 * f, 2 * f];
-  return prodMedidas.every((x, k) => x + folgas[k] <= b[k] + 1e-9);
+  if (ehEnvelope(insumo)) {
+    const C = num(insumo.comp_cm); const L = num(insumo.larg_cm);
+    if (!(C > 0) || !(L > 0)) return false;
+    const [maior, media, menor] = prodMedidas;
+    const esp = num(espMaxCm) > 0 ? num(espMaxCm) : ESP_MAX_PADRAO_CM;
+    if (menor > esp + 1e-9) return false;
+    const ok = (c, l) => maior + menor <= c - 2 * f + 1e-9 && media + menor <= l - 2 * f + 1e-9;
+    return ok(C, L) || ok(L, C);
+  }
+  const b = medidasInsumo(insumo); if (!b) return false;
+  return prodMedidas.every((x, k) => x + 2 * f <= b[k] + 1e-9);
 }
-/** Menor embalagem ativa (menor volume; empate: menor custo, depois ordem) onde o produto cabe. {caixa, motivo, medidas}. */
-function caixaAutomatica(prod, insumos, folgaCm = FOLGA_PADRAO_CM) {
+/** Embalagem ativa mais barata onde o produto cabe (empate: menor área C×L, menor volume, ordem). {caixa, motivo, medidas}. */
+function caixaAutomatica(prod, insumos, folgaCm = FOLGA_PADRAO_CM, espMaxCm = ESP_MAX_PADRAO_CM) {
   const medidas = medidasProduto(prod?.dimensions);
   if (!medidas) return { caixa: null, motivo: 'sem medida', medidas: null };
   const emb = (insumos || []).filter((i) => EMBALAGEM.has(i.tipo) && Number(i.ativo) !== 0 && Number(i.sempre) !== 1 && medidasInsumo(i));
   if (!emb.length) return { caixa: null, motivo: 'nenhuma caixa com medidas', medidas };
-  const cabem = emb.filter((i) => cabe(medidas, i, folgaCm))
-    .sort((a, b) => (volume(medidasInsumo(a)) - volume(medidasInsumo(b))) || ((Number(a.custo_cents) || 0) - (Number(b.custo_cents) || 0)) || (Number(a.ordem) - Number(b.ordem)));
+  const cabem = emb.filter((i) => cabe(medidas, i, folgaCm, espMaxCm))
+    .sort((a, b) => ((Number(a.custo_cents) || 0) - (Number(b.custo_cents) || 0))
+      || (area(medidasInsumo(a)) - area(medidasInsumo(b))) || (volume(medidasInsumo(a)) - volume(medidasInsumo(b))) || (Number(a.ordem) - Number(b.ordem)));
   if (!cabem.length) return { caixa: null, motivo: 'nenhuma caixa cabe', medidas };
   // "cabe deitado": a altura cadastrada do produto não entra na altura da caixa em pé (o giro resolveu). Regra do dono:
-  // compara maior com maior, média com média, menor com menor — nunca altura com altura pelo nome.
+  // compara maior com maior, média com média, menor com menor — nunca altura com altura pelo nome. (Envelope é plano: não se aplica.)
   const h = num(json(prod?.dimensions)?.height_cm); const f = Math.max(0, Number(folgaCm) || 0);
-  const deitado = h != null && h + (cabem[0].tipo === 'envelope' ? 0 : 2 * f) > Number(num(cabem[0].alt_cm)) + 1e-9;
+  const deitado = !ehEnvelope(cabem[0]) && h != null && h + 2 * f > Number(num(cabem[0].alt_cm)) + 1e-9;
   return { caixa: cabem[0], motivo: '', medidas, deitado };
 }
-/** "Caixa M 20×15×8" (nome + medidas, se tiver). */
+/** "Caixa M 20×15×8" / "Envelope P1 30×20" (nome + medidas, se tiver). */
 function nomeComMedidas(i) {
-  const m = [num(i?.comp_cm), num(i?.larg_cm), num(i?.alt_cm)];
+  const m = ehEnvelope(i) ? [num(i?.comp_cm), num(i?.larg_cm)] : [num(i?.comp_cm), num(i?.larg_cm), num(i?.alt_cm)];
   return m.every((x) => x != null && x > 0) ? `${i.nome} ${m.map(cm).join('×')}` : String(i?.nome || '');
 }
 /** Regra efetiva do produto: { origem, escopo, escopoId, caixaId, extras } ou origem 'nenhuma' (só os "sempre").
@@ -107,7 +125,7 @@ function regraEfetiva(prod, regras, opts = {}) {
   const cat = r('categoria', prod?.category_id);
   let semAuto = null;
   if (Array.isArray(opts.insumos)) {
-    const a = caixaAutomatica(prod, opts.insumos, opts.folgaCm);
+    const a = caixaAutomatica(prod, opts.insumos, opts.folgaCm, opts.espMaxCm);
     if (a.caixa) {
       return { origem: 'automática pelo tamanho', escopo: 'auto', escopoId: null, caixaId: Number(a.caixa.id),
         extras: cat ? de(cat, '', 'categoria', prod.category_id).extras : [], auto: { caixa: nomeComMedidas(a.caixa), medidas: a.medidas } };
@@ -123,7 +141,9 @@ function custoPedido(regrasItens, insumos, config) {
   const linhas = [];
   for (const i of ativo.values()) if (Number(i.sempre) === 1) linhas.push({ id: Number(i.id), nome: i.nome, tipo: i.tipo, cents: Number(i.custo_cents) || 0 });
   const caixas = regrasItens.map((r) => ativo.get(Number(r.caixaId))).filter((c) => c && EMBALAGEM.has(c.tipo) && Number(c.sempre) !== 1);
-  const maior = (a, b) => { const va = volume(medidasInsumo(a)), vb = volume(medidasInsumo(b)); return (va && vb ? vb - va : 0) || (Number(b.ordem) - Number(a.ordem)) || (Number(b.custo_cents) - Number(a.custo_cents)); };
+  // envelope-2-medidas-v1: caixa vence envelope (o item do envelope vai dentro da caixa); entre envelopes, a maior área C × L.
+  const tam = (x) => { const m = medidasInsumo(x); return ehEnvelope(x) ? area(m) : volume(m); };
+  const maior = (a, b) => { if (ehEnvelope(a) !== ehEnvelope(b)) return ehEnvelope(a) ? 1 : -1; const va = tam(a), vb = tam(b); return (va && vb ? vb - va : 0) || (Number(b.ordem) - Number(a.ordem)) || (Number(b.custo_cents) - Number(a.custo_cents)); };
   if (caixas.length) { const c = caixas.sort(maior)[0]; linhas.push({ id: Number(c.id), nome: c.nome, tipo: c.tipo, cents: Number(c.custo_cents) || 0 }); }
   const extras = new Set(regrasItens.flatMap((r) => r.extras || []).map(Number));
   for (const id of extras) { const e = ativo.get(id); if (e && Number(e.sempre) !== 1 && !EMBALAGEM.has(e.tipo)) linhas.push({ id, nome: e.nome, tipo: e.tipo, cents: Number(e.custo_cents) || 0 }); }
@@ -166,10 +186,15 @@ function itensSaidos(sale) {
 }
 
 /** Medidas do corpo: {comp_cm, larg_cm, alt_cm}. undefined = não veio; null = limpar (os 3 vazios); [c, l, a] validado. */
-function lerMedidas(body = {}) {
+function lerMedidas(body = {}, tipo = null) {
   const ks = ['comp_cm', 'larg_cm', 'alt_cm'];
   if (ks.every((k) => body[k] === undefined)) return undefined;
   const v = ks.map((k) => (body[k] === '' || body[k] == null ? null : num(body[k])));
+  if (tipo === 'envelope') { // envelope-2-medidas-v1: só C × L; a altura (espessura) fica NULL
+    if (v[0] == null && v[1] == null) return null;
+    if ([v[0], v[1]].some((x) => x == null || !(x > 0 && x <= 300))) fail(400, 'Medidas do envelope: comprimento e largura de 0,1 a 300 cm (os dois).');
+    return [Math.round(v[0] * 10) / 10, Math.round(v[1] * 10) / 10, null];
+  }
   if (v.every((x) => x == null)) return null;
   if (v.some((x) => x == null || !(x > 0 && x <= 300))) fail(400, 'Medidas: comprimento, largura e altura de 0,1 a 300 cm (os três).');
   return v.map((x) => Math.round(x * 10) / 10);
@@ -225,7 +250,8 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
     const m = Object.fromEntries((rows || []).map((r) => [r.k, r.v]));
     return { imposto_pct: m.imposto_pct == null || m.imposto_pct === '' ? null : Number(m.imposto_pct), gasolina_viagem_cents: Number(m.gasolina_viagem_cents) || 0,
       pacotes_por_viagem: Math.max(1, Number(m.pacotes_por_viagem) || 1), estoque_desde: m.estoque_desde || null,
-      folga_cm: m.folga_cm == null || m.folga_cm === '' || !Number.isFinite(Number(m.folga_cm)) ? FOLGA_PADRAO_CM : Number(m.folga_cm) };
+      folga_cm: m.folga_cm == null || m.folga_cm === '' || !Number.isFinite(Number(m.folga_cm)) ? FOLGA_PADRAO_CM : Number(m.folga_cm),
+      envelope_esp_max_cm: !(Number(m.envelope_esp_max_cm) > 0) ? ESP_MAX_PADRAO_CM : Number(m.envelope_esp_max_cm) };
   }
   async function regras() {
     await ensure();
@@ -248,7 +274,7 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
     const [ins, cfg, rg, prods] = await Promise.all([insumos(), config(), regras(), produtos(ids)]);
     const envio = {};
     for (const p of prods) {
-      const regra = regraEfetiva(p, rg, { insumos: ins, folgaCm: cfg.folga_cm });
+      const regra = regraEfetiva(p, rg, { insumos: ins, folgaCm: cfg.folga_cm, espMaxCm: cfg.envelope_esp_max_cm });
       const c = custoPedido([regra], ins, cfg);
       envio[p.id] = { custoCents: c.cents, linhas: c.linhas, origem: regra.origem, resumo: resumoRegra(regra, ins), ...(regra.semAuto ? { semAuto: regra.semAuto } : {}) };
     }
@@ -267,7 +293,7 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
       cfg = { ...cfg0 };
       for (const k of ['imposto_pct', 'gasolina_viagem_cents', 'pacotes_por_viagem']) { const v = daEpoca(k); if (v !== undefined) cfg[k] = v == null || v === '' ? null : Number(v); }
     }
-    const c = custoPedido(prods.map((p) => regraEfetiva(p, rg, { insumos: ins, folgaCm: cfg.folga_cm })), ins, cfg);
+    const c = custoPedido(prods.map((p) => regraEfetiva(p, rg, { insumos: ins, folgaCm: cfg.folga_cm, espMaxCm: cfg.envelope_esp_max_cm })), ins, cfg);
     return envioDaVenda(c, cfg.imposto_pct, receitaCents);
   }
 
@@ -297,9 +323,9 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
     // (mdv_envio_regra.caixa_id/extras), então o nome novo aparece sozinho no Envio do produto, no Financeiro da venda e no painel.
     // Nome vazio não salva; nome igual a outro (sem diferença de maiúscula/acento) avisa.
     if (body.nome !== undefined && body.nome !== null && !nome) fail(400, 'O nome do insumo não pode ficar vazio.');
-    const medidas = lerMedidas(body); // insumos-medidas-v1: undefined = não mexe; null = limpa; [c, l, a]
     if (nome) await nomeLivre(nome, id);
     if (!id) {
+      const medidas = lerMedidas(body, tipo); // insumos-medidas-v1: undefined = não mexe; null = limpa; [c, l, a] (envelope: a = null)
       if (!nome || !tipo) fail(400, 'Informe nome e tipo.');
       if (tipo === 'etiqueta') fail(400, 'Já existe a etiqueta (custo fixo de todo envio).');
       if (medidas && !EMBALAGEM.has(tipo)) fail(400, 'Medidas só em caixa ou envelope.');
@@ -312,6 +338,7 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
     const [[atual]] = await pool.query('SELECT id, tipo, custo_cents, sempre FROM mdv_insumos WHERE id = ?', [id]);
     if (atual && atual.tipo === 'etiqueta' && body.tipo != null && body.tipo !== 'etiqueta') fail(400, 'A etiqueta não muda de tipo.');
     if (!atual) fail(404, 'Insumo não encontrado.');
+    const medidas = lerMedidas(body, atual.tipo);
     const mudouCusto = custo != null && custo !== Number(atual.custo_cents);
     const sets = []; const vals = [];
     if (nome) { sets.push('nome = ?'); vals.push(nome); }
@@ -346,6 +373,7 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
     if (body.imposto_pct !== undefined) { const v = body.imposto_pct === '' || body.imposto_pct == null ? null : Number(String(body.imposto_pct).replace(',', '.')); if (v != null && !(v >= 0 && v <= 50)) fail(400, 'Imposto deve ser de 0 a 50%.'); vals.imposto_pct = v; }
     if (body.gasolina_viagem !== undefined) { const v = cents(body.gasolina_viagem); if (v == null) fail(400, 'Custo da viagem inválido.'); vals.gasolina_viagem_cents = v; }
     if (body.folga_cm !== undefined) { const v = body.folga_cm === '' || body.folga_cm == null ? FOLGA_PADRAO_CM : num(body.folga_cm); if (v == null || !(v >= 0 && v <= 5)) fail(400, 'Folga: de 0 a 5 cm por lado.'); vals.folga_cm = v; }
+    if (body.envelope_esp_max_cm !== undefined) { const v = body.envelope_esp_max_cm === '' || body.envelope_esp_max_cm == null ? ESP_MAX_PADRAO_CM : num(body.envelope_esp_max_cm); if (v == null || !(v > 0 && v <= 30)) fail(400, 'Espessura máxima no envelope: de 0,1 a 30 cm.'); vals.envelope_esp_max_cm = v; }
     if (body.pacotes_por_viagem !== undefined) { const v = Number.parseInt(body.pacotes_por_viagem, 10); if (!(v >= 1 && v <= 1000)) fail(400, 'Pacotes por viagem: de 1 a 1000.'); vals.pacotes_por_viagem = v; }
     for (const [k, v] of Object.entries(vals)) {
       await pool.query('INSERT INTO mdv_insumos_config (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [k, v == null ? null : String(v)]);
@@ -357,14 +385,14 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
     const [p] = await produtos([productId]);
     if (!p) fail(404, 'Produto não encontrado.');
     const [ins, cfg, rg] = await Promise.all([insumos(), config(), regras()]);
-    const regra = regraEfetiva(p, rg, { insumos: ins, folgaCm: cfg.folga_cm });
-    const auto = caixaAutomatica(p, ins, cfg.folga_cm);
+    const regra = regraEfetiva(p, rg, { insumos: ins, folgaCm: cfg.folga_cm, espMaxCm: cfg.envelope_esp_max_cm });
+    const auto = caixaAutomatica(p, ins, cfg.folga_cm, cfg.envelope_esp_max_cm);
     const cat = rg.find((r) => r.escopo === 'categoria' && String(r.escopo_id) === String(p.category_id));
     const padraoCat = cat ? regraEfetiva({ category_id: p.category_id }, [cat]) : null;
     const c = custoPedido([regra], ins, cfg);
     return { produto: { id: p.id, nome: p.name, sku: p.sku, categoriaId: p.category_id || null, categoria: await nomeCategoria(p.category_id), familiaId: p.parent_id || null },
       regra, custo: c, insumos: ins, padraoCategoria: padraoCat ? { ...padraoCat, resumo: resumoRegra(padraoCat, ins) } : null,
-      imposto_pct: cfg.imposto_pct, folga_cm: cfg.folga_cm,
+      imposto_pct: cfg.imposto_pct, folga_cm: cfg.folga_cm, envelope_esp_max_cm: cfg.envelope_esp_max_cm,
       // insumos-medidas-v1: o que a caixa automática acharia (mesmo quando há regra manual) e o motivo quando não acha
       automatica: { caixaId: auto.caixa ? Number(auto.caixa.id) : null, caixa: auto.caixa ? nomeComMedidas(auto.caixa) : null, motivo: auto.motivo, deitado: !!auto.deitado,
         medidas: auto.medidas, medidasTexto: auto.medidas ? medidasTextoProduto(p.dimensions) : null } };
@@ -444,7 +472,7 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
         const [[ja]] = await pool.query("SELECT 1 AS x FROM mdv_insumos_mov WHERE motivo = 'envio' AND ref = ? LIMIT 1", [ref]);
         if (ja) continue;
         const [prods] = await pool.query('SELECT id, sku, parent_id, model_id, category_id, dimensions FROM products WHERE sku IN (?)', [[...itens.keys()]]);
-        const c = custoPedido((prods || []).map((p) => regraEfetiva(p, rg, { insumos: ins, folgaCm: cfg.folga_cm })), ins, cfg);
+        const c = custoPedido((prods || []).map((p) => regraEfetiva(p, rg, { insumos: ins, folgaCm: cfg.folga_cm, espMaxCm: cfg.envelope_esp_max_cm })), ins, cfg);
         const usados = c.linhas.filter((l) => l.id != null && ins.find((i) => Number(i.id) === l.id)?.estoque != null);
         if (!usados.length) { await pool.query("INSERT IGNORE INTO mdv_insumos_mov (insumo_id, qtd, motivo, ref) VALUES (0, 0, 'envio', ?)", [ref]); continue; }
         for (const l of usados) {
@@ -496,4 +524,4 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
 }
 
 module.exports = { createInsumosEnvio, regraEfetiva, custoPedido, envioDaVenda, gasolinaPorPacote, custoEm, resumoRegra, itensSaidos, PADRAO, TIPOS, brl,
-  caixaAutomatica, medidasProduto, medidasInsumo, cabe, nomeComMedidas, lerMedidas, EMBALAGEM, FOLGA_PADRAO_CM };
+  caixaAutomatica, medidasProduto, medidasInsumo, cabe, nomeComMedidas, lerMedidas, EMBALAGEM, FOLGA_PADRAO_CM, ESP_MAX_PADRAO_CM };

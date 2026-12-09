@@ -2,7 +2,7 @@
 // insumos-envio-v1 (08/12/2026, pedido do dono): insumos e custo de envio por pedido, padrão da categoria, estoque de insumos.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createInsumosEnvio, regraEfetiva, custoPedido, gasolinaPorPacote, custoEm, resumoRegra, itensSaidos, caixaAutomatica, cabe, medidasProduto, lerMedidas } = require('../services/insumosEnvio.cjs');
+const { createInsumosEnvio, regraEfetiva, custoPedido, gasolinaPorPacote, custoEm, resumoRegra, itensSaidos, caixaAutomatica, cabe, medidasProduto, lerMedidas, nomeComMedidas } = require('../services/insumosEnvio.cjs');
 
 const INS = [
   { id: 1, nome: 'Etiqueta', tipo: 'etiqueta', custo_cents: 30, sempre: 1, ativo: 1, ordem: 1 },
@@ -267,8 +267,10 @@ test('caixa automática: o produto gira, fica a de menor volume, envelope aceita
   assert.equal(caixaAutomatica({ dimensions: dims(5, 15, 10) }, EMB, 1).caixa.nome, 'Caixa M');
   // capinha 20 × 14 × 2: envelope (25×18×2, volume 900) é menor que a M (2400) e a espessura 2 entra sem folga
   assert.equal(caixaAutomatica({ dimensions: dims(20, 14, 2) }, EMB, 0.5).caixa.nome, 'Envelope bolha');
-  // 3 cm de espessura não entra no envelope (altura 2): Caixa M (20+1 > 20? 20,0+1=21 > 20 → não) → Caixa G
-  assert.equal(caixaAutomatica({ dimensions: dims(20, 14, 3) }, EMB, 0.5).caixa.nome, 'Caixa G');
+  // envelope-2-medidas-v1: o envelope é plano e estica: 20 × 14 × 3 cabe (20+3 ≤ 24, 14+3 ≤ 17, 3 ≤ 4)
+  assert.equal(caixaAutomatica({ dimensions: dims(20, 14, 3) }, EMB, 0.5).caixa.nome, 'Envelope bolha');
+  // 4,5 cm de espessura passa do limite (4): Caixa M (20+1 > 20 → não) → Caixa G
+  assert.equal(caixaAutomatica({ dimensions: dims(20, 14, 4.5) }, EMB, 0.5).caixa.nome, 'Caixa G');
   assert.equal(cabe(medidasProduto(dims(19, 14, 7)), EMB[1], 0.5), true, '19×14×7 cabe na M 20×15×8 com 0,5 por lado');
 });
 
@@ -324,6 +326,7 @@ test('medidas: só caixa/envelope, os três de 0,1 a 300, vazio limpa; folga na 
   await assert.rejects(st.svc.salvarInsumo({ comp_cm: 1, larg_cm: 1, alt_cm: 1 }, {}, id(st, 'Plástico bolha')), /só em caixa ou envelope/);
   const env = await st.svc.salvarInsumo({ nome: 'Envelope bolha', tipo: 'envelope', custo: '0,40', comp_cm: 25, larg_cm: 18, alt_cm: 2 }, {});
   assert.equal(st.ins.find((i) => i.id === env.id).tipo, 'envelope');
+  assert.equal(st.ins.find((i) => i.id === env.id).alt_cm, null, 'envelope: altura salva NULL');
   const r = await st.svc.salvarConfig({ folga_cm: '0,5' });
   assert.equal(r.config.folga_cm, 0.5);
   await assert.rejects(st.svc.salvarConfig({ folga_cm: 9 }), /0 a 5/);
@@ -331,7 +334,7 @@ test('medidas: só caixa/envelope, os três de 0,1 a 300, vazio limpa; folga na 
   st.prods[0].dimensions = dims(19, 14, 7); st.prods[1].dimensions = dims(20, 14, 2);
   const e = await st.svc.envioDoProduto('p1');
   assert.equal(e.regra.origem, 'automática pelo tamanho'); assert.equal(e.automatica.caixa, 'Caixa M 20×15×8'); assert.equal(e.automatica.medidasTexto, '14 × 19 × 7 cm');
-  assert.equal((await st.svc.envioDoProduto('p2')).automatica.caixa, 'Envelope bolha 25×18×2');
+  assert.equal((await st.svc.envioDoProduto('p2')).automatica.caixa, 'Envelope bolha 25×18', 'envelope: só C × L');
   const s3 = await st.svc.envioDoProduto('p3');
   assert.equal(s3.automatica.motivo, 'sem medida'); assert.equal(s3.regra.semAuto, 'sem medida');
   // trocar à mão vira regra do produto e vence a automática
@@ -344,4 +347,76 @@ test('medidas: só caixa/envelope, os três de 0,1 a 300, vazio limpa; folga na 
   // painel (rota do monitor) usa a automática
   const pn = await st.svc.paraProdutos(['p3']);
   assert.equal(pn.envio.p3.semAuto, 'sem medida');
+});
+
+
+// envelope-2-medidas-v1 (08/12/2026, pedido do dono: "para envelope não tem as 3 medidas"): envelope só C × L; estica com a espessura.
+const ENV = (extra = {}) => ({ id: 30, nome: 'Envelope 20x28', tipo: 'envelope', custo_cents: 35, sempre: 0, ativo: 1, ordem: 9, comp_cm: 20, larg_cm: 28, alt_cm: null, ...extra });
+const PP = { id: 31, nome: 'Caixa PP', tipo: 'caixa', custo_cents: 70, sempre: 0, ativo: 1, ordem: 10, comp_cm: 16, larg_cm: 11, alt_cm: 8 };
+
+test('envelope 2 medidas: capinha 16×8×1,5 cabe no envelope 20×28', () => {
+  const a = caixaAutomatica({ dimensions: dims(16, 8, 1.5) }, [ENV()], 0.5);
+  assert.equal(a.caixa?.nome, 'Envelope 20x28'); assert.equal(a.deitado, false);
+  assert.equal(nomeComMedidas(ENV()), 'Envelope 20x28 20×28');
+  assert.equal(regraEfetiva({ id: 'x', dimensions: dims(16, 8, 1.5) }, [], { insumos: [ENV()], folgaCm: 0.5 }).auto.caixa, 'Envelope 20x28 20×28');
+  // alt_cm antigo no envelope é ignorado
+  assert.equal(cabe(medidasProduto(dims(16, 8, 1.5)), ENV({ alt_cm: 0.2 }), 0.5), true);
+});
+
+test('envelope 2 medidas: 30×20×10 não cabe (espessura), nem num envelope enorme; limite configurável', () => {
+  const grande = ENV({ comp_cm: 80, larg_cm: 80 });
+  assert.equal(cabe(medidasProduto(dims(30, 20, 10)), grande, 0.5), false, '10 > 4 cm');
+  assert.equal(cabe(medidasProduto(dims(30, 20, 10)), grande, 0.5, 12), true, 'com limite 12 cabe');
+  assert.equal(caixaAutomatica({ dimensions: dims(30, 20, 10) }, [ENV(), grande], 0.5).motivo, 'nenhuma caixa cabe');
+  assert.equal(cabe(medidasProduto(dims(16, 8, 4)), ENV(), 0.5), true, '4 cm (igual ao limite) cabe');
+  // soma estoura: 20 + 2 > 20 − 1 no lado curto, mas girado 20 + 2 ≤ 27 e 18 + 2 ≤ 19? não → não cabe
+  assert.equal(cabe(medidasProduto(dims(20, 18, 2)), ENV(), 0.5), false);
+});
+
+test('envelope 2 medidas: envelope girado (C↔L)', () => {
+  // 24 × 10 × 1 num envelope C 15 × L 30: normal 24+1 ≤ 14? não; girado 24+1 ≤ 29 e 10+1 ≤ 14 → cabe
+  const e = ENV({ comp_cm: 15, larg_cm: 30 });
+  assert.equal(cabe(medidasProduto(dims(24, 10, 1)), e, 0.5), true);
+  assert.equal(cabe(medidasProduto(dims(24, 10, 1)), ENV({ comp_cm: 30, larg_cm: 15 }), 0.5), true, 'mesmo resultado nas duas ordens');
+  assert.equal(cabe(medidasProduto(dims(24, 14, 1)), e, 0.5), false, '14+1 > 14 nos dois sentidos');
+});
+
+test('envelope 2 medidas: escolha pelo menor custo entre envelope e Caixa PP; empate = menor área', () => {
+  const p = { dimensions: dims(14, 8, 1.5) }; // cabe nos dois
+  assert.equal(caixaAutomatica(p, [PP, ENV({ custo_cents: 35 })], 0.5).caixa.nome, 'Envelope 20x28', 'envelope mais barato');
+  assert.equal(caixaAutomatica(p, [PP, ENV({ custo_cents: 90 })], 0.5).caixa.nome, 'Caixa PP', 'caixa mais barata');
+  assert.equal(caixaAutomatica(p, [ENV({ custo_cents: 70 }), PP], 0.5).caixa.nome, 'Caixa PP', 'empate: área 16×11 < 20×28');
+  // 2 envelopes reais: P1 30×20 (R$ 0,12) e M1 36×26 (R$ 0,22)
+  const P1 = ENV({ id: 40, nome: 'Envelope P1', custo_cents: 12, comp_cm: 30, larg_cm: 20 });
+  const M1 = ENV({ id: 41, nome: 'Envelope M1', custo_cents: 22, comp_cm: 36, larg_cm: 26 });
+  assert.equal(caixaAutomatica({ dimensions: dims(16, 8, 1.5) }, [PP, P1, M1], 0.5).caixa.nome, 'Envelope P1');
+  assert.equal(caixaAutomatica({ dimensions: dims(28, 18, 2) }, [PP, P1, M1], 0.5).caixa.nome, 'Envelope M1', '28+2 > 29 no P1; 30 ≤ 35 e 20 ≤ 25 no M1');
+  // pedido com caixa + envelope: a caixa (o envelope vai dentro); dois envelopes: o de maior área
+  assert.deepEqual(custoPedido([{ caixaId: 40 }, { caixaId: 31 }], [PP, P1, M1], {}).linhas.map((l) => l.nome), ['Caixa PP']);
+  assert.deepEqual(custoPedido([{ caixaId: 40 }, { caixaId: 41 }], [PP, P1, M1], {}).linhas.map((l) => l.nome), ['Envelope M1']);
+});
+
+test('envelope 2 medidas: API salva alt NULL, aceita sem altura; caixa continua exigindo as 3; espessura máxima na config', async () => {
+  assert.deepEqual(lerMedidas({ comp_cm: '20', larg_cm: '28', alt_cm: '' }, 'envelope'), [20, 28, null]);
+  assert.deepEqual(lerMedidas({ comp_cm: 20, larg_cm: 28 }, 'envelope'), [20, 28, null]);
+  assert.deepEqual(lerMedidas({ comp_cm: 20, larg_cm: 28, alt_cm: 3 }, 'envelope'), [20, 28, null], 'altura do envelope é descartada');
+  assert.equal(lerMedidas({ comp_cm: '', larg_cm: '' }, 'envelope'), null);
+  assert.throws(() => lerMedidas({ comp_cm: 20, larg_cm: '' }, 'envelope'), /os dois/);
+  assert.throws(() => lerMedidas({ comp_cm: 20, larg_cm: 28, alt_cm: '' }, 'caixa'), /os três/);
+  const st = mundo(); await st.svc.ensure();
+  const e = await st.svc.salvarInsumo({ nome: 'Envelope teste', tipo: 'envelope', custo: '0,35', comp_cm: 20, larg_cm: 28 }, {});
+  const row = st.ins.find((i) => i.id === e.id);
+  assert.deepEqual([row.comp_cm, row.larg_cm, row.alt_cm], [20, 28, null]);
+  await st.svc.salvarInsumo({ comp_cm: 22, larg_cm: 30, alt_cm: 5 }, {}, e.id);
+  assert.deepEqual([row.comp_cm, row.larg_cm, row.alt_cm], [22, 30, null], 'editar envelope também zera a altura');
+  await assert.rejects(st.svc.salvarInsumo({ comp_cm: 20, larg_cm: 15 }, {}, id(st, 'Caixa M')), /os três/);
+  assert.equal((await st.svc.config()).envelope_esp_max_cm, 4, 'padrão 4 cm');
+  assert.equal((await st.svc.salvarConfig({ envelope_esp_max_cm: '2,5' })).config.envelope_esp_max_cm, 2.5);
+  await assert.rejects(st.svc.salvarConfig({ envelope_esp_max_cm: 0 }), /0,1 a 30/);
+  // bloco Envio do produto: origem automática com o envelope
+  st.prods[0].dimensions = dims(16, 8, 1.5);
+  const env = await st.svc.envioDoProduto('p1');
+  assert.equal(env.regra.origem, 'automática pelo tamanho'); assert.equal(env.automatica.caixa, 'Envelope teste 22×30');
+  st.prods[0].dimensions = dims(16, 8, 3); // 3 > 2,5 configurado
+  assert.notEqual((await st.svc.envioDoProduto('p1')).automatica.caixa, 'Envelope teste 22×30');
 });

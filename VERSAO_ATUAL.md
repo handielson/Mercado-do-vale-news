@@ -1,3 +1,10 @@
+# v1.2.1037-envelope-2-medidas
+
+Data: 08/12/2026. Branch: `main`. Status: **publicada** (API + site, 08/12).
+Insumos e envio: envelope só com C × L (altura NULL); caixa automática com a regra do envelope plano (estica com a espessura, pode girar, espessura máxima configurável, padrão 4 cm) e escolha pela embalagem mais barata que cabe. Registro: `docs/versoes/2026-12-08-v1.2.1037-envelope-2-medidas.md`.
+
+---
+
 # v1.2.1036-robo-garantia-contexto
 
 Data: 08/12/2026. Branch: `main`. Status: **publicada** (n8n, 08/12).

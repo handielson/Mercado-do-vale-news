@@ -13,6 +13,8 @@ const TIPO: Record<string, string> = { etiqueta: 'Etiqueta (sempre)', caixa: 'Ca
 const input = 'h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-blue-400';
 // insumos-layout-v1: campos de medida sem o px-2 (as classes de largura/padding brigavam com as do `input`), para caber "22,5".
 const inputMedida = 'h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-0.5 text-center text-sm outline-none focus:border-blue-400';
+// envelope-2-medidas-v1 (08/12/2026, pedido do dono: "para envelope não tem as 3 medidas"): envelope é plano, só C × L.
+// Na linha do envelope o campo A some (o lugar fica vazio: colunas alinhadas com as caixas); a API grava a altura NULL.
 
 function LinhaInsumo({ i, onSalvo }: { i: Insumo; onSalvo: (msg: string) => void }) {
   const [nome, setNome] = useState(i.nome);
@@ -27,11 +29,12 @@ function LinhaInsumo({ i, onSalvo }: { i: Insumo; onSalvo: (msg: string) => void
     try { await fn(); onSalvo(msg); } catch (e) { setErro(errorText(e)); } finally { setOcupado(false); }
   };
   const emb = ehEmbalagem(i);
-  const medMudou = emb && (med.c !== cmTexto(i.comp_cm) || med.l !== cmTexto(i.larg_cm) || med.a !== cmTexto(i.alt_cm));
+  const envelope = i.tipo === 'envelope';
+  const medMudou = emb && (med.c !== cmTexto(i.comp_cm) || med.l !== cmTexto(i.larg_cm) || (!envelope && med.a !== cmTexto(i.alt_cm)));
   const mudou = nome !== i.nome || medMudou || custo !== reais(i.custo_cents) || minimo !== (i.estoque_min == null ? '' : String(i.estoque_min));
   const salvarLinha = () => {
     if (!nome.trim()) { setErro('O nome não pode ficar vazio.'); return; }
-    void run(() => insumosApi.salvar(i.id, { nome: nome.trim(), custo, estoque_min: minimo, ...(emb ? { comp_cm: med.c, larg_cm: med.l, alt_cm: med.a } : {}) }), `${nome.trim()} salvo.`);
+    void run(() => insumosApi.salvar(i.id, { nome: nome.trim(), custo, estoque_min: minimo, ...(emb ? { comp_cm: med.c, larg_cm: med.l, alt_cm: envelope ? '' : med.a } : {}) }), `${nome.trim()} salvo.`);
   };
   // insumos-layout-v1 (08/12/2026, pedido do dono): colunas de largura fixa (colgroup na tabela), tudo centrado na vertical,
   // sem quebra de linha; "Salvar" sempre no mesmo lugar (na Etiqueta, um espaço invisível do tamanho do "Arquivar").
@@ -41,8 +44,9 @@ function LinhaInsumo({ i, onSalvo }: { i: Insumo; onSalvo: (msg: string) => void
       <div className="truncate text-xs font-normal text-slate-500">{TIPO[i.tipo] || i.tipo}{i.sempre && i.tipo !== 'etiqueta' ? ' · sempre' : ''}{!i.ativo ? ' · arquivado' : ''}</div></td>
     <td className="py-2 pr-3">{emb ? <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1 text-xs text-slate-500">
       <input value={med.c} onChange={(e) => setMed({ ...med, c: e.target.value })} inputMode="decimal" placeholder="C" aria-label="Comprimento (cm)" className={inputMedida} /><span>×</span>
-      <input value={med.l} onChange={(e) => setMed({ ...med, l: e.target.value })} inputMode="decimal" placeholder="L" aria-label="Largura (cm)" className={inputMedida} /><span>×</span>
-      <input value={med.a} onChange={(e) => setMed({ ...med, a: e.target.value })} inputMode="decimal" placeholder="A" aria-label="Altura (cm)" className={inputMedida} /></div>
+      <input value={med.l} onChange={(e) => setMed({ ...med, l: e.target.value })} inputMode="decimal" placeholder="L" aria-label="Largura (cm)" className={inputMedida} />
+      {envelope ? <><span aria-hidden="true" className="invisible">×</span><span className="text-center text-[10px] leading-tight text-slate-400" title="Envelope é plano: só comprimento × largura">plano</span></>
+        : <><span>×</span><input value={med.a} onChange={(e) => setMed({ ...med, a: e.target.value })} inputMode="decimal" placeholder="A" aria-label="Altura (cm)" className={inputMedida} /></>}</div>
       : <div className="text-center text-xs text-slate-300">—</div>}</td>
     <td className="py-2 pr-3"><div className="flex items-center gap-1 text-sm">R$<input value={custo} onChange={(e) => setCusto(e.target.value)} inputMode="decimal" className={`${input} min-w-0`} /></div></td>
     <td className="whitespace-nowrap py-2 pr-3 text-sm">{i.estoque == null ? <span className="text-xs text-slate-400">sem controle</span> : i.estoque}
@@ -65,7 +69,7 @@ export default function InsumosPage() {
   const [insumos, setInsumos] = useState<Insumo[] | null>(null);
   const [cfg, setCfg] = useState<InsumosConfig | null>(null);
   const [padroes, setPadroes] = useState<PadraoCategoria[]>([]);
-  const [form, setForm] = useState({ imposto: '', gasolina: '', pacotes: '', folga: '0,5' });
+  const [form, setForm] = useState({ imposto: '', gasolina: '', pacotes: '', folga: '0,5', espMax: '4' });
   const [novo, setNovo] = useState<{ nome: string; tipo: string; custo: string; comp_cm: string; larg_cm: string; alt_cm: string } | null>(null);
   const [abrirCat, setAbrirCat] = useState('');
   const [erro, setErro] = useState('');
@@ -76,7 +80,7 @@ export default function InsumosPage() {
     try {
       const r = await insumosApi.painel();
       setInsumos(r.insumos); setCfg(r.config); setPadroes(r.padroesCategoria);
-      setForm({ imposto: r.config.imposto_pct == null ? '' : String(r.config.imposto_pct).replace('.', ','), gasolina: reais(r.config.gasolina_viagem_cents), pacotes: String(r.config.pacotes_por_viagem), folga: cmTexto(r.config.folga_cm ?? 0.5) });
+      setForm({ imposto: r.config.imposto_pct == null ? '' : String(r.config.imposto_pct).replace('.', ','), gasolina: reais(r.config.gasolina_viagem_cents), pacotes: String(r.config.pacotes_por_viagem), folga: cmTexto(r.config.folga_cm ?? 0.5), espMax: cmTexto(r.config.envelope_esp_max_cm ?? 4) });
     } catch (e) { setErro(errorText(e)); }
   };
   useEffect(() => { void carregar(); }, []);
@@ -84,14 +88,15 @@ export default function InsumosPage() {
 
   const salvarConfig = async () => {
     setSalvando(true); setErro('');
-    try { await insumosApi.config({ imposto_pct: form.imposto, gasolina_viagem: form.gasolina, pacotes_por_viagem: form.pacotes, folga_cm: form.folga }); ok('Custos da loja salvos.'); }
+    try { await insumosApi.config({ imposto_pct: form.imposto, gasolina_viagem: form.gasolina, pacotes_por_viagem: form.pacotes, folga_cm: form.folga, envelope_esp_max_cm: form.espMax }); ok('Custos da loja salvos.'); }
     catch (e) { setErro(errorText(e)); } finally { setSalvando(false); }
   };
   const criar = async () => {
     if (!novo) return;
     setSalvando(true); setErro('');
     const emb = novo.tipo === 'caixa' || novo.tipo === 'envelope';
-    try { await insumosApi.criar(emb ? novo : { nome: novo.nome, tipo: novo.tipo, custo: novo.custo }); setNovo(null); ok(`${novo.nome} criado.`); } catch (e) { setErro(errorText(e)); } finally { setSalvando(false); }
+    const corpo = !emb ? { nome: novo.nome, tipo: novo.tipo, custo: novo.custo } : novo.tipo === 'envelope' ? { ...novo, alt_cm: '' } : novo;
+    try { await insumosApi.criar(corpo); setNovo(null); ok(`${novo.nome} criado.`); } catch (e) { setErro(errorText(e)); } finally { setSalvando(false); }
   };
 
   if (!insumos || !cfg) return <div className="p-6 text-sm text-slate-500">{erro || <><Loader2 className="inline h-4 w-4 animate-spin" /> Carregando...</>}</div>;
@@ -104,14 +109,16 @@ export default function InsumosPage() {
 
     <section className="space-y-3 rounded-xl border bg-white p-4">
       <h2 className="font-semibold">Custos da loja</h2>
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <label className="text-sm">Imposto (% do preço de venda)<input value={form.imposto} onChange={(e) => setForm({ ...form, imposto: e.target.value })} inputMode="decimal" placeholder="ex.: 6" className={input} /></label>
         <label className="text-sm">Gasolina por viagem (R$)<input value={form.gasolina} onChange={(e) => setForm({ ...form, gasolina: e.target.value })} inputMode="decimal" className={input} /></label>
         <label className="text-sm">Pacotes por viagem (média)<input value={form.pacotes} onChange={(e) => setForm({ ...form, pacotes: e.target.value })} inputMode="numeric" className={input} /></label>
         <label className="text-sm">Folga da caixa por lado (cm)<input value={form.folga} onChange={(e) => setForm({ ...form, folga: e.target.value })} inputMode="decimal" placeholder="0,5" className={input} /></label>
+        <label className="text-sm">Espessura máxima no envelope (cm)<input value={form.espMax} onChange={(e) => setForm({ ...form, espMax: e.target.value })} inputMode="decimal" placeholder="4" className={input} /></label>
       </div>
       <div className="text-xs text-slate-600">Caixa automática: o produto (C × L × A do cadastro, girando) + a folga de cada lado tem que caber; fica a menor caixa/envelope.</div>
-      <div className="text-xs text-slate-600">No envelope, a folga vale só no comprimento e na largura (a altura é a espessura que ele aceita).</div>
+      <div className="text-xs text-slate-600">Envelope é plano (só C × L) e estica: cabe se maior + menor ≤ C e média + menor ≤ L (com a folga, pode girar) e a espessura até o máximo acima.</div>
+      <div className="text-xs text-slate-600">Entre as que cabem, fica a mais barata (empate: a menor).</div>
       <div className="text-xs text-slate-600">Gasolina por pacote: <b>{brl(gasPacote)}</b> (entra em todo envio).</div>
       <button type="button" onClick={salvarConfig} disabled={salvando} className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Salvar custos da loja</button>
     </section>
@@ -128,8 +135,9 @@ export default function InsumosPage() {
           <button type="button" onClick={() => setNovo(null)} className="rounded-lg border px-3 text-sm">Cancelar</button></div>
         {(novo.tipo === 'caixa' || novo.tipo === 'envelope') && <div className="flex items-center gap-1 text-sm sm:col-span-4">Medidas (cm):
           <input value={novo.comp_cm} onChange={(e) => setNovo({ ...novo, comp_cm: e.target.value })} inputMode="decimal" placeholder="Comprimento" className={`${input} w-28`} />×
-          <input value={novo.larg_cm} onChange={(e) => setNovo({ ...novo, larg_cm: e.target.value })} inputMode="decimal" placeholder="Largura" className={`${input} w-28`} />×
-          <input value={novo.alt_cm} onChange={(e) => setNovo({ ...novo, alt_cm: e.target.value })} inputMode="decimal" placeholder={novo.tipo === 'envelope' ? 'Espessura' : 'Altura'} className={`${input} w-28`} /></div>}
+          <input value={novo.larg_cm} onChange={(e) => setNovo({ ...novo, larg_cm: e.target.value })} inputMode="decimal" placeholder="Largura" className={`${input} w-28`} />
+          {novo.tipo === 'envelope' ? <span className="text-xs text-slate-500">(envelope é plano: só comprimento × largura)</span>
+            : <>×<input value={novo.alt_cm} onChange={(e) => setNovo({ ...novo, alt_cm: e.target.value })} inputMode="decimal" placeholder="Altura" className={`${input} w-28`} /></>}</div>}
       </div>}
       <div className="overflow-x-auto"><table className="w-full min-w-[920px] table-fixed">
         <colgroup><col /><col className="w-[180px]" /><col className="w-[112px]" /><col className="w-[96px]" /><col className="w-[76px]" /><col className="w-[164px]" /><col className="w-[160px]" /></colgroup>
@@ -139,7 +147,8 @@ export default function InsumosPage() {
       <ul className="list-disc space-y-1 pl-5 text-xs text-slate-500">
         <li>Custo por pedido: etiqueta + a maior caixa + proteções marcadas, uma vez só.</li>
         <li>Mudar o nome vale em todo lugar: os produtos guardam o insumo, não o nome.</li>
-        <li>Caixa/envelope com medidas: produto sem regra própria (nem da família ou do modelo) usa a menor onde cabe.</li>
+        <li>Caixa/envelope com medidas: produto sem regra própria (nem da família ou do modelo) usa a mais barata onde cabe.</li>
+        <li>Envelope: só comprimento × largura (é plano).</li>
         <li>Custo novo vale daqui para frente; vendas antigas usam o da época.</li>
         <li>Estoque: dê a primeira entrada para controlar; cada pedido enviado dá baixa.</li>
         <li>No mínimo, a Marta avisa no grupo (uma vez até a próxima entrada).</li>
