@@ -1,9 +1,9 @@
 {
-  "version": "v1.2.1040-ml-mensagem-real",
+  "version": "v1.2.1041-ml-mensagem-real",
   "date": "2026-12-08",
   "status": "pendente",
   "branch": "main",
-  "tag": "v1.2.1040-ml-mensagem-real",
+  "tag": "v1.2.1041-ml-mensagem-real",
   "release_vps": "/var/www/mdv-site/releases/20261209-010650",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Equipe de anúncios do ML (caso #245): o /items/validate devolve a mensagem real do ML em cada causa (code + message + tradução curta, ex.: \"COMPATIBLE_CELLPHONE aceita só 1 valor (foram 2)\"), não só o código (ml-validate-mensagem-v1, mercadoLivreServer.cjs mlCauses + agentMercadoLivreDraft.cjs validar). A rota de categoria diz maxValores 1 em atributo sem a tag multivalued (ml-limite-valores-v1). Painel 1.61.0: compatibilidade SEMPRE com 1 valor (o primeiro modelo) e os outros na compatibilidade da descrição (regra do dono).",
@@ -103,7 +103,7 @@
     "tmp-tests/agent-ml-draft.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-08-v1.2.1040-ml-mensagem-real.md"
+    "docs/versoes/2026-12-08-v1.2.1041-ml-mensagem-real.md"
   ],
   "validations": [
     "tmp-tests/agent-ml-draft.test.cjs 25/25",
