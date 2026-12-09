@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1053-grupo-kits",
+  "version": "v1.2.1054-grupo-fim-do-dia",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1053-grupo-kits",
+  "tag": "v1.2.1054-grupo-fim-do-dia",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Grupo 🎁 Kits e Combos MdV (grupo-kits-v1, dono 09/12): POST /agent/monitor/alert aceita grupo \"kits\"; a Clara lê o grupo (setor 🎁 Kits e Combos). Grupo criado pelo número do robô com os mesmos participantes do 🛒 Marketplaces; jid em agent_monitor_groups (setor kits). Painel 1.67.11: propostas de kit/combo e anúncio de kit vão nesse grupo; LNB em Antenas Parabólicas (#283).",
+  "summary": "Grupos dos agentes (grupo-fim-do-dia-v1, dono 09/12): proposta decidida sai do grupo (como antes); o que não depende de aprovação sai às 23:50 de Recife e cada grupo recebe o 📋 Resumo do dia, que fica. Vale nos 5 grupos (Marketplaces, Estoque, Atendimento, Sistema, Kits e Combos).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -98,22 +98,25 @@
     "reajuste_teste_instavel": "test/reajuste.test.js '1.61.1: configReajuste lê diario e o padrão é falso' (painel, agente de reajuste) oscila: o lerConfigEscritorio guarda por mtime e a gravação no mesmo milissegundo volta o cache antigo (passou 1 de 3 vezes).",
     "tiktok_taxa_fixa_extrato": "O extrato do TikTok só mostra a comissão (platform_commission_amount); a taxa fixa por item vem só da página oficial. A Tânia confere a comissão pelos repasses e a fixa pela web.",
     "prontidao_desligar": "Nota de prontidão LIGADA (painel 1.66.0). Voltar a \"tudo passa por mim\": botão no Escritório (📥 Propostas) ou node ~/painel-servidor/scripts/prontidao.js desligar.",
-    "kits_renumerado": "v1.2.1045 já estava reservada pelo agente das fotos do ML (docs/versoes/...-v1.2.1045-ml-fotos-prontidao.md): os kits sem limite viraram v1.2.1046 (tag v1.2.1045-kits-sem-limite apagada)."
+    "kits_renumerado": "v1.2.1045 já estava reservada pelo agente das fotos do ML (docs/versoes/...-v1.2.1045-ml-fotos-prontidao.md): os kits sem limite viraram v1.2.1046 (tag v1.2.1045-kits-sem-limite apagada).",
+    "grupo_fim_do_dia": "Primeiro fim do dia automático: 09/12 23:50 (Recife). Avisos enviados antes da publicação não estão registrados e ficam no grupo. Conferir: POST /agent/monitor/grupo/fim-do-dia {\"simular\": true}."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/botMonitorApi.cjs",
-    "services/claraComandos.cjs",
-    "tmp-tests/bot-monitor-api.test.cjs",
-    "docs/grupos/kits.svg",
-    "docs/grupos/kits.png",
+    "services/grupoLimpeza.cjs",
+    "services/claraComandosServer.cjs",
+    "services/marketplaceSalesGroup.cjs",
+    "services/stockAuditServer.cjs",
+    "scripts/deploy-grupo-limpeza.cjs",
+    "tmp-tests/grupo-fim-do-dia.test.cjs",
+    "tmp-tests/clara-comandos.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1053-grupo-kits.md"
+    "docs/versoes/2026-12-09-v1.2.1054-grupo-fim-do-dia.md"
   ],
   "validations": [
-    "tmp-tests/bot-monitor-api.test.cjs + clara-comandos.test.cjs 52/52 (novo: grupo-kits-v1)",
-    "painel 1.67.11: node --test test/*.test.js 679/679 (test/grupo-kits-16711.test.js)"
+    "grupo-limpeza + clara + marketplace-sales-group + stock-auditor + bot-monitor-api + marketplace-stock: 125/125",
+    "tmp-tests/grupo-fim-do-dia.test.cjs 5/5 (novo)"
   ],
   "site_release": {
     "status": "publicada",
@@ -216,7 +219,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "grupo-kits-v1: node deploy-vps-server-only.cjs --bot-monitor-only e --clara-only, pm2 restart com aviso ao Davi."
+    "note": "grupo-fim-do-dia-v1: node deploy-vps-server-only.cjs --grupo-limpeza-only (6 módulos), pm2 restart com aviso ao Davi."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -300,5 +303,5 @@
     "version": "1.67.11",
     "note": "Avisos de proposta de kit/combo e do anúncio de kit no 🎁 Kits e Combos MdV; regra de categoria fixa lnb → MLB431454."
   },
-  "previous_release": "v1.2.1052-categoria-fixa publicada."
+  "previous_release": "v1.2.1053-grupo-kits publicada."
 }

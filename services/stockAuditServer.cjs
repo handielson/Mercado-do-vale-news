@@ -140,7 +140,7 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
     const cfg = await config();
     if (!cfg.group_jid || cfg.enabled === '0') return false;
     // agentes-identificados-v1 + divisor-separado-v1: aviso assinado pela Estela; o divisor vai numa mensagem só dele, logo depois.
-    const post = async (jid, texto) => { await evoFetch(`/message/sendText/${encodeURIComponent(evo.instance)}`, { method: 'POST', body: JSON.stringify({ number: jid, text: texto }) }); return true; };
+    const post = async (jid, texto) => { const j = await evoFetch(`/message/sendText/${encodeURIComponent(evo.instance)}`, { method: 'POST', body: JSON.stringify({ number: jid, text: texto }) }); return { ok: true, id: j?.key?.id || null }; }; // grupo-fim-do-dia-v1
     await sendWithDivisor(post, cfg.group_jid, semMeioEmoji(comAgente('estela', text)), { divisorDelayMs, logger });
     return true;
   }

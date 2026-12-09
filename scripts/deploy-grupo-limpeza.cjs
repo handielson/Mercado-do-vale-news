@@ -12,7 +12,8 @@ const MODULES = [
   'services/claraComandosServer.cjs', // guarda aviso/divisor/comando/resposta; rota /agent/monitor/grupo/limpar
   'services/claraComandos.cjs', // participante do comando do dono e número da proposta no registro
   'services/botMonitorApi.cjs', // id do divisor junto com o aviso
-  'services/marketplaceSalesGroup.cjs', // sendWithDivisor: onDivisor
+  'services/marketplaceSalesGroup.cjs', // sendWithDivisor: onDivisor + gancho de registro (grupo-fim-do-dia-v1)
+  'services/stockAuditServer.cjs', // grupo-fim-do-dia-v1: Estela devolve o id do envio
 ];
 
 function patch(source) {

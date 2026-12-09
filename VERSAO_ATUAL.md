@@ -1,3 +1,10 @@
+# v1.2.1054-grupo-fim-do-dia
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Grupos dos agentes: proposta decidida sai; o resto sai às 23:50 e fica o 📋 Resumo do dia em cada grupo. Registro: `docs/versoes/2026-12-09-v1.2.1054-grupo-fim-do-dia.md`.
+
+---
+
 # v1.2.1053-grupo-kits
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API + painel 1.67.11).

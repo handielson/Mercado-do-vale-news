@@ -9,6 +9,7 @@
 const { createClara, createClaraAi, HUMAN_SOURCES } = require('./claraComandos.cjs');
 // grupo-limpeza-v1 (08/12/2026): mensagens de proposta decidida saem do grupo (aviso, divisor, comando do dono e respostas)
 const { createGrupoLimpeza, numerosDoAviso, numeroDaRespostaClara } = require('./grupoLimpeza.cjs');
+const { setGroupSentHook } = require('./marketplaceSalesGroup.cjs'); // grupo-fim-do-dia-v1
 
 const clean = (value, limit = 500) => String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, limit);
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
@@ -131,7 +132,7 @@ function createClaraStore(pool, { now = () => Date.now() } = {}) {
   };
 }
 
-function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call, logger = console, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call, logger = console, fetchImpl = globalThis.fetch, now = () => Date.now(), fimDoDiaAuto = true } = {}) {
   const store = createClaraStore(pool, { now });
   const ai = createClaraAi({ fetchImpl, logger });
   const limpeza = createGrupoLimpeza({ pool, fetchImpl, logger, now });
@@ -160,6 +161,7 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
       if (!r?.ok || r?.body?.error === true) throw new Error(`Evolution ${r?.status}`);
       const n = numeroDaRespostaClara(text); // grupo-limpeza-v1: "✅ Pronto: #210 aprovada." sai junto com o aviso
       if (n) await limpeza.registrar({ grupo: jid, id: r?.body?.key?.id, nums: [n], tipo: 'resposta' });
+      else await limpeza.registrarEnvio({ grupo: jid, id: r?.body?.key?.id, texto: text }); // grupo-fim-do-dia-v1: outras respostas saem no fim do dia
     },
     sendCustomer: async (cliente, text) => {
       const r = await sendText({ phone: numero(cliente), remoteJid: cliente.remote_jid }, text);
@@ -193,6 +195,26 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
       if (!/\*[^*\n]{2,60}\*/.test(String(text || ''))) return;
       await store.saveGroupMessage({ grupo: jid, id, texto: String(text), at: Math.floor(now() / 1000) });
     };
+  }
+
+  // grupo-fim-do-dia-v1 (09/12/2026): tudo que o robô manda aos grupos dos agentes é registrado (sendWithDivisor);
+  // às 23:50 de Recife os avisos sem proposta saem e cada grupo recebe o 📋 Resumo do dia (que fica).
+  const NOMES_GRUPO = { atendimento: '💬 Atendimento do robô MdV', sistema: '🛠️ Sistema MdV', estoque: '📦 Estoque MdV', marketplaces: '🛒 Marketplaces MdV', kits: '🎁 Kits e Combos MdV' };
+  setGroupSentHook(async (x) => { const grupos = await store.groups(); if (grupos.has(x.grupo)) await limpeza.registrarEnvio(x); });
+  async function fimDoDia(b = {}) {
+    const grupos = [...(await store.groups())].map(([jid, setor]) => ({ jid, nome: NOMES_GRUPO[setor] || setor }));
+    return limpeza.fimDoDia({ grupos, simular: b.simular === true, forcar: b.forcar === true,
+      sendGroup: async (jid, texto) => { const r = await sendText({ phone: jid, remoteJid: jid }, texto); if (!r?.ok || r?.body?.error === true) throw new Error(`Evolution ${r?.status}`); } });
+  }
+  if (fimDoDiaAuto) {
+    let rodando = false;
+    const t = setInterval(() => {
+      if (rodando || !limpeza.horaDoFimDoDia()) return;
+      rodando = true;
+      fimDoDia().then((r) => { const feitos = r.grupos.filter((g) => !g.pulado); if (feitos.length) logger.info?.(`[grupo-fim-do-dia] ${JSON.stringify(feitos).slice(0, 400)}`); })
+        .catch((e) => logger.warn?.('[grupo-fim-do-dia]', e?.message || e)).finally(() => { rodando = false; });
+    }, 5 * 60e3);
+    t.unref?.();
   }
 
   async function status() {
@@ -256,9 +278,11 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
     route('get', '/agent/monitor/clara/historico', (r) => historico(r.query || {}));
     // grupo-limpeza-v1: o painel manda as propostas decididas; sai do grupo o que só falava delas
     route('post', '/agent/monitor/grupo/limpar', (r) => limpeza.limpar(r.body || {}));
+    // grupo-fim-do-dia-v1: {simular: true} mostra o resumo e quantas sairiam; {forcar: true} refaz mesmo já feito hoje
+    route('post', '/agent/monitor/grupo/fim-do-dia', (r) => fimDoDia(r.body || {}));
   }
 
-  return { handleWebhook: clara.handleWebhook, register, status, pedidos, atualizarPedido, historico, store, limpeza };
+  return { handleWebhook: clara.handleWebhook, register, status, pedidos, atualizarPedido, historico, store, limpeza, fimDoDia };
 }
 
 module.exports = { createClaraStore, createClaraServer };

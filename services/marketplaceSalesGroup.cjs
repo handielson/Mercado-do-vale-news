@@ -26,17 +26,34 @@ const semDivisor = (t) => { let s = String(t ?? '').replace(/\s+$/, ''); while (
 const enviou = (r) => r !== false && !(r && typeof r === 'object' && r.ok === false);
 const filasDivisor = new Map(); // jid → último envio: aviso + divisor não se misturam com outro envio ao mesmo grupo neste processo
 // grupo-limpeza-v1 (08/12/2026): onDivisor(resposta) recebe o envio do divisor (o id dele, para apagar junto com o aviso).
+// grupo-fim-do-dia-v1 (09/12/2026): todo envio aos grupos passa aqui; o gancho (grupoLimpeza.registrarEnvio, ligado pela Clara)
+// guarda o id do aviso e do divisor para apagar quando a proposta for decidida ou no fim do dia. Sem gancho, nada muda.
+let groupSentHook = null;
+function setGroupSentHook(fn) { groupSentHook = typeof fn === 'function' ? fn : null; }
+/** id da mensagem no retorno do postText: {id}, {key:{id}}, {json:{key:{id}}} ou um Response do fetch (lido por clone). */
+async function idDoEnvio(r) {
+  try {
+    if (!r || typeof r !== 'object') return null;
+    const direto = r.id || r.key?.id || r.json?.key?.id || r.body?.key?.id;
+    if (direto) return String(direto);
+    if (typeof r.clone === 'function') { const j = await r.clone().json().catch(() => null); return j?.key?.id ? String(j.key.id) : null; }
+  } catch {}
+  return null;
+}
 function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_MS, logger = console, onDivisor = null } = {}) {
   const principal = semDivisor(text);
   const run = async () => {
     const result = await postText(jid, principal);
     if (!enviou(result)) return result;
+    let divisorId = null;
     try {
       if (divisorDelayMs > 0) await new Promise((r) => setTimeout(r, divisorDelayMs));
       const d = await postText(jid, DIVISOR);
+      if (enviou(d)) divisorId = await idDoEnvio(d);
       if (enviou(d) && typeof onDivisor === 'function') { try { await onDivisor(d); } catch {} }
       if (!enviou(d)) logger.warn?.(`[grupo] divisor não foi para ${jid}${d?.status ? ` (Evolution ${d.status})` : ''}`);
     } catch (e) { logger.warn?.(`[grupo] divisor não foi para ${jid}: ${e?.message || e}`); }
+    if (groupSentHook) { try { await groupSentHook({ grupo: jid, id: await idDoEnvio(result), texto: principal, divisorId }); } catch (e) { logger.warn?.(`[grupo] registro do envio: ${e?.message || e}`); } }
     return result;
   };
   const p = (filasDivisor.get(jid) || Promise.resolve()).then(run);
@@ -201,9 +218,11 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
         body: JSON.stringify({ number: jid, text: texto }), signal: AbortSignal.timeout(20000),
       });
       if (!res.ok) throw new Error(`Evolution respondeu ${res.status}`);
-      return true;
+      const j = typeof res.json === 'function' ? await res.json().catch(() => null) : null; // grupo-fim-do-dia-v1: o id para apagar depois
+      return { ok: true, id: j?.key?.id || null };
     };
-    return sendWithDivisor(post, groupJid, semMeioEmoji(comAgente(agente, text)), { divisorDelayMs, logger }); // divisor-separado-v1
+    return sendWithDivisor(post, groupJid, semMeioEmoji(comAgente(agente, text)), { divisorDelayMs, logger }) // divisor-separado-v1
+      .then((r) => (r && typeof r === 'object' && r.ok === true ? true : r)); // quem chama continua recebendo true
   }
 
   // codigo-no-aviso-v1: guarda/acha o código do pedido; falha aqui nunca impede o aviso.
@@ -396,4 +415,4 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
 
 // stock-auditor-v1: o auditor de estoque usa o mesmo divisor e a mesma limpeza de emoji no grupo dele.
 module.exports = { limpaCodigo, AGENTES, comAgente, temAgente, shortSummary, itensLinhas, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji,
-  sendWithDivisor, semDivisor, DIVISOR_DELAY_MS }; // divisor-separado-v1
+  sendWithDivisor, semDivisor, DIVISOR_DELAY_MS, setGroupSentHook, idDoEnvio }; // divisor-separado-v1, grupo-fim-do-dia-v1
