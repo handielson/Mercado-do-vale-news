@@ -78,3 +78,18 @@ test('publicar: exige aprovação, preço >= loja, publica só nas contas que fa
   assert.deepEqual(r.pulados, [{ conta: 'primary', motivo: 'já tem anúncio nessa conta' }]);
   assert.ok(sqls.some((s) => /INSERT INTO shopee_products/.test(s)));
 });
+
+test('shopee-attr-unit-v1: atributo com unidade manda número e value_unit separados', () => {
+  const { valorDoAtributo, atributosDaArvore } = require('../services/agentShopeeDraft.cjs');
+  const arv = atributosDaArvore({ response: { list: [{ attribute_tree: [
+    { attribute_id: 101029, name: 'indication', attribute_info: { input_type: 3, format_type: 2, input_validation_type: 3, attribute_unit_list: ['ML', 'Piece', 'Pack'] } },
+    { attribute_id: 100999, name: 'Quantity', attribute_info: { input_type: 3, format_type: 1, input_validation_type: 1 } },
+    { attribute_id: 101639, name: 'Model', attribute_info: { input_type: 5, format_type: 1, input_validation_type: 2 } },
+  ] }] } });
+  const [ind, qtd, mod] = arv;
+  assert.deepEqual(valorDoAtributo(ind, '1 Piece').attribute_value_list[0], { value_id: 0, original_value_name: '1', value_unit: 'Piece' });
+  assert.deepEqual(valorDoAtributo(ind, '2').attribute_value_list[0], { value_id: 0, original_value_name: '2', value_unit: 'Piece' });
+  assert.equal(valorDoAtributo(ind, 'muitos'), null);
+  assert.equal(valorDoAtributo(qtd, '1 unidade').attribute_value_list[0].original_value_name, '1');
+  assert.equal(valorDoAtributo(mod, 'Cx-Transp-Cel').attribute_value_list[0].original_value_name, 'Cx-Transp-Cel');
+});

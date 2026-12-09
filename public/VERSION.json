@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1066-grupo-marketplaces",
+  "version": "v1.2.1067-shopee-atributo-unidade",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1066-grupo-marketplaces",
+  "tag": "v1.2.1067-shopee-atributo-unidade",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Grupo de Vendas Marketplaces MdV como setor dos avisos do painel (grupo-marketplaces-v1): rascunhos de anúncio da Shopee vão nesse grupo. Painel 1.70.1 manda cada proposta numa mensagem separada.",
+  "summary": "Rascunho da Shopee: atributo com unidade (ex.: Tamanho do pacote) vai com número e value_unit separados; atributo numérico vai só com o número (shopee-attr-unit-v1). #356 foi recusado nas duas contas por \"Your attribute info is invalid\".",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -105,14 +105,14 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/botMonitorApi.cjs",
+    "services/agentShopeeDraft.cjs",
+    "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1066-grupo-marketplaces.md"
+    "docs/versoes/2026-12-09-v1.2.1067-shopee-atributo-unidade.md"
   ],
   "validations": [
-    "bot-monitor-api: 29/29",
-    "painel 1.70.1: 712/712"
+    "agent-shopee: 6/6"
   ],
   "site_release": {
     "status": "publicada",
@@ -215,7 +215,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --bot-monitor-only (pm2 restart com aviso ao Davi); linha marketplaces em agent_monitor_groups."
+    "note": "node deploy-vps-server-only.cjs --agent-shopee-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -299,5 +299,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1065-shopee-equipe publicada."
+  "previous_release": "v1.2.1066-grupo-marketplaces publicada."
 }

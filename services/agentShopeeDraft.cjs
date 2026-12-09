@@ -78,7 +78,10 @@ function atributosDaArvore(resp) {
     if (!a?.attribute_id) return;
     const opcoes = (a.attribute_value_list || []).map((v) => ({ valueId: Number(v.value_id), nome: txt(v.name, 120), nomePt: txt(nomePt(v), 120) }));
     out.push({ attributeId: Number(a.attribute_id), nome: txt(a.name, 120), nomePt: txt(nomePt(a), 120), obrigatorio: a.mandatory === true || a.is_mandatory === true,
-      tipoEntrada: Number(a.attribute_info?.input_type) || 0, opcoes, ...(pai ? { pai } : {}) });
+      tipoEntrada: Number(a.attribute_info?.input_type) || 0, opcoes, ...(pai ? { pai } : {}),
+      // shopee-attr-unit-v1: format_type 2 = número + unidade (value_unit separado); validação 1 = inteiro, 3 = decimal
+      formato: Number(a.attribute_info?.format_type) || 1, validacao: Number(a.attribute_info?.input_validation_type) || 0,
+      unidades: (a.attribute_info?.attribute_unit_list || []).map(String) });
     for (const v of a.attribute_value_list || []) for (const f of v.child_attribute_list || []) visitar(f, { attributeId: Number(a.attribute_id), valueId: Number(v.value_id) });
   };
   for (const a of lista) visitar(a);
@@ -95,7 +98,22 @@ function valorDoAtributo(attr, valor) {
   const op = (attr.opcoes || []).find((o) => semAcento(o.nome) === alvo || semAcento(o.nomePt) === alvo);
   if (op) return { attribute_id: attr.attributeId, attribute_value_list: [{ value_id: op.valueId }] };
   // input_type 1 = só lista; 2 = lista ou texto; 3 = texto livre; 4/5 = múltipla
-  if ([2, 3, 5].includes(attr.tipoEntrada) || !(attr.opcoes || []).length) return { attribute_id: attr.attributeId, attribute_value_list: [{ value_id: 0, original_value_name: v }] };
+  const livre = [2, 3, 5].includes(attr.tipoEntrada) || !(attr.opcoes || []).length;
+  if (!livre) return null;
+  // shopee-attr-unit-v1 (09/12, #356 recusado: "Your attribute info is invalid"): número e unidade vão separados
+  if (attr.formato === 2 && (attr.unidades || []).length) {
+    const m = String(v).replace(',', '.').match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+    if (!m) return null;
+    const un = attr.unidades.find((u) => semAcento(u) === semAcento(m[2])) || (m[2] ? null : attr.unidades.find((u) => /^piece$/i.test(u)) || attr.unidades[0]);
+    if (!un) return null;
+    return { attribute_id: attr.attributeId, attribute_value_list: [{ value_id: 0, original_value_name: m[1], value_unit: un }] };
+  }
+  if (attr.validacao === 1 || attr.validacao === 3) {
+    const n = String(v).replace(',', '.').match(/\d+(?:\.\d+)?/)?.[0];
+    if (!n) return null;
+    return { attribute_id: attr.attributeId, attribute_value_list: [{ value_id: 0, original_value_name: attr.validacao === 1 ? String(Math.round(Number(n))) : n }] };
+  }
+  return { attribute_id: attr.attributeId, attribute_value_list: [{ value_id: 0, original_value_name: v }] };
   return null;
 }
 
