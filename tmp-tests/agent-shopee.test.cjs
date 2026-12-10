@@ -199,3 +199,41 @@ test('shopee-kit-v1: duas publicações do mesmo kit ao mesmo tempo criam um só
   assert.equal(criados, 1);
   assert.equal(a.publicados.length + b.publicados.length, 1);
 });
+
+test('shopee-kit-familia-v1: as cores da família viram 1 kit com a variação Cor; cor já anunciada na conta trava (não duplica)', async () => {
+  const filho = (id, sku, cor) => ({ id, sku, name: `Kit 3 Películas + Capa Cor:${cor}`, ean: '', price_retail: 5490, price_cost: 1500, stock_quantity: 0, status: 'active', is_parent: 0, is_virtual: 0,
+    is_gift: 0, is_combo: 1, combo_filhos: 2, combo_escolha: 0, combo_estoque: 5, category_id: 'c1', parent_id: 'pai', images: `["https://x/${id}.png"]`, specs: JSON.stringify({ color: cor }),
+    weight_kg: 0.1, dimensions: null, company_id: 'co', brand_name: '', description: "<p>Kit com 3 películas 3D e 1 capa de silicone macia para proteger o aparelho.</p>" });
+  const filhos = { f1: filho('f1', 'K-PRE', 'Preto'), f2: filho('f2', 'K-ROS', 'Rosa') };
+  let jaTem = false;
+  const gravados = [];
+  const pool = { query: async (sql, params) => {
+    if (/SELECT id, sku, name, is_parent FROM products WHERE id = \?/.test(sql)) return [[{ id: 'pai', sku: 'K-PAI', name: "Kit 3 Películas + Capa de silicone", is_parent: 1 }]];
+    if (/WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f1' }, { id: 'f2' }]];
+    if (/FROM products p WHERE p.id/.test(sql)) return [[filhos[params[0]]]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Capas', parent_id: null }]];
+    if (/FROM product_combos pc JOIN/.test(sql)) return [[{ id: `cap-${params[0]}`, qtd: 1, tipo: 'fixed', sku: 'CAP', name: 'Capa', price_retail: 3990 }, { id: 'pel', qtd: 3, tipo: 'fixed', sku: 'PEL', name: 'Película', price_retail: 990 }]];
+    if (/SELECT DISTINCT p.sku FROM shopee_products s JOIN products p/.test(sql)) return [jaTem ? [{ sku: 'K-PRE' }] : []];
+    if (/SELECT shopee_item_id, shopee_model_id FROM shopee_products WHERE product_id = \? AND connection_id = \?/.test(sql)) return [[{ shopee_item_id: params[0] === 'pel' ? 22 : (params[0] === 'cap-f1' ? 11 : 12), shopee_model_id: 5 }]];
+    if (/INSERT INTO shopee_products/.test(sql)) { gravados.push(params); return [{}]; }
+    return [[]];
+  } };
+  let kit;
+  const shopee = async (conta, metodo, path, corpo) => {
+    if (/get_item_base_info/.test(path)) return { response: { item_list: [] } };
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }] } };
+    if (/add_kit_item/.test(path)) { kit = corpo; return { response: { item_id: 777 } }; }
+    if (/get_model_list/.test(path)) return { response: { model: [{ model_id: 71, model_sku: 'K-PRE' }, { model_id: 72, model_sku: 'K-ROS' }] } };
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ap = { por: 'dono', em: '2026-12-10', proposta: 'Nº 1013' };
+  const r = await ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap });
+  assert.deepEqual(r.publicados.map((x) => [x.conta, x.itemId, x.cores.join(',')]), [['primary', 777, 'Preto,Rosa']]);
+  assert.deepEqual(kit.item_setting.tier_variation_list, [{ name: 'Cor', option_list: [{ option: 'Preto' }, { option: 'Rosa' }] }]);
+  assert.deepEqual(kit.item_setting.model_list.map((m) => [m.tier_index[0], m.model_sku, m.component_list.find((c) => c.main_component).component_item_id]), [[0, 'K-PRE', 11], [1, 'K-ROS', 12]]);
+  assert.deepEqual(gravados.map((p) => [p[3], p[4], p[5]]), [['f1', 777, 71], ['f2', 777, 72]]);
+  jaTem = true; kit = null;
+  const r2 = await ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap });
+  assert.equal(kit, null); assert.match(r2.pulados[0].motivo, /K-PRE.*não duplicar/);
+});

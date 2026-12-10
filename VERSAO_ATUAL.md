@@ -1,3 +1,10 @@
+# v1.2.1080-shopee-kit-familia
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Kit de cores = 1 anúncio na Shopee com a variação Cor. Registro: `docs/versoes/2026-12-10-v1.2.1080-shopee-kit-familia.md`.
+
+---
+
 # v1.2.1079-clara-opcao
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

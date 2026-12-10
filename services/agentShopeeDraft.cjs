@@ -580,6 +580,105 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     return resultado;
   }
 
+  /** shopee-kit-familia-v1 (10/12/2026, dono: "kit de película com 1 capa gera vários cards… nas plataformas estão assim também?" / "faça nos
+   *  kits e nos combos"): os kits de cor de uma família (pai no MdV/Bling) viram UM anúncio de kit na Shopee, com a cor como variação.
+   *  Trava contra duplicado: se alguma cor já tem anúncio na conta, a conta é pulada (o solto sai antes, só se não tiver venda). */
+  async function publicarKitFamilia(body = {}) {
+    await ensure();
+    const ap = body.aprovacao || {};
+    if (!txt(ap.por, 120) || !txt(ap.em, 40)) throw fail('Publicar exige a aprovação registrada (por, em, proposta).', 403);
+    const paiId = String(body.parentId || '').trim();
+    if (!/^[0-9a-z-]{1,36}$/i.test(paiId)) throw fail('Informe o parentId.');
+    const [pai] = await q('SELECT id, sku, name, is_parent FROM products WHERE id = ?', [paiId]);
+    if (!pai || !Number(pai.is_parent)) throw fail('O produto não é pai de uma família.', 409);
+    const filhosIds = (await q("SELECT id FROM products WHERE parent_id = ? AND status = 'active' AND COALESCE(is_combo, 0) = 1 ORDER BY sku", [paiId])).map((x) => String(x.id));
+    const resultado = { parentId: paiId, sku: String(pai.sku), publicados: [], pulados: [], erros: [], cores: [] };
+    const cores = [];
+    for (const id of filhosIds) {
+      try {
+        const row = await produto(id, { kit: true });
+        let sp = {}; try { sp = typeof row.specs === 'string' ? JSON.parse(row.specs) : (row.specs || {}); } catch {}
+        const nome = String(row.name || '');
+        const cor = txt(sp.color || (nome.includes(' Cor:') ? nome.slice(nome.indexOf(' Cor:') + 5) : nome.slice(nome.lastIndexOf('·') + 1).replace(/^\s*Capa\s+/i, '')), 20) || String(row.sku);
+        const preco = reais(row.price_retail);
+        if (taxaShopee(preco).liquido - reais(row.price_cost) <= 0) { resultado.pulados.push({ sku: row.sku, motivo: 'preço não cobre o custo e a taxa da Shopee' }); continue; }
+        cores.push({ row, cor, preco, pecas: await pecasDoKit(row.id) });
+      } catch (e) { resultado.pulados.push({ productId: id, motivo: txt(e?.message || e, 200) }); }
+    }
+    if (!cores.length) throw fail(`Nenhuma cor da família pode ser publicada: ${resultado.pulados.map((x) => x.motivo).join("; ").slice(0, 300)}`, 409);
+    if (new Set(cores.map((x) => x.cor.toLowerCase())).size !== cores.length) throw fail('Duas cores com o mesmo nome na família.', 409);
+    const titulo = txt(body.titulo || pai.name, 120);
+    const descricao = String(body.descricao || cores[0].row.description || '').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+    const fotos = [...new Set(cores.flatMap((x, i) => fotosDe(x.row).filter(https).slice(0, i ? 1 : MAX_FOTOS)))].slice(0, MAX_FOTOS);
+    const probs = problemasRascunho({ titulo, descricao, preco: cores[0].preco, categoriaId: 1, fotos, pesoKg: Number(cores[0].row.weight_kg) || 0.1 });
+    if (probs.length) throw fail(`Rascunho com problema: ${probs.map((x) => x.motivo).join('; ')}.`, 422);
+    const pedidas = (Array.isArray(body.contas) && body.contas.length ? body.contas : (await contas()).map((c) => c.id)).map(String);
+    const medidas = catalogMeasures(cores[0].row);
+    for (const conta of pedidas) {
+      const trava = `familia|${paiId}|${conta}`;
+      if (emAndamento.has(trava)) { resultado.pulados.push({ conta, motivo: 'já está sendo publicado agora' }); continue; }
+      emAndamento.add(trava);
+      try {
+        const ja = await q(`SELECT DISTINCT p.sku FROM shopee_products s JOIN products p ON p.id = s.product_id WHERE s.connection_id = ? AND s.shopee_item_id IS NOT NULL
+          AND COALESCE(s.status, 'active') NOT IN ('deleted', 'removido') AND s.product_id IN (?)`, [conta, cores.map((x) => String(x.row.id))]);
+        if (ja.length) { resultado.pulados.push({ conta, motivo: `já tem anúncio de cor nessa conta (${ja.map((x) => x.sku).join(', ')}): apague o solto antes, para não duplicar` }); continue; }
+        const modelos = [];
+        for (const c of cores) {
+          const naConta = await pecasNaConta(c.pecas, conta);
+          if (naConta.faltam.length) { resultado.pulados.push({ conta, sku: c.row.sku, motivo: `falta anunciar a peça: ${naConta.faltam.map((x) => x.sku).join(', ')}` }); continue; }
+          modelos.push({ ...c, naConta });
+        }
+        if (!modelos.length) continue;
+        const imagens = await uploadImages({ images: fotos }, conta);
+        if (!imagens.length) throw new Error('nenhuma foto subiu para a Shopee');
+        const corpo = {
+          sync_setting: { auto_sync_dts: true },
+          item_setting: {
+            item_name: titulo, description: descricao.slice(0, DESCRICAO_MAX), description_type: 'normal', images: { image_id_list: imagens.slice(0, MAX_FOTOS) },
+            logistic_info: await canais(conta), weight: Number(cores[0].row.weight_kg) > 0.01 ? r2(Number(cores[0].row.weight_kg)) : 0.1, item_sku: String(pai.sku).slice(0, 100),
+            condition: 'NEW', unlisted: false,
+            ...(medidas.height ? { dimension: { package_length: medidas.length, package_width: medidas.width, package_height: medidas.height } } : {}),
+            tier_variation_list: [{ name: 'Cor', option_list: modelos.map((m) => ({ option: m.cor })) }],
+            model_list: modelos.map((m, i) => {
+              const principal = [...m.naConta.pecas].sort((a, b) => b.preco - a.preco)[0].id; // a peça mais cara dá a categoria e os atributos
+              return { tier_index: [i], original_price: m.preco, model_sku: String(m.row.sku).slice(0, 100),
+                component_list: m.naConta.pecas.map((pc) => ({ component_item_id: pc.itemId, ...(pc.modelId > 0 ? { component_model_id: pc.modelId } : {}), quantity: pc.qtd, main_component: pc.id === principal })) };
+            }),
+          },
+        };
+        // peça sem atributo obrigatório novo da categoria ("The attribute of ... is incorrect"): corrige a peça e tenta de novo (como no kit simples)
+        let resp; const corrigidas = new Set(); const todas = modelos.flatMap((m) => m.naConta.pecas);
+        for (let volta = 0; volta < 4; volta++) {
+          resp = await shopee(conta, 'POST', '/api/v2/product/add_kit_item', corpo);
+          const m = /attribute of "(.+)" is incorrect/i.exec(String(resp?.message || ''));
+          if (!(resp?.error && m)) break;
+          const peca = todas.find((pc) => !corrigidas.has(pc.itemId) && txt(m[1], 60).toLowerCase().includes(txt(pc.nome, 25).toLowerCase().slice(0, 15))) || todas.find((pc) => !corrigidas.has(pc.itemId));
+          if (!peca) break;
+          corrigidas.add(peca.itemId);
+          const resto = await corrigirPeca(conta, peca.itemId);
+          if (resto.length) { resp = { error: 'peca', message: `o anúncio da peça ${peca.sku} precisa de: ${resto.join(', ')}` }; break; }
+        }
+        const itemId = Number(resp?.response?.item_id);
+        if (resp?.error || !itemId) throw new Error(txt(`${resp?.error || ''} ${resp?.message || ''}`.trim() || 'a Shopee não devolveu o item', 400));
+        const ml = await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: itemId }).catch(() => ({}));
+        const porSku = new Map((ml?.response?.model || []).map((x) => [String(x.model_sku || ''), Number(x.model_id) || null]));
+        for (const m of modelos) {
+          await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_model_sku, shopee_category_id, shopee_price, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, 'active', NOW(), NOW())
+            ON DUPLICATE KEY UPDATE shopee_item_id = VALUES(shopee_item_id), shopee_model_id = VALUES(shopee_model_id), shopee_model_sku = VALUES(shopee_model_sku), shopee_price = VALUES(shopee_price), status = 'active', updated_at = NOW()`,
+            [crypto.randomUUID(), m.row.company_id || null, conta, String(m.row.id), itemId, porSku.get(String(m.row.sku)) || null, String(m.row.sku), m.preco]);
+          await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, shopee_item_id, preco, titulo, estado, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [String(m.row.id), String(m.row.sku), conta, itemId, m.preco, titulo.slice(0, 200), 'publicado', JSON.stringify(ap)]);
+        }
+        resultado.publicados.push({ conta, itemId, link: await linkDoAnuncio(conta, itemId), cores: modelos.map((m) => m.cor), kit: true });
+      } catch (e) {
+        resultado.erros.push({ conta, motivo: txt(e?.message || e, 400) });
+      } finally { emAndamento.delete(trava); }
+    }
+    resultado.cores = cores.map((x) => ({ sku: String(x.row.sku), cor: x.cor, preco: x.preco }));
+    return resultado;
+  }
+
   /** shopee-publicacoes-v1 (09/12, #363: o Cloudflare corta em ~100 s e a publicação continua): o que saiu do produto nas últimas 3 h. */
   async function publicacoes(query = {}) {
     const id = String(query.productId || '').trim();
@@ -617,8 +716,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/kit/base', rota(kitBase, 'query'));
     fastify.get('/agent/monitor/shopee/kit/candidatos', rota(async (x) => ({ itens: await kitCandidatos(x) }), 'query'));
     fastify.post('/agent/monitor/shopee/kit/publicar', rota(publicarKit, 'body'));
+    fastify.post('/agent/monitor/shopee/kit/familia/publicar', rota(publicarKitFamilia, 'body')); // shopee-kit-familia-v1
   }
-  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, corrigirPeca, register, ensure };
+  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, corrigirPeca, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };
