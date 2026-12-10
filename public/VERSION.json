@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1094-clara-lida",
+  "version": "v1.2.1095-payjoy-quinzenal",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1094-clara-lida",
+  "tag": "v1.2.1095-payjoy-quinzenal",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Clara dos Comandos: o \"❓ Não entendi o que fazer\" e o comando que o gerou saem do grupo 15 min depois (o dono já leu).",
+  "summary": "Robô: a resposta de formas de pagamento e as explicações da PayJoy dizem que as parcelas são quinzenais (correção #554).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,16 +107,18 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/grupoLimpeza.cjs",
-    "services/claraComandos.cjs",
-    "services/claraComandosServer.cjs",
-    "tmp-tests/clara-lida.test.cjs",
+    "scripts/n8n-fix-554.cjs",
+    "tmp-tests/n8n-fix-554.test.cjs",
+    "tmp-tests/n8n-fix-554-deploy.test.cjs",
+    "tmp-tests/n8n-payjoy-knowledge.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1094-clara-lida.md"
+    "docs/versoes/2026-12-10-v1.2.1095-payjoy-quinzenal.md"
   ],
   "validations": [
-    "clara-lida + grupo-limpeza + grupo-fim-do-dia + clara-comandos: 40/40"
+    "gate de vendas no candidato: 237/237",
+    "gate de vendas no fluxo atual: 237/237",
+    "n8n-fix-554: falha no atual, passa no candidato"
   ],
   "site_release": {
     "status": "publicada",
@@ -185,12 +187,9 @@
     "note": "08/12 22:29: a6b1d18 -> b15156f (codigo-no-aviso-v1, v1.2.1039) por git pull --ff-only, restart com aviso ao Davi; etiqueta-faixa-v1 continua DESLIGADO (~/impressao-mdv/scripts/etiqueta-faixa.json ausente)."
   },
   "n8n_release": {
-    "status": "publicada",
+    "status": "pendente",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "8e87920858bde658f39da113ef3de1aee52969a805e1ad44d1a1884bb874f8c4",
-    "previous_fingerprint": "564b04fcf67c81f6e8ea0c932c8f3c3926b4d0215f613e62c43eff8b699940d5",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-09T00-42-14-601Z-645ef4b8.aes256gcm.json",
-    "note": "warranty-phone-context-v1: Vendas - Verificar Pos Lista."
+    "note": "fix-554-v1 (Pagamento - Politica): node scripts/deploy-n8n-patch.cjs --patch scripts/n8n-fix-554.cjs --test tmp-tests/n8n-fix-554-deploy.test.cjs --apply"
   },
   "db_release": {
     "status": "publicada",
@@ -303,5 +302,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1093-sino-notificacoes publicada."
+  "previous_release": "v1.2.1094-clara-lida publicada."
 }

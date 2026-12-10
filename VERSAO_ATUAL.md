@@ -1,3 +1,10 @@
+# v1.2.1095-payjoy-quinzenal
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (robô n8n).
+Robô diz que as parcelas da PayJoy são quinzenais (#554). Registro: `docs/versoes/2026-12-10-v1.2.1095-payjoy-quinzenal.md`.
+
+---
+
 # v1.2.1094-clara-lida
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

@@ -74,7 +74,10 @@ test('lista de pagamentos mantém oferta pendente e só oferece o link da análi
     () => store,
   )[0].json;
   const {paymentMethodsMessage} = require('../services/payjoyKnowledge.cjs');
-  assert.equal(result.output, paymentMethodsMessage);
+  // fix-554-v1 (dono, #554): com a correção, a lista ganha a linha das parcelas quinzenais antes da oferta do link; o resto fica igual
+  const QUINZENAL_554 = '||📅 Na PayJoy as parcelas são quinzenais (a cada 15 dias).||';
+  if (code('Pagamento - Politica').includes('fix-554-v1')) assert.ok(result.output.includes(QUINZENAL_554 + 'Quer que eu envie o link'), result.output);
+  assert.equal(result.output.replace(QUINZENAL_554, ''), paymentMethodsMessage);
   assert.equal(store.payjoyByJid[jid].status, 'awaiting_link_confirmation');
   assert.equal(result.payjoyFollowupKind, '');
   assert.doesNotMatch(result.output, /https?:\/\//);
