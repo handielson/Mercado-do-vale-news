@@ -1,3 +1,10 @@
+# v1.2.1084-shopee-familia-preco
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Preço só da Shopee na família (combo Redmi A1 a R$ 20,90). Registro: `docs/versoes/2026-12-10-v1.2.1084-shopee-familia-preco.md`.
+
+---
+
 # v1.2.1083-shopee-familia-variacao
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

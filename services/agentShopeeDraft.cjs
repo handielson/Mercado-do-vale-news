@@ -606,7 +606,11 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         let sp = {}; try { sp = typeof row.specs === 'string' ? JSON.parse(row.specs) : (row.specs || {}); } catch {}
         const nome = String(row.name || '');
         const cor = txt(sp.color || (nome.includes(' Cor:') ? nome.slice(nome.indexOf(' Cor:') + 5) : nome.slice(nome.lastIndexOf('·') + 1).replace(/^\s*Capa\s+/i, '')), 20) || String(row.sku);
-        const preco = reais(row.price_retail);
+        // shopee-familia-preco-v1 (10/12, dono "Sim" a R$ 20,90 no combo Redmi A1): preço só da Shopee (precoShopee), nunca abaixo do da loja
+        const precoLoja = reais(row.price_retail);
+        const pedido = r2(body.precoShopee);
+        if (pedido > 0 && pedido < precoLoja) { resultado.pulados.push({ sku: row.sku, motivo: `preço da Shopee abaixo do da loja (${precoLoja})` }); continue; }
+        const preco = pedido > 0 ? pedido : precoLoja;
         if (taxaShopee(preco).liquido - reais(row.price_cost) <= 0) { resultado.pulados.push({ sku: row.sku, motivo: 'preço não cobre o custo e a taxa da Shopee' }); continue; }
         cores.push({ row, cor, preco, estoque: Math.max(0, estoqueEfetivo(row)), pecas: await pecasDoKit(row.id) });
       } catch (e) { resultado.pulados.push({ productId: id, motivo: txt(e?.message || e, 200) }); }

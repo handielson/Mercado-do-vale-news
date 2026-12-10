@@ -237,6 +237,10 @@ test('shopee-familia-variacao-v1: as cores da família viram 1 anúncio comum co
   assert.deepEqual(tier.tier_variation, [{ name: 'Cor', option_list: [{ option: 'Preto' }, { option: 'Rosa' }] }]);
   assert.deepEqual(tier.model.map((m) => [m.tier_index[0], m.model_sku, m.seller_stock[0].stock]), [[0, 'K-PRE', 4], [1, 'K-ROS', 2]]);
   assert.deepEqual(gravados.map((p) => [p[3], p[4], p[5]]), [['f1', 777, 71], ['f2', 777, 72]]);
+  assert.deepEqual(tier.model.map((m) => m.original_price), [54.9, 54.9]);
+  const r3 = await ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap, precoShopee: 59.9 });
+  assert.deepEqual(tier.model.map((m) => m.original_price), [59.9, 59.9]); assert.equal(r3.publicados.length, 1);
+  await assert.rejects(ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap, precoShopee: 40 }), /abaixo do da loja/);
   jaTem = true; item = null;
   const r2 = await ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap });
   assert.equal(item, null); assert.match(r2.pulados[0].motivo, /K-PRE.*não duplicar/);
