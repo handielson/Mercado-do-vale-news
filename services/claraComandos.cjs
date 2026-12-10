@@ -24,6 +24,7 @@ const last4 = (phone) => digits(phone).slice(-4);
 
 // ---------- leitura do pedido (regras; a IA só entra quando as regras não bastam) ----------
 
+const RE_OK = /^(ok|okay|oks|okk+)[\s!.]*$/u; // msg-ok-v1
 const ACK = /^(ok|okay|blz|beleza|valeu|vlw|obrigad[oa]s?|obg|show|top|certo|entendi|sim|nao|isso|perfeito|massa|otimo|kk+|rs+|👍|✅|🙏|👏)[\s!.]*$/u;
 const VERBO_RESPONDER = '(?:responda|responde|responder|diga|diz|dizer|fala|fale|falar|manda|mande|mandar|envia|envie|enviar|avisa|avise|avisar|informa|informe|informar|explica|explique|explicar)';
 const RE_RESPONDER = new RegExp(`^(?:clara[,:!]?\\s*)?(?:por favor[,:]?\\s*)?${VERBO_RESPONDER}\\b`);
@@ -449,6 +450,12 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
     }
     const ctx = await contextoDe(ev);
     let interp = interpretar(ev.texto);
+    // msg-ok-v1: "ok" citando um aviso do robô apaga o aviso (e o "ok") do grupo
+    if (interp.acao === 'ignorar' && ev.citado?.id && RE_OK.test(norm(ev.texto)) && typeof store.apagarPorOk === 'function') {
+      let r = null; try { r = await store.apagarPorOk({ grupo: ev.grupo, citadoId: ev.citado.id, okId: ev.id, participant: ev.participante }); } catch (e) { logger.warn?.('[clara] ok:', e?.message || e); }
+      await store.finish(ev.id, { admin: admin.phone, original: ev.texto, citado: ev.citado.texto, interpretacao: { acao: 'ok' }, acao: 'ignorar', resultado: r?.ok ? 'apagou' : `ok_${r?.motivo || 'falhou'}` });
+      return { acao: 'ok', apagadas: r?.apagadas || 0 };
+    }
     // resposta a uma pergunta minha ("o 5382", "#138")?
     const pendente = await store.pendingQuestion(ev.grupo, nowSec() - 15 * 60);
     if (pendente && ['desconhecido', 'ignorar'].includes(interp.acao) && /\d{3,4}|#\d|[A-ZÁÉÍÓÚ]/u.test(ev.texto)) {
@@ -507,4 +514,4 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
 
 /** clara-lida-v1: a resposta "❓ Não entendi o que fazer" (e o comando que a gerou) sai do grupo depois que o dono lê. */
 const RE_NAO_ENTENDI = /❓ Não entendi o que fazer/;
-module.exports = { RE_NAO_ENTENDI, MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };
+module.exports = { RE_OK, RE_NAO_ENTENDI, MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };

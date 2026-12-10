@@ -137,7 +137,7 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
   const ai = createClaraAi({ fetchImpl, logger });
   const limpeza = createGrupoLimpeza({ pool, fetchImpl, logger, now });
   // o comando do dono ("aprovar #210") que entrou na fila fica guardado para sair do grupo quando a proposta for decidida
-  const storeClara = { ...store, async finish(id, f = {}) {
+  const storeClara = { ...store, apagarPorOk: (x) => limpeza.apagarPorOk(x), async finish(id, f = {}) {
     await store.finish(id, f);
     if (['aprovar', 'recusar'].includes(f.acao) && f.resultado === 'na_fila' && f.proposta && f.grupo)
       await limpeza.registrar({ grupo: f.grupo, id, nums: [f.proposta], tipo: 'comando', fromMe: false, participant: f.participante });

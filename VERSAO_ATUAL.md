@@ -1,3 +1,10 @@
+# v1.2.1097-msg-ok-numero
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Nº no privado + "ok" apaga o aviso do grupo. Registro: `docs/versoes/2026-12-10-v1.2.1097-msg-ok-numero.md`.
+
+---
+
 # v1.2.1096-ml-qualidade
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

@@ -316,6 +316,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     if (ultimos.has(chave) && agora - ultimos.get(chave) < 20 * 60e3) return { ok: true, skipped: 'repetido', sent: 0 };
     const setor = GROUP_SETORES.includes(String(body.grupo || '')) ? String(body.grupo) : null;
     let noGrupo = false;
+    let textoNumerado = null; // msg-numero-privado-v1: o urgente que vai também no privado leva o mesmo Nº do grupo
     if (setor) {
       try {
         const jid = await groupJid(setor);
@@ -330,6 +331,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
           const res = await sendWithDivisor(post, jid, text, { divisorDelayMs,
             onDivisor: async (d) => { const o = typeof d?.json === 'function' ? await d.json().catch(() => ({})) : {}; divisorId = clean(o?.key?.id, 160) || null; } });
           noGrupo = !!res?.ok;
+          if (noGrupo && typeof res?.textoEnviado === 'string') textoNumerado = res.textoEnviado; // msg-numero-privado-v1
           // clara-sucesso-v1: o aviso que foi ao grupo fica guardado para a Clara (resumo da proposta "#N" quando o dono responde).
           // A Evolution não devolve pelo webhook o que a própria API mandou; por isso o registro é aqui, no envio.
           if (noGrupo && typeof api.onGroupSent === 'function') {
@@ -350,7 +352,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
         try {
           const res = await fetchImpl(`${evo.url}/message/sendText/${encodeURIComponent(evo.instance)}`, {
             method: 'POST', headers: { apikey: evo.key, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ number, text }), signal: AbortSignal.timeout(15000),
+            body: JSON.stringify({ number, text: textoNumerado || text }), signal: AbortSignal.timeout(15000),
           });
           if (res.ok) sent += 1;
         } catch {}

@@ -52,6 +52,8 @@ function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_M
       try { const n = await messageNumberer(jid, base); if (Number(n) > 0) principal = `${base}\n\n🔢 Nº ${n}`; } catch (e) { logger.warn?.(`[grupo] número da mensagem: ${e?.message || e}`); }
     }
     const result = await postText(jid, principal);
+    // msg-numero-privado-v1 (10/12/2026, dono: "faltou o numero da mensagem"): quem chama recebe o texto com o Nº (a cópia no privado leva o mesmo número)
+    try { if (result && typeof result === 'object') result.textoEnviado = principal; } catch {}
     if (!enviou(result)) return result;
     let divisorId = null;
     try {
