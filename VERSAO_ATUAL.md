@@ -1,3 +1,10 @@
+# v1.2.1098-shopee-sku-vivo
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Rota sku-vivo da Shopee para a Elisa conferir anúncio apagado. Registro: `docs/versoes/2026-12-10-v1.2.1098-shopee-sku-vivo.md`.
+
+---
+
 # v1.2.1097-msg-ok-numero
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

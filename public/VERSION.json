@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1097-msg-ok-numero",
+  "version": "v1.2.1098-shopee-sku-vivo",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1097-msg-ok-numero",
+  "tag": "v1.2.1098-shopee-sku-vivo",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Cópia no privado do aviso urgente leva o mesmo Nº do grupo; \"ok\" citando um aviso do robô apaga o aviso, o divisor e o ok.",
+  "summary": "Rota GET /agent/monitor/shopee/sku-vivo: anúncios vivos de um SKU em cada conta da Shopee (busca da Shopee + vínculos), para a Elisa conferir antes de avisar anúncio apagado.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,19 +107,14 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/marketplaceSalesGroup.cjs",
-    "services/botMonitorApi.cjs",
-    "services/grupoLimpeza.cjs",
-    "services/claraComandos.cjs",
-    "services/claraComandosServer.cjs",
-    "tmp-tests/msg-numero-privado.test.cjs",
-    "tmp-tests/msg-ok-apaga.test.cjs",
+    "services/agentShopeeDraft.cjs",
+    "tmp-tests/shopee-sku-vivo.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1097-msg-ok-numero.md"
+    "docs/versoes/2026-12-10-v1.2.1098-shopee-sku-vivo.md"
   ],
   "validations": [
-    "msg-ok-apaga + msg-numero-privado + bot-monitor-api + grupo-limpeza + grupo-fim-do-dia + clara-comandos + clara-lida: 76/76"
+    "shopee-sku-vivo + agent-shopee: 16/16"
   ],
   "site_release": {
     "status": "publicada",
@@ -222,7 +217,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --grupo-limpeza-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --agent-shopee-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -306,5 +301,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1096-ml-qualidade publicada."
+  "previous_release": "v1.2.1097-msg-ok-numero publicada."
 }

@@ -697,6 +697,41 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     return resultado;
   }
 
+  /** shopee-sku-vivo-v1 (10/12/2026, dono "1": a Elisa confere antes de avisar "anúncio apagado"): anúncios vivos de um SKU em cada conta.
+   *  Junta a busca da Shopee pelo SKU do anúncio (pega o repetido que não ficou gravado, como o de 09/12) com os vínculos do MdV.
+   *  repetido = conta com mais de 1 anúncio vivo desse SKU. Só leitura. */
+  async function skuVivo(query = {}) {
+    await ensure();
+    const sku = txt(query.sku, 100);
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,99}$/.test(sku)) throw fail('Informe o sku.');
+    const VIVO = new Set(['NORMAL', 'UNLIST', 'REVIEWING']);
+    const out = { sku, contas: [], repetidos: [], buscaFalhou: [] };
+    for (const c of await contas()) {
+      const ids = new Set();
+      try {
+        const r = await shopee(c.id, 'GET', '/api/v2/product/search_item', { offset: 0, page_size: 50, item_sku: sku });
+        if (r?.error) throw new Error(txt(r.message || r.error, 120));
+        for (const id of r?.response?.item_id_list || []) ids.add(Number(id));
+      } catch (e) { out.buscaFalhou.push({ conta: c.id, motivo: txt(e?.message || e, 120) }); }
+      const db = await q(`SELECT DISTINCT s.shopee_item_id FROM shopee_products s JOIN products p ON p.id = s.product_id
+        WHERE p.sku = ? AND s.connection_id = ? AND s.shopee_item_id IS NOT NULL`, [sku, c.id]);
+      for (const x of db) ids.add(Number(x.shopee_item_id));
+      const anuncios = [];
+      const lista = [...ids].filter((n) => n > 0);
+      for (let i = 0; i < lista.length; i += 50) {
+        const r = await shopee(c.id, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: lista.slice(i, i + 50).join(',') }).catch(() => ({}));
+        for (const it of r?.response?.item_list || []) {
+          if (!VIVO.has(String(it.item_status))) continue;
+          anuncios.push({ itemId: Number(it.item_id), status: String(it.item_status), itemSku: txt(it.item_sku, 100), nome: txt(it.item_name, 120),
+            tipo: String(it.item_sku || '') === sku ? 'solto' : 'variação', link: await linkDoAnuncio(c.id, Number(it.item_id)) });
+        }
+      }
+      out.contas.push({ conta: c.id, nome: c.nome, anuncios });
+      if (anuncios.length > 1) out.repetidos.push({ conta: c.id, nome: c.nome, itens: anuncios.map((a) => a.itemId) });
+    }
+    return out;
+  }
+
   /** shopee-publicacoes-v1 (09/12, #363: o Cloudflare corta em ~100 s e a publicação continua): o que saiu do produto nas últimas 3 h. */
   async function publicacoes(query = {}) {
     const id = String(query.productId || '').trim();
@@ -735,8 +770,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/kit/candidatos', rota(async (x) => ({ itens: await kitCandidatos(x) }), 'query'));
     fastify.post('/agent/monitor/shopee/kit/publicar', rota(publicarKit, 'body'));
     fastify.post('/agent/monitor/shopee/kit/familia/publicar', rota(publicarKitFamilia, 'body')); // shopee-kit-familia-v1
+    fastify.get('/agent/monitor/shopee/sku-vivo', rota(skuVivo, 'query')); // shopee-sku-vivo-v1
   }
-  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, corrigirPeca, register, ensure };
+  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, corrigirPeca, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };
