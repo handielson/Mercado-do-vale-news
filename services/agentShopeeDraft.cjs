@@ -174,7 +174,8 @@ const PRODUTO_SQL = `p.id, p.sku, p.name, p.ean, p.price_retail, p.price_cost, p
   p.is_gift, p.is_combo, ${comboColunasSql('p')}, p.category_id, p.parent_id, p.images, p.image_url, p.specs, p.company_id,
   COALESCE((SELECT b.name FROM brands b WHERE b.id = p.brand_id LIMIT 1), NULLIF(p.brand, '')) AS brand_name`;
 
-function createAgentShopee({ pool, shopee, uploadImages, resync = async () => null, fetchImpl = globalThis.fetch, logger = console, now = () => Date.now(), acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
+function createAgentShopee({ pool, shopee, uploadImages, resync = async () => null, fetchImpl = globalThis.fetch, logger = console, now = () => Date.now(), acessorios = ACCESSORY_CATEGORY_IDS,
+  mlGet = async (path) => (await require('./mercadoLivreServer.cjs').mlRequest(pool, path)).json() } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
   if (typeof shopee !== 'function') throw new Error(`${MARK}: falta o cliente da Shopee`);
   const q = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
@@ -732,6 +733,44 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     return out;
   }
 
+  /** plataformas-comunicados-v1 (10/12/2026, dono "1": mudanças na plataforma em geral vão para o agente da área analisar):
+   *  comunicados que as plataformas mandam ao vendedor, para o painel (Elisa, leitura diária). Só leitura.
+   *  ML: GET /communications/notices (novidades, políticas, oportunidades vigentes). Shopee: notificações da Central do Vendedor
+   *  de cada conta (get_shop_notification) a partir de `desde` (unix), sem as de pedido (o painel filtra o resto com a IA).
+   *  Fica aqui porque este módulo já tem a Shopee das duas contas e o pool (o ML vem do mercadoLivreServer). */
+  const RE_NOTIF_PEDIDO = /^(novo pedido|prossiga para enviar|pedido (cancelado|conclu|entregue|enviado)|reivindica|devolu|reembolso|avalia|mensagem|pagamento (do pedido|confirmado))/i;
+  async function comunicados(query = {}) {
+    const desde = Math.max(0, Number(query.desde) || Math.floor(now() / 1000) - 7 * 86400);
+    const semHtml = (t) => String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    const out = { desde, itens: [], erros: [] };
+    try {
+      const j = await mlGet('/communications/notices?limit=50&offset=0');
+      if (j?.error) throw new Error(txt(j.message || j.error, 120));
+      for (const n of j?.results || []) out.itens.push({ plataforma: 'Mercado Livre', conta: 'ml', id: `ml:${n.id}`, titulo: txt(n.label, 200), texto: txt(semHtml(n.description), 1500),
+        categoria: txt([n.category, n.sub_category].filter(Boolean).join('/'), 80), tags: (n.tags || []).map((t) => txt(t.label, 40)).filter(Boolean).slice(0, 6),
+        links: (n.actions || []).map((a) => txt(a.link, 300)).filter((u) => /^https:\/\//.test(u)).slice(0, 3) });
+    } catch (e) { out.erros.push({ fonte: 'Mercado Livre', motivo: txt(e?.message || e, 160) }); }
+    for (const c of await contas()) {
+      try {
+        let cursor = ''; let voltas = 0;
+        do {
+          const j = await shopee(c.id, 'GET', '/api/v2/shop/get_shop_notification', { page_size: 50, ...(cursor ? { cursor } : {}) });
+          if (j?.error) throw new Error(txt(j.message || j.error, 120));
+          const lista = j?.data || j?.response?.data || [];
+          for (const n of lista) {
+            if (Number(n.create_time) < desde) { cursor = ''; break; }
+            if (RE_NOTIF_PEDIDO.test(String(n.title || '').trim())) continue;
+            out.itens.push({ plataforma: 'Shopee', conta: c.id, contaNome: c.nome, id: `shopee:${c.id}:${n.notification_id}`, titulo: txt(n.title, 200), texto: txt(semHtml(n.content), 1500),
+              em: Number(n.create_time) || null, links: /^https?:\/\//.test(String(n.url || '')) ? [txt(String(n.url).replace(/^http:/, 'https:'), 300)] : [] });
+          }
+          const ultimo = lista[lista.length - 1];
+          cursor = lista.length && Number(ultimo?.create_time) >= desde && j?.cursor ? String(j.cursor) : '';
+        } while (cursor && ++voltas < 6);
+      } catch (e) { out.erros.push({ fonte: `Shopee ${c.nome}`, motivo: txt(e?.message || e, 160) }); }
+    }
+    return out;
+  }
+
   /** shopee-publicacoes-v1 (09/12, #363: o Cloudflare corta em ~100 s e a publicação continua): o que saiu do produto nas últimas 3 h. */
   async function publicacoes(query = {}) {
     const id = String(query.productId || '').trim();
@@ -771,8 +810,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.post('/agent/monitor/shopee/kit/publicar', rota(publicarKit, 'body'));
     fastify.post('/agent/monitor/shopee/kit/familia/publicar', rota(publicarKitFamilia, 'body')); // shopee-kit-familia-v1
     fastify.get('/agent/monitor/shopee/sku-vivo', rota(skuVivo, 'query')); // shopee-sku-vivo-v1
+    fastify.get('/agent/monitor/plataformas/comunicados', rota(comunicados, 'query')); // plataformas-comunicados-v1
   }
-  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, corrigirPeca, register, ensure };
+  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

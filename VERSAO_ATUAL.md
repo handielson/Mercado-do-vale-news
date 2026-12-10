@@ -1,3 +1,10 @@
+# v1.2.1099-plataformas-comunicados
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Comunicados do ML e da Shopee para a análise de mudanças de plataforma. Registro: `docs/versoes/2026-12-10-v1.2.1099-plataformas-comunicados.md`.
+
+---
+
 # v1.2.1098-shopee-sku-vivo
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

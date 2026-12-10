@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1098-shopee-sku-vivo",
+  "version": "v1.2.1099-plataformas-comunicados",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1098-shopee-sku-vivo",
+  "tag": "v1.2.1099-plataformas-comunicados",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Rota GET /agent/monitor/shopee/sku-vivo: anúncios vivos de um SKU em cada conta da Shopee (busca da Shopee + vínculos), para a Elisa conferir antes de avisar anúncio apagado.",
+  "summary": "Rota GET /agent/monitor/plataformas/comunicados: comunicados do ML (/communications/notices) e notificações da Central da Shopee (2 contas, sem as de pedido) para a Elisa analisar mudanças de plataforma.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,13 +108,13 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/agentShopeeDraft.cjs",
-    "tmp-tests/shopee-sku-vivo.test.cjs",
+    "tmp-tests/plataformas-comunicados.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1098-shopee-sku-vivo.md"
+    "docs/versoes/2026-12-10-v1.2.1099-plataformas-comunicados.md"
   ],
   "validations": [
-    "shopee-sku-vivo + agent-shopee: 16/16"
+    "plataformas-comunicados + shopee-sku-vivo + agent-shopee: 17/17"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,5 +301,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1097-msg-ok-numero publicada."
+  "previous_release": "v1.2.1098-shopee-sku-vivo publicada."
 }
