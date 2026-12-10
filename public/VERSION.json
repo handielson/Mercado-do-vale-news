@@ -187,9 +187,12 @@
     "note": "08/12 22:29: a6b1d18 -> b15156f (codigo-no-aviso-v1, v1.2.1039) por git pull --ff-only, restart com aviso ao Davi; etiqueta-faixa-v1 continua DESLIGADO (~/impressao-mdv/scripts/etiqueta-faixa.json ausente)."
   },
   "n8n_release": {
-    "status": "pendente",
+    "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "note": "fix-554-v1 (Pagamento - Politica): node scripts/deploy-n8n-patch.cjs --patch scripts/n8n-fix-554.cjs --test tmp-tests/n8n-fix-554-deploy.test.cjs --apply"
+    "fingerprint": "afb23cff39d055d179f801f49f7097f43db8f3ef7e924af7d6e7957e07df9803",
+    "previous_fingerprint": "8e87920858bde658f39da113ef3de1aee52969a805e1ad44d1a1884bb874f8c4",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-10T19-41-23-759Z-854ecf97.aes256gcm.json",
+    "note": "fix-554-v1: Pagamento - Politica (PayJoy quinzenal)."
   },
   "db_release": {
     "status": "publicada",
