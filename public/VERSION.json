@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1080-shopee-kit-familia",
+  "version": "v1.2.1081-shopee-kit-principal",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1080-shopee-kit-familia",
+  "tag": "v1.2.1081-shopee-kit-principal",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Kits de cor da mesma família viram 1 anúncio de kit na Shopee com a variação Cor (rota kit/familia/publicar); trava contra duplicado se alguma cor já tem anúncio na conta.",
+  "summary": "Kit de cores na Shopee: a peça principal de cada cor é a que muda (a capa); a Shopee recusava a película como principal em todas as cores (\"multiple main sku\").",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -111,7 +111,7 @@
     "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1080-shopee-kit-familia.md"
+    "docs/versoes/2026-12-10-v1.2.1081-shopee-kit-principal.md"
   ],
   "validations": [
     "agent-shopee: 11/11"
@@ -301,5 +301,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1079-clara-opcao publicada."
+  "previous_release": "v1.2.1080-shopee-kit-familia publicada."
 }

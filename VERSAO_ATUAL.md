@@ -1,3 +1,10 @@
+# v1.2.1081-shopee-kit-principal
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Peça principal do kit de cores = a capa de cada cor. Registro: `docs/versoes/2026-12-10-v1.2.1081-shopee-kit-principal.md`.
+
+---
+
 # v1.2.1080-shopee-kit-familia
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

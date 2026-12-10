@@ -640,7 +640,10 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
             ...(medidas.height ? { dimension: { package_length: medidas.length, package_width: medidas.width, package_height: medidas.height } } : {}),
             tier_variation_list: [{ name: 'Cor', option_list: modelos.map((m) => ({ option: m.cor })) }],
             model_list: modelos.map((m, i) => {
-              const principal = [...m.naConta.pecas].sort((a, b) => b.preco - a.preco)[0].id; // a peça mais cara dá a categoria e os atributos
+              // peça principal: a que muda em cada cor (a capa); a Shopee recusa a mesma peça principal em duas variações
+              // ("multiple main sku", Poco C3 10/12); entre as que mudam, a mais cara (dá a categoria e os atributos)
+              const vezes = (id) => modelos.filter((x) => x.naConta.pecas.some((pc) => pc.id === id)).length;
+              const principal = [...m.naConta.pecas].sort((a, b) => (vezes(a.id) - vezes(b.id)) || (b.preco - a.preco))[0].id;
               return { tier_index: [i], original_price: m.preco, model_sku: String(m.row.sku).slice(0, 100),
                 component_list: m.naConta.pecas.map((pc) => ({ component_item_id: pc.itemId, ...(pc.modelId > 0 ? { component_model_id: pc.modelId } : {}), quantity: pc.qtd, main_component: pc.id === principal })) };
             }),

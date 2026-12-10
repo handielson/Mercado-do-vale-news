@@ -212,7 +212,7 @@ test('shopee-kit-familia-v1: as cores da família viram 1 kit com a variação C
     if (/WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f1' }, { id: 'f2' }]];
     if (/FROM products p WHERE p.id/.test(sql)) return [[filhos[params[0]]]];
     if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Capas', parent_id: null }]];
-    if (/FROM product_combos pc JOIN/.test(sql)) return [[{ id: `cap-${params[0]}`, qtd: 1, tipo: 'fixed', sku: 'CAP', name: 'Capa', price_retail: 3990 }, { id: 'pel', qtd: 3, tipo: 'fixed', sku: 'PEL', name: 'Película', price_retail: 990 }]];
+    if (/FROM product_combos pc JOIN/.test(sql)) return [[{ id: `cap-${params[0]}`, qtd: 1, tipo: 'fixed', sku: 'CAP', name: 'Capa', price_retail: 990 }, { id: 'pel', qtd: 3, tipo: 'fixed', sku: 'PEL', name: 'Película', price_retail: 1490 }]];
     if (/SELECT DISTINCT p.sku FROM shopee_products s JOIN products p/.test(sql)) return [jaTem ? [{ sku: 'K-PRE' }] : []];
     if (/SELECT shopee_item_id, shopee_model_id FROM shopee_products WHERE product_id = \? AND connection_id = \?/.test(sql)) return [[{ shopee_item_id: params[0] === 'pel' ? 22 : (params[0] === 'cap-f1' ? 11 : 12), shopee_model_id: 5 }]];
     if (/INSERT INTO shopee_products/.test(sql)) { gravados.push(params); return [{}]; }
