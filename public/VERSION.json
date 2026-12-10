@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1082-combos-familia",
+  "version": "v1.2.1083-shopee-familia-variacao",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1082-combos-familia",
+  "tag": "v1.2.1083-shopee-familia-variacao",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Combo de cor nova entra como variação do pai da família (Bling PUT + MdV) e a peça do kit na Shopee acha a variação certa pelo SKU.",
+  "summary": "Família de kits de cor vira 1 anúncio comum na Shopee com a variação Cor (add_item + init_tier_variation), como o Kit Mi A3; o kit nativo recusava várias cores.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,19 +107,14 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/comboAuto.cjs",
     "services/agentShopeeDraft.cjs",
-    "scripts/deploy-combos-familia.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/combo-auto.test.cjs",
     "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1082-combos-familia.md"
+    "docs/versoes/2026-12-10-v1.2.1083-shopee-familia-variacao.md"
   ],
   "validations": [
-    "combo-auto: 12/12",
-    "agent-shopee: 12/12"
+    "agent-shopee: 13/13"
   ],
   "site_release": {
     "status": "publicada",
@@ -306,5 +301,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1081-shopee-kit-principal publicada."
+  "previous_release": "v1.2.1082-combos-familia publicada."
 }
