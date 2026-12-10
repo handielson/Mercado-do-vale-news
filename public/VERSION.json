@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1085-shopee-familia-conexao",
+  "version": "v1.2.1086-grupos-dois",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1085-shopee-familia-conexao",
+  "tag": "v1.2.1086-grupos-dois",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Família na Shopee completa o Tipo de Conexão (Com fio, Sem conexão ou Outros) quando o anúncio da capa não tem.",
+  "summary": "Grupos dos agentes viram 2: 📥 MdV · Precisa de você e 📊 MdV · Resultados (API aceita os setores precisa/resultados; Clara lê comandos neles). Vendas Marketplaces fica só com vendas e etiquetas.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,13 +107,15 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/agentShopeeDraft.cjs",
+    "services/botMonitorApi.cjs",
+    "services/claraComandos.cjs",
+    "services/claraComandosServer.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1085-shopee-familia-conexao.md"
+    "docs/versoes/2026-12-10-v1.2.1086-grupos-dois.md"
   ],
   "validations": [
-    "agent-shopee: 13/13"
+    "bot-monitor-api + clara-comandos + grupo-fim-do-dia: 62/62"
   ],
   "site_release": {
     "status": "publicada",
@@ -300,5 +302,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1084-shopee-familia-preco publicada."
+  "previous_release": "v1.2.1085-shopee-familia-conexao publicada."
 }

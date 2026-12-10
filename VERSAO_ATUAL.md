@@ -1,3 +1,10 @@
+# v1.2.1086-grupos-dois
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+2 grupos dos agentes: Precisa de você e Resultados. Registro: `docs/versoes/2026-12-10-v1.2.1086-grupos-dois.md`.
+
+---
+
 # v1.2.1085-shopee-familia-conexao
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

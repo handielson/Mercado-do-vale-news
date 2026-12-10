@@ -67,7 +67,9 @@ const digits = (value) => String(value ?? '').replace(/\D/g, '');
 // agent-groups-v1: setores com grupo próprio e o divisor usado nos grupos (o mesmo do grupo de marketplaces)
 // grupo-kits-v1 (09/12/2026, dono: "vamos criar o grupo só para kits aprovação"): 🎁 Kits e Combos MdV — propostas de kit e combo.
 // grupo-marketplaces-v1 (09/12/2026, dono): rascunhos de anúncio da Shopee vão no grupo de Vendas Marketplaces MdV.
-const GROUP_SETORES = ['atendimento', 'sistema', 'kits', 'marketplaces'];
+// grupos-dois-v1 (10/12/2026, dono: "não estou gostando de tantos grupos"): 📥 MdV · Precisa de você (o que espera resposta) e
+// 📊 MdV · Resultados (o que saiu sozinho). Os setores antigos continuam aceitos (o painel deixa de usar; o de vendas fica só com vendas e etiquetas).
+const GROUP_SETORES = ['atendimento', 'sistema', 'kits', 'marketplaces', 'precisa', 'resultados'];
 // divisor-separado-v1 (05/12/2026): o divisor vem do marketplaceSalesGroup e vai numa mensagem só dele (sendWithDivisor), não no fim do aviso.
 const { sendWithDivisor, DIVISOR_DELAY_MS } = require('./marketplaceSalesGroup.cjs');
 const num = (value) => (value == null ? null : Number(value));

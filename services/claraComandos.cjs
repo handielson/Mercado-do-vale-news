@@ -12,7 +12,7 @@
 
 const MARK = 'clara-comandos-v1';
 const PREFIX = '🗂️ *Clara dos Comandos*';
-const SETORES = { atendimento: '💬 Atendimento do robô', sistema: '🛠️ Sistema', estoque: '📦 Estoque', marketplaces: '🛒 Marketplaces', kits: '🎁 Kits e Combos' }; // grupo-kits-v1
+const SETORES = { atendimento: '💬 Atendimento do robô', sistema: '🛠️ Sistema', estoque: '📦 Estoque', marketplaces: '🛒 Marketplaces', kits: '🎁 Kits e Combos', precisa: '📥 Precisa de você', resultados: '📊 Resultados' }; // grupo-kits-v1; grupos-dois-v1
 const HUMAN_SOURCES = ['whatsapp-manual-handoff', 'admin-whatsapp-relay', 'agente-servidor-aprovado', 'admin-catalog-share'];
 const TZ = 'America/Recife';
 
