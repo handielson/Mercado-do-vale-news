@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1086-grupos-dois",
+  "version": "v1.2.1087-seo-gsc",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1086-grupos-dois",
+  "tag": "v1.2.1087-seo-gsc",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Grupos dos agentes viram 2: 📥 MdV · Precisa de você e 📊 MdV · Resultados (API aceita os setores precisa/resultados; Clara lê comandos neles). Vendas Marketplaces fica só com vendas e etiquetas.",
+  "summary": "Rota do Search Console para o painel (sala do SEO, mural do ranking): conta de serviço gestao-mdv só leitura.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,15 +107,16 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/botMonitorApi.cjs",
-    "services/claraComandos.cjs",
-    "services/claraComandosServer.cjs",
+    "services/seoSearchConsole.cjs",
+    "scripts/deploy-seo-gsc.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/seo-gsc.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1086-grupos-dois.md"
+    "docs/versoes/2026-12-10-v1.2.1087-seo-gsc.md"
   ],
   "validations": [
-    "bot-monitor-api + clara-comandos + grupo-fim-do-dia: 62/62"
+    "seo-gsc: 1/1"
   ],
   "site_release": {
     "status": "publicada",
@@ -302,5 +303,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1085-shopee-familia-conexao publicada."
+  "previous_release": "v1.2.1086-grupos-dois publicada."
 }

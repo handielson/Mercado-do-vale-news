@@ -1076,6 +1076,15 @@ async function main() {
     conn.end(); return;
   }
   // combos-auto-v1 (09/12/2026): Cora dos Combos (película + capa) — sugestões, foto principal e composição no Bling
+  // seo-gsc-v1: Search Console do MdV para o painel (Ramon do Ranking)
+  if (process.argv.includes('--seo-gsc-only') || process.argv.includes('--seo-gsc-check')) {
+    await require('./scripts/deploy-seo-gsc.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--seo-gsc-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // combos-familia-v1: PUT do Bling para a Cora (cor nova vira variação do pai da família) + kit de cores na Shopee
   if (process.argv.includes('--combos-familia-only') || process.argv.includes('--combos-familia-check')) {
     await require('./scripts/deploy-combos-familia.cjs').deploy({appDir,apiProc,exec,root:__dirname,

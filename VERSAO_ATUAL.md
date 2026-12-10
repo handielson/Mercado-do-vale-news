@@ -1,3 +1,10 @@
+# v1.2.1087-seo-gsc
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Search Console do MdV para o painel. Registro: `docs/versoes/2026-12-10-v1.2.1087-seo-gsc.md`.
+
+---
+
 # v1.2.1086-grupos-dois
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
