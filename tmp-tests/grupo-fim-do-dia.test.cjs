@@ -88,3 +88,15 @@ test('grupo-resultado-fica-v1: resultado com link do anúncio publicado não é 
   assert.equal(r, false);
   assert.ok(!sqls.some((s) => /INSERT/i.test(s)));
 });
+
+test('msg-numero-v1: envio ao grupo ganha "🔢 Nº n" no fim (com numerador); sem numerador, igual', async () => {
+  const { sendWithDivisor, setMessageNumberer } = require('../services/marketplaceSalesGroup.cjs');
+  const enviados = [];
+  const post = async (jid, t) => { enviados.push(t); return { ok: true, key: { id: 'X' } }; };
+  setMessageNumberer(async () => 1234);
+  await sendWithDivisor(post, 'g@g.us', '📦 *Estela do Estoque*\nAviso', { divisorDelayMs: 0, logger: { warn() {} } });
+  assert.equal(enviados[0], '📦 *Estela do Estoque*\nAviso\n\n🔢 Nº 1234');
+  setMessageNumberer(null);
+  await sendWithDivisor(post, 'g@g.us', 'Outro', { divisorDelayMs: 0, logger: { warn() {} } });
+  assert.equal(enviados[2], 'Outro');
+});

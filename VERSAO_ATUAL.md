@@ -1,3 +1,10 @@
+# v1.2.1076-msg-numero
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+Número em cada mensagem dos grupos dos agentes. Registro: `docs/versoes/2026-12-09-v1.2.1076-msg-numero.md`.
+
+---
+
 # v1.2.1075-grupo-resolvido
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

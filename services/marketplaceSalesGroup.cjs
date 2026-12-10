@@ -30,6 +30,10 @@ const filasDivisor = new Map(); // jid → último envio: aviso + divisor não s
 // guarda o id do aviso e do divisor para apagar quando a proposta for decidida ou no fim do dia. Sem gancho, nada muda.
 let groupSentHook = null;
 function setGroupSentHook(fn) { groupSentHook = typeof fn === 'function' ? fn : null; }
+// msg-numero-v1 (09/12/2026, dono: "cada mensagem enviada para mim deve conter um número, assim copio e lhe peço para ver o que é"):
+// todo envio aos grupos dos agentes ganha "🔢 Nº <n>" no fim; o numerador (ligado pela Clara) guarda o texto com o número.
+let messageNumberer = null;
+function setMessageNumberer(fn) { messageNumberer = typeof fn === 'function' ? fn : null; }
 /** id da mensagem no retorno do postText: {id}, {key:{id}}, {json:{key:{id}}} ou um Response do fetch (lido por clone). */
 async function idDoEnvio(r) {
   try {
@@ -41,8 +45,12 @@ async function idDoEnvio(r) {
   return null;
 }
 function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_MS, logger = console, onDivisor = null } = {}) {
-  const principal = semDivisor(text);
+  const base = semDivisor(text);
   const run = async () => {
+    let principal = base;
+    if (messageNumberer && !/🔢 Nº \d+\s*$/.test(base)) {
+      try { const n = await messageNumberer(jid, base); if (Number(n) > 0) principal = `${base}\n\n🔢 Nº ${n}`; } catch (e) { logger.warn?.(`[grupo] número da mensagem: ${e?.message || e}`); }
+    }
     const result = await postText(jid, principal);
     if (!enviou(result)) return result;
     let divisorId = null;
@@ -415,4 +423,4 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
 
 // stock-auditor-v1: o auditor de estoque usa o mesmo divisor e a mesma limpeza de emoji no grupo dele.
 module.exports = { limpaCodigo, AGENTES, comAgente, temAgente, shortSummary, itensLinhas, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji,
-  sendWithDivisor, semDivisor, DIVISOR_DELAY_MS, setGroupSentHook, idDoEnvio }; // divisor-separado-v1, grupo-fim-do-dia-v1
+  sendWithDivisor, semDivisor, DIVISOR_DELAY_MS, setGroupSentHook, setMessageNumberer, idDoEnvio }; // divisor-separado-v1, grupo-fim-do-dia-v1

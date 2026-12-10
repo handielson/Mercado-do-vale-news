@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1075-grupo-resolvido",
+  "version": "v1.2.1076-msg-numero",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1075-grupo-resolvido",
+  "tag": "v1.2.1076-msg-numero",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "POST /agent/monitor/grupo/resolver {contem: [...]} (grupo-resolvido-v1): o painel avisa que a falha se resolveu (kit saiu, anúncio publicou) e o aviso que falava dela sai do grupo, com o divisor.",
+  "summary": "Toda mensagem aos grupos dos agentes ganha \"🔢 Nº n\" no fim (msg-numero-v1); o texto fica em agent_group_messages (id = número) para achar pelo número que o dono manda.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,15 +107,19 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/grupoLimpeza.cjs",
+    "services/marketplaceSalesGroup.cjs",
     "services/claraComandosServer.cjs",
-    "tmp-tests/grupo-limpeza.test.cjs",
+    "tmp-tests/grupo-fim-do-dia.test.cjs",
+    "tmp-tests/clara-comandos.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1075-grupo-resolvido.md"
+    "docs/versoes/2026-12-09-v1.2.1076-msg-numero.md"
   ],
   "validations": [
-    "grupo-limpeza + grupo-fim-do-dia: 13/13"
+    "grupo-fim-do-dia + grupo-limpeza: 14/14",
+    "clara-comandos: 23/23",
+    "marketplace-sales-group: 13/13",
+    "bot-monitor-api: 29/29"
   ],
   "site_release": {
     "status": "publicada",
@@ -302,5 +306,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1074-shopee-publicacoes publicada."
+  "previous_release": "v1.2.1075-grupo-resolvido publicada."
 }

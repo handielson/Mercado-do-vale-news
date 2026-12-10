@@ -9,7 +9,7 @@
 const { createClara, createClaraAi, HUMAN_SOURCES } = require('./claraComandos.cjs');
 // grupo-limpeza-v1 (08/12/2026): mensagens de proposta decidida saem do grupo (aviso, divisor, comando do dono e respostas)
 const { createGrupoLimpeza, numerosDoAviso, numeroDaRespostaClara } = require('./grupoLimpeza.cjs');
-const { setGroupSentHook } = require('./marketplaceSalesGroup.cjs'); // grupo-fim-do-dia-v1
+const { setGroupSentHook, setMessageNumberer } = require('./marketplaceSalesGroup.cjs'); // grupo-fim-do-dia-v1, msg-numero-v1
 
 const clean = (value, limit = 500) => String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, limit);
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
@@ -201,6 +201,16 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
   // às 23:50 de Recife os avisos sem proposta saem e cada grupo recebe o 📋 Resumo do dia (que fica).
   const NOMES_GRUPO = { atendimento: '💬 Atendimento do robô MdV', sistema: '🛠️ Sistema MdV', estoque: '📦 Estoque MdV', marketplaces: '🛒 Marketplaces MdV', kits: '🎁 Kits e Combos MdV' };
   setGroupSentHook(async (x) => { const grupos = await store.groups(); if (grupos.has(x.grupo)) await limpeza.registrarEnvio(x); });
+  // msg-numero-v1: número de cada mensagem aos grupos dos agentes (o dono copia o número e pede para ver); o texto fica guardado
+  let numeroPronto = null;
+  setMessageNumberer(async (jid, texto) => {
+    const grupos = await store.groups(); if (!grupos.has(jid)) return null;
+    numeroPronto ||= pool.query(`CREATE TABLE IF NOT EXISTS agent_group_messages (id BIGINT AUTO_INCREMENT PRIMARY KEY, group_jid VARCHAR(60) NOT NULL,
+      texto MEDIUMTEXT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4 AUTO_INCREMENT=1001`).catch((e) => { numeroPronto = null; throw e; });
+    await numeroPronto;
+    const [r] = await pool.query('INSERT INTO agent_group_messages (group_jid, texto) VALUES (?, ?)', [String(jid).slice(0, 60), String(texto).slice(0, 60000)]);
+    return Number(r?.insertId) || null;
+  });
   async function fimDoDia(b = {}) {
     const grupos = [...(await store.groups())].map(([jid, setor]) => ({ jid, nome: NOMES_GRUPO[setor] || setor }));
     return limpeza.fimDoDia({ grupos, simular: b.simular === true, forcar: b.forcar === true,
