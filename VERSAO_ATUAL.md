@@ -1,3 +1,10 @@
+# v1.2.1092-copiar-pedido
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (site).
+Número do pedido copiável na lista de vendas. Release `/var/www/mdv-site/releases/20261210-115027-v1092-copiar-pedido`. Registro: `docs/versoes/2026-12-10-v1.2.1092-copiar-pedido.md`.
+
+---
+
 # v1.2.1091-nfe-cancel-feed
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ShoppingBag, Search, Filter, ArrowUpRight, ArrowDownRight, MoreVertical, Calendar, DollarSign, RefreshCw, XCircle, RotateCcw, TrendingUp, Truck } from 'lucide-react';
+import { ShoppingBag, Search, Filter, ArrowUpRight, ArrowDownRight, MoreVertical, Calendar, DollarSign, RefreshCw, XCircle, RotateCcw, TrendingUp, Truck, Copy } from 'lucide-react';
 import { SaleWithItems, SaleFilters } from '../../../types/sale';
 import { getSales, cancelSale, refundSale } from '../../../services/saleService';
 import SaleDetailsModal from '../../../components/admin/sales/SaleDetailsModal';
@@ -9,6 +9,38 @@ import { getCachedMarketplaceSales, getMarketplaceSaleDetail, getMarketplaceSale
 import { getSaleCollectedTotal, getSaleCostTotal, getSaleRealProfit } from '../../../utils/salePresentation';
 import toast from 'react-hot-toast';
 import { PAYJOY_SALE_NOTE, isPayJoySale } from '../../../utils/saleInformation.js';
+
+// copiar-pedido-v1 (10/12/2026, dono: "coloque esses numeros para ser autocopiavel assim não preciso mandar o print, so o numero do pedido"):
+// um clique no número do pedido copia (sem abrir os detalhes da venda) e mostra "Pedido … copiado".
+export async function copiarTexto(texto: string): Promise<boolean> {
+    try {
+        if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(texto); return true; }
+    } catch { /* cai no plano B */ }
+    try {
+        const area = document.createElement('textarea');
+        area.value = texto; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+        document.body.appendChild(area); area.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(area);
+        return ok;
+    } catch { return false; }
+}
+
+function PedidoCopiavel({ id, className = '' }: { id: string; className?: string }) {
+    const copiar = async (e: React.MouseEvent | React.KeyboardEvent) => {
+        e.stopPropagation(); e.preventDefault();
+        if (await copiarTexto(id)) toast.success(`Pedido ${id} copiado`, { id: `copiar-${id}` });
+        else toast.error('Não consegui copiar. Selecione o número e copie.');
+    };
+    return (
+        <span role="button" tabIndex={0} data-copiar-pedido={id} title="Clique para copiar o número do pedido"
+            onClick={copiar} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') void copiar(e); }}
+            className={`inline-flex max-w-full cursor-copy items-center gap-1 rounded px-1 -mx-1 font-mono hover:bg-blue-50 hover:text-blue-700 ${className}`}>
+            <span className="truncate">{id}</span>
+            <Copy size={12} className="shrink-0 opacity-50" aria-hidden="true" />
+        </span>
+    );
+}
 
 // marketplace-sales-local-first-v1: o refresh agora so pede o delta salvo na VPS, entao pode ser a cada minuto.
 const AUTO_REFRESH_MS = 60_000;
@@ -658,7 +690,7 @@ export default function SalesPage() {
                                             </div>
                                             <div className="mt-1 truncate text-sm font-semibold text-slate-800">{row.customerName}</div>
                                             <div className="truncate text-xs text-slate-500">
-                                                {row.itemCount} {row.itemCount === 1 ? 'item' : 'itens'} · <span className="font-mono">{row.displayId}</span>
+                                                {row.itemCount} {row.itemCount === 1 ? 'item' : 'itens'} · <PedidoCopiavel id={row.displayId} />
                                                 {row.localSale?.seller?.name ? ` · Vend: ${row.localSale.seller.name.split(' ')[0]}` : ''}
                                             </div>
                                         </div>
@@ -750,8 +782,8 @@ export default function SalesPage() {
                                             </div>
                                         </td>
                                         <td className="min-w-0 px-2 py-4 lg:px-3">
-                                            <div className="truncate text-sm font-mono text-slate-600" title={row.displayId}>
-                                                {row.displayId}
+                                            <div className="min-w-0 text-sm text-slate-600">
+                                                <PedidoCopiavel id={row.displayId} />
                                             </div>
                                             {row.localSale?.seller?.name && (
                                                 <div className="text-xs text-slate-400 mt-0.5">

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1091-nfe-cancel-feed",
+  "version": "v1.2.1092-copiar-pedido",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1091-nfe-cancel-feed",
-  "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
+  "tag": "v1.2.1092-copiar-pedido",
+  "release_vps": "/var/www/mdv-site/releases/20261210-115027-v1092-copiar-pedido",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Leitura das NF-e com pedido cancelado para o agente de cancelamento do painel.",
+  "summary": "Número do pedido copiável com um clique na lista de vendas.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
