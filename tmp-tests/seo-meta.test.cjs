@@ -36,8 +36,11 @@ test('seo-meta-v1: grava só se o antes confere, guarda backup e valida tamanho'
 });
 
 test('seo-meta-v2: devolve a ficha do celular (RAM, armazenamento, cor) sem o specs inteiro', async () => {
-  const s = createSeoMeta({ pool: poolFalso([{ id: 'p', slug: 'poco', name: 'Poco C81 Pro' }]) });
+  const pool2 = poolFalso([{ id: 'p', slug: 'poco', name: 'Poco C81 Pro' }]);
+  const s = createSeoMeta({ pool: pool2 });
   const r = await s.produtos({ slugs: 'poco' });
+  assert.match(pool2.sql[0], /LEFT\(p\.description, 1500\) AS description/);
+  assert.ok(!/p\.1500/.test(pool2.sql[0]));
   assert.deepEqual(r.produtos[0].ficha, { marca: 'Xiaomi', modelo: 'Poco C81 Pro', ram: '4GB', armazenamento: '128GB', cor: 'Preto' });
   assert.equal(r.produtos[0].ram, undefined);
 });

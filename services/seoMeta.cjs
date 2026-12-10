@@ -36,7 +36,8 @@ function createSeoMeta({ pool, backupsDir, now = () => Date.now() } = {}) {
   async function produtos(q = {}) {
     const slugs = [...new Set(String(q.slugs || '').split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 100);
     if (!slugs.length) throw Object.assign(new Error('slugs vazio'), { statusCode: 400 });
-    const cols = COLS.split(', ').map((c) => (c.startsWith('LEFT(') ? c.replace('description', 'p.description') : `p.${c}`)).join(', ');
+    // v1.2.1090: lista fixa (o split do COLS quebrava o LEFT(description, 1500) e a rota dava erro)
+    const cols = 'p.id, p.name, p.slug, p.sku, p.status, p.is_parent, p.exclude_from_seo, p.meta_title, p.meta_description, LEFT(p.description, 1500) AS description';
     const [rows] = await pool.query(`SELECT ${cols}, ${COLS_FICHA} FROM products p LEFT JOIN models m ON m.id = p.model_id WHERE p.slug IN (?) OR p.id IN (?)`, [slugs, slugs]);
     return { produtos: rows.map((r) => {
       const ficha = {}; for (const k of FICHA) { const v = r[k]; if (v != null && String(v).trim() !== '' && String(v) !== 'null') ficha[k] = String(v).trim().slice(0, 300); delete r[k]; }

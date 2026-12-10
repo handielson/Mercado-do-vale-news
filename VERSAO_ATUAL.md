@@ -1,3 +1,10 @@
+# v1.2.1090-seo-ficha-fix
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Correção da rota de produtos da equipe de SEO. Registro: `docs/versoes/2026-12-10-v1.2.1090-seo-ficha-fix.md`.
+
+---
+
 # v1.2.1089-seo-ficha-celular
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
