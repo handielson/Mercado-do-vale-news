@@ -386,3 +386,12 @@ test('grupo-kits-v1: grupo kits configurado recebe o aviso', async () => {
   assert.deepEqual([r.ok, r.sent, r.grupo], [true, 1, 'kits']);
   assert.equal(envios[0].number, '120363000000000009@g.us');
 });
+
+test('attr-opcao-v1: "383 2" / "#383 2 5" / "383 opção 1" viram o comando opcao; decisão continua igual', () => {
+  const { parseAgentCommand } = require('../services/botMonitorApi.cjs');
+  assert.deepEqual(parseAgentCommand('383 2'), { action: 'opcao', target: '383 2' });
+  assert.deepEqual(parseAgentCommand('#383 2 5'), { action: 'opcao', target: '383 2 5' });
+  assert.deepEqual(parseAgentCommand('383 opção 1'), { action: 'opcao', target: '383 1' });
+  assert.deepEqual(parseAgentCommand('17 aprovar'), { action: 'aprovar', target: '17' });
+  assert.equal(parseAgentCommand('2'), null);
+});

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1076-msg-numero",
+  "version": "v1.2.1077-atributo-opcao",
   "date": "2026-12-09",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1076-msg-numero",
+  "tag": "v1.2.1077-atributo-opcao",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Toda mensagem aos grupos dos agentes ganha \"🔢 Nº n\" no fim (msg-numero-v1); o texto fica em agent_group_messages (id = número) para achar pelo número que o dono manda.",
+  "summary": "Comando curto do dono \"383 2\" / \"#383 2 5\" / \"383 opção 1\" (attr-opcao-v1): escolhe o atributo que falta no anúncio pelas opções numeradas do aviso (painel 1.70.13).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,19 +107,14 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/marketplaceSalesGroup.cjs",
-    "services/claraComandosServer.cjs",
-    "tmp-tests/grupo-fim-do-dia.test.cjs",
-    "tmp-tests/clara-comandos.test.cjs",
+    "services/botMonitorApi.cjs",
+    "tmp-tests/bot-monitor-api.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1076-msg-numero.md"
+    "docs/versoes/2026-12-09-v1.2.1077-atributo-opcao.md"
   ],
   "validations": [
-    "grupo-fim-do-dia + grupo-limpeza: 14/14",
-    "clara-comandos: 23/23",
-    "marketplace-sales-group: 13/13",
-    "bot-monitor-api: 29/29"
+    "bot-monitor-api: 30/30"
   ],
   "site_release": {
     "status": "publicada",
@@ -306,5 +301,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1075-grupo-resolvido publicada."
+  "previous_release": "v1.2.1076-msg-numero publicada."
 }

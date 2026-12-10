@@ -1,3 +1,10 @@
+# v1.2.1077-atributo-opcao
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+"383 2": o dono escolhe pelo número o atributo que falta no anúncio. Registro: `docs/versoes/2026-12-09-v1.2.1077-atributo-opcao.md`.
+
+---
+
 # v1.2.1076-msg-numero
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

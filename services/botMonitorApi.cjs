@@ -32,6 +32,8 @@ const DECISAO = '(aprovar|aprova|aprovo|aprovado|aprovada|recusar|recusa|recuso|
 const SHORT_NUM_FIRST = new RegExp(`^#?(\\d{1,4})\\s*[-:,.]?\\s*${DECISAO}\\b[\\s,.:;-]*([\\s\\S]{0,300})$`, 'i');
 const SHORT_ACTION_FIRST = new RegExp(`^${DECISAO}\\s*#?(\\d{1,4})\\b[\\s,.:;-]*([\\s\\S]{0,300})$`, 'i');
 const decisao = (word) => (/^aprov/i.test(word) ? 'aprovar' : 'recusar');
+// attr-opcao-v1 (09/12/2026, dono: "me mande as opções enumeradas e eu digo qual é para colocar"): "383 2", "#383 2 5", "383 opção 2"
+const SHORT_OPCAO = /^#?(\d{1,4})(?:\s+|\s*[-:,.]\s*)(?:(?:op[cç][aã]o|opc)\s*[:.]?\s*)?(\d{1,2}(?:(?:\s*[,;]\s*|\s+)\d{1,2}){0,3})\s*$/i; // separador obrigatório: "17" sozinho não é opção
 function parseAgentCommand(value) {
   const text = String(value || '').trim();
   const m = text.match(AGENT_COMMAND);
@@ -40,6 +42,8 @@ function parseAgentCommand(value) {
     const target = clean(m[2] || '', TARGET_LIMIT[action] || 300);
     return { action: action === 'reprovar' ? 'recusar' : action, target: KEEP_CASE.has(action) ? target : target.toLowerCase() };
   }
+  const o = text.match(SHORT_OPCAO);
+  if (o) return { action: 'opcao', target: clean(`${o[1]} ${o[2].replace(/[,;]/g, ' ')}`, 60) };
   const a = text.match(SHORT_NUM_FIRST);
   if (a) return { action: decisao(a[2]), target: clean(`${a[1]} ${a[3] || ''}`, 300) };
   const b = text.match(SHORT_ACTION_FIRST);
