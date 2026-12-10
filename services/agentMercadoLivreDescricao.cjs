@@ -19,7 +19,7 @@
 //   e o ML limita a aplicação inteira (vendas, publicação e agentes usam o mesmo app).
 
 const { motivoExclusao, ACCESSORY_CATEGORY_IDS } = require('./agentMercadoLivreDraft.cjs');
-const { createVideoResolver, videoNoMl, clipNoMl } = require('./agentMercadoLivreVideo.cjs');
+const { createVideoResolver, videoNoMl, clipNoMl, qualidadeNoMl } = require('./agentMercadoLivreVideo.cjs');
 const { brandWarrantySql } = require('./brandWarranty.cjs'); // brand-warranty-phone-v1
 
 const MARK = 'agent-ml-descricao-v1';
@@ -246,6 +246,7 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
       garantiaCadastro: await garantiaCadastro(prod ? String(prod.id) : null),
       sku: sku || null, productId: prod ? String(prod.id) : null,
       video: { ml: await videoNoMl(get, itemId, it.video_id), mdv: await videoDoProduto(prod) }, // agent-ml-video-v1
+      qualidadeMl: await qualidadeNoMl(get, itemId), // ml-qualidade-v1: a nota do anúncio no próprio ML
       lidoEm: now(),
     };
     cacheDesc.set(itemId, { em: now(), v });
@@ -354,7 +355,20 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     return { itemId, ...v, lidoEm: now() };
   }
 
-  return { publicados, descricao, videos: videosAnuncios, clip, chamadas };
+  // ml-qualidade-v1: GET /agent/monitor/ml/qualidade?itemId=MLB…[&fresco=1] → nota do anúncio no ML (cache 30 min; fresco=1 lê na hora)
+  const cacheQual = new Map();
+  async function qualidade(query = {}) {
+    const itemId = String(query.itemId || '').trim().toUpperCase().replace(/^MLB-/, 'MLB');
+    if (!/^MLB\d{3,15}$/.test(itemId)) throw fail('Informe o itemId (MLB...).');
+    const c = cacheQual.get(itemId);
+    if (c && String(query.fresco) !== '1' && now() - c.em < CACHE_CLIP_MS) return { itemId, ...c.v, lidoEm: c.em, cache: true };
+    const v = await qualidadeNoMl(get, itemId);
+    cacheQual.set(itemId, { em: now(), v });
+    if (cacheQual.size > 3000) cacheQual.delete(cacheQual.keys().next().value);
+    return { itemId, ...v, lidoEm: now() };
+  }
+
+  return { publicados, descricao, videos: videosAnuncios, clip, qualidade, chamadas };
 }
 
 /** request padrão: o mlRequest da conta principal (token do MdV), com timeout. SEMPRE GET (o método é fixo aqui). */
@@ -386,6 +400,7 @@ function registerAgentMlDescricaoRoutes(fastify, { pool, authorize, request, now
   fastify.get('/agent/monitor/ml/descricao', rota(api.descricao));
   fastify.get('/agent/monitor/ml/videos', rota(api.videos)); // agent-ml-video-subir-v1
   fastify.get('/agent/monitor/ml/clip', rota(api.clip)); // agent-ml-video-subir-v1
+  fastify.get('/agent/monitor/ml/qualidade', rota(api.qualidade)); // ml-qualidade-v1
   return api;
 }
 

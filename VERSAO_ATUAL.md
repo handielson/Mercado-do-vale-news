@@ -1,3 +1,10 @@
+# v1.2.1096-ml-qualidade
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Nota de qualidade do anúncio no ML para os agentes. Registro: `docs/versoes/2026-12-10-v1.2.1096-ml-qualidade.md`.
+
+---
+
 # v1.2.1095-payjoy-quinzenal
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (robô n8n).

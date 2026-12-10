@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1095-payjoy-quinzenal",
+  "version": "v1.2.1096-ml-qualidade",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1095-payjoy-quinzenal",
+  "tag": "v1.2.1096-ml-qualidade",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: a resposta de formas de pagamento e as explicações da PayJoy dizem que as parcelas são quinzenais (correção #554).",
+  "summary": "Nota de qualidade do anúncio no próprio ML (/item/{id}/performance) para os agentes: rota /agent/monitor/ml/qualidade e qualidadeMl na descrição.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,18 +107,17 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "scripts/n8n-fix-554.cjs",
-    "tmp-tests/n8n-fix-554.test.cjs",
-    "tmp-tests/n8n-fix-554-deploy.test.cjs",
-    "tmp-tests/n8n-payjoy-knowledge.test.cjs",
+    "services/agentMercadoLivreVideo.cjs",
+    "services/agentMercadoLivreDescricao.cjs",
+    "tmp-tests/ml-qualidade.test.cjs",
+    "tmp-tests/agent-ml-descricao.test.cjs",
+    "tmp-tests/agent-ml-draft.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1095-payjoy-quinzenal.md"
+    "docs/versoes/2026-12-10-v1.2.1096-ml-qualidade.md"
   ],
   "validations": [
-    "gate de vendas no candidato: 237/237",
-    "gate de vendas no fluxo atual: 237/237",
-    "n8n-fix-554: falha no atual, passa no candidato"
+    "ml-qualidade + agent-ml-*: 60/60"
   ],
   "site_release": {
     "status": "publicada",
@@ -221,7 +220,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --grupo-limpeza-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --agent-ml-draft-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -305,5 +304,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1094-clara-lida publicada."
+  "previous_release": "v1.2.1095-payjoy-quinzenal publicada."
 }

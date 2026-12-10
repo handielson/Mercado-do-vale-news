@@ -108,6 +108,34 @@ async function clipNoMl(get, itemId) {
   }
 }
 
+/** ml-qualidade-v1 (10/12/2026, dono: "tem como retornar com a nota do próprio anúncio de acordo com a plataforma?"):
+ *  a nota de qualidade do ML (GET /item/{id}/performance): 0–100, nível (Básica/Satisfatória/Profissional) e o que falta (regras PENDING). Pura. */
+function qualidadePelaNota(perf) {
+  const calc = (x) => { const t = Date.parse(String(x || '')); return Number.isFinite(t) ? t : null; };
+  const n = Number(perf?.score);
+  const pendentes = [];
+  for (const b of Array.isArray(perf?.buckets) ? perf.buckets : []) {
+    for (const v of Array.isArray(b?.variables) ? b.variables : []) {
+      for (const r of Array.isArray(v?.rules) ? v.rules : []) {
+        if (String(r?.status || '').toUpperCase() !== 'PENDING') continue;
+        const titulo = texto(r?.wordings?.title, 160) || texto(v?.title, 160) || texto(String(r?.key || ''), 80);
+        if (titulo && !pendentes.some((p) => p.titulo === titulo)) pendentes.push({ titulo, grupo: texto(b?.title, 60) || texto(String(b?.key || ''), 40) || null });
+      }
+    }
+  }
+  return { score: Number.isFinite(n) ? Math.round(n) : null, nivel: texto(perf?.level_wording, 40) || texto(perf?.level, 40) || null,
+    calculadoEm: calc(perf?.calculated_at), pendentes: pendentes.slice(0, 8) };
+}
+/** Nota de qualidade do anúncio no ML. 429 sobe; outro erro = {score: null, motivo}. Só GET. */
+async function qualidadeNoMl(get, itemId) {
+  try { return qualidadePelaNota(await get(`/item/${itemId}/performance`)); }
+  catch (e) {
+    const st = Number(e?.remoteStatus) || 0;
+    if (st === 429) throw e;
+    return { score: null, nivel: null, calculadoEm: null, pendentes: [], motivo: st === 404 ? 'o ML não tem a nota deste anúncio (404)' : `o ML não respondeu a nota (${st || 'erro'})` };
+  }
+}
+
 /** O que o anúncio já tem no ML. Só GET. get = request do ML que lança {remoteStatus} no erro. */
 async function videoNoMl(get, itemId, videoId = null) {
   const out = { videoId: texto(videoId == null ? '' : String(videoId), 80) || null, clips: null };
@@ -126,4 +154,4 @@ async function videoNoMl(get, itemId, videoId = null) {
   return out;
 }
 
-module.exports = { MARK, VIDEO_BASE_PADRAO, createVideoResolver, videoNoMl, headPadrao, clipPelaNota, clipNoMl };
+module.exports = { MARK, VIDEO_BASE_PADRAO, createVideoResolver, videoNoMl, headPadrao, clipPelaNota, clipNoMl, qualidadePelaNota, qualidadeNoMl };
