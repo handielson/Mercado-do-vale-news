@@ -1,3 +1,10 @@
+# v1.2.1091-nfe-cancel-feed
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+NF-e com pedido cancelado para o agente de cancelamento. Registro: `docs/versoes/2026-12-10-v1.2.1091-nfe-cancel-feed.md`.
+
+---
+
 # v1.2.1090-seo-ficha-fix
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
