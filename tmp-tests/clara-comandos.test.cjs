@@ -350,3 +350,12 @@ test('o aviso que a API manda ao grupo fica guardado para a Clara (Evolution nã
   assert.equal(salvos.length, 1);
   assert.equal(salvos[0][0], G_ATEND); assert.equal(salvos[0][1], 'EVO1'); assert.match(salvos[0][2], /#160/);
 });
+
+test('clara-opcao-v1 (Nº 1013): "#427 lâmina retrátil" e "427 2" viram a ação opcao (não "não entendi")', () => {
+  assert.deepEqual(interpretar('#427 lâmina retrátil'), { acao: 'opcao', proposta: 427, alvo: '427 =lâmina retrátil' });
+  assert.deepEqual(interpretar('427 2'), { acao: 'opcao', proposta: 427, alvo: '427 2' });
+  assert.deepEqual(interpretar('#383 2, 5'), { acao: 'opcao', proposta: 383, alvo: '383 2 5' });
+  assert.equal(interpretar('#427 aprovar').acao, 'aprovar');
+  assert.equal(interpretar('#427 recusar está errado').acao, 'recusar');
+  assert.equal(interpretar('aprova 138').acao, 'aprovar');
+});

@@ -72,6 +72,19 @@ function numeroProposta(texto) {
 }
 
 /** Interpreta só o texto do admin. Devolve { acao, ... }; acao ∈ responder|aprovar|recusar|pausar|reativar|pedido|ignorar|desconhecido. */
+// clara-opcao-v1 (10/12/2026, dono, Nº 1013: "#427 lâmina retrátil não reconhece"): resposta ao bloco "Escolha o atributo que falta"
+// ("427 2", "#427 2 5", "#427 lâmina retrátil") vai para a mesma fila dos agentes (ação opcao), como no parseAgentCommand.
+const RE_OPCAO_NUM = /^#?(\d{1,4})(?:\s+|\s*[-:,.]\s*)(?:(?:op[cç][aã]o|opc)\s*[:.]?\s*)?(\d{1,2}(?:(?:\s*[,;]\s*|\s+)\d{1,2}){0,3})\s*$/i;
+const RE_OPCAO_TEXTO = /^#(\d{1,4})\s*[-:,.]?\s+(?!(?:aprov|recus|reprov|respond|diga|pausa|reativ))([^\d\s#][^\n]{0,59})$/i;
+function opcaoDe(texto) {
+  const t = String(texto || '').trim();
+  const o = t.match(RE_OPCAO_NUM);
+  if (o) return { acao: 'opcao', proposta: Number(o[1]), alvo: clean(`${o[1]} ${o[2].replace(/[,;]/g, ' ').replace(/\s+/g, ' ')}`, 60) };
+  const x = t.match(RE_OPCAO_TEXTO);
+  if (x) return { acao: 'opcao', proposta: Number(x[1]), alvo: clean(`${x[1]} =${x[2].trim()}`, 80) };
+  return null;
+}
+
 function interpretar(textoOriginal) {
   const texto = clean(textoOriginal, 2000);
   const n = norm(texto);
@@ -82,6 +95,8 @@ function interpretar(textoOriginal) {
     if (aspas) return { acao: 'responder', texto: aspas, exato: true, nome };
     return { acao: 'responder', texto: fala, exato: false, nome };
   }
+  const op = opcaoDe(texto); // clara-opcao-v1
+  if (op) return op;
   if (RE_RECUSAR.test(n)) return { acao: 'recusar', proposta: numeroProposta(texto), motivo: texto };
   if (RE_APROVAR.test(n)) return { acao: 'aprovar', proposta: numeroProposta(texto) };
   if (RE_REATIVAR.test(n)) return { acao: 'reativar' };
@@ -379,6 +394,16 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
             resposta: falha(`Motivo: ${clean(error?.message || error, 160)}`, 'Mande de novo daqui a pouco ou use o painel (aba Aprovar).') };
         }
         return { acao: interp.acao, resultado: 'na_fila', proposta: n, motivo, resposta: junta(`✅ Pronto: #${n} ${feita}.`, '', corpo) };
+      }
+      case 'opcao': { // clara-opcao-v1
+        const n = interp.proposta;
+        const valor = interp.alvo.replace(/^\d+\s*/, '');
+        if (await isLocked()) return { acao: 'opcao', resultado: 'travado', proposta: n, resposta: junta(`⚠️ Não consegui mandar o atributo da #${n}.`, 'A trava de emergência dos agentes está ligada.', '➡️ Destrave no painel e mande de novo.') };
+        if (mode() === 'ensaio') return { acao: 'opcao', resultado: 'ensaio', proposta: n, resposta: `🧪 (ensaio) A #${n} receberia: ${valor}` };
+        try { await enqueueAgentCommand({ action: 'opcao', target: interp.alvo }, admin); }
+        catch (error) { return { acao: 'opcao', resultado: 'falhou', proposta: n, resposta: junta(`⚠️ Não consegui mandar o atributo da #${n}.`, `Motivo: ${clean(error?.message || error, 160)}`, '➡️ Mande de novo daqui a pouco.') }; }
+        return { acao: 'opcao', resultado: 'na_fila', proposta: n, resposta: junta(`✅ Recebi o atributo da #${n}: ${valor.startsWith('=') ? `"${valor.slice(1)}"` : `opção ${valor}`}.`,
+          '➡️ O servidor de casa coloca no anúncio e confere em até 1 minuto.', '➡️ Ele avisa aqui o resultado.') };
       }
       case 'pausar':
       case 'reativar': {

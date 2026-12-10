@@ -1,3 +1,10 @@
+# v1.2.1079-clara-opcao
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+"#427 lâmina retrátil" respondendo a um aviso: a Clara manda o atributo para a fila dos agentes. Registro: `docs/versoes/2026-12-10-v1.2.1079-clara-opcao.md`.
+
+---
+
 # v1.2.1078-atributo-texto
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

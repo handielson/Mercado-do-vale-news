@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1078-atributo-texto",
-  "date": "2026-12-09",
+  "version": "v1.2.1079-clara-opcao",
+  "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1078-atributo-texto",
+  "tag": "v1.2.1079-clara-opcao",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "\"#322 coaxial\": o dono escreve o valor do atributo que falta (attr-opcao-v1, precisa do #); painel 1.70.14 põe o tipo do nome do produto como opção.",
+  "summary": "\"#427 lâmina retrátil\": a Clara (grupos com mensagem citada) também entende a resposta do atributo que falta (opção ou valor escrito) e manda para a fila dos agentes.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,14 +107,14 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/botMonitorApi.cjs",
-    "tmp-tests/bot-monitor-api.test.cjs",
+    "services/claraComandos.cjs",
+    "tmp-tests/clara-comandos.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-09-v1.2.1078-atributo-texto.md"
+    "docs/versoes/2026-12-10-v1.2.1079-clara-opcao.md"
   ],
   "validations": [
-    "bot-monitor-api: 31/31"
+    "clara-comandos: 24/24"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,5 +301,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1077-atributo-opcao publicada."
+  "previous_release": "v1.2.1078-atributo-texto publicada."
 }
