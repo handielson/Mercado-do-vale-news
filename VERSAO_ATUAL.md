@@ -1,3 +1,10 @@
+# v1.2.1078-atributo-texto
+
+Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).
+"#322 coaxial": valor escrito do atributo. Registro: `docs/versoes/2026-12-09-v1.2.1078-atributo-texto.md`.
+
+---
+
 # v1.2.1077-atributo-opcao
 
 Data: 09/12/2026. Branch: `main`. Status: **publicada** (API).

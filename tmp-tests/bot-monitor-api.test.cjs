@@ -395,3 +395,10 @@ test('attr-opcao-v1: "383 2" / "#383 2 5" / "383 opção 1" viram o comando opca
   assert.deepEqual(parseAgentCommand('17 aprovar'), { action: 'aprovar', target: '17' });
   assert.equal(parseAgentCommand('2'), null);
 });
+
+test('attr-opcao-v1: "#322 coaxial" é valor escrito; "#16 recusa" continua decisão', () => {
+  const { parseAgentCommand } = require('../services/botMonitorApi.cjs');
+  assert.deepEqual(parseAgentCommand('#322 coaxial'), { action: 'opcao', target: '322 =coaxial' });
+  assert.deepEqual(parseAgentCommand('#16 recusa'), { action: 'recusar', target: '16' });
+  assert.equal(parseAgentCommand('322 coaxial'), null, 'sem # não pega conversa comum');
+});

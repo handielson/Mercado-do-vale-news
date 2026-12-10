@@ -42,6 +42,9 @@ function parseAgentCommand(value) {
     const target = clean(m[2] || '', TARGET_LIMIT[action] || 300);
     return { action: action === 'reprovar' ? 'recusar' : action, target: KEEP_CASE.has(action) ? target : target.toLowerCase() };
   }
+  // attr-opcao-v1: "#322 coaxial" (valor escrito; precisa do #, para não pegar conversa comum)
+  const tx = text.match(/^#(\d{1,4})\s*[-:,.]?\s+(?!(?:aprov|recus|reprov))([^\d\s#][^\n]{0,59})$/i);
+  if (tx) return { action: 'opcao', target: clean(`${tx[1]} =${tx[2]}`, 80) };
   const o = text.match(SHORT_OPCAO);
   if (o) return { action: 'opcao', target: clean(`${o[1]} ${o[2].replace(/[,;]/g, ' ')}`, 60) };
   const a = text.match(SHORT_NUM_FIRST);
