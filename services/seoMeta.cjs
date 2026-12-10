@@ -8,8 +8,15 @@
 //        grava só se o antes ainda é o que está no banco (ninguém mexeu no meio); até 50 por vez.
 const fs = require('node:fs');
 const path = require('node:path');
-const MARK = 'seo-meta-v1';
+const MARK = 'seo-meta-v1'; // + seo-meta-v2: ficha do celular em /seo/produtos
 const COLS = 'id, name, slug, sku, status, is_parent, exclude_from_seo, meta_title, meta_description, LEFT(description, 1500) AS description';
+// seo-meta-v2 (10/12, dono: "Todos os celulares para ser cadastrado tem que haver isso"): o celular guarda RAM, armazenamento e cor na ficha
+// (specs) e o resto no modelo; sem isso a Rafa e o Sérgio só viam o nome ("Poco C81 Pro"). Só campos certos, nunca o specs inteiro (tem IMEI).
+const J = (k) => `JSON_UNQUOTE(JSON_EXTRACT(p.specs, '$.${k}'))`;
+const COLS_FICHA = `p.brand AS marca, ${J('ram')} AS ram, ${J('storage')} AS armazenamento, ${J('color')} AS cor, ${J('version')} AS versao,
+  ${J('_price_group_network')} AS rede_grupo, LEFT(${J('meta_description')}, 300) AS resumo_modelo,
+  m.name AS modelo, m.display AS tela, m.battery_mah AS bateria_mah, m.chipset AS chipset, m.main_camera_mpx AS camera_mpx, m.nfc AS nfc, m.network AS rede`;
+const FICHA = ['marca', 'modelo', 'ram', 'armazenamento', 'cor', 'versao', 'rede', 'rede_grupo', 'tela', 'bateria_mah', 'chipset', 'camera_mpx', 'nfc', 'resumo_modelo'];
 const n = (v) => { const s = String(v ?? '').trim(); return s || null; };
 const LIM = { titulo: [10, 70], descricao: [50, 165] };
 
@@ -29,8 +36,12 @@ function createSeoMeta({ pool, backupsDir, now = () => Date.now() } = {}) {
   async function produtos(q = {}) {
     const slugs = [...new Set(String(q.slugs || '').split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 100);
     if (!slugs.length) throw Object.assign(new Error('slugs vazio'), { statusCode: 400 });
-    const [rows] = await pool.query(`SELECT ${COLS} FROM products WHERE slug IN (?) OR id IN (?)`, [slugs, slugs]);
-    return { produtos: rows.map((r) => ({ ...r, description: String(r.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 900) })) };
+    const cols = COLS.split(', ').map((c) => (c.startsWith('LEFT(') ? c.replace('description', 'p.description') : `p.${c}`)).join(', ');
+    const [rows] = await pool.query(`SELECT ${cols}, ${COLS_FICHA} FROM products p LEFT JOIN models m ON m.id = p.model_id WHERE p.slug IN (?) OR p.id IN (?)`, [slugs, slugs]);
+    return { produtos: rows.map((r) => {
+      const ficha = {}; for (const k of FICHA) { const v = r[k]; if (v != null && String(v).trim() !== '' && String(v) !== 'null') ficha[k] = String(v).trim().slice(0, 300); delete r[k]; }
+      return { ...r, ficha, description: String(r.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 900) };
+    }) };
   }
   async function gravar(b = {}) {
     const itens = Array.isArray(b.itens) ? b.itens.slice(0, 50) : [];

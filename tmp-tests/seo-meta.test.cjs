@@ -11,7 +11,7 @@ function poolFalso(linhas) {
     sql.push(q);
     if (/^SELECT id, meta_title/.test(q)) return [[linhas.find((x) => x.id === p[0])].filter(Boolean)];
     if (/^UPDATE products/.test(q)) { const l = linhas.find((x) => x.id === p[2]); l.meta_title = p[0]; l.meta_description = p[1]; return [{ affectedRows: 1 }]; }
-    if (/^SELECT id, name/.test(q)) return [linhas.filter((x) => p[0].includes(x.slug))];
+    if (/^SELECT p\.id, p\.name/.test(q)) { assert.ok(!/p\.specs[,\s]/.test(q.replace(/JSON_EXTRACT\(p\.specs/g, '')), 'nunca o specs inteiro'); return [linhas.filter((x) => p[0].includes(x.slug)).map((x) => ({ ...x, ram: '4GB', armazenamento: '128GB', cor: 'Preto', marca: 'Xiaomi', modelo: 'Poco C81 Pro', nfc: null }))]; }
     throw new Error(q);
   } };
 }
@@ -33,6 +33,13 @@ test('seo-meta-v1: grava só se o antes confere, guarda backup e valida tamanho'
   assert.deepEqual(bk.antes, [{ id: 'a', meta_title: null, meta_description: null }]);
   assert.ok(!pool.sql.some((q) => /SELECT \*/.test(q)), 'sem SELECT *');
   assert.equal(validar({ id: 'x', meta_title: 'a<b título longo ok', antes: {} }), 'título com < ou >');
+});
+
+test('seo-meta-v2: devolve a ficha do celular (RAM, armazenamento, cor) sem o specs inteiro', async () => {
+  const s = createSeoMeta({ pool: poolFalso([{ id: 'p', slug: 'poco', name: 'Poco C81 Pro' }]) });
+  const r = await s.produtos({ slugs: 'poco' });
+  assert.deepEqual(r.produtos[0].ficha, { marca: 'Xiaomi', modelo: 'Poco C81 Pro', ram: '4GB', armazenamento: '128GB', cor: 'Preto' });
+  assert.equal(r.produtos[0].ram, undefined);
 });
 
 test('seo-meta-v1: patch entra uma vez antes da Cora', () => {

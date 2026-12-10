@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1088-seo-meta",
+  "version": "v1.2.1089-seo-ficha-celular",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1088-seo-meta",
+  "tag": "v1.2.1089-seo-ficha-celular",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Rotas da equipe de SEO do painel: ler produto e gravar título/descrição do Google (meta), com backup do antes.",
+  "summary": "Equipe de SEO: a rota de produtos devolve a ficha do celular (RAM, armazenamento, cor, modelo).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70

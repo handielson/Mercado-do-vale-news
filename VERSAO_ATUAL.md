@@ -1,3 +1,10 @@
+# v1.2.1089-seo-ficha-celular
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Ficha do celular para a equipe de SEO. Registro: `docs/versoes/2026-12-10-v1.2.1089-seo-ficha-celular.md`.
+
+---
+
 # v1.2.1088-seo-meta
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
