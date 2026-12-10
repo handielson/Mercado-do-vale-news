@@ -1,3 +1,10 @@
+# v1.2.1088-seo-meta
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Rotas da equipe de SEO (título e descrição do Google). Registro: `docs/versoes/2026-12-10-v1.2.1088-seo-meta.md`.
+
+---
+
 # v1.2.1087-seo-gsc
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

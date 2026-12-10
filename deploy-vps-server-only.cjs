@@ -1085,6 +1085,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // seo-meta-v1: equipe de SEO do painel (título e descrição do Google)
+  if (process.argv.includes('--seo-meta-only') || process.argv.includes('--seo-meta-check')) {
+    await require('./scripts/deploy-seo-meta.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--seo-meta-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // combos-familia-v1: PUT do Bling para a Cora (cor nova vira variação do pai da família) + kit de cores na Shopee
   if (process.argv.includes('--combos-familia-only') || process.argv.includes('--combos-familia-check')) {
     await require('./scripts/deploy-combos-familia.cjs').deploy({appDir,apiProc,exec,root:__dirname,
