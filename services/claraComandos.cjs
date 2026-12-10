@@ -505,4 +505,6 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
   return { handleWebhook, processar };
 }
 
-module.exports = { MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };
+/** clara-lida-v1: a resposta "❓ Não entendi o que fazer" (e o comando que a gerou) sai do grupo depois que o dono lê. */
+const RE_NAO_ENTENDI = /❓ Não entendi o que fazer/;
+module.exports = { RE_NAO_ENTENDI, MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };

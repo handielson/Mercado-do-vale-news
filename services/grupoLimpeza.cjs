@@ -127,7 +127,7 @@ function createGrupoLimpeza({ pool, fetchImpl = globalThis.fetch, evolution = {}
     try {
       const ns = uniq((nums || []).map(Number).filter((n) => Number.isInteger(n) && n > 0));
       const wid = clean(id);
-      if ((!ns.length && tipo !== 'dia') || !wid || !/@g\.us$/.test(String(grupo || '')) || wid.startsWith('alerta-')) return false;
+      if ((!ns.length && tipo !== 'dia' && tipo !== 'lido') || !wid || !/@g\.us$/.test(String(grupo || '')) || wid.startsWith('alerta-')) return false;
       await ensure();
       await pool.query(`INSERT IGNORE INTO agent_group_cleanup (group_jid, wa_message_id, from_me, participant, tipo, nums, agente, titulo)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [clean(grupo, 60), wid, fromMe ? 1 : 0, fromMe ? null : clean(participant, 120) || null, clean(tipo, 12), ns.join(',').slice(0, 400),
@@ -202,6 +202,23 @@ function createGrupoLimpeza({ pool, fetchImpl = globalThis.fetch, evolution = {}
     return { ok: true, apagadas, ...(erros.length ? { erros } : {}) };
   }
 
+  /** clara-lida-v1 (10/12/2026, dono: "❓ Não entendi o que fazer… apague essas mensagens depois que eu ler"): o que foi registrado
+   *  como 'lido' (a pergunta da Clara e o comando do dono que ela não entendeu) sai do grupo depois de `minutos` (dá tempo de ler). */
+  async function apagarLidas({ minutos = 15 } = {}) {
+    if (!evo.url || !evo.key || !evo.instance || typeof fetchImpl !== 'function') return { ok: false, apagadas: 0 };
+    await ensure();
+    const m = Math.max(1, Math.min(Number(minutos) || 15, 24 * 60));
+    const [linhas] = await pool.query(`SELECT id, group_jid, wa_message_id, from_me, participant FROM agent_group_cleanup
+      WHERE estado = 'aguarda' AND tipo = 'lido' AND tentativas < ? AND created_at < NOW() - INTERVAL ${m} MINUTE ORDER BY id LIMIT ${MAX_POR_RODADA}`, [MAX_TENTATIVAS]);
+    let apagadas = 0;
+    for (const l of linhas || []) {
+      let erro; try { erro = await apagarNoWhatsApp(l); } catch (e) { erro = clean(e?.message || e, 200); }
+      if (!erro || /item-not-found/i.test(erro)) { apagadas++; await pool.query("UPDATE agent_group_cleanup SET estado = 'apagada', apagada_em = CURRENT_TIMESTAMP, erro = NULL WHERE id = ?", [l.id]); }
+      else await pool.query("UPDATE agent_group_cleanup SET tentativas = tentativas + 1, erro = ?, estado = CASE WHEN tentativas >= ? THEN 'falhou' ELSE 'aguarda' END WHERE id = ?", [erro, MAX_TENTATIVAS, l.id]);
+    }
+    return { ok: true, apagadas };
+  }
+
   /** grupo-fim-do-dia-v1: todo envio do robô a um grupo dos agentes (aviso + divisor). Nunca lança. */
   async function registrarEnvio({ grupo, id, texto, divisorId = null }) {
     try {
@@ -259,7 +276,7 @@ function createGrupoLimpeza({ pool, fetchImpl = globalThis.fetch, evolution = {}
   /** É hora do fim do dia (23:50 de Recife em diante)? */
   const horaDoFimDoDia = () => { const t = horaRecife(now()); return t.h > HORA_FIM_DIA.h || (t.h === HORA_FIM_DIA.h && t.m >= HORA_FIM_DIA.m); };
 
-  return { ensure, registrar, limpar, resolver, registrarEnvio, fimDoDia, horaDoFimDoDia };
+  return { ensure, registrar, limpar, resolver, registrarEnvio, fimDoDia, horaDoFimDoDia, apagarLidas };
 }
 
 module.exports = { RE_RESULTADO_FICA, createGrupoLimpeza, numerosDoAviso, numeroDaRespostaClara, JANELA_H, MAX_TENTATIVAS, resumoDoDia, agenteETitulo, assunto, horaRecife, RE_RESUMO };

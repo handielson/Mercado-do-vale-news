@@ -1,3 +1,10 @@
+# v1.2.1094-clara-lida
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Clara dos Comandos: "❓ Não entendi o que fazer" e o comando do dono saem do grupo 15 min depois. Registro: `docs/versoes/2026-12-10-v1.2.1094-clara-lida.md`.
+
+---
+
 # v1.2.1093-sino-notificacoes
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API + site).

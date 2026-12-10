@@ -6,7 +6,7 @@
 //   GET  /agent/monitor/clara/pedidos?status=   → fila "Pedidos do dono" (novo | andamento | feito)
 //   POST /agent/monitor/clara/pedidos/:id       → {status, nota, por, proposta_antonio} muda o status do pedido
 //   GET  /agent/monitor/clara/historico?limite= → o que a Clara fez (mensagem, interpretação, ação, resultado)
-const { createClara, createClaraAi, HUMAN_SOURCES } = require('./claraComandos.cjs');
+const { createClara, createClaraAi, HUMAN_SOURCES, RE_NAO_ENTENDI } = require('./claraComandos.cjs'); // clara-lida-v1
 // grupo-limpeza-v1 (08/12/2026): mensagens de proposta decidida saem do grupo (aviso, divisor, comando do dono e respostas)
 const { createGrupoLimpeza, numerosDoAviso, numeroDaRespostaClara } = require('./grupoLimpeza.cjs');
 const { setGroupSentHook, setMessageNumberer } = require('./marketplaceSalesGroup.cjs'); // grupo-fim-do-dia-v1, msg-numero-v1
@@ -141,6 +141,9 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
     await store.finish(id, f);
     if (['aprovar', 'recusar'].includes(f.acao) && f.resultado === 'na_fila' && f.proposta && f.grupo)
       await limpeza.registrar({ grupo: f.grupo, id, nums: [f.proposta], tipo: 'comando', fromMe: false, participant: f.participante });
+    // clara-lida-v1: o comando que a Clara não entendeu sai junto com a pergunta dela, depois que o dono lê
+    if (f.acao === 'perguntar' && RE_NAO_ENTENDI.test(String(f.resposta || '')) && f.grupo)
+      await limpeza.registrar({ grupo: f.grupo, id, nums: [], tipo: 'lido', fromMe: false, participant: f.participante, titulo: 'clara-nao-entendi' });
   } };
   const modo = () => (['ligada', 'ensaio', 'desligada'].includes(process.env.CLARA_MODO) ? process.env.CLARA_MODO : 'ligada');
   const numero = (c) => (String(c.remote_jid).endsWith('@s.whatsapp.net') ? digits(c.remote_jid) : String(c.remote_jid));
@@ -160,7 +163,8 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
       const r = await sendText({ phone: jid, remoteJid: jid }, text);
       if (!r?.ok || r?.body?.error === true) throw new Error(`Evolution ${r?.status}`);
       const n = numeroDaRespostaClara(text); // grupo-limpeza-v1: "✅ Pronto: #210 aprovada." sai junto com o aviso
-      if (n) await limpeza.registrar({ grupo: jid, id: r?.body?.key?.id, nums: [n], tipo: 'resposta' });
+      if (RE_NAO_ENTENDI.test(text)) await limpeza.registrar({ grupo: jid, id: r?.body?.key?.id, nums: [], tipo: 'lido', titulo: 'clara-nao-entendi' }); // clara-lida-v1
+      else if (n) await limpeza.registrar({ grupo: jid, id: r?.body?.key?.id, nums: [n], tipo: 'resposta' });
       else await limpeza.registrarEnvio({ grupo: jid, id: r?.body?.key?.id, texto: text }); // grupo-fim-do-dia-v1: outras respostas saem no fim do dia
     },
     sendCustomer: async (cliente, text) => {
@@ -217,6 +221,15 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
       sendGroup: async (jid, texto) => { const r = await sendText({ phone: jid, remoteJid: jid }, texto); if (!r?.ok || r?.body?.error === true) throw new Error(`Evolution ${r?.status}`); } });
   }
   if (fimDoDiaAuto) {
+    // clara-lida-v1 (dono: "apague essas mensagens depois que eu ler"): a cada minuto, o "❓ Não entendi" com mais de LIDA_MIN minutos sai do grupo
+    const LIDA_MIN = Number(process.env.CLARA_LIDA_MINUTOS) > 0 ? Number(process.env.CLARA_LIDA_MINUTOS) : 15;
+    let apagando = false;
+    const tl = setInterval(() => {
+      if (apagando) return; apagando = true;
+      limpeza.apagarLidas({ minutos: LIDA_MIN }).then((r) => { if (r?.apagadas) logger.info?.(`[clara-lida] apaguei ${r.apagadas}`); })
+        .catch((e) => logger.warn?.('[clara-lida]', e?.message || e)).finally(() => { apagando = false; });
+    }, 60e3);
+    tl.unref?.();
     let rodando = false;
     const t = setInterval(() => {
       if (rodando || !limpeza.horaDoFimDoDia()) return;

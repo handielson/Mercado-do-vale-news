@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1093-sino-notificacoes",
+  "version": "v1.2.1094-clara-lida",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1093-sino-notificacoes",
+  "tag": "v1.2.1094-clara-lida",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Sino de notificações do admin com os avisos dos agentes (prévia e link).",
+  "summary": "Clara dos Comandos: o \"❓ Não entendi o que fazer\" e o comando que o gerou saem do grupo 15 min depois (o dono já leu).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,16 +107,16 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/seoSearchConsole.cjs",
-    "scripts/deploy-seo-gsc.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/seo-gsc.test.cjs",
+    "services/grupoLimpeza.cjs",
+    "services/claraComandos.cjs",
+    "services/claraComandosServer.cjs",
+    "tmp-tests/clara-lida.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1087-seo-gsc.md"
+    "docs/versoes/2026-12-10-v1.2.1094-clara-lida.md"
   ],
   "validations": [
-    "seo-gsc: 1/1"
+    "clara-lida + grupo-limpeza + grupo-fim-do-dia + clara-comandos: 40/40"
   ],
   "site_release": {
     "status": "publicada",
@@ -219,7 +219,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --agent-shopee-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --grupo-limpeza-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -303,5 +303,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1086-grupos-dois publicada."
+  "previous_release": "v1.2.1093-sino-notificacoes publicada."
 }
