@@ -1,3 +1,10 @@
+# v1.2.1093-sino-notificacoes
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API + site).
+Sino de notificações do admin. Release `/var/www/mdv-site/releases/20261210-120641-v1093-sino`. Registro: `docs/versoes/2026-12-10-v1.2.1093-sino-notificacoes.md`.
+
+---
+
 # v1.2.1092-copiar-pedido
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (site).

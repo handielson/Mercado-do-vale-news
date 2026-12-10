@@ -1085,6 +1085,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // admin-notificacoes-v1: sino de notificações do admin
+  if (process.argv.includes('--admin-notificacoes-only') || process.argv.includes('--admin-notificacoes-check')) {
+    await require('./scripts/deploy-admin-notificacoes.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--admin-notificacoes-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // nfe-cancel-feed-v1: NF-e autorizada com pedido cancelado (o painel cancela pelo site do Bling)
   if (process.argv.includes('--nfe-cancel-feed-only') || process.argv.includes('--nfe-cancel-feed-check')) {
     await require('./scripts/deploy-nfe-cancel-feed.cjs').deploy({appDir,apiProc,exec,root:__dirname,
