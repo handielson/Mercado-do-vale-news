@@ -437,9 +437,13 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       const [l] = await q('SELECT shopee_item_id, shopee_model_id FROM shopee_products WHERE product_id = ? AND connection_id = ? AND shopee_item_id IS NOT NULL ORDER BY updated_at DESC LIMIT 1', [pc.id, conta]);
       if (!l) { faltam.push(pc); continue; }
       let modelId = Number(l.shopee_model_id) || 0;
-      if (!modelId) { // item sem variação: a Shopee guarda um model escondido; tenta achar
+      if (!modelId) { // vínculo sem model: item sem variação (um model escondido) ou com variações (acha pelo SKU da peça)
         const m = await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: Number(l.shopee_item_id) }).catch(() => ({}));
-        modelId = Number(m?.response?.model?.[0]?.model_id) || 0;
+        const lista = m?.response?.model || [];
+        // shopee-kit-peca-model-v1 (10/12): antes pegava o 1º model; num item de capas com cores, todas as cores do kit caíam na mesma capa
+        const certo = lista.length === 1 ? lista[0] : lista.find((x) => String(x.model_sku || '').trim().toUpperCase() === String(pc.sku).trim().toUpperCase());
+        if (lista.length > 1 && !certo) { faltam.push({ ...pc, motivo: 'variação da peça não achada pelo SKU' }); continue; }
+        modelId = Number(certo?.model_id) || 0;
       }
       out.push({ ...pc, itemId: Number(l.shopee_item_id), modelId });
     }

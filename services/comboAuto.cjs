@@ -248,6 +248,58 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     return r;
   }
 
+  // combos-familia-v1 (10/12/2026, dono: "kit de película com 1 capa gera vários cards… pode ser 1 card com as variações de cor" / "faça nos kits
+  // e nos combos" / "tem que ter cuidado para não dar anúncio duplicado"): o combo de uma cor nova entra como variação (Cor) do produto pai da
+  // família no Bling e no MdV (1 card). Sem pai e com outra cor já criada: nasce o pai com as cores. Falha aqui não desfaz o combo (fica no log).
+  const corDoNome = (n) => { const s = String(n || ''); return txt(s.includes(' Cor:') ? s.slice(s.indexOf(' Cor:') + 5) : s.includes(' · ') ? s.slice(s.lastIndexOf(' · ') + 3).replace(/^Capa\s+/i, '') : '', 40); };
+  const baseDoNome = (n) => { const s = String(n || ''); return txt(s.includes(' Cor:') ? s.slice(0, s.indexOf(' Cor:')) : s.includes(' · ') ? s.slice(0, s.lastIndexOf(' · ')) : s, 120); };
+  async function juntarNaFamilia(comboProductId) {
+    if (typeof bling?.put !== 'function') return { familia: 'sem PUT do Bling nesta API' };
+    const [k] = await q('SELECT id, sku, name, bling_id, parent_id, specs FROM products WHERE id = ?', [comboProductId]);
+    if (!k || k.parent_id || !/^\d+$/.test(String(k.bling_id || ''))) return { familia: k?.parent_id ? 'já está na família' : 'sem bling_id' };
+    const base = baseDoNome(k.name);
+    if (!base || base === k.name) return { familia: 'nome sem cor' };
+    let [pai] = await q("SELECT id, sku, bling_id FROM products WHERE is_parent = 1 AND status = 'active' AND name = ? LIMIT 1", [base]);
+    const irmaos = await q(`SELECT id, sku, name, bling_id, specs FROM products WHERE status = 'active' AND COALESCE(is_combo, 0) = 1 AND id <> ?
+      AND (name LIKE ? OR name LIKE ?) AND ${pai ? 'parent_id = ?' : 'parent_id IS NULL'}`, [k.id, `${base} · %`, `${base} Cor:%`, ...(pai ? [pai.id] : [])]);
+    if (!pai && !irmaos.length) return { familia: 'cor única por enquanto' };
+    const membros = [...irmaos, k].filter((x) => /^\d+$/.test(String(x.bling_id || '')));
+    const cor = (x) => json(x.specs, {})?.color || corDoNome(x.name) || String(x.sku);
+    const filhos = [];
+    for (const [i, x] of membros.entries()) {
+      const d = await blingGet(`produtos/${encodeURIComponent(x.bling_id)}`);
+      if (d.status !== 200 || !d.json?.data?.id) throw new Error(`não li ${x.sku} no Bling: ${motivoBling(d)}`);
+      const { variacoes, ...dd } = d.json.data;
+      filhos.push({ ...dd, variacao: { nome: `Cor:${cor(x)}`, ordem: i + 1 } });
+    }
+    const { id: _i, variacoes: _v, variacao: _va, estrutura: _e, codigo: _c, ...corpoBase } = filhos[0];
+    const corpoPai = { ...corpoBase, nome: base, formato: 'V', tipo: 'P', situacao: 'A' };
+    let paiBling = pai ? String(pai.bling_id) : null;
+    if (paiBling) {
+      const atual = await blingGet(`produtos/${encodeURIComponent(paiBling)}`);
+      const fora = (atual.json?.data?.variacoes || []).filter((v) => !filhos.some((f) => String(f.id) === String(v.id)));
+      if (fora.length) throw new Error(`o pai ${pai.sku} no Bling tem variação fora do MdV: ${fora.map((v) => v.codigo).join(', ')}`); // sem ela o PUT apagaria
+      const r = await bling.put(`produtos/${encodeURIComponent(paiBling)}`, { ...corpoPai, codigo: pai.sku, variacoes: filhos });
+      if (!(r && r.status === 200)) throw new Error(`o Bling recusou a cor nova no pai: ${motivoBling(r)}`);
+    } else {
+      const codigo = txt(`${String(k.sku).split('-').slice(0, 2).join('-')}-F${slugify(base).replace(/-/g, '').slice(-8).toUpperCase()}`, 60);
+      const r = await bling.post('produtos', { ...corpoPai, codigo, variacoes: filhos });
+      paiBling = r?.json?.data?.id ? String(r.json.data.id) : null;
+      if (!paiBling) throw new Error(`o Bling recusou o pai da família: ${motivoBling(r)}`);
+      const id = crypto.randomUUID();
+      await pool.query(`INSERT INTO products (id, name, slug, sku, bling_id, is_parent, is_combo, status, track_inventory, images, image_url, category_id, brand, brand_id, description,
+          dimensions, weight_kg, ncm, cest, origin, warranty_type, warranty_template_id, offer_visibility, shopee_strategy, price_retail, price_cost, stock_quantity)
+        SELECT ?, ?, ?, ?, ?, 1, 0, 'active', 1, images, image_url, category_id, brand, brand_id, description, dimensions, weight_kg, ncm, cest, origin, warranty_type,
+          warranty_template_id, 'visible', 'variation', price_retail, 0, 0 FROM products WHERE id = ?`, [id, base, `${slugify(base)}-familia`, codigo, paiBling, k.id]);
+      pai = { id, sku: codigo, bling_id: paiBling };
+    }
+    for (const x of membros) {
+      const sp = { ...json(x.specs, {}), color: cor(x) };
+      await pool.query("UPDATE products SET parent_id = ?, bling_parent_id = ?, shopee_strategy = 'variation', specs = ? WHERE id = ?", [pai.id, paiBling, JSON.stringify(sp), x.id]);
+    }
+    return { familia: 'ok', paiId: pai.id, paiSku: pai.sku, cores: membros.length };
+  }
+
   async function criar(body = {}) {
     if (!bling || typeof bling.get !== 'function' || typeof bling.post !== 'function') throw fail('Bling indisponível nesta API.', 503);
     await ensure();
@@ -342,7 +394,9 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     }
     await reg('criado', { blingId, comboProductId });
     logger.info?.(`[${MARK}] combo ${sku} criado (Bling ${blingId}${adotado ? ', adotado' : ''}; MdV ${comboProductId})`);
-    return { ok: true, sku, nome, blingId, adotado, comboProductId, estoque };
+    let familia = null; // combos-familia-v1
+    try { familia = await juntarNaFamilia(comboProductId); } catch (e) { familia = { familia: 'falhou', erro: txt(e?.message || e, 200) }; logger.warn?.(`[combos-familia-v1] ${sku}: ${familia.erro}`); }
+    return { ok: true, sku, nome, blingId, adotado, comboProductId, estoque, familia };
   }
 
   const branco = { r: 255, g: 255, b: 255, alpha: 1 };
@@ -436,7 +490,7 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     fastify.post('/agent/monitor/combos/foto', rota(fotoMontada, 'body'));
     fastify.post('/agent/monitor/combos/foto-dono', rota(fotoDono, 'body'));
   }
-  return { sugestoes, criar, fotoMontada, fotoDono, register, ensure };
+  return { sugestoes, criar, juntarNaFamilia, fotoMontada, fotoDono, register, ensure };
 }
 
 module.exports = { MARK, LIMITE_DIA, ncmCoerente, createComboAuto, modelosDoNome, modeloBonito, corDaCapa, precoCombo, payloadBling, ehComboCerto, skuCombo, chaveCombo, nomeCombo, pastaCombo, ehFotoCombo, svgMais };

@@ -1,3 +1,10 @@
+# v1.2.1082-combos-familia
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Cor nova do combo vira variação da família; peça do kit na Shopee pela cor certa. Registro: `docs/versoes/2026-12-10-v1.2.1082-combos-familia.md`.
+
+---
+
 # v1.2.1081-shopee-kit-principal
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

@@ -120,3 +120,45 @@ test('combos-ncm-v1: peça com NCM fora do tipo fica fora e vai para a lista de 
   assert.deepEqual(r.itens[0].cores.map((x) => x.cor), ['Azul']);
   assert.deepEqual(r.ncmDivergentes.map((x) => [x.sku, x.tipo, x.ncm]), [['CAP2', 'capa', '8517.12.32']]);
 });
+
+test('combos-familia-v1: cor nova entra como variação do pai que já existe (Bling PUT com todas as cores; MdV parent_id e cor)', async () => {
+  const novo = { id: 'n1', sku: 'CB3-X-AZ', name: 'Kit 3 Películas + Capa para Poco X · Capa Azul', bling_id: '300', parent_id: null, specs: '{}' };
+  const irmao = { id: 'i1', sku: 'CB3-X-PR', name: 'Kit 3 Películas + Capa para Poco X Cor:Preto', bling_id: '200', specs: '{"color":"Preto"}' };
+  const updates = [];
+  const pool = { query: async (sql, params) => {
+    if (/SELECT id, sku, name, bling_id, parent_id, specs FROM products WHERE id = \?/.test(sql)) return [[novo]];
+    if (/is_parent = 1 AND status = 'active' AND name = \?/.test(sql)) return [[{ id: 'pai', sku: 'CB3-X', bling_id: '100' }]];
+    if (/COALESCE\(is_combo, 0\) = 1 AND id <> \?/.test(sql)) { assert.equal(params[3], 'pai'); return [[irmao]]; }
+    if (/^UPDATE products SET parent_id/.test(sql)) { updates.push(params); return [{}]; }
+    return [[]];
+  } };
+  let put = null;
+  const bling = {
+    get: async (path) => {
+      if (path === 'produtos/100') return { status: 200, json: { data: { id: 100, variacoes: [{ id: 200, codigo: 'CB3-X-PR' }] } } };
+      const id = Number(path.split('/')[1]);
+      return { status: 200, json: { data: { id, codigo: `c${id}`, nome: 'x', formato: 'E', estrutura: { tipoEstoque: 'V' } } } };
+    },
+    post: async () => { throw new Error('não deve criar pai'); },
+    put: async (path, body) => { put = { path, body }; return { status: 200, json: { data: { id: 100 } } }; },
+  };
+  const c = createComboAuto({ pool, bling });
+  const r = await c.juntarNaFamilia('n1');
+  assert.equal(r.familia, 'ok');
+  assert.equal(put.path, 'produtos/100');
+  assert.equal(put.body.formato, 'V');
+  assert.deepEqual(put.body.variacoes.map((v) => [v.id, v.variacao.nome]), [[200, 'Cor:Preto'], [300, 'Cor:Azul']]);
+  assert.deepEqual(updates.map((u) => [u[0], u[1], JSON.parse(u[2]).color, u[3]]), [['pai', '100', 'Preto', 'i1'], ['pai', '100', 'Azul', 'n1']]);
+});
+
+test('combos-familia-v1: o pai no Bling com variação que o MdV não conhece não é tocado (o PUT apagaria)', async () => {
+  const novo = { id: 'n1', sku: 'CB3-X-AZ', name: 'Kit X · Capa Azul', bling_id: '300', parent_id: null, specs: '{}' };
+  const pool = { query: async (sql) => {
+    if (/WHERE id = \?/.test(sql)) return [[novo]];
+    if (/is_parent = 1/.test(sql)) return [[{ id: 'pai', sku: 'CB3-X', bling_id: '100' }]];
+    return [[]];
+  } };
+  const bling = { get: async (path) => (path === 'produtos/100' ? { status: 200, json: { data: { id: 100, variacoes: [{ id: 999, codigo: 'OUTRO' }] } } } : { status: 200, json: { data: { id: 300 } } }),
+    post: async () => ({}), put: async () => { throw new Error('não deve chamar PUT'); } };
+  await assert.rejects(createComboAuto({ pool, bling }).juntarNaFamilia('n1'), /variação fora do MdV: OUTRO/);
+});
