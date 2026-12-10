@@ -631,6 +631,15 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     if (!base) throw fail('Nenhuma capa da família está anunciada na Shopee (preciso dela para a categoria e os atributos).', 409);
     const atributos = (base.attribute_list || []).map((a) => ({ attribute_id: a.attribute_id, attribute_value_list: (a.attribute_value_list || []).map((v) => (Number(v.value_id)
       ? { value_id: Number(v.value_id) } : { value_id: 0, original_value_name: v.original_value_name, ...(v.value_unit ? { value_unit: v.value_unit } : {}) })) }));
+    // anúncio da capa sem atributo obrigatório novo da categoria: completa o que tem valor seguro (Tipo de Conexão = "Com fio, Sem conexão ou Outros")
+    try {
+      const arv = (await categoria({ categoriaId: Number(base.category_id) })).atributos || [];
+      const tem = new Set(atributos.map((a) => Number(a.attribute_id)));
+      for (const a of arv.filter((x) => x.obrigatorio && !x.pai && !tem.has(x.attributeId))) {
+        const op = a.attributeId === 100408 ? (a.opcoes || []).find((o) => /^wired$/i.test(o.nome)) : null;
+        if (op) atributos.push({ attribute_id: a.attributeId, attribute_value_list: [{ value_id: op.valueId }] });
+      }
+    } catch (e) { logger.warn?.(`[${MARK}] atributos da família:`, txt(e?.message || e, 120)); }
     const titulo = txt(body.titulo || pai.name, 120);
     const descricao = String(body.descricao || cores[0].row.description || '').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
     const fotos = [...new Set(cores.flatMap((x, i) => fotosDe(x.row).filter(https).slice(0, i ? 1 : MAX_FOTOS)))].slice(0, MAX_FOTOS);

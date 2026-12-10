@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1084-shopee-familia-preco",
+  "version": "v1.2.1085-shopee-familia-conexao",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1084-shopee-familia-preco",
+  "tag": "v1.2.1085-shopee-familia-conexao",
   "release_vps": "/var/www/mdv-site/releases/20261209-015113-v1-2-1042-kits-bling",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Família na Shopee aceita preço só da Shopee (precoShopee, nunca abaixo do da loja): combo Redmi A1 a R$ 20,90.",
+  "summary": "Família na Shopee completa o Tipo de Conexão (Com fio, Sem conexão ou Outros) quando o anúncio da capa não tem.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,10 +108,9 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/agentShopeeDraft.cjs",
-    "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1084-shopee-familia-preco.md"
+    "docs/versoes/2026-12-10-v1.2.1085-shopee-familia-conexao.md"
   ],
   "validations": [
     "agent-shopee: 13/13"
@@ -301,5 +300,5 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1083-shopee-familia-variacao publicada."
+  "previous_release": "v1.2.1084-shopee-familia-preco publicada."
 }

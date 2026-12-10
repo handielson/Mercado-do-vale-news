@@ -1,3 +1,10 @@
+# v1.2.1085-shopee-familia-conexao
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+Tipo de Conexão completado na família da Shopee. Registro: `docs/versoes/2026-12-10-v1.2.1085-shopee-familia-conexao.md`.
+
+---
+
 # v1.2.1084-shopee-familia-preco
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
