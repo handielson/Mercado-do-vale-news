@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1107-leitor-pc",
+  "version": "v1.2.1108-leitor-pc-site",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1107-leitor-pc",
+  "tag": "v1.2.1108-leitor-pc-site",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "📷 Leitor do PC: o celular lê o código (ou o texto da etiqueta) e o programa Leitor MdV do PC digita com Enter, como um leitor USB. Ler texto (OCR no celular) também no 📷 dos campos, com IMEI 1/IMEI 2/serial/EAN sugeridos e troca por toque.",
+  "summary": "Publicação do site do Leitor do PC (v1.2.1107): o conferidor do deploy não trata mais \"tesseract.js\" (nome dentro da biblioteca de leitura de texto) como arquivo obrigatório.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,36 +107,15 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/leitorPcServer.cjs",
-    "scripts/deploy-leitor-pc.cjs",
-    "tmp-tests/leitor-pc.test.cjs",
-    "pages/admin/LeitorPcPage.tsx",
-    "components/ui/EtiquetaTextoPainel.tsx",
-    "components/ui/BarcodeScanButton.tsx",
-    "services/textScanner.ts",
-    "services/deviceIdentifiers.mjs",
-    "tmp-tests/etiqueta-texto.test.mjs",
-    "scripts/copy-ocr-assets.cjs",
-    "routes/index.tsx",
-    "layouts/AdminLayout.tsx",
-    "infra/nginx/mdv-site-production.conf",
-    "infra/nginx/mdv-site-staging.conf",
-    "package.json",
-    "package-lock.json",
-    ".gitignore",
-    "tools/leitor-pc/LeitorMdV.ps1",
-    "tools/leitor-pc/Instalar-LeitorMdV.ps1",
-    "tools/leitor-pc/Instalar Leitor MdV.bat",
+    "scripts/assert-family-registration-release.cjs",
+    "tmp-tests/family-registration-release.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1107-leitor-pc.md"
+    "docs/versoes/2026-12-11-v1.2.1108-leitor-pc-site.md"
   ],
   "validations": [
-    "leitor-pc 5/5",
-    "etiqueta-texto 5/5",
-    "OCR real (tesseract.js) numa etiqueta gerada: IMEI 1, IMEI 2, serial e EAN certos",
-    "npm run build ok",
-    "PowerShell 5.1 (Lenovo): parser sem erros"
+    "family-registration-release 2/2",
+    "dist real: 486 arquivos, 7 marcadores"
   ],
   "site_release": {
     "status": "publicada",
@@ -323,7 +302,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1106-aniversario-resposta publicada.",
+  "previous_release": "v1.2.1107-leitor-pc publicada (API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

@@ -1,3 +1,10 @@
+# v1.2.1108-leitor-pc-site
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (site).
+Site do Leitor do PC no ar (ajuste do conferidor do deploy). Registro: `docs/versoes/2026-12-11-v1.2.1108-leitor-pc-site.md`.
+
+---
+
 # v1.2.1107-leitor-pc
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).

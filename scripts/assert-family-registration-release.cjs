@@ -8,8 +8,12 @@ function assertFamilyRegistrationRelease(read) {
     const file=queue.pop();if(seen.has(file))continue;seen.add(file);
     const source=read(file);if(typeof source!=='string')throw Error('Missing asset: '+file);
     if(file.endsWith('.js'))bundle+='\n'+source;
-    for(const match of source.matchAll(/(?:assets\/|\.\/|["'])([A-Za-z0-9_-]+\.js)/g)){
-      const next='assets/'+match[1];if(!seen.has(next))queue.push(next);
+    for(const match of source.matchAll(/(assets\/|\.\/|["'])([A-Za-z0-9_-]+\.js)/g)){
+      const next='assets/'+match[2];if(seen.has(next))continue;
+      // leitor-pc-v1 (11/12/2026): nome solto entre aspas ("tesseract.js" dentro da biblioteca de leitura de texto) só conta se o
+      // arquivo existe; "assets/x.js" e "./x.js" continuam obrigatórios (chunk faltando = erro).
+      if(match[1]!=='assets/'&&match[1]!=='./'&&typeof read(next)!=='string'){seen.add(next);continue;}
+      queue.push(next);
     }
   }
   const missing=MARKERS.filter(marker=>!bundle.includes(marker));
