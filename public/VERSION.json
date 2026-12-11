@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1121-telegram-atributos",
+  "version": "v1.2.1122-telegram-limpo",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1121-telegram-atributos",
+  "tag": "v1.2.1122-telegram-limpo",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Telegram: atributo que falta vira botões (opções do bloco \"Escolha o atributo\") e ✍️ Escrever valor; proposta que ainda não dá para aprovar fica sem o ✅. Painel 1.86.0: rascunho da Shopee aceita o atributo pelo comando opcao.",
+  "summary": "Telegram limpo: toda mensagem do Precisa de você com #N (inclusive respostas de comando e o resumo) sai quando a proposta é decidida; as do Resultados (link) ficam.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -111,11 +111,10 @@
     "tmp-tests/telegram-agentes.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1121-telegram-atributos.md"
+    "docs/versoes/2026-12-11-v1.2.1122-telegram-limpo.md"
   ],
   "validations": [
-    "telegram-agentes 8/8 (opções só do bloco, ✍️ escrever, sem ✅ quando não pronta)",
-    "painel 1.86.0: 865 testes (shopee-atributo novo)"
+    "telegram-agentes 8/8 (resultado fica; decidida sai)"
   ],
   "site_release": {
     "status": "publicada",
@@ -302,7 +301,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1120-telegram-analisar publicada.",
+  "previous_release": "v1.2.1121-telegram-atributos publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

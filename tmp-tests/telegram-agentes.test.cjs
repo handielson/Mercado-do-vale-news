@@ -16,7 +16,7 @@ function poolFalso() {
     if (/^SELECT 1 FROM telegram_agentes_chats/.test(sql)) return [st.chats.get(String(p[0]))?.ativo ? [{ 1: 1 }] : []];
     if (/^INSERT INTO telegram_agentes_chats/.test(sql)) { st.chats.set(String(p[0]), { chat_id: p[0], nome: p[1], ativo: 1 }); return [{}]; }
     if (/SET ativo = 0/.test(sql)) { const c = st.chats.get(String(p[0])); if (c) c.ativo = 0; return [{}]; }
-    if (/^INSERT INTO telegram_agentes_msgs/.test(sql)) { st.msgs.push({ id: st.msgs.length + 1, chat_id: p[0], message_id: p[1], nums: p[2], html: p[3], estado: 'aberta' }); return [{}]; }
+    if (/^INSERT INTO telegram_agentes_msgs/.test(sql)) { st.msgs.push({ id: st.msgs.length + 1, chat_id: p[0], message_id: p[1], nums: p[2], html: p[3], estado: p[4] || 'aberta' }); return [{}]; }
     if (/^SELECT id, html FROM telegram_agentes_msgs/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.message_id === p[1])];
     if (/^SELECT id, chat_id, message_id, nums, html FROM telegram_agentes_msgs/.test(sql)) return [st.msgs.filter((m) => ['aberta', 'fila'].includes(m.estado))];
     if (/SET estado = 'fila'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'fila'; return [{}]; }
@@ -87,10 +87,12 @@ test('webhook com segredo errado é recusado; chat não pareado não aperta bot�
 test('espelho: só Precisa de você e Resultados; aprovar, recusar com motivo, escrever motivo e opção viram comando', async () => {
   const { t, fila, tg, pool, seg } = await montar();
   assert.equal(await t.espelhar({ jid: 'V', text: 'venda #1 aprovar' }), 0, 'grupo de vendas não vai');
+  assert.equal(await t.espelhar({ jid: 'R', text: '🚀 Descrição corrigida no ML (#663)\nhttps://x' }), 1);
+  assert.equal(pool.st.msgs.pop().estado, 'resultado', 'resultado com link fica (não sai na limpeza)');
   assert.equal(await t.espelhar({ jid: 'P', text: '📥 #587 precisa de você', textoNumerado: '📥 #587 precisa de você\n\n🔢 Nº 1300' }), 1);
   const env = tg.chamadas.filter((c) => c.metodo === 'sendMessage').pop();
   assert.match(env.corpo.text, /Nº 1300/);
-  const msgId = 102;
+  const msgId = 103;
   const cb = (data) => t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { callback_query: { id: 'q', data, message: { chat: { id: 555 }, message_id: msgId } } });
   await cb('a:587');
   assert.deepEqual(fila.pop(), { action: 'aprovar', target: '587', origem: 'telegram' });
@@ -114,7 +116,7 @@ test('espelho: só Precisa de você e Resultados; aprovar, recusar com motivo, e
   assert.deepEqual(fila.pop(), { action: 'opcao', target: '383 2', origem: 'telegram' });
   assert.equal(await t.decididas([587]), 1);
   assert.equal(pool.st.msgs[0].estado, 'decidida');
-  assert.equal(tg.chamadas.filter((c) => c.metodo === 'deleteMessage').pop().corpo.message_id, 102, 'decidida sai do chat');
+  assert.equal(tg.chamadas.filter((c) => c.metodo === 'deleteMessage').pop().corpo.message_id, 103, 'decidida sai do chat');
 });
 
 test('registro: espelha o onGroupSent da Clara e tira os botões quando o painel limpa', async () => {

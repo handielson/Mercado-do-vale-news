@@ -140,7 +140,9 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
       for (const ch of lista) {
         try {
           const m = await tg('sendMessage', { chat_id: ch.id, text: html, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: teclado });
-          if (temBotao) await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html) VALUES (?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html]);
+          // telegram-limpo-v1 (dono: "vai continuar nas mensagens? deve apagar"): toda mensagem do 📥 com #N sai quando a proposta é decidida;
+          // as do 📊 Resultados (link do anúncio) ficam
+          if (nums.length) await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html, setor === 'resultados' ? 'resultado' : 'aberta']);
           n++;
         } catch (e) { logger.warn?.(`[telegram] envio: ${clean(e?.message || e, 160)}`); }
       }
@@ -160,7 +162,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     for (const ch of lista) {
       try {
         const m = await tg('sendMessage', { chat_id: ch.id, text: html, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: teclado });
-        if (temBotao) await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html) VALUES (?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html]);
+        if (nums.length) await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html) VALUES (?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html]); // telegram-limpo-v1
         sent++;
       } catch (e) { logger.warn?.(`[telegram] pendência: ${clean(e?.message || e, 160)}`); }
     }
