@@ -167,6 +167,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
         { to: '/admin/insumos', icon: <Package size={18} />, label: 'Insumos e envio', keywords: 'insumos caixa etiqueta plastico bolha fita gasolina imposto custo envio embalagem frete envelope medidas' }, // insumos-envio-v1
         { to: '/admin/imagens-complementares', icon: <Image size={18} />, label: 'Imagens complementares dos anúncios', keywords: 'imagens complementares anuncio mercado livre ml fotos tipo c usb-c v8 micro usb lightning iphone usb-a conector' }, // imagens-complementares-v1
         { to: '/admin/inventory/locations', icon: <Warehouse size={18} />, label: 'Locais de Estoque', keywords: 'depositos locais prateleira caixa balcao almoxarifado' },
+        { to: '/admin/leitor-pc', icon: <Camera size={18} />, label: 'Leitor do PC (celular)', keywords: 'leitor scanner codigo barras usb celular pc bipar imei ean ler texto etiqueta' }, // leitor-pc-v1
         { to: '/admin/products/labels', icon: <Barcode size={18} />, label: 'Etiquetas', keywords: 'imprimir etiqueta codigo barras ean sku' },
         { to: '/admin/inventory/print-list', icon: <ListChecks size={18} />, label: 'Lista de Impressão', keywords: 'lista de impressao separacao caixa imprimir ean sku conferencia' },
         { to: '/admin/products/offers', icon: <BadgePercent size={18} />, label: 'Ofertas', keywords: 'kits anuncios shopee marketplace combos' },

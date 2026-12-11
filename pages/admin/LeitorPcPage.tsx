@@ -1,0 +1,228 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard, Loader2, Monitor, Plus, ScanLine, Trash2, Type } from 'lucide-react';
+import { vpsClient } from '@/services/vpsClient';
+import { imageDataFrom, loadBarcodeDecoder } from '@/services/barcodeScanner';
+import { lerEtiqueta } from '@/services/deviceIdentifiers.mjs';
+import { lerTexto, quadroParaTexto } from '@/services/textScanner';
+import { EtiquetaTextoPainel, type LeituraEtiqueta, type PapelEtiqueta } from '@/components/ui/EtiquetaTextoPainel';
+
+// leitor-pc-v1 (11/12/2026). Dono: "quero que ele [o celular] se transforme em um leitor como se fosse um acoplado no usb do pc".
+// A câmera fica lendo sem parar; cada código lido vai para o PC escolhido, onde o programa "Leitor MdV" digita e dá Enter.
+// "Ler texto" (etiqueta-texto-v1) lê a etiqueta escrita e você escolhe o que mandar.
+type Pc = { id: number; nome: string; online: boolean; vistoHaSeg: number | null };
+type Enviado = { valor: string; em: number; estado: 'enviando' | 'entregue' | 'fila' | 'erro'; erro?: string };
+const RE_VALOR = /^[\x20-\x7E]{1,80}$/;
+const PAPEIS: PapelEtiqueta[] = ['imei1', 'imei2', 'serial', 'ean'];
+const guardado = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const guardar = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* navegador sem armazenamento */ } };
+const erroTexto = (e: unknown) => { const t = e instanceof Error ? e.message : String(e); const d = t.split(' — ').slice(1).join(' — '); try { return JSON.parse(d).error || d || t; } catch { return d || t; } };
+
+function bip() {
+  try {
+    const Ctx = (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
+    const ctx = new Ctx(); const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.frequency.value = 1800; g.gain.value = 0.15; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.09);
+    o.onended = () => { void ctx.close(); };
+  } catch { /* sem som */ }
+  try { navigator.vibrate?.(60); } catch { /* sem vibração */ }
+}
+
+export default function LeitorPcPage() {
+  const [pcs, setPcs] = useState<Pc[]>([]);
+  const [pcId, setPcId] = useState<number | null>(() => Number(guardado('leitorPc.pc')) || null);
+  const [carregando, setCarregando] = useState(true);
+  const [parear, setParear] = useState(false);
+  const [codigo, setCodigo] = useState('');
+  const [nomePc, setNomePc] = useState('');
+  const [msg, setMsg] = useState('');
+  const [enviados, setEnviados] = useState<Enviado[]>([]);
+  const [camera, setCamera] = useState(false);
+  const [status, setStatus] = useState<'parado' | 'abrindo' | 'lendo' | 'texto' | 'semcamera'>('parado');
+  const [leitura, setLeitura] = useState<LeituraEtiqueta | null>(null);
+  const [digitado, setDigitado] = useState('');
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const hitsRef = useRef<Map<string, number>>(new Map());
+  const ultimoRef = useRef<{ valor: string; em: number }>({ valor: '', em: 0 });
+  const pcRef = useRef<number | null>(pcId);
+  pcRef.current = pcId;
+  const leituraAberta = useRef(false);
+  leituraAberta.current = !!leitura;
+
+  const carregarPcs = useCallback(async () => {
+    try {
+      const r = await vpsClient.get<{ pcs: Pc[] }>('/admin/leitor-pc/pcs');
+      setPcs(r.pcs);
+      if (r.pcs.length && !r.pcs.some(p => p.id === pcRef.current)) { setPcId(r.pcs[0].id); guardar('leitorPc.pc', String(r.pcs[0].id)); }
+    } catch (e) { setMsg(erroTexto(e)); } finally { setCarregando(false); }
+  }, []);
+  useEffect(() => { void carregarPcs(); const t = window.setInterval(() => { void carregarPcs(); }, 20000); return () => window.clearInterval(t); }, [carregarPcs]);
+
+  const enviar = useCallback(async (valor: string) => {
+    const v = String(valor).trim();
+    const pc = pcRef.current;
+    if (!pc) { setMsg('Escolha o PC primeiro (ou pareie um).'); return; }
+    if (!RE_VALOR.test(v)) { setMsg('Esse valor tem caractere que o PC não digita.'); return; }
+    bip();
+    const em = Date.now();
+    setEnviados(l => [{ valor: v, em, estado: 'enviando' as const }, ...l].slice(0, 30));
+    const marcar = (e: Partial<Enviado>) => setEnviados(l => l.map(x => (x.em === em && x.valor === v ? { ...x, ...e } : x)));
+    try {
+      const r = await vpsClient.post<{ ok: boolean; entregue: boolean }>('/admin/leitor-pc/enviar', { pc, valor: v }, { timeoutMs: 15000 });
+      marcar({ estado: r.entregue ? 'entregue' : 'fila' });
+    } catch (e) { marcar({ estado: 'erro', erro: erroTexto(e) }); }
+  }, []);
+
+  // câmera lendo sem parar: o mesmo código lido 2 vezes vai para o PC; o mesmo valor só de novo depois de 4 s
+  useEffect(() => {
+    if (!camera) return undefined;
+    let cancelado = false; let timer: number | undefined; let ocupado = false;
+    const tick = async () => {
+      if (cancelado) return;
+      const video = videoRef.current;
+      if (!ocupado && video && video.readyState >= 2 && !leituraAberta.current) {
+        ocupado = true;
+        try {
+          const decode = await loadBarcodeDecoder();
+          const quadro = imageDataFrom(video, video.videoWidth, video.videoHeight, 1600);
+          const lidos = quadro && !cancelado ? await decode(quadro) : [];
+          for (const { text } of lidos) {
+            const v = String(text).trim();
+            if (!v) continue;
+            const n = (hitsRef.current.get(v) || 0) + 1; hitsRef.current.set(v, n);
+            const ult = ultimoRef.current;
+            if (n >= 2 && !(ult.valor === v && Date.now() - ult.em < 4000)) { ultimoRef.current = { valor: v, em: Date.now() }; hitsRef.current.clear(); void enviar(v); }
+          }
+        } catch { /* quadro ruim */ } finally { ocupado = false; }
+      }
+      timer = window.setTimeout(tick, 200);
+    };
+    (async () => {
+      setStatus('abrindo');
+      void loadBarcodeDecoder().catch(() => {});
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        if (cancelado) { stream.getTracks().forEach(t => t.stop()); return; }
+        streamRef.current = stream;
+        if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play().catch(() => {}); }
+        setStatus('lendo'); void tick();
+      } catch { setStatus('semcamera'); setMsg('Não consegui abrir a câmera. Libere a câmera para o site nas configurações do navegador.'); }
+    })();
+    return () => { cancelado = true; if (timer) window.clearTimeout(timer); streamRef.current?.getTracks().forEach(t => t.stop()); streamRef.current = null; setStatus('parado'); };
+  }, [camera, enviar]);
+
+  const lerTextoAgora = async () => {
+    const video = videoRef.current;
+    if (!video || video.readyState < 2) return;
+    setStatus('texto'); setMsg('');
+    try { setLeitura(lerEtiqueta(await lerTexto(quadroParaTexto(video, video.videoWidth, video.videoHeight) as HTMLCanvasElement)) as LeituraEtiqueta); }
+    catch { setMsg('Não consegui ler o texto. Tente de novo.'); }
+    setStatus('lendo');
+  };
+
+  const fazerPareamento = async () => {
+    setMsg('');
+    try {
+      const r = await vpsClient.post<{ ok: boolean; pc: { id: number; nome: string } }>('/admin/leitor-pc/parear', { codigo, nome: nomePc });
+      setParear(false); setCodigo(''); setNomePc(''); setPcId(r.pc.id); guardar('leitorPc.pc', String(r.pc.id));
+      setMsg(`✅ ${r.pc.nome} pareado.`); await carregarPcs();
+    } catch (e) { setMsg(erroTexto(e)); }
+  };
+  const removerPc = async (pc: Pc) => {
+    if (!window.confirm(`Desparear ${pc.nome}? Ele para de receber os códigos.`)) return;
+    try { await vpsClient.post('/admin/leitor-pc/remover', { pc: pc.id }); await carregarPcs(); } catch (e) { setMsg(erroTexto(e)); }
+  };
+
+  const pcAtual = pcs.find(p => p.id === pcId) || null;
+  return (
+    <div className="mx-auto max-w-xl space-y-4 p-3 md:p-6" data-leitor-pc>
+      <div className="flex items-center gap-2">
+        <ScanLine className="text-blue-600" size={24} />
+        <h1 className="text-xl font-bold">Leitor do PC</h1>
+      </div>
+      <p className="text-sm text-slate-600 dark:text-slate-300">O celular lê o código e o PC digita, como um leitor USB. No PC precisa estar aberto o programa <b>Leitor MdV</b> (ícone perto do relógio).</p>
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-2">
+          {carregando && <Loader2 className="animate-spin" size={18} />}
+          {pcs.map(pc => (
+            <button key={pc.id} type="button" onClick={() => { setPcId(pc.id); guardar('leitorPc.pc', String(pc.id)); }}
+              className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 text-sm font-semibold ${pc.id === pcId ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-800 dark:bg-slate-800 dark:text-slate-100'}`}>
+              <span className={`h-2.5 w-2.5 rounded-full ${pc.online ? 'bg-emerald-400' : 'bg-rose-400'}`} title={pc.online ? 'Ligado' : 'Desligado'} />
+              <Monitor size={16} /> {pc.nome}
+            </button>
+          ))}
+          <button type="button" onClick={() => setParear(v => !v)} className="flex min-h-[44px] items-center gap-1 rounded-xl border border-dashed border-slate-400 px-3 text-sm"><Plus size={16} /> Parear PC</button>
+        </div>
+        {pcAtual && !pcAtual.online && <p className="text-xs text-rose-600">⚠️ {pcAtual.nome} está desligado ou com o Leitor MdV fechado. O código fica guardado por 2 minutos.</p>}
+        {parear && (
+          <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+            <p className="text-sm">No PC, abra o <b>Leitor MdV</b>: ele mostra um código de 6 números.</p>
+            <input inputMode="numeric" maxLength={6} value={codigo} onChange={e => setCodigo(e.target.value.replace(/\D/g, ''))} placeholder="Código de 6 números" className="h-12 w-full rounded-lg border px-3 text-lg tracking-widest text-slate-900" />
+            <input value={nomePc} onChange={e => setNomePc(e.target.value)} maxLength={60} placeholder="Nome do PC (ex.: Caixa da loja)" className="h-11 w-full rounded-lg border px-3 text-slate-900" />
+            <button type="button" disabled={codigo.length !== 6} onClick={() => { void fazerPareamento(); }} className="h-11 w-full rounded-lg bg-blue-600 font-semibold text-white disabled:opacity-50">Parear</button>
+          </div>
+        )}
+      </div>
+
+      {msg && <p className="text-sm text-amber-700 dark:text-amber-300">{msg}</p>}
+
+      {!camera ? (
+        <button type="button" disabled={!pcId} onClick={() => setCamera(true)} className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 text-lg font-bold text-white disabled:opacity-50">
+          <ScanLine size={24} /> Começar a ler
+        </button>
+      ) : (
+        <div className="overflow-hidden rounded-2xl bg-black text-white">
+          <div className="relative aspect-[4/3]">
+            <video ref={videoRef} playsInline muted autoPlay className="h-full w-full object-cover" />
+            {status === 'lendo' && !leitura && <div className="pointer-events-none absolute inset-x-6 top-1/2 h-28 -translate-y-1/2 rounded-2xl border-2 border-white/80"><div className="absolute inset-x-3 top-1/2 h-0.5 animate-pulse bg-red-500" /></div>}
+            {(status === 'abrindo' || status === 'texto') && <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 px-6 text-center text-sm"><Loader2 className="animate-spin" size={20} /> {status === 'texto' ? 'Lendo o texto… (na primeira vez baixa o leitor, ~7 MB)' : 'Abrindo a câmera…'}</div>}
+          </div>
+          <div className="space-y-2 p-3">
+            {leitura ? (
+              <EtiquetaTextoPainel leitura={leitura} papeis={PAPEIS} rotuloUsar="Mandar para o PC"
+                onLerDeNovo={() => { setLeitura(null); void lerTextoAgora(); }}
+                onUsar={async e => { setLeitura(null); for (const p of PAPEIS) if (e[p]) { await enviar(e[p]); await new Promise(ok => setTimeout(ok, 400)); } }} />
+            ) : (
+              <div className="flex gap-2">
+                <button type="button" onClick={() => { void lerTextoAgora(); }} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 text-sm font-semibold"><Type size={18} /> Ler texto</button>
+                <button type="button" onClick={() => setCamera(false)} className="min-h-[48px] rounded-xl bg-white/10 px-4 text-sm font-semibold">Parar</button>
+              </div>
+            )}
+            {leitura && <p className="text-xs text-white/60">"Mandar para o PC" manda cada campo preenchido, na ordem: IMEI 1, IMEI 2, serial e EAN (um Enter depois de cada).</p>}
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={e => { e.preventDefault(); if (digitado.trim()) { void enviar(digitado); setDigitado(''); } }} className="flex gap-2">
+        <div className="relative flex-1"><Keyboard className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+          <input value={digitado} onChange={e => setDigitado(e.target.value)} maxLength={80} placeholder="Digitar e mandar" className="h-11 w-full rounded-lg border pl-10 pr-3 text-slate-900" /></div>
+        <button type="submit" disabled={!pcId || !digitado.trim()} className="h-11 rounded-lg bg-slate-800 px-4 font-semibold text-white disabled:opacity-50">Mandar</button>
+      </form>
+
+      {enviados.length > 0 && (
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-slate-500">Últimos enviados</p>
+          {enviados.map(x => (
+            <div key={`${x.em}-${x.valor}`} className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2 dark:bg-slate-800">
+              <span className="font-mono text-sm">{x.valor}</span>
+              <span className="text-xs">{x.estado === 'entregue' ? '✅ digitado' : x.estado === 'fila' ? '⏳ esperando o PC' : x.estado === 'erro' ? `❌ ${x.erro || ''}` : '…'}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pcs.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-slate-500">PCs pareados</summary>
+          {pcs.map(pc => (
+            <div key={pc.id} className="mt-1 flex items-center justify-between">
+              <span>{pc.nome} {pc.online ? '🟢' : '🔴'}</span>
+              <button type="button" onClick={() => { void removerPc(pc); }} className="flex items-center gap-1 text-rose-600"><Trash2 size={14} /> Desparear</button>
+            </div>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}

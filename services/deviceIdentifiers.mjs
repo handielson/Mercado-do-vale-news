@@ -149,3 +149,78 @@ export function shouldLookupIdentifier(kind, value) {
   if (kind === 'serial') return text.replace(/\s+/g, '').length >= 6;
   return false;
 }
+
+// ---------- etiqueta-texto-v1 (11/12/2026) ----------
+// Dono: "alguns celulares não vem o código, vem o texto" + "ele pode ler toda a etiqueta e eu somente escolher o que é o que, ele deve
+// identificar os imei 1 e 2, mas em alguns casos pode falhar ou trocar, assim eu posso só escolher". O celular lê o texto da etiqueta
+// (OCR no próprio navegador) e esta função acha os números que passam na conferência e sugere o papel de cada um.
+
+// Letras que a leitura de texto confunde com números, só dentro de pedaços que são quase todos números.
+const TROCA_OCR = { O: '0', o: '0', D: '0', Q: '0', I: '1', l: '1', '|': '1', '!': '1', i: '1', Z: '2', z: '2', S: '5', s: '5', B: '8', G: '6', b: '6', g: '9', T: '7' };
+function digitosOcr(token) {
+  const t = String(token);
+  const nums = (t.match(/\d/g) || []).length;
+  const letras = (t.match(/[A-Za-z|!]/g) || []).length;
+  if (!nums || letras > Math.max(1, Math.floor(nums * 0.25))) return null; // pedaço de texto, não de número
+  return [...t].map((c) => (/\d/.test(c) ? c : TROCA_OCR[c] ?? '')).join('');
+}
+
+const ROTULO_IMEI2 = /\b(?:imei|meid)\s*[-_.]?\s*(?:2|ii)\b|\bimei\s*\(?\s*sim\s*2\)?/i;
+const ROTULO_IMEI = /\b(?:imei|meid)\b/i;
+const ROTULO_SERIAL = /\b(?:s\s*\/\s*n|sn|serial(?:\s*(?:no|n[ºo°]|number))?|n[ºo°]?\s*de\s*s[ée]rie|s[ée]rie)\b\s*[:.#-]?\s*/i;
+const ROTULO_EAN = /\b(?:ean|gtin|upc|c[óo]d(?:igo)?\.?\s*(?:de\s*)?barras)\b/i;
+const TIRA_ROTULOS = /\b(?:imei|meid)\s*[-_.]?\s*(?:1|2|ii|i)?\b|\(?\s*sim\s*[12]\s*\)?|\b(?:ean|gtin|upc)\b|c[óo]d(?:igo)?\.?\s*(?:de\s*)?barras/gi;
+
+/** Sequências de dígitos da linha: grupos de números vizinhos ("865643 073183 569") viram uma sequência só. */
+function sequencias(linha) {
+  const tokens = linha.replace(TIRA_ROTULOS, ' ').split(/[\s:;,#=]+/).filter(Boolean);
+  const out = [];
+  let atual = '';
+  for (const tok of tokens) {
+    const d = digitosOcr(tok);
+    if (d) { atual += d; out.push(d); } else { if (atual) out.push(atual); atual = ''; }
+  }
+  if (atual) out.push(atual);
+  return [...new Set(out)];
+}
+
+/**
+ * Texto da etiqueta → sugestão {imei1, imei2, serial, ean} + todos os candidatos, para o usuário trocar o que sair errado.
+ * @param {string} texto texto lido da etiqueta (linhas)
+ */
+export function lerEtiqueta(texto) {
+  // linha com mais de um rótulo de IMEI ("IMEI(SIM1) … IMEI(SIM2) …") vira um pedaço por rótulo
+  const linhas = String(texto ?? '').replace(/\r/g, '').split('\n').flatMap((l) => l.split(/(?=\b(?:imei|meid)\b)/i)).map((l) => l.trim()).filter(Boolean);
+  const imeis = []; // {valor, papel: 'imei1'|'imei2'|null}
+  const eans = [];
+  const seriais = [];
+  const add = (lista, item) => { if (!lista.some((x) => x.valor === item.valor)) lista.push(item); };
+  for (const linha of linhas) {
+    const papel = ROTULO_IMEI2.test(linha) ? 'imei2' : ROTULO_IMEI.test(linha) ? 'imei1' : null;
+    const serialLinha = ROTULO_SERIAL.exec(linha);
+    if (!serialLinha) for (const d of sequencias(linha)) {
+      if (d.length % 15 === 0) for (let i = 0; i < d.length; i += 15) { const c = d.slice(i, i + 15); if (isValidImei(c)) add(imeis, { valor: c, papel: d.length === 15 ? papel : null }); }
+      else if ([8, 12, 13, 14].includes(d.length) && isValidGtin(d) && (d.length >= 12 || ROTULO_EAN.test(linha))) add(eans, { valor: d });
+    }
+    if (serialLinha) {
+      const resto = linha.slice(serialLinha.index + serialLinha[0].length).replace(/^[:.#\s-]+/, '');
+      const tok = (resto.match(/[0-9A-Za-z/\-_.]{6,40}/) || [''])[0].toUpperCase();
+      if (tok && !isValidImei(tok) && !isValidGtin(tok)) add(seriais, { valor: tok });
+    }
+  }
+  // papel: o rótulo da linha vale; sem rótulo, a ordem da etiqueta (de cima para baixo)
+  const imei2r = imeis.find((x) => x.papel === 'imei2') || null;
+  const imei1 = imeis.find((x) => x.papel === 'imei1' && x !== imei2r) || imeis.find((x) => !x.papel && x !== imei2r) || imeis.find((x) => x !== imei2r) || null;
+  const imei2 = imei2r && imei2r !== imei1 ? imei2r : (imeis.find((x) => x !== imei1) || null);
+  return {
+    sugestao: { imei1: imei1?.valor || '', imei2: imei2?.valor || '', serial: seriais[0]?.valor || '', ean: eans[0]?.valor || '' },
+    candidatos: [
+      ...imeis.map((x) => ({ valor: x.valor, tipo: 'imei' })),
+      ...seriais.map((x) => ({ valor: x.valor, tipo: 'serial' })),
+      ...eans.map((x) => ({ valor: x.valor, tipo: 'ean' })),
+    ],
+  };
+}
+
+/** Papéis que cada tipo pode ocupar (para o usuário trocar). */
+export const PAPEIS_ETIQUETA = Object.freeze({ imei1: ['imei'], imei2: ['imei'], serial: ['serial'], ean: ['ean'] });

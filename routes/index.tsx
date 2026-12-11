@@ -146,6 +146,7 @@ const SaleReturnsPage = lazy(() => import('../pages/admin/sales/SaleReturnsPage'
 const MarketplaceReturnsPage = lazy(() => import('../pages/admin/sales/MarketplaceReturnsPage'));
 const InsumosPage = lazy(() => import('../pages/admin/settings/InsumosPage')); // insumos-envio-v1
 const ImagensComplementaresPage = lazy(() => import('../pages/admin/settings/ImagensComplementaresPage')); // imagens-complementares-v1
+const LeitorPcPage = lazy(() => import('../pages/admin/LeitorPcPage')); // leitor-pc-v1
 const BlingPage = lazy(() => import('../pages/admin/settings/BlingPage'));
 const ShopeePage = lazy(() => import('../pages/admin/settings/ShopeePage'));
 const ShopeeTemplatesPage = lazy(() => import('../pages/admin/settings/ShopeeTemplatesPage'));
@@ -353,6 +354,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute requireAdmin={true}>
         <AdminLayout><MarketplaceReturnsPage /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/admin/leitor-pc", // leitor-pc-v1: celular vira leitor de código do PC
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><LeitorPcPage /></AdminLayout>
       </ProtectedRoute>
     )
   },

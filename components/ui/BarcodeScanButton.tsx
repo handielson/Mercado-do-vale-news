@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, ImageUp, Loader2, ScanLine, X } from 'lucide-react';
-import { pickScannedValues } from '../../services/deviceIdentifiers.mjs';
+import { Camera, ImageUp, Loader2, ScanLine, Type, X } from 'lucide-react';
+import { pickScannedValues, lerEtiqueta } from '../../services/deviceIdentifiers.mjs';
+import { lerTexto, quadroDeArquivo, quadroParaTexto } from '../../services/textScanner'; // etiqueta-texto-v1
+import { EtiquetaTextoPainel, type LeituraEtiqueta, type PapelEtiqueta } from './EtiquetaTextoPainel';
 import { decodeImageFile, imageDataFrom, loadBarcodeDecoder } from '../../services/barcodeScanner';
 import { cn } from '../../utils/cn';
 
@@ -68,7 +70,9 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
   const streamRef = useRef<MediaStream | null>(null);
   const hitsRef = useRef<Map<string, number>>(new Map());
   const doneRef = useRef(false);
-  const [status, setStatus] = useState<'starting' | 'scanning' | 'nocamera' | 'reading-photo'>('starting');
+  const [status, setStatus] = useState<'starting' | 'scanning' | 'nocamera' | 'reading-photo' | 'reading-text'>('starting');
+  const [leitura, setLeitura] = useState<LeituraEtiqueta | null>(null); // etiqueta-texto-v1
+  const papeis: PapelEtiqueta[] = kind === 'imei' ? (allowPair ? ['imei1', 'imei2'] : ['imei1']) : kind === 'serial' ? ['serial'] : ['ean'];
   const [message, setMessage] = useState('');
   const [candidates, setCandidates] = useState<string[]>([]);
 
@@ -160,6 +164,24 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
     };
   }, [kind, handleValues, onClose]);
 
+  // etiqueta-texto-v1: caixa sem código de barras, só com o número escrito
+  const lerTextoDo = async (quadro: HTMLCanvasElement | null) => {
+    if (!quadro) { setMessage('Não consegui pegar a imagem. Tente "Tirar foto".'); return; }
+    setStatus('reading-text');
+    setMessage('');
+    try { setLeitura(lerEtiqueta(await lerTexto(quadro)) as LeituraEtiqueta); }
+    catch { setMessage('Não consegui ler o texto (sem internet para baixar o leitor na primeira vez?). Tente de novo.'); }
+    setStatus(streamRef.current ? 'scanning' : 'nocamera');
+  };
+  const lerTextoAgora = () => {
+    const video = videoRef.current;
+    void lerTextoDo(video && video.readyState >= 2 ? quadroParaTexto(video, video.videoWidth, video.videoHeight) : null);
+  };
+  const usarLeitura = (e: Record<PapelEtiqueta, string>) => {
+    const values = kind === 'imei' ? [e.imei1, ...(allowPair && e.imei2 ? [e.imei2] : [])].filter(Boolean) : kind === 'serial' ? [e.serial].filter(Boolean) : [e.ean].filter(Boolean);
+    if (values.length) finish(values);
+  };
+
   const readPhoto = async (file: File | undefined) => {
     if (!file) return;
     setStatus('reading-photo');
@@ -167,7 +189,9 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
     try {
       const values = pickScannedValues(kind, await decodeImageFile(file));
       if (!values.length) {
-        setMessage(`Não encontrei ${KIND_LABEL[kind]} nessa foto. Chegue mais perto do código e tente de novo.`);
+        // sem código de barras na foto: tenta o texto da etiqueta (etiqueta-texto-v1)
+        await lerTextoDo(await quadroDeArquivo(file).catch(() => null));
+        return;
       } else if (values.length === 1) {
         finish(values);
         return;
@@ -198,16 +222,17 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
             <div className="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 animate-pulse bg-red-500" />
           </div>
         )}
-        {(status === 'starting' || status === 'reading-photo') && (
-          <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm">
-            <Loader2 className="animate-spin" size={20} /> {status === 'starting' ? 'Abrindo a câmera…' : 'Lendo a foto…'}
+        {(status === 'starting' || status === 'reading-photo' || status === 'reading-text') && (
+          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 px-6 text-center text-sm">
+            <Loader2 className="animate-spin" size={20} /> {status === 'starting' ? 'Abrindo a câmera…' : status === 'reading-text' ? 'Lendo o texto da etiqueta… (na primeira vez baixa o leitor, ~7 MB)' : 'Lendo a foto…'}
           </div>
         )}
       </div>
 
       <div className="space-y-3 bg-black px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {message && <p className="text-sm text-amber-300">{message}</p>}
-        {candidates.length > 0 && (
+        {leitura && <EtiquetaTextoPainel leitura={leitura} papeis={papeis} onUsar={usarLeitura} onLerDeNovo={() => { setLeitura(null); lerTextoAgora(); }} />}
+        {!leitura && candidates.length > 0 && (
           <div className="space-y-2" data-barcode-candidates>
             <p className="text-xs text-white/70">{candidates.length > 1 ? 'Encontrei mais de um. Toque no certo:' : 'Encontrado:'}</p>
             {showPair && (
@@ -222,13 +247,18 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
             ))}
           </div>
         )}
-        {status === 'scanning' && candidates.length === 0 && !message && (
-          <p className="text-center text-sm text-white/70">Deixe o código dentro do quadro. Lê sozinho.</p>
+        {status === 'scanning' && candidates.length === 0 && !message && !leitura && (
+          <p className="text-center text-sm text-white/70">Deixe o código dentro do quadro. Lê sozinho. Sem código de barras? Toque em "Ler texto".</p>
         )}
         <div className="flex gap-2">
           <button type="button" onClick={() => fileRef.current?.click()} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-semibold">
             {status === 'nocamera' ? <Camera size={18} /> : <ImageUp size={18} />} Tirar foto
           </button>
+          {status === 'scanning' && (
+            <button type="button" onClick={lerTextoAgora} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-semibold" data-ler-texto>
+              <Type size={18} /> Ler texto
+            </button>
+          )}
           <button type="button" onClick={onClose} className="min-h-[48px] rounded-xl bg-white/10 px-4 text-sm font-semibold">Cancelar</button>
         </div>
         <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={event => { void readPhoto(event.target.files?.[0]); event.target.value = ''; }} />

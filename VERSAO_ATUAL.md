@@ -1,3 +1,10 @@
+# v1.2.1107-leitor-pc
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).
+Celular vira leitor do PC + ler texto da etiqueta. Registro: `docs/versoes/2026-12-11-v1.2.1107-leitor-pc.md`.
+
+---
+
 # v1.2.1106-aniversario-resposta
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

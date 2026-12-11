@@ -1,0 +1,178 @@
+﻿# Leitor MdV 1.0.0 (leitor-pc-v1, 11/12/2026) — o celular lê o código e este programa DIGITA no PC, como um leitor USB.
+# Pedido do dono: "quero que ele se transforme em um leitor como se fosse um acoplado no usb do pc".
+# - Ícone perto do relógio: verde = ligado e pareado; amarelo = esperando parear; vermelho = sem conexão; cinza = pausado.
+# - Na primeira vez mostra um código de 6 números: no celular, admin → Leitor do PC → Parear PC.
+# - Espera os códigos em https://api.xiaomipetrolina.com.br/leitor-pc/esperar e digita onde o cursor estiver, com Enter.
+# - Só digita (SendKeys). Não lê arquivos e não executa nada que chega. O token fica em %APPDATA%\LeitorMdV\config.json.
+$ErrorActionPreference = 'Stop'
+$VERSAO = '1.0.0'
+$API = 'https://api.xiaomipetrolina.com.br'
+$Dir = Join-Path $env:APPDATA 'LeitorMdV'
+$CfgPath = Join-Path $Dir 'config.json'
+$LogPath = Join-Path $Dir 'leitor.log'
+New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Net.Http
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$criado = $false
+$mutex = New-Object System.Threading.Mutex($true, 'Local\LeitorMdV', [ref]$criado)
+if (-not $criado) { exit }
+
+function Log($t) { try { Add-Content -Path $LogPath -Value ("{0} {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $t) -Encoding UTF8; if ((Get-Item $LogPath).Length -gt 512KB) { Move-Item $LogPath "$LogPath.1" -Force } } catch {} }
+function Ler-Config { if (Test-Path $CfgPath) { try { return Get-Content $CfgPath -Raw | ConvertFrom-Json } catch {} }; return $null }
+function Salvar-Config($o) { $o | ConvertTo-Json | Set-Content -Path $CfgPath -Encoding UTF8 }
+
+$http = New-Object System.Net.Http.HttpClient
+$http.Timeout = [TimeSpan]::FromSeconds(45)
+$http.DefaultRequestHeaders.Add('User-Agent', "LeitorMdV/$VERSAO")
+
+function Pedido($metodo, $rota, $corpo) {
+  $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::new($metodo), "$API$rota")
+  if ($script:cfg -and $script:cfg.token) { $req.Headers.Add('x-leitor-token', $script:cfg.token) }
+  if ($corpo) { $req.Content = New-Object System.Net.Http.StringContent(($corpo | ConvertTo-Json -Compress), [Text.Encoding]::UTF8, 'application/json') }
+  return $http.SendAsync($req)
+}
+
+# ---- ícone (bolinha colorida) ----
+function Icone($cor) {
+  $bmp = New-Object System.Drawing.Bitmap 16, 16
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.SmoothingMode = 'AntiAlias'
+  $g.Clear([System.Drawing.Color]::Transparent)
+  $g.FillEllipse((New-Object System.Drawing.SolidBrush $cor), 1, 1, 14, 14)
+  $g.DrawString('L', (New-Object System.Drawing.Font('Segoe UI', 7, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, 3, 1)
+  $g.Dispose()
+  return [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+}
+$ICONES = @{
+  ok = Icone ([System.Drawing.Color]::FromArgb(22, 163, 74)); parear = Icone ([System.Drawing.Color]::FromArgb(234, 179, 8))
+  erro = Icone ([System.Drawing.Color]::FromArgb(220, 38, 38)); pausa = Icone ([System.Drawing.Color]::FromArgb(120, 120, 120))
+}
+
+$tray = New-Object System.Windows.Forms.NotifyIcon
+$tray.Icon = $ICONES.parear
+$tray.Text = 'Leitor MdV'
+$tray.Visible = $true
+$menu = New-Object System.Windows.Forms.ContextMenuStrip
+$itemCodigo = $menu.Items.Add('Mostrar código de pareamento')
+$itemPausa = $menu.Items.Add('Pausar')
+$itemNovo = $menu.Items.Add('Parear de novo (outro celular/conta)')
+[void]$menu.Items.Add('-')
+$itemSair = $menu.Items.Add('Sair')
+$tray.ContextMenuStrip = $menu
+
+# ---- janela do código de pareamento ----
+$form = New-Object System.Windows.Forms.Form
+$form.Text = 'Leitor MdV — parear com o celular'
+$form.Size = New-Object System.Drawing.Size(460, 250)
+$form.StartPosition = 'CenterScreen'
+$form.TopMost = $true
+$form.FormBorderStyle = 'FixedDialog'
+$form.MaximizeBox = $false
+$lblInfo = New-Object System.Windows.Forms.Label
+$lblInfo.Text = "No celular: admin do MdV → Leitor do PC → Parear PC`ne digite este código:"
+$lblInfo.AutoSize = $false; $lblInfo.Size = New-Object System.Drawing.Size(420, 50); $lblInfo.Location = New-Object System.Drawing.Point(16, 14)
+$lblInfo.Font = New-Object System.Drawing.Font('Segoe UI', 11)
+$lblCodigo = New-Object System.Windows.Forms.Label
+$lblCodigo.Text = '------'
+$lblCodigo.AutoSize = $false; $lblCodigo.Size = New-Object System.Drawing.Size(420, 80); $lblCodigo.Location = New-Object System.Drawing.Point(16, 70)
+$lblCodigo.Font = New-Object System.Drawing.Font('Consolas', 40, [System.Drawing.FontStyle]::Bold); $lblCodigo.TextAlign = 'MiddleCenter'
+$lblRodape = New-Object System.Windows.Forms.Label
+$lblRodape.Text = 'O código muda a cada 10 minutos. Pode fechar esta janela: o ícone fica perto do relógio.'
+$lblRodape.AutoSize = $false; $lblRodape.Size = New-Object System.Drawing.Size(420, 40); $lblRodape.Location = New-Object System.Drawing.Point(16, 160)
+$form.Controls.AddRange(@($lblInfo, $lblCodigo, $lblRodape))
+$form.Add_FormClosing({ param($s, $e) if ($e.CloseReason -eq 'UserClosing') { $e.Cancel = $true; $form.Hide() } })
+
+# ---- digitar como leitor USB ----
+function Digitar([string]$valor) {
+  if ($valor -notmatch '^[\x20-\x7E]{1,80}$') { Log "recusado (caractere inválido)"; return }
+  $esc = [regex]::Replace($valor, '([\+\^%~\(\)\{\}\[\]])', '{$1}')
+  [System.Windows.Forms.SendKeys]::SendWait($esc + '{ENTER}')
+}
+
+# ---- estado ----
+$script:cfg = Ler-Config
+$script:estado = 'iniciar'   # iniciar | pareando | esperando
+$script:tarefa = $null
+$script:tipoTarefa = ''
+$script:proximaEm = [DateTime]::MinValue
+$script:pausado = $false
+$script:falhas = 0
+$script:avisouPareado = $false
+
+function Mostrar($icone, $texto) { $tray.Icon = $ICONES[$icone]; $t = "Leitor MdV - $texto"; if ($t.Length -gt 63) { $t = $t.Substring(0, 63) }; $tray.Text = $t }
+function Esperar-Segundos($s) { $script:proximaEm = (Get-Date).AddSeconds($s) }
+
+function Registrar {
+  $r = (Pedido 'POST' '/leitor-pc/registrar' @{ nome = $env:COMPUTERNAME }).GetAwaiter().GetResult()
+  $txt = $r.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+  if (-not $r.IsSuccessStatusCode) { throw "registrar: $($r.StatusCode) $txt" }
+  $j = $txt | ConvertFrom-Json
+  $script:cfg = [pscustomobject]@{ token = $j.token; nome = $env:COMPUTERNAME }
+  Salvar-Config $script:cfg
+  $lblCodigo.Text = ($j.codigo.Substring(0, 3) + ' ' + $j.codigo.Substring(3))
+  $form.Show(); $form.Activate()
+  $script:estado = 'pareando'
+  Log 'registrado; esperando parear'
+}
+
+function Tratar-Resposta {
+  $r = $script:tarefa.Result
+  $txt = $r.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+  if ([int]$r.StatusCode -eq 401) { Log 'token recusado: registrando de novo'; $script:cfg = $null; Remove-Item $CfgPath -Force -ErrorAction SilentlyContinue; $script:estado = 'iniciar'; return }
+  if (-not $r.IsSuccessStatusCode) { throw "HTTP $([int]$r.StatusCode)" }
+  $j = $txt | ConvertFrom-Json
+  $script:falhas = 0
+  if ($script:tipoTarefa -eq 'estado') {
+    if ($j.pareado) {
+      $script:estado = 'esperando'; $form.Hide(); Mostrar 'ok' 'pareado e ligado'
+      $tray.ShowBalloonTip(4000, 'Leitor MdV', 'Pareado! O que o celular ler vai ser digitado aqui.', 'Info')
+      Log 'pareado'
+    } else {
+      $lblCodigo.Text = ($j.codigo.Substring(0, 3) + ' ' + $j.codigo.Substring(3)); Mostrar 'parear' 'esperando parear'; Esperar-Segundos 3
+    }
+  } else {
+    if (-not $j.pareado) { $script:estado = 'pareando'; return }
+    Mostrar 'ok' 'pareado e ligado'
+    foreach ($c in @($j.codigos)) { if ($c -and $c.valor) { Digitar ([string]$c.valor); Log "digitado ($($c.valor.Length) caracteres)"; Start-Sleep -Milliseconds 120 } }
+  }
+}
+
+$timer = New-Object System.Windows.Forms.Timer
+$timer.Interval = 200
+$timer.Add_Tick({
+  try {
+    if ($script:tarefa) {
+      if (-not $script:tarefa.IsCompleted) { return }
+      $t = $script:tarefa; $script:tarefa = $null
+      if ($t.IsFaulted -or $t.IsCanceled) { throw ($t.Exception.InnerException.Message) }
+      $script:tarefa = $t; Tratar-Resposta; $script:tarefa = $null
+      return
+    }
+    if ((Get-Date) -lt $script:proximaEm) { return }
+    if ($script:pausado) { return }
+    if (-not $script:cfg -or -not $script:cfg.token) { Registrar; return }
+    if ($script:estado -eq 'iniciar') { $script:estado = 'pareando' }
+    if ($script:estado -eq 'pareando') { $script:tipoTarefa = 'estado'; $script:tarefa = Pedido 'GET' '/leitor-pc/estado' $null }
+    else { $script:tipoTarefa = 'esperar'; $script:tarefa = Pedido 'GET' '/leitor-pc/esperar' $null }
+  } catch {
+    $script:tarefa = $null
+    $script:falhas++
+    Mostrar 'erro' 'sem conexão, tentando de novo'
+    Log ("erro: " + $_.Exception.Message)
+    Esperar-Segundos ([Math]::Min(60, 3 * $script:falhas))
+  }
+})
+
+$itemCodigo.Add_Click({ if ($script:estado -eq 'esperando') { [System.Windows.Forms.MessageBox]::Show('Este PC já está pareado. Para parear com outro celular, use "Parear de novo".', 'Leitor MdV') | Out-Null } else { $form.Show(); $form.Activate() } })
+$itemPausa.Add_Click({ $script:pausado = -not $script:pausado; if ($script:pausado) { $itemPausa.Text = 'Continuar'; Mostrar 'pausa' 'pausado' } else { $itemPausa.Text = 'Pausar'; Mostrar 'ok' 'ligado' } })
+$itemNovo.Add_Click({ $script:cfg = $null; Remove-Item $CfgPath -Force -ErrorAction SilentlyContinue; $script:estado = 'iniciar'; Esperar-Segundos 0 })
+$itemSair.Add_Click({ $timer.Stop(); $tray.Visible = $false; $tray.Dispose(); [System.Windows.Forms.Application]::Exit() })
+
+Log "iniciado $VERSAO"
+$timer.Start()
+[System.Windows.Forms.Application]::Run()
+$mutex.ReleaseMutex()
