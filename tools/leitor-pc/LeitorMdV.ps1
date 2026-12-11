@@ -1,11 +1,15 @@
-﻿# Leitor MdV 1.0.0 (leitor-pc-v1, 11/12/2026) — o celular lê o código e este programa DIGITA no PC, como um leitor USB.
+﻿param([int]$Espera = 0)
+# Leitor MdV 1.1.0 (leitor-pc-v1, 11/12/2026) — o celular lê o código e este programa DIGITA no PC, como um leitor USB.
 # Pedido do dono: "quero que ele se transforme em um leitor como se fosse um acoplado no usb do pc".
 # - Ícone perto do relógio: verde = ligado e pareado; amarelo = esperando parear; vermelho = sem conexão; cinza = pausado.
 # - Na primeira vez mostra um código de 6 números: no celular, admin → Leitor do PC → Parear PC.
 # - Espera os códigos em https://api.xiaomipetrolina.com.br/leitor-pc/esperar e digita onde o cursor estiver, com Enter.
+# - 1.1.0 (leitor-pc-qr-v1): a janela de pareamento mostra um QR (o celular abre o admin já com o código) e o programa se atualiza
+#   sozinho (confere https://www.mercadodovale.com.br/leitor-pc/versao.json ao abrir e a cada 6 h; só troca se o sha256 bater).
 # - Só digita (SendKeys). Não lê arquivos e não executa nada que chega. O token fica em %APPDATA%\LeitorMdV\config.json.
 $ErrorActionPreference = 'Stop'
-$VERSAO = '1.0.0'
+$VERSAO = '1.1.0'
+$SITE = 'https://www.mercadodovale.com.br'
 $API = 'https://api.xiaomipetrolina.com.br'
 $Dir = Join-Path $env:APPDATA 'LeitorMdV'
 $CfgPath = Join-Path $Dir 'config.json'
@@ -17,6 +21,7 @@ Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Net.Http
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
+if ($Espera -gt 0) { Start-Sleep -Milliseconds $Espera }
 $criado = $false
 $mutex = New-Object System.Threading.Mutex($true, 'Local\LeitorMdV', [ref]$criado)
 if (-not $criado) { exit }
@@ -67,24 +72,66 @@ $tray.ContextMenuStrip = $menu
 # ---- janela do código de pareamento ----
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'Leitor MdV — parear com o celular'
-$form.Size = New-Object System.Drawing.Size(460, 250)
+$form.Size = New-Object System.Drawing.Size(460, 520)
 $form.StartPosition = 'CenterScreen'
 $form.TopMost = $true
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 $lblInfo = New-Object System.Windows.Forms.Label
-$lblInfo.Text = "No celular: admin do MdV → Leitor do PC → Parear PC`ne digite este código:"
+$lblInfo.Text = "Aponte a câmera do celular para o QR`n(abre o admin do MdV já com o código):"
 $lblInfo.AutoSize = $false; $lblInfo.Size = New-Object System.Drawing.Size(420, 50); $lblInfo.Location = New-Object System.Drawing.Point(16, 14)
 $lblInfo.Font = New-Object System.Drawing.Font('Segoe UI', 11)
 $lblCodigo = New-Object System.Windows.Forms.Label
 $lblCodigo.Text = '------'
-$lblCodigo.AutoSize = $false; $lblCodigo.Size = New-Object System.Drawing.Size(420, 80); $lblCodigo.Location = New-Object System.Drawing.Point(16, 70)
-$lblCodigo.Font = New-Object System.Drawing.Font('Consolas', 40, [System.Drawing.FontStyle]::Bold); $lblCodigo.TextAlign = 'MiddleCenter'
+$picQr = New-Object System.Windows.Forms.PictureBox
+$picQr.Size = New-Object System.Drawing.Size(240, 240); $picQr.Location = New-Object System.Drawing.Point(106, 68); $picQr.SizeMode = 'Zoom'
+$lblCodigo.AutoSize = $false; $lblCodigo.Size = New-Object System.Drawing.Size(420, 70); $lblCodigo.Location = New-Object System.Drawing.Point(16, 340)
+$lblCodigo.Font = New-Object System.Drawing.Font('Consolas', 32, [System.Drawing.FontStyle]::Bold); $lblCodigo.TextAlign = 'MiddleCenter'
+$lblOu = New-Object System.Windows.Forms.Label
+$lblOu.Text = 'ou, no celular: admin → Leitor do PC → Parear PC → digite:'
+$lblOu.AutoSize = $false; $lblOu.Size = New-Object System.Drawing.Size(420, 24); $lblOu.Location = New-Object System.Drawing.Point(16, 316); $lblOu.TextAlign = 'MiddleCenter'
 $lblRodape = New-Object System.Windows.Forms.Label
 $lblRodape.Text = 'O código muda a cada 10 minutos. Pode fechar esta janela: o ícone fica perto do relógio.'
-$lblRodape.AutoSize = $false; $lblRodape.Size = New-Object System.Drawing.Size(420, 40); $lblRodape.Location = New-Object System.Drawing.Point(16, 160)
-$form.Controls.AddRange(@($lblInfo, $lblCodigo, $lblRodape))
+$lblRodape.AutoSize = $false; $lblRodape.Size = New-Object System.Drawing.Size(420, 40); $lblRodape.Location = New-Object System.Drawing.Point(16, 420)
+$form.Controls.AddRange(@($lblInfo, $picQr, $lblOu, $lblCodigo, $lblRodape))
 $form.Add_FormClosing({ param($s, $e) if ($e.CloseReason -eq 'UserClosing') { $e.Cancel = $true; $form.Hide() } })
+
+# ---- QR do pareamento (gerado pela API com o código atual) ----
+$script:codigoQr = ''
+function Mostrar-Codigo([string]$codigo) {
+  if (-not $codigo -or $codigo.Length -ne 6) { return }
+  $lblCodigo.Text = ($codigo.Substring(0, 3) + ' ' + $codigo.Substring(3))
+  if ($script:codigoQr -eq $codigo) { return }
+  try {
+    $r = (Pedido 'GET' '/leitor-pc/qr.png' $null).GetAwaiter().GetResult()
+    if ($r.IsSuccessStatusCode) {
+      $bytes = $r.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+      $ms = New-Object System.IO.MemoryStream(, $bytes)
+      $picQr.Image = [System.Drawing.Image]::FromStream($ms)
+      $script:codigoQr = $codigo
+    }
+  } catch { Log ("qr: " + $_.Exception.Message) }
+}
+
+# ---- atualização sozinha (versão do site; só troca se o sha256 bater e o script abrir sem erro) ----
+$script:proximaVerificacao = [DateTime]::MinValue
+function Verificar-Atualizacao {
+  $script:proximaVerificacao = (Get-Date).AddHours(6)
+  try {
+    $v = Invoke-RestMethod -Uri "$SITE/leitor-pc/versao.json?t=$([DateTime]::Now.Ticks)" -TimeoutSec 20
+    if (-not $v.versao -or ([version]$v.versao -le [version]$VERSAO)) { return }
+    $novo = Join-Path $env:TEMP 'LeitorMdV.novo.ps1'
+    Invoke-WebRequest -Uri "$SITE/leitor-pc/LeitorMdV.ps1?v=$($v.versao)" -OutFile $novo -UseBasicParsing -TimeoutSec 60
+    if ((Get-FileHash $novo -Algorithm SHA256).Hash.ToLower() -ne ([string]$v.sha256).ToLower()) { Log 'atualização: sha256 não bate, ignorada'; return }
+    $erros = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($novo, [ref]$null, [ref]$erros)
+    if ($erros.Count) { Log 'atualização: script com erro, ignorada'; return }
+    Copy-Item $novo $PSCommandPath -Force
+    Log "atualizado para $($v.versao); reiniciando"
+    $timer.Stop(); $tray.Visible = $false; $tray.Dispose(); $mutex.ReleaseMutex()
+    Start-Process -FilePath "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Espera 2500" -WindowStyle Hidden
+    [System.Windows.Forms.Application]::Exit()
+  } catch { Log ("atualização: " + $_.Exception.Message) }
+}
 
 # ---- digitar como leitor USB ----
 function Digitar([string]$valor) {
@@ -113,7 +160,7 @@ function Registrar {
   $j = $txt | ConvertFrom-Json
   $script:cfg = [pscustomobject]@{ token = $j.token; nome = $env:COMPUTERNAME }
   Salvar-Config $script:cfg
-  $lblCodigo.Text = ($j.codigo.Substring(0, 3) + ' ' + $j.codigo.Substring(3))
+  Mostrar-Codigo ([string]$j.codigo)
   $form.Show(); $form.Activate()
   $script:estado = 'pareando'
   Log 'registrado; esperando parear'
@@ -132,7 +179,7 @@ function Tratar-Resposta {
       $tray.ShowBalloonTip(4000, 'Leitor MdV', 'Pareado! O que o celular ler vai ser digitado aqui.', 'Info')
       Log 'pareado'
     } else {
-      $lblCodigo.Text = ($j.codigo.Substring(0, 3) + ' ' + $j.codigo.Substring(3)); Mostrar 'parear' 'esperando parear'; Esperar-Segundos 3
+      Mostrar-Codigo ([string]$j.codigo); Mostrar 'parear' 'esperando parear'; Esperar-Segundos 3
     }
   } else {
     if (-not $j.pareado) { $script:estado = 'pareando'; return }
@@ -152,6 +199,7 @@ $timer.Add_Tick({
       $script:tarefa = $t; Tratar-Resposta; $script:tarefa = $null
       return
     }
+    if ((Get-Date) -ge $script:proximaVerificacao) { Verificar-Atualizacao }
     if ((Get-Date) -lt $script:proximaEm) { return }
     if ($script:pausado) { return }
     if (-not $script:cfg -or -not $script:cfg.token) { Registrar; return }

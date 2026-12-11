@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Loader2, Monitor, Plus, ScanLine, Trash2, Type } from 'lucide-react';
+import { Download, Keyboard, Loader2, Monitor, Plus, QrCode, ScanLine, Trash2, Type } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
 import { imageDataFrom, loadBarcodeDecoder } from '@/services/barcodeScanner';
 import { lerEtiqueta } from '@/services/deviceIdentifiers.mjs';
@@ -12,6 +12,9 @@ import { EtiquetaTextoPainel, type LeituraEtiqueta, type PapelEtiqueta } from '@
 type Pc = { id: number; nome: string; online: boolean; vistoHaSeg: number | null };
 type Enviado = { valor: string; em: number; estado: 'enviando' | 'entregue' | 'fila' | 'erro'; erro?: string };
 const RE_VALOR = /^[\x20-\x7E]{1,80}$/;
+// leitor-pc-qr-v1: QR do PC = link do admin com o código ("…/admin/leitor-pc?parear=123456")
+const RE_QR_PAREAR = /\/admin\/leitor-pc\?parear=(\d{6})\b/;
+const codigoDaUrl = () => { try { return (new URLSearchParams(window.location.search).get('parear') || '').replace(/\D/g, '').slice(0, 6); } catch { return ''; } };
 const PAPEIS: PapelEtiqueta[] = ['imei1', 'imei2', 'serial', 'ean'];
 const guardado = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const guardar = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* navegador sem armazenamento */ } };
@@ -31,8 +34,8 @@ export default function LeitorPcPage() {
   const [pcs, setPcs] = useState<Pc[]>([]);
   const [pcId, setPcId] = useState<number | null>(() => Number(guardado('leitorPc.pc')) || null);
   const [carregando, setCarregando] = useState(true);
-  const [parear, setParear] = useState(false);
-  const [codigo, setCodigo] = useState('');
+  const [parear, setParear] = useState(() => codigoDaUrl().length === 6);
+  const [codigo, setCodigo] = useState(codigoDaUrl);
   const [nomePc, setNomePc] = useState('');
   const [msg, setMsg] = useState('');
   const [enviados, setEnviados] = useState<Enviado[]>([]);
@@ -89,6 +92,8 @@ export default function LeitorPcPage() {
           for (const { text } of lidos) {
             const v = String(text).trim();
             if (!v) continue;
+            const qr = RE_QR_PAREAR.exec(v);
+            if (qr) { if (ultimoRef.current.valor !== v) { ultimoRef.current = { valor: v, em: Date.now() }; bip(); setCodigo(qr[1]); setParear(true); setMsg('QR de pareamento lido: confira o nome e toque em Parear.'); } continue; }
             const n = (hitsRef.current.get(v) || 0) + 1; hitsRef.current.set(v, n);
             const ult = ultimoRef.current;
             if (n >= 2 && !(ult.valor === v && Date.now() - ult.em < 4000)) { ultimoRef.current = { valor: v, em: Date.now() }; hitsRef.current.clear(); void enviar(v); }
@@ -125,6 +130,7 @@ export default function LeitorPcPage() {
     try {
       const r = await vpsClient.post<{ ok: boolean; pc: { id: number; nome: string } }>('/admin/leitor-pc/parear', { codigo, nome: nomePc });
       setParear(false); setCodigo(''); setNomePc(''); setPcId(r.pc.id); guardar('leitorPc.pc', String(r.pc.id));
+      try { if (codigoDaUrl()) window.history.replaceState(null, '', window.location.pathname); } catch { /* sem histórico */ }
       setMsg(`✅ ${r.pc.nome} pareado.`); await carregarPcs();
     } catch (e) { setMsg(erroTexto(e)); }
   };
@@ -157,7 +163,7 @@ export default function LeitorPcPage() {
         {pcAtual && !pcAtual.online && <p className="text-xs text-rose-600">⚠️ {pcAtual.nome} está desligado ou com o Leitor MdV fechado. O código fica guardado por 2 minutos.</p>}
         {parear && (
           <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-            <p className="text-sm">No PC, abra o <b>Leitor MdV</b>: ele mostra um código de 6 números.</p>
+            <p className="text-sm">{codigo.length === 6 ? <>Parear o PC do código <b>{codigo}</b>? Dê um nome e toque em Parear.</> : <>Aponte a câmera do celular para o <b>QR</b> que aparece no PC (ou digite o código de 6 números).</>}</p>
             <input inputMode="numeric" maxLength={6} value={codigo} onChange={e => setCodigo(e.target.value.replace(/\D/g, ''))} placeholder="Código de 6 números" className="h-12 w-full rounded-lg border px-3 text-lg tracking-widest text-slate-900" />
             <input value={nomePc} onChange={e => setNomePc(e.target.value)} maxLength={60} placeholder="Nome do PC (ex.: Caixa da loja)" className="h-11 w-full rounded-lg border px-3 text-slate-900" />
             <button type="button" disabled={codigo.length !== 6} onClick={() => { void fazerPareamento(); }} className="h-11 w-full rounded-lg bg-blue-600 font-semibold text-white disabled:opacity-50">Parear</button>
@@ -211,6 +217,17 @@ export default function LeitorPcPage() {
           ))}
         </div>
       )}
+
+      <details className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700" open={!carregando && pcs.length === 0}>
+        <summary className="cursor-pointer font-semibold"><QrCode className="mr-1 inline" size={16} /> Como colocar um PC novo</summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>No PC, baixe e abra o instalador: <a href="/leitor-pc/Instalar%20Leitor%20MdV.bat" download className="inline-flex items-center gap-1 font-semibold text-blue-600 underline"><Download size={14} /> Instalar Leitor MdV.bat</a> (dois cliques; se o Windows avisar, "Mais informações" → "Executar assim mesmo").</li>
+          <li>Abre uma janela com um <b>QR</b>. No celular, aponte a câmera para ele (a câmera do próprio celular ou o "Começar a ler" desta página).</li>
+          <li>Abre esta página com o código preenchido: dê um nome ao PC e toque em <b>Parear</b>.</li>
+          <li>Pronto: o ícone perto do relógio fica verde. O programa abre sozinho quando o Windows liga e se atualiza sozinho.</li>
+        </ol>
+        <p className="mt-2 text-xs text-slate-500">Celular novo não precisa parear: qualquer celular logado no admin vê os PCs pareados.</p>
+      </details>
 
       {pcs.length > 0 && (
         <details className="text-sm">

@@ -68,7 +68,7 @@ test('rotas: as de admin exigem o login de admin; as do PC usam o token', () => 
   const rotas = [];
   createLeitorPc({ pool: poolFalso() }).register({ get: (u, o) => rotas.push(['GET', u, typeof o === 'object' && !!o.preHandler]), post: (u, o) => rotas.push(['POST', u, typeof o === 'object' && !!o.preHandler]) }, { requireAdminBearerToken: () => {} });
   for (const [, u, admin] of rotas) assert.equal(admin, u.startsWith('/admin/'), u);
-  assert.equal(rotas.length, 7);
+  assert.equal(rotas.length, 8);
 });
 
 test('deploy: 1 linha depois da âncora; rodar de novo não duplica', () => {
@@ -78,4 +78,17 @@ test('deploy: 1 linha depois da âncora; rodar de novo não duplica', () => {
   assert.match(p1, new RegExp(`${MARK}[\\s\\S]*registerLeitorPcRoutes\\(fastify, \\{ pool, requireAdminBearerToken \\}\\);\\nb`));
   assert.equal(patch(p1), p1);
   assert.throws(() => patch('sem ancora'), /âncora 0x/);
+});
+
+test('QR do pareamento: link do admin com o código; PC já pareado não gera QR', async () => {
+  const { linkParear } = require('../services/leitorPcServer.cjs');
+  const pool = poolFalso(); const l = createLeitorPc({ pool, esperaMs: 20 });
+  const r = await l.registrar({ nome: 'Nitro' });
+  const e = await l.estado({ 'x-leitor-token': r.token });
+  assert.equal(e.link, linkParear(r.codigo));
+  assert.match(e.link, /\/admin\/leitor-pc\?parear=\d{6}$/);
+  const png = await l.qr({ 'x-leitor-token': r.token });
+  assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+  await l.parear({ codigo: r.codigo });
+  await assert.rejects(l.qr({ 'x-leitor-token': r.token }), /já está pareado/);
 });

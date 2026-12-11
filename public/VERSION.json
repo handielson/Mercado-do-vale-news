@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1108-leitor-pc-site",
+  "version": "v1.2.1109-leitor-pc-qr",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1108-leitor-pc-site",
+  "tag": "v1.2.1109-leitor-pc-qr",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Publicação do site do Leitor do PC (v1.2.1107): o conferidor do deploy não trata mais \"tesseract.js\" (nome dentro da biblioteca de leitura de texto) como arquivo obrigatório.",
+  "summary": "Leitor do PC com QR: o PC mostra um QR (link do admin já com o código) e pareia com um toque; a câmera do Leitor também reconhece o QR; instalador de um arquivo na página; programa 1.1.0 com atualização automática (versao.json + sha256).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,15 +107,25 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "scripts/assert-family-registration-release.cjs",
-    "tmp-tests/family-registration-release.test.cjs",
+    "services/leitorPcServer.cjs",
+    "tmp-tests/leitor-pc.test.cjs",
+    "pages/admin/LeitorPcPage.tsx",
+    "tools/leitor-pc/LeitorMdV.ps1",
+    "tools/leitor-pc/Instalar-LeitorMdV.ps1",
+    "tools/leitor-pc/Instalar Leitor MdV.bat",
+    "scripts/copy-leitor-pc.cjs",
+    "package.json",
+    ".gitignore",
+    "tmp-tests/leitor-pc-site-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1108-leitor-pc-site.md"
+    "docs/versoes/2026-12-11-v1.2.1109-leitor-pc-qr.md"
   ],
   "validations": [
-    "family-registration-release 2/2",
-    "dist real: 486 arquivos, 7 marcadores"
+    "leitor-pc 6/6",
+    "leitor-pc-site-static + etiqueta-texto 7/7",
+    "PowerShell 5.1 (Lenovo): parser sem erros",
+    "npm run build ok (dist/leitor-pc)"
   ],
   "site_release": {
     "status": "publicada",
@@ -302,7 +312,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1107-leitor-pc publicada (API).",
+  "previous_release": "v1.2.1108-leitor-pc-site publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

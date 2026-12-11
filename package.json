@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev-local.cjs",
-    "prebuild": "node scripts/copy-ocr-assets.cjs && node scripts/assert-no-n8n-secrets.cjs && node scripts/assert-no-supabase-runtime.cjs && node scripts/sync-nginx-spa-routes.cjs --check",
+    "prebuild": "node scripts/copy-ocr-assets.cjs && node scripts/copy-leitor-pc.cjs && node scripts/assert-no-n8n-secrets.cjs && node scripts/assert-no-supabase-runtime.cjs && node scripts/sync-nginx-spa-routes.cjs --check",
     "build": "vite build",
     "test:tmp": "node scripts/run-tmp-tests.cjs",
     "test:regressions": "node --test tmp-tests/system-regression-contracts.test.mjs tmp-tests/operational-failure-contracts.test.mjs tmp-tests/catalog-title.test.mjs tmp-tests/seo-parent-family.test.cjs tmp-tests/catalog-network-search.test.cjs tmp-tests/bling-connection-health.test.cjs tmp-tests/bling-vps-refresh-failure.test.cjs tmp-tests/unit-visibility-runtime-contract.test.cjs tmp-tests/deploy-unit-visibility.test.cjs",

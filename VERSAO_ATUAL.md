@@ -1,3 +1,10 @@
+# v1.2.1109-leitor-pc-qr
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).
+Leitor do PC com QR de pareamento e atualização automática. Registro: `docs/versoes/2026-12-11-v1.2.1109-leitor-pc-qr.md`.
+
+---
+
 # v1.2.1108-leitor-pc-site
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (site).

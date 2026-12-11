@@ -113,3 +113,5 @@ scripts/codigos-separacao.json.*.tmp
 
 # etiqueta-texto-v1: leitor de texto copiado de node_modules no build
 public/ocr/
+# leitor-pc-qr-v1: programa do PC copiado de tools/leitor-pc no build
+public/leitor-pc/

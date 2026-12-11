@@ -12,6 +12,10 @@
 // Segurança: o PC só recebe depois que um admin logado digita o código de pareamento; o token fica só no PC (aqui vai o sha256);
 // o valor só tem caracteres imprimíveis (sem Enter/Tab/controles no meio), até 80.
 const crypto = require('node:crypto');
+// leitor-pc-qr-v1 (11/12/2026, dono: "não faz sentido ser um código só, temos que colocar um qr code"): o PC mostra um QR com o link
+// do admin já com o código; o celular abre e pareia com um toque (a câmera do Leitor do PC também reconhece esse QR).
+const SITE = process.env.MDV_SITE_URL || 'https://www.mercadodovale.com.br';
+const linkParear = (codigo) => `${SITE}/admin/leitor-pc?parear=${codigo}`;
 
 const ESPERA_MS = 25000;
 const CODIGO_MIN = 10;
@@ -66,7 +70,15 @@ function createLeitorPc({ pool, now = () => Date.now(), esperaMs = ESPERA_MS, lo
     const [v] = await pool.query('SELECT codigo FROM leitor_pc_dispositivos WHERE id = ? AND codigo IS NOT NULL AND codigo_expira > NOW()', [d.id]);
     let codigo = v?.[0]?.codigo;
     if (!codigo) { codigo = novoCodigo(); await pool.query('UPDATE leitor_pc_dispositivos SET codigo = ?, codigo_expira = DATE_ADD(NOW(), INTERVAL ? MINUTE) WHERE id = ?', [codigo, CODIGO_MIN, d.id]); }
-    return { pareado: false, nome: d.nome, codigo, validoMin: CODIGO_MIN };
+    return { pareado: false, nome: d.nome, codigo, validoMin: CODIGO_MIN, link: linkParear(codigo) };
+  }
+
+  /** PNG do QR de pareamento (link do admin com o código). Só para PC ainda não pareado. */
+  async function qr(headers) {
+    const e = await estado(headers);
+    if (e.pareado) throw erro(409, 'Este PC já está pareado.');
+    const QR = require('qrcode');
+    return QR.toBuffer(e.link, { type: 'png', width: 240, margin: 1, errorCorrectionLevel: 'M' });
   }
 
   async function pegarPendentes(id) {
@@ -144,13 +156,17 @@ function createLeitorPc({ pool, now = () => Date.now(), esperaMs = ESPERA_MS, lo
     fastify.post('/leitor-pc/registrar', resp((r) => registrar(r.body || {})));
     fastify.get('/leitor-pc/estado', resp((r) => estado(r.headers)));
     fastify.get('/leitor-pc/esperar', resp((r) => esperar(r.headers)));
+    fastify.get('/leitor-pc/qr.png', async (request, reply) => { // leitor-pc-qr-v1
+      try { const png = await qr(request.headers); return reply.header('Cache-Control', 'no-store').type('image/png').send(png); }
+      catch (e) { return reply.code(e?.statusCode || 500).send({ error: e?.message || 'Falha no QR.' }); }
+    });
     fastify.post('/admin/leitor-pc/parear', { preHandler: requireAdminBearerToken }, resp((r) => parear(r.body || {})));
     fastify.get('/admin/leitor-pc/pcs', { preHandler: requireAdminBearerToken }, resp(() => pcs()));
     fastify.post('/admin/leitor-pc/enviar', { preHandler: requireAdminBearerToken }, resp((r) => enviar(r.body || {})));
     fastify.post('/admin/leitor-pc/remover', { preHandler: requireAdminBearerToken }, resp((r) => remover(r.body || {})));
   }
 
-  return { registrar, estado, esperar, parear, pcs, enviar, remover, register };
+  return { registrar, estado, esperar, parear, pcs, enviar, remover, qr, register };
 }
 
 function registerLeitorPcRoutes(fastify, { pool, requireAdminBearerToken, logger } = {}) {
@@ -159,4 +175,4 @@ function registerLeitorPcRoutes(fastify, { pool, requireAdminBearerToken, logger
   return l;
 }
 
-module.exports = { createLeitorPc, registerLeitorPcRoutes, RE_VALOR };
+module.exports = { createLeitorPc, registerLeitorPcRoutes, RE_VALOR, linkParear };
