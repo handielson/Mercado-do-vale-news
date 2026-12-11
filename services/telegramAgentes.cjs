@@ -48,7 +48,9 @@ const aceitaEscrever = (t) => /pode escrever outro valor|Ou escreva o valor|Escr
 /** Botões do aviso. Uma proposta só: aprovar/recusar (e opções se tiver). Várias: só o painel. */
 function botoesDe(texto) {
   const nums = propostasDe(texto);
-  const pedeDecisao = /aprovar|recusar|precisa de você|esperando (a sua|você)|decid/i.test(String(texto ?? ''));
+  // telegram-botoes-v2 (dono: "continua sem as opções de execução"): a linha "Responda: agentes aprovar N" sai do texto do
+  // Telegram, então no reenvio o aviso guardado não tinha mais "aprovar" → ficava só o 👁. O título da proposta já basta.
+  const pedeDecisao = /aprovar|recusar|precisa de você|esperando (a sua|você)|decid|(Nova proposta|Proposta em análise|Lembrete)\s*·?\s*#\d+/i.test(String(texto ?? ''));
   const linhas = [];
   if (nums.length === 1 && pedeDecisao) {
     const n = nums[0];

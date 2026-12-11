@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1127-telegram-completo",
+  "version": "v1.2.1128-telegram-botoes",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1127-telegram-completo",
+  "tag": "v1.2.1128-telegram-botoes",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Bot do Telegram: resposta de comando/lembrete sobre uma proposta chega com a proposta inteira embaixo (decidir sem abrir o painel); /pendencias reenvia completo.",
+  "summary": "Bot do Telegram: proposta reenviada pelo /pendencias volta com Aprovar/Recusar/Analisar/Pedir ajuste (antes ficava só o 👁 Ver no painel).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -111,10 +111,10 @@
     "tmp-tests/telegram-agentes.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1127-telegram-completo.md"
+    "docs/versoes/2026-12-11-v1.2.1128-telegram-botoes.md"
   ],
   "validations": [
-    "telegram-agentes 11/11",
+    "telegram-agentes 12/12",
     "bot-monitor-api 32/32"
   ],
   "site_release": {
@@ -302,7 +302,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1126-telegram-limpar publicada.",
+  "previous_release": "v1.2.1127-telegram-completo publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

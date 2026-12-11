@@ -214,3 +214,12 @@ test('telegram-completo-v1: resposta de comando sobre #N chega com a proposta in
   assert.match(env[0].corpo.text, /Controle Remoto LE-7019/);
   assert.equal((env[0].corpo.text.match(/A proposta #636/g) || []).length, 1, 'não repete a proposta duas vezes');
 });
+
+test('telegram-botoes-v2: aviso guardado sem a linha "Responda" (reenvio) continua com Aprovar/Recusar', () => {
+  const html = '<b>Antônio Aplicador</b> · Nova proposta #641\nMercado Livre: IDs Int64\n\n✅ <b>Correção:</b>\nConferir.\n\n💡 <b>Por quê:</b>\n• x';
+  const k = botoesDe(html.replace(/<[^>]+>/g, ''));
+  const cb = k.inline_keyboard.flat().map((b) => b.callback_data).filter(Boolean);
+  assert.ok(cb.includes('a:641') && cb.includes('r:641') && cb.includes('n:641') && cb.includes('j:641'));
+  const res = botoesDe('📊 Publicado na Shopee: Controle #641 link');
+  assert.equal(res.inline_keyboard.flat().filter((b) => b.callback_data).length, 0, 'resultado não ganha botões');
+});

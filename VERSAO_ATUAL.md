@@ -1,3 +1,10 @@
+# v1.2.1128-telegram-botoes
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Botões de decisão no reenvio do Telegram. Registro: `docs/versoes/2026-12-11-v1.2.1128-telegram-botoes.md`.
+
+---
+
 # v1.2.1127-telegram-completo
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
