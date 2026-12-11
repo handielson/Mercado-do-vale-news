@@ -1,3 +1,10 @@
+# v1.2.1110-camera-perto
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (site).
+Câmera dos leitores com foco, zoom e troca de lente. Registro: `docs/versoes/2026-12-11-v1.2.1110-camera-perto.md`.
+
+---
+
 # v1.2.1109-leitor-pc-qr
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).

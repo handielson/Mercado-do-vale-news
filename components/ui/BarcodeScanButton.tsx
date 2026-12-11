@@ -4,7 +4,8 @@ import { Camera, ImageUp, Loader2, ScanLine, Type, X } from 'lucide-react';
 import { pickScannedValues, lerEtiqueta } from '../../services/deviceIdentifiers.mjs';
 import { lerTexto, quadroDeArquivo, quadroParaTexto } from '../../services/textScanner'; // etiqueta-texto-v1
 import { EtiquetaTextoPainel, type LeituraEtiqueta, type PapelEtiqueta } from './EtiquetaTextoPainel';
-import { decodeImageFile, imageDataFrom, loadBarcodeDecoder } from '../../services/barcodeScanner';
+import { abrirCameraTraseira, decodeImageFile, imageDataFrom, loadBarcodeDecoder, recorteDoMeio } from '../../services/barcodeScanner';
+import { CameraControles } from './CameraControles'; // camera-perto-v1
 import { cn } from '../../utils/cn';
 
 export type ScanKind = 'imei' | 'ean' | 'serial';
@@ -72,6 +73,8 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
   const doneRef = useRef(false);
   const [status, setStatus] = useState<'starting' | 'scanning' | 'nocamera' | 'reading-photo' | 'reading-text'>('starting');
   const [leitura, setLeitura] = useState<LeituraEtiqueta | null>(null); // etiqueta-texto-v1
+  const [deviceId, setDeviceId] = useState<string | undefined>(undefined); // camera-perto-v1: outra lente traseira
+  const [streamAtual, setStreamAtual] = useState<MediaStream | null>(null);
   const papeis: PapelEtiqueta[] = kind === 'imei' ? (allowPair ? ['imei1', 'imei2'] : ['imei1']) : kind === 'serial' ? ['serial'] : ['ean'];
   const [message, setMessage] = useState('');
   const [candidates, setCandidates] = useState<string[]>([]);
@@ -103,6 +106,7 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
     let cancelled = false;
     let timer: number | undefined;
     let busy = false;
+    let quadroN = 0;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -113,7 +117,8 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
         busy = true;
         try {
           const decode = await loadBarcodeDecoder();
-          const frame = imageDataFrom(video, video.videoWidth, video.videoHeight, 1600);
+          // camera-perto-v1: um quadro inteiro, um só do meio em resolução cheia (código pequeno lido sem encostar)
+          const frame = (quadroN++ % 2) ? recorteDoMeio(video) : imageDataFrom(video, video.videoWidth, video.videoHeight, 1600);
           if (frame && !cancelled) handleValues(pickScannedValues(kind, await decode(frame)));
         } catch {
           // quadro ruim: tenta no próximo
@@ -133,12 +138,10 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        });
+        const stream = await abrirCameraTraseira(deviceId); // camera-perto-v1: foco contínuo, zoom 2x, resolução maior
         if (cancelled) { stream.getTracks().forEach(track => track.stop()); return; }
         streamRef.current = stream;
+        setStreamAtual(stream);
         const video = videoRef.current;
         if (video) {
           video.srcObject = stream;
@@ -162,7 +165,7 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKey);
     };
-  }, [kind, handleValues, onClose]);
+  }, [kind, handleValues, onClose, deviceId]);
 
   // etiqueta-texto-v1: caixa sem código de barras, só com o número escrito
   const lerTextoDo = async (quadro: HTMLCanvasElement | null) => {
@@ -217,6 +220,7 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <video ref={videoRef} playsInline muted autoPlay className="h-full w-full object-cover" />
+        {status === 'scanning' && <CameraControles stream={streamAtual} onTrocar={setDeviceId} />}
         {status === 'scanning' && (
           <div className="pointer-events-none absolute inset-x-6 top-1/2 h-32 -translate-y-1/2 rounded-2xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]">
             <div className="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 animate-pulse bg-red-500" />

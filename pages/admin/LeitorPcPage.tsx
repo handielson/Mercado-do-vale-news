@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Keyboard, Loader2, Monitor, Plus, QrCode, ScanLine, Trash2, Type } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
-import { imageDataFrom, loadBarcodeDecoder } from '@/services/barcodeScanner';
+import { abrirCameraTraseira, imageDataFrom, loadBarcodeDecoder, recorteDoMeio } from '@/services/barcodeScanner';
+import { CameraControles } from '@/components/ui/CameraControles'; // camera-perto-v1
 import { lerEtiqueta } from '@/services/deviceIdentifiers.mjs';
 import { lerTexto, quadroParaTexto } from '@/services/textScanner';
 import { EtiquetaTextoPainel, type LeituraEtiqueta, type PapelEtiqueta } from '@/components/ui/EtiquetaTextoPainel';
@@ -43,6 +44,8 @@ export default function LeitorPcPage() {
   const [status, setStatus] = useState<'parado' | 'abrindo' | 'lendo' | 'texto' | 'semcamera'>('parado');
   const [leitura, setLeitura] = useState<LeituraEtiqueta | null>(null);
   const [digitado, setDigitado] = useState('');
+  const [deviceId, setDeviceId] = useState<string | undefined>(undefined); // camera-perto-v1
+  const [streamAtual, setStreamAtual] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const hitsRef = useRef<Map<string, number>>(new Map());
@@ -79,7 +82,7 @@ export default function LeitorPcPage() {
   // câmera lendo sem parar: o mesmo código lido 2 vezes vai para o PC; o mesmo valor só de novo depois de 4 s
   useEffect(() => {
     if (!camera) return undefined;
-    let cancelado = false; let timer: number | undefined; let ocupado = false;
+    let cancelado = false; let timer: number | undefined; let ocupado = false; let quadroN = 0;
     const tick = async () => {
       if (cancelado) return;
       const video = videoRef.current;
@@ -87,7 +90,7 @@ export default function LeitorPcPage() {
         ocupado = true;
         try {
           const decode = await loadBarcodeDecoder();
-          const quadro = imageDataFrom(video, video.videoWidth, video.videoHeight, 1600);
+          const quadro = (quadroN++ % 2) ? recorteDoMeio(video) : imageDataFrom(video, video.videoWidth, video.videoHeight, 1600); // camera-perto-v1
           const lidos = quadro && !cancelado ? await decode(quadro) : [];
           for (const { text } of lidos) {
             const v = String(text).trim();
@@ -106,15 +109,15 @@ export default function LeitorPcPage() {
       setStatus('abrindo');
       void loadBarcodeDecoder().catch(() => {});
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        const stream = await abrirCameraTraseira(deviceId); // camera-perto-v1: foco contínuo, zoom 2x, resolução maior
         if (cancelado) { stream.getTracks().forEach(t => t.stop()); return; }
-        streamRef.current = stream;
+        streamRef.current = stream; setStreamAtual(stream);
         if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play().catch(() => {}); }
         setStatus('lendo'); void tick();
       } catch { setStatus('semcamera'); setMsg('Não consegui abrir a câmera. Libere a câmera para o site nas configurações do navegador.'); }
     })();
     return () => { cancelado = true; if (timer) window.clearTimeout(timer); streamRef.current?.getTracks().forEach(t => t.stop()); streamRef.current = null; setStatus('parado'); };
-  }, [camera, enviar]);
+  }, [camera, enviar, deviceId]);
 
   const lerTextoAgora = async () => {
     const video = videoRef.current;
@@ -181,6 +184,7 @@ export default function LeitorPcPage() {
         <div className="overflow-hidden rounded-2xl bg-black text-white">
           <div className="relative aspect-[4/3]">
             <video ref={videoRef} playsInline muted autoPlay className="h-full w-full object-cover" />
+            {status === 'lendo' && !leitura && <CameraControles stream={streamAtual} onTrocar={setDeviceId} />}
             {status === 'lendo' && !leitura && <div className="pointer-events-none absolute inset-x-6 top-1/2 h-28 -translate-y-1/2 rounded-2xl border-2 border-white/80"><div className="absolute inset-x-3 top-1/2 h-0.5 animate-pulse bg-red-500" /></div>}
             {(status === 'abrindo' || status === 'texto') && <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 px-6 text-center text-sm"><Loader2 className="animate-spin" size={20} /> {status === 'texto' ? 'Lendo o texto… (na primeira vez baixa o leitor, ~7 MB)' : 'Abrindo a câmera…'}</div>}
           </div>

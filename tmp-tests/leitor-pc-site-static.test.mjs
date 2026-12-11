@@ -25,3 +25,15 @@ test('programa: mostra o QR, se atualiza pelo versao.json (sha256) e a versão p
   assert.equal(v.versao, /\$VERSAO = '([\d.]+)'/.exec(t)[1]);
   assert.equal(v.sha256, crypto.createHash('sha256').update(ps).digest('hex'));
 });
+
+test('camera-perto-v1: foco contínuo, zoom 2x, troca de lente e leitura do meio nas duas telas', () => {
+  const sc = fs.readFileSync(new URL('../services/barcodeScanner.ts', import.meta.url), 'utf8');
+  assert.match(sc, /focusMode: 'continuous'/);
+  assert.match(sc, /zoom: Math\.min\(2, Number\(caps\.zoom\.max\)\)/);
+  for (const f of ['../components/ui/BarcodeScanButton.tsx', '../pages/admin/LeitorPcPage.tsx']) {
+    const t = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.match(t, /abrirCameraTraseira\(deviceId\)/, f);
+    assert.match(t, /recorteDoMeio\(video\)/, f);
+    assert.match(t, /<CameraControles stream=\{streamAtual\} onTrocar=\{setDeviceId\} \/>/, f);
+  }
+});
