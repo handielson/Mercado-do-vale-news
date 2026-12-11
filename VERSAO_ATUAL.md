@@ -1,3 +1,10 @@
+# v1.2.1102-email-gcode-novo
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+E-mail novo pelo grupo 📧 Email GCode ("Enviar para ..."). Registro: `docs/versoes/2026-12-11-v1.2.1102-email-gcode-novo.md`.
+
+---
+
 # v1.2.1101-email-gcode
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

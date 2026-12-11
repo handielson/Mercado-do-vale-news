@@ -64,3 +64,23 @@ test('API: grupo gcode aceito, e-mail longo cabe, limite por hora próprio, fora
   const cs = fs.readFileSync(path.join(__dirname, '../services/claraComandosServer.cjs'), 'utf8');
   assert.match(cs, /filter\(\(\[, setor\]\) => setor !== 'gcode'\)/);
 });
+
+// email-gcode-novo-v1: "Enviar para x@y.com" manda e-mail novo pela caixa do G-Code.
+const { emailNovoGcode } = require('../services/claraComandos.cjs');
+
+test('e-mail novo: formato com e sem assunto, e-mail inválido e sem texto', () => {
+  assert.deepEqual(emailNovoGcode('Enviar para Cliente@X.com\nAssunto: Orçamento\nOlá,\nsegue o valor.'), { para: 'cliente@x.com', assunto: 'Orçamento', texto: 'Olá,\nsegue o valor.' });
+  assert.deepEqual(emailNovoGcode('enviar email para cli@x.com.br\nOi!'), { para: 'cli@x.com.br', assunto: 'G-Code 3D', texto: 'Oi!' });
+  assert.match(emailNovoGcode('Enviar para fulano\noi').erro, /não parece um e-mail/);
+  assert.match(emailNovoGcode('Enviar para a@b.com').erro, /Faltou o texto/);
+  assert.equal(emailNovoGcode('vou enviar para ele depois'), null);
+});
+
+test('e-mail novo pelo grupo vai para a fila do painel', async () => {
+  const m = montar();
+  const r = await m.clara.handleWebhook(evento('Enviar para cli@x.com\nAssunto: Pedido\nSeu pedido saiu hoje.'));
+  assert.equal(r.acao, 'email-novo');
+  assert.equal(m.fila[0].c.action, 'email-novo');
+  assert.deepEqual(JSON.parse(m.fila[0].c.target).para, 'cli@x.com');
+  assert.match(m.grupo[0], /Enviando e-mail para cli@x\.com/);
+});
