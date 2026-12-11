@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1111-foto-etiqueta",
+  "version": "v1.2.1112-leitor-pc-unica",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1111-foto-etiqueta",
+  "tag": "v1.2.1112-leitor-pc-unica",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Foto da etiqueta: o Leitor do PC (e o \"Tirar foto\" do 📷 dos campos) abre a câmera do celular (foco de perto, resolução cheia) e lê todos os códigos de barras + o texto da foto; IMEI 1/IMEI 2/serial/EAN para conferir e mandar.",
+  "summary": "Leitor MdV 1.1.1: o PC digitava a mesma leitura em loop (o timer entrava de novo enquanto o SendKeys digitava). Trava de reentrada + não digita o mesmo id 2 vezes; a API entrega cada leitura uma vez só mesmo com 2 esperas ao mesmo tempo.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,24 +107,16 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/deviceIdentifiers.mjs",
-    "services/barcodeScanner.ts",
-    "services/textScanner.ts",
-    "pages/admin/LeitorPcPage.tsx",
-    "components/ui/BarcodeScanButton.tsx",
-    "components/ui/EtiquetaTextoPainel.tsx",
-    "tmp-tests/etiqueta-texto.test.mjs",
-    "tmp-tests/leitor-pc-site-static.test.mjs",
+    "tools/leitor-pc/LeitorMdV.ps1",
+    "services/leitorPcServer.cjs",
+    "tmp-tests/leitor-pc.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1111-foto-etiqueta.md"
+    "docs/versoes/2026-12-11-v1.2.1112-leitor-pc-unica.md"
   ],
   "validations": [
-    "etiqueta-texto 7/7",
-    "leitor-pc-site-static 4/4",
-    "tsc sem erro nos arquivos",
-    "npm run build ok",
-    "print do dono (Samsung A17): códigos de barras EAN e material lidos; texto do IMEI pequeno demais no vídeo do navegador → motivo da foto em resolução cheia"
+    "leitor-pc 7/7 (novo: 2 esperas ao mesmo tempo → 1 entrega)",
+    "reproduzido pelo dono: IMEI 355811588479221 digitado dezenas de vezes no Nitro"
   ],
   "site_release": {
     "status": "publicada",
@@ -311,7 +303,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1110-camera-perto publicada.",
+  "previous_release": "v1.2.1111-foto-etiqueta publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

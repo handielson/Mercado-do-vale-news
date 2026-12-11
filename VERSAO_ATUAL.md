@@ -1,3 +1,10 @@
+# v1.2.1112-leitor-pc-unica
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).
+Corrige o Leitor MdV digitando a mesma leitura em loop. Registro: `docs/versoes/2026-12-11-v1.2.1112-leitor-pc-unica.md`.
+
+---
+
 # v1.2.1111-foto-etiqueta
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (site).

@@ -8,7 +8,7 @@
 #   sozinho (confere https://www.mercadodovale.com.br/leitor-pc/versao.json ao abrir e a cada 6 h; só troca se o sha256 bater).
 # - Só digita (SendKeys). Não lê arquivos e não executa nada que chega. O token fica em %APPDATA%\LeitorMdV\config.json.
 $ErrorActionPreference = 'Stop'
-$VERSAO = '1.1.0'
+$VERSAO = '1.1.1'
 $SITE = 'https://www.mercadodovale.com.br'
 $API = 'https://api.xiaomipetrolina.com.br'
 $Dir = Join-Path $env:APPDATA 'LeitorMdV'
@@ -149,6 +149,8 @@ $script:proximaEm = [DateTime]::MinValue
 $script:pausado = $false
 $script:falhas = 0
 $script:avisouPareado = $false
+$script:ocupado = $false
+$script:vistos = New-Object 'System.Collections.Generic.HashSet[int64]'
 
 function Mostrar($icone, $texto) { $tray.Icon = $ICONES[$icone]; $t = "Leitor MdV - $texto"; if ($t.Length -gt 63) { $t = $t.Substring(0, 63) }; $tray.Text = $t }
 function Esperar-Segundos($s) { $script:proximaEm = (Get-Date).AddSeconds($s) }
@@ -166,8 +168,8 @@ function Registrar {
   Log 'registrado; esperando parear'
 }
 
-function Tratar-Resposta {
-  $r = $script:tarefa.Result
+function Tratar-Resposta($t) {
+  $r = $t.Result
   $txt = $r.Content.ReadAsStringAsync().GetAwaiter().GetResult()
   if ([int]$r.StatusCode -eq 401) { Log 'token recusado: registrando de novo'; $script:cfg = $null; Remove-Item $CfgPath -Force -ErrorAction SilentlyContinue; $script:estado = 'iniciar'; return }
   if (-not $r.IsSuccessStatusCode) { throw "HTTP $([int]$r.StatusCode)" }
@@ -184,7 +186,7 @@ function Tratar-Resposta {
   } else {
     if (-not $j.pareado) { $script:estado = 'pareando'; return }
     Mostrar 'ok' 'pareado e ligado'
-    foreach ($c in @($j.codigos)) { if ($c -and $c.valor) { Digitar ([string]$c.valor); Log "digitado ($($c.valor.Length) caracteres)"; Start-Sleep -Milliseconds 120 } }
+    foreach ($c in @($j.codigos)) { if ($c -and $c.id -and -not $script:vistos.Add([int64]$c.id)) { continue }; if ($c -and $c.valor) { Digitar ([string]$c.valor); Log "digitado ($($c.valor.Length) caracteres)"; Start-Sleep -Milliseconds 120 } }
   }
 }
 
@@ -192,11 +194,14 @@ $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 200
 $timer.Add_Tick({
   try {
+    if ($script:ocupado) { return }
     if ($script:tarefa) {
       if (-not $script:tarefa.IsCompleted) { return }
       $t = $script:tarefa; $script:tarefa = $null
       if ($t.IsFaulted -or $t.IsCanceled) { throw ($t.Exception.InnerException.Message) }
-      $script:tarefa = $t; Tratar-Resposta; $script:tarefa = $null
+      # SendKeys processa mensagens da janela: sem esta trava o timer entrava de novo e digitava o mesmo código várias vezes
+      $script:ocupado = $true
+      try { Tratar-Resposta $t } finally { $script:ocupado = $false }
       return
     }
     if ((Get-Date) -ge $script:proximaVerificacao) { Verificar-Atualizacao }

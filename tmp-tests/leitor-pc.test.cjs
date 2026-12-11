@@ -18,7 +18,7 @@ function poolFalso() {
     if (/SELECT id FROM leitor_pc_dispositivos WHERE id = \? AND pareado = 1/.test(sql)) { const x = pcs.get(p[0]); return [[x && x.pareado && !x.removido ? x : null].filter(Boolean)]; }
     if (/^INSERT INTO leitor_pc_leituras/.test(sql)) { const id = ++sl; leituras.set(id, { id, pc_id: p[0], valor: p[1], entregue_em: null }); return [{ insertId: id }]; }
     if (/SELECT id, valor FROM leitor_pc_leituras/.test(sql)) return [[...leituras.values()].filter((x) => x.pc_id === p[0] && !x.entregue_em)];
-    if (/SET entregue_em = NOW\(\) WHERE id IN/.test(sql)) { for (const id of p[0]) leituras.get(id).entregue_em = 1; return [{}]; }
+    if (/SET entregue_em = NOW\(\) WHERE id = \? AND entregue_em IS NULL/.test(sql)) { const l = leituras.get(p[0]); if (!l || l.entregue_em) return [{ affectedRows: 0 }]; l.entregue_em = 1; return [{ affectedRows: 1 }]; }
     if (/SELECT entregue_em FROM leitor_pc_leituras/.test(sql)) return [[leituras.get(p[0])]];
     if (/SET removido = 1/.test(sql)) { const x = pcs.get(p[0]); if (x) x.removido = 1; return [{}]; }
     throw new Error(`sql? ${sql.slice(0, 70)}`);
@@ -52,6 +52,17 @@ test('enviar: o PC que espera recebe na hora (uma vez só); valor com controle/E
   await assert.rejects(l.enviar({ pc: 1, valor: 'abc\r\nshutdown' }), /Valor inválido/);
   assert.equal(RE_VALOR.test('7891234567895'), true);
   assert.equal(RE_VALOR.test(''), false);
+});
+
+test('leitor-pc-unica-v1: duas esperas ao mesmo tempo → a leitura sai uma vez só', async () => {
+  const pool = poolFalso(); const l = createLeitorPc({ pool, esperaMs: 300 });
+  const r = await l.registrar({ nome: 'Nitro' }); await l.parear({ codigo: r.codigo });
+  const h = { 'x-leitor-token': r.token };
+  const a = l.esperar(h); const b = l.esperar(h);
+  await new Promise((ok) => setTimeout(ok, 30));
+  await l.enviar({ pc: 1, valor: '355811588479221' });
+  const [ra, rb] = await Promise.all([a, b]);
+  assert.equal(ra.codigos.length + rb.codigos.length, 1);
 });
 
 test('token errado não entra; PC removido para de receber', async () => {

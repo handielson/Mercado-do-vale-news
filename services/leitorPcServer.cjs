@@ -83,9 +83,13 @@ function createLeitorPc({ pool, now = () => Date.now(), esperaMs = ESPERA_MS, lo
 
   async function pegarPendentes(id) {
     const [rows] = await pool.query('SELECT id, valor FROM leitor_pc_leituras WHERE pc_id = ? AND entregue_em IS NULL AND criado_em > NOW() - INTERVAL 2 MINUTE ORDER BY id LIMIT 20', [id]);
-    const lista = rows || [];
-    if (lista.length) await pool.query('UPDATE leitor_pc_leituras SET entregue_em = NOW() WHERE id IN (?)', [lista.map((x) => x.id)]);
-    return lista.map((x) => ({ id: Number(x.id), valor: x.valor }));
+    const saida = [];
+    // Marca uma a uma e só entrega a que ESTA chamada marcou: duas esperas ao mesmo tempo não entregam a mesma leitura (leitor-pc-unica-v1).
+    for (const x of rows || []) {
+      const [u] = await pool.query('UPDATE leitor_pc_leituras SET entregue_em = NOW() WHERE id = ? AND entregue_em IS NULL', [x.id]);
+      if (u && u.affectedRows === 1) saida.push({ id: Number(x.id), valor: x.valor });
+    }
+    return saida;
   }
 
   async function esperar(headers) {
