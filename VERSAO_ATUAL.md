@@ -1,3 +1,10 @@
+# v1.2.1103-email-gcode-limpo
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Grupo 📧 Email GCode sem a linha divisória. Registro: `docs/versoes/2026-12-11-v1.2.1103-email-gcode-limpo.md`.
+
+---
+
 # v1.2.1102-email-gcode-novo
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

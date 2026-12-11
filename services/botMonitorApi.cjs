@@ -355,7 +355,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
           });
           // grupo-limpeza-v1: o id do divisor vai junto, para sair do grupo com o aviso quando a proposta for decidida
           let divisorId = null;
-          const res = await sendWithDivisor(post, jid, text, { divisorDelayMs,
+          const res = await sendWithDivisor(post, jid, text, { divisorDelayMs, divisor: !ehGcode, // email-gcode-limpo-v1: sem divisor no 📧 Email GCode
             onDivisor: async (d) => { const o = typeof d?.json === 'function' ? await d.json().catch(() => ({})) : {}; divisorId = clean(o?.key?.id, 160) || null; } });
           noGrupo = !!res?.ok;
           if (noGrupo && typeof res?.textoEnviado === 'string') textoNumerado = res.textoEnviado; // msg-numero-privado-v1

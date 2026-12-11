@@ -44,7 +44,8 @@ async function idDoEnvio(r) {
   } catch {}
   return null;
 }
-function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_MS, logger = console, onDivisor = null } = {}) {
+// email-gcode-limpo-v1 (dono, 11/12 00:12: "tire as automações que temos no grupo e deixe só referente ao e-mail"): divisor: false = sem a linha divisória.
+function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_MS, logger = console, onDivisor = null, divisor: comDivisor = true } = {}) {
   const base = semDivisor(text);
   const run = async () => {
     let principal = base;
@@ -56,7 +57,7 @@ function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_M
     try { if (result && typeof result === 'object') result.textoEnviado = principal; } catch {}
     if (!enviou(result)) return result;
     let divisorId = null;
-    try {
+    if (comDivisor) try {
       if (divisorDelayMs > 0) await new Promise((r) => setTimeout(r, divisorDelayMs));
       const d = await postText(jid, DIVISOR);
       if (enviou(d)) divisorId = await idDoEnvio(d);

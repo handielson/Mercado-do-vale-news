@@ -84,3 +84,14 @@ test('e-mail novo pelo grupo vai para a fila do painel', async () => {
   assert.deepEqual(JSON.parse(m.fila[0].c.target).para, 'cli@x.com');
   assert.match(m.grupo[0], /Enviando e-mail para cli@x\.com/);
 });
+
+// email-gcode-limpo-v1: no 📧 Email GCode só os e-mails: sem a linha divisória dos outros grupos.
+const { sendWithDivisor } = require('../services/marketplaceSalesGroup.cjs');
+test('divisor: false manda só a mensagem; o padrão continua mandando o divisor', async () => {
+  const ok = () => ({ ok: true, status: 200, json: async () => ({ key: { id: 'X' } }) });
+  const sem = []; await sendWithDivisor(async (j, t) => { sem.push(t); return ok(); }, 'g1@g.us', 'e-mail', { divisorDelayMs: 0, divisor: false, logger: { warn() {} } });
+  assert.equal(sem.length, 1);
+  const com = []; await sendWithDivisor(async (j, t) => { com.push(t); return ok(); }, 'g2@g.us', 'aviso', { divisorDelayMs: 0, logger: { warn() {} } });
+  assert.equal(com.length, 2);
+  assert.match(fs.readFileSync(path.join(__dirname, '../services/botMonitorApi.cjs'), 'utf8'), /divisor: !ehGcode/);
+});

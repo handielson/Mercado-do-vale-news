@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1102-email-gcode-novo",
+  "version": "v1.2.1103-email-gcode-limpo",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1102-email-gcode-novo",
+  "tag": "v1.2.1103-email-gcode-limpo",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "E-mail novo pelo grupo 📧 Email GCode: \"Enviar para x@y.com\" (+ \"Assunto:\" opcional) + texto vira comando email-novo para o painel (sai da caixa do G-Code com assinatura).",
+  "summary": "📧 Email GCode só com e-mail: sem a linha divisória automática dos outros grupos (sendWithDivisor divisor:false).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,14 +107,15 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/claraComandos.cjs",
+    "services/marketplaceSalesGroup.cjs",
+    "services/botMonitorApi.cjs",
     "tmp-tests/email-gcode.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1102-email-gcode-novo.md"
+    "docs/versoes/2026-12-11-v1.2.1103-email-gcode-limpo.md"
   ],
   "validations": [
-    "email-gcode + clara-comandos: 32/32"
+    "email-gcode, clara, bot-monitor, grupo-limpeza, msg-ok, msg-numero, marketplace-sales-group: 91/91"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,7 +302,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1101-email-gcode publicada.",
+  "previous_release": "v1.2.1102-email-gcode-novo publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
