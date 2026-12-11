@@ -32,3 +32,14 @@ test('telas ligadas: receptor no admin, Bipar trata, campos marcados, galeria no
   assert.match(bs, /<input ref=\{galeriaRef\} type="file" accept="image\/\*" className="hidden"/);
   assert.match(bs, /onDrop=/);
 });
+
+test('leitor-pc-tipo-v1: EAN não entra em campo de IMEI (nem no painel, nem na tela)', async () => {
+  const { limparPacote, valorDoPapel } = await import('../services/leitorTela.ts');
+  const r = limparPacote({ id: 1, imei1: '355811588479221', imei2: '7892509144759', serial: 'TM04017369', ean: '7892509144759' });
+  assert.deepEqual(r.pacote, { id: 1, imei1: '355811588479221', serial: 'TM04017369', ean: '7892509144759' });
+  assert.deepEqual(r.recusados, ['imei2']);
+  assert.equal(valorDoPapel('serial', '355811588479221'), false);
+  const painel = readFileSync(new URL('../components/ui/EtiquetaTextoPainel.tsx', import.meta.url), 'utf8');
+  assert.match(painel, /candidatos\.filter\(c => \(PAPEIS_ETIQUETA\[papel\]/);
+  assert.match(painel, /invalidos\.length > 0\} onClick/);
+});

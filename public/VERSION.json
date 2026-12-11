@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1114-leitor-pc-app",
+  "version": "v1.2.1115-leitor-pc-tipo",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1114-leitor-pc-app",
+  "tag": "v1.2.1115-leitor-pc-tipo",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Gestão MDV 0.17.0: Leitor do PC no app (leitor do Google como no Movimentar estoque; foto/galeria lê códigos e texto; campo faltando: digitar, escanear só ele ou outra foto) mandando para a tela do MdV. Site: painel da etiqueta com digitar/escanear por campo.",
+  "summary": "Cada campo só aceita o tipo dele: EAN não entra mais no IMEI 2 (painel do celular filtra e valida, a tela do PC recusa e mostra no aviso, a API devolve erro).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,27 +107,21 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "android/admin-estoque/app/build.gradle.kts",
-    "android/admin-estoque/app/src/main/AndroidManifest.xml",
-    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/MainActivity.kt",
-    "android/admin-estoque/app/src/main/res/xml/file_paths.xml",
-    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/domain/PcReader.kt",
-    "android/admin-estoque/app/src/test/java/br/com/mercadodovale/adminestoque/domain/PcReaderRulesTest.kt",
     "components/ui/EtiquetaTextoPainel.tsx",
-    "tmp-tests/android-admin-vps-contract-static.test.mjs",
-    "tmp-tests/android-marketing-approvals-static.test.mjs",
-    "tmp-tests/android-returns-static.test.mjs",
-    "tmp-tests/android-leitor-pc-static.test.mjs",
+    "services/leitorTela.ts",
+    "components/admin/LeitorTelaReceptor.tsx",
+    "services/leitorPcServer.cjs",
+    "tmp-tests/leitor-pc.test.cjs",
+    "tmp-tests/leitor-pc-campos.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1114-leitor-pc-app.md"
+    "docs/versoes/2026-12-11-v1.2.1115-leitor-pc-tipo.md"
   ],
   "validations": [
-    "PcReaderRulesTest 5/5 (gradle testDebugUnitTest)",
-    "assembleRelease ok; APK assinado com a debug keystore do PC (SHA-256 eae684b7…6ffa)",
-    "android-*-static ok (admin-vps-contract: só a falha antiga vps_server.js x .cjs)",
-    "leitor-pc/etiqueta tests ok",
-    "npm run build ok"
+    "leitor-pc 8/8 (EAN no IMEI 2 → 400)",
+    "leitor-pc-campos 3/3",
+    "etiqueta-texto + site-static ok",
+    "tsc sem erro nos arquivos"
   ],
   "site_release": {
     "status": "publicada",
@@ -314,7 +308,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1113-leitor-pc-campos publicada.",
+  "previous_release": "v1.2.1114-leitor-pc-app publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

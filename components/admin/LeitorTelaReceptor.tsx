@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Smartphone, X } from 'lucide-react';
 import { vpsClient } from '../../services/vpsClient';
-import { entregarPacote, PAPEIS_TELA, rotuloPapel, type PacoteEtiqueta, type PapelTela } from '../../services/leitorTela';
+import { entregarPacote, limparPacote, PAPEIS_TELA, rotuloPapel, type PacoteEtiqueta, type PapelTela } from '../../services/leitorTela';
 
 // leitor-pc-campos-v1: a tela do MdV aberta (e visível) no PC espera a etiqueta que o celular manda e põe cada valor no seu campo.
 const TELA_ID = (() => { try { const k = 'leitorTela.id'; let v = sessionStorage.getItem(k); if (!v) { v = Math.random().toString(36).slice(2, 12); sessionStorage.setItem(k, v); } return v; } catch { return 'tela'; } })();
 
-type Aviso = { pacote: PacoteEtiqueta; preenchidos: PapelTela[]; em: number };
+type Aviso = { pacote: PacoteEtiqueta; preenchidos: PapelTela[]; recusados: PapelTela[]; original: PacoteEtiqueta; em: number };
 
 export function LeitorTelaReceptor() {
   const { pathname } = useLocation();
@@ -31,9 +31,10 @@ export function LeitorTelaReceptor() {
       try {
         const r = await vpsClient.get<{ ultimo: number; pacotes: PacoteEtiqueta[] }>(`/admin/leitor-pc/tela-esperar?tela=${TELA_ID}&desde=${desdeRef.current}`, { timeoutMs: 40000 });
         if (parado) return;
-        for (const p of r.pacotes || []) {
-          const { preenchidos } = entregarPacote(p);
-          setAviso({ pacote: p, preenchidos, em: Date.now() });
+        for (const bruto of r.pacotes || []) {
+          const { pacote: p, recusados } = limparPacote(bruto); // leitor-pc-tipo-v1
+          const { preenchidos } = PAPEIS_TELA.some(k => p[k]) ? entregarPacote(p) : { preenchidos: [] as PapelTela[] };
+          setAviso({ pacote: p, preenchidos, recusados, original: bruto, em: Date.now() });
         }
         desdeRef.current = Number(r.ultimo) || 0;
       } catch { falhou = true; }
@@ -59,6 +60,9 @@ export function LeitorTelaReceptor() {
           <p className="font-semibold">{aviso.preenchidos.length ? 'Chegou do celular e já preenchi:' : 'Chegou do celular, mas esta tela não tem esses campos:'}</p>
           {valores.map(p => (
             <p key={p} className="font-mono text-xs">{aviso.preenchidos.includes(p) ? '✅' : '•'} {rotuloPapel(p)}: <span className="select-all">{aviso.pacote[p]}</span></p>
+          ))}
+          {aviso.recusados.map(p => (
+            <p key={`x-${p}`} className="font-mono text-xs text-rose-600">❌ {rotuloPapel(p)}: {aviso.original[p]} — não é {p === 'ean' ? 'EAN' : p === 'serial' ? 'serial' : 'IMEI'}, não coloquei</p>
           ))}
         </div>
         <button type="button" onClick={() => setAviso(null)} aria-label="Fechar" className="text-slate-400 hover:text-slate-600"><X size={16} /></button>

@@ -118,7 +118,11 @@ test('leitor-pc-campos-v1: etiqueta vai para a tela do mesmo login, cada valor n
   assert.equal(env.telas, 1);
   assert.deepEqual((await espera).pacotes, [{ id: env.id, imei1: '355811588479221', imei2: '359520828479224', serial: 'R5CX' }]);
   assert.deepEqual((await outro).pacotes, [], 'outro login não recebe');
-  assert.equal(l.enviarEtiqueta('5', { imei1: '1' }).telas, 0, 'sem tela aberta');
+  assert.equal(l.enviarEtiqueta('5', { imei1: '355811588479221' }).telas, 0, 'sem tela aberta');
   assert.throws(() => l.enviarEtiqueta('7', {}), /Nada para mandar/);
   assert.throws(() => l.enviarEtiqueta('7', { serial: 'a\nb' }), /inválido/);
+  // leitor-pc-tipo-v1: EAN no IMEI 2 é recusado
+  assert.throws(() => l.enviarEtiqueta('7', { imei1: '355811588479221', imei2: '7892509144759' }), /IMEI 2 inválido/);
+  assert.throws(() => l.enviarEtiqueta('7', { ean: '355811588479221' }), /EAN inválido/);
+  assert.equal(l.enviarEtiqueta('7', { ean: '7892509144759' }).ok, true);
 });

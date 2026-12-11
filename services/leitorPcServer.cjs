@@ -25,6 +25,8 @@ const RE_VALOR = /^[\x20-\x7E]{1,80}$/;
 // leitor-pc-campos-v1: etiqueta (IMEI 1, IMEI 2, serial, EAN) que vai direto para a tela do MdV aberta no PC, cada valor no seu campo.
 const PAPEIS_ETIQUETA = ['imei1', 'imei2', 'serial', 'ean'];
 const PACOTE_MS = 90000;
+const imeiValido = (v) => { if (!/^\d{15}$/.test(v)) return false; let t = 0; for (let i = 0; i < 15; i++) { let d = Number(v[14 - i]); if (i % 2) { d *= 2; if (d > 9) d -= 9; } t += d; } return t % 10 === 0; };
+const gtinValido = (v) => { if (!/^(\d{8}|\d{12}|\d{13}|\d{14})$/.test(v)) return false; const d = v.split('').map(Number); const c = d.pop(); const soma = d.reverse().reduce((a, x, i) => a + x * (i % 2 ? 1 : 3), 0); return (10 - (soma % 10)) % 10 === c; };
 const TELA_ONLINE_MS = 40000;
 const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const clean = (v, n) => String(v ?? '').replace(/[^\x20-\x7EÀ-ÿ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -160,6 +162,9 @@ function createLeitorPc({ pool, now = () => Date.now(), esperaMs = ESPERA_MS, lo
       const v = String(b[p] ?? '').trim();
       if (!v) continue;
       if (!RE_VALOR.test(v)) throw erro(400, `Valor inválido em ${p}.`);
+      // leitor-pc-tipo-v1: EAN 7892509144759 tinha caído no IMEI 2. Cada campo só aceita o tipo dele.
+      if ((p === 'imei1' || p === 'imei2') && !imeiValido(v)) throw erro(400, `${p === 'imei1' ? 'IMEI 1' : 'IMEI 2'} inválido (${v}): IMEI tem 15 dígitos.`);
+      if (p === 'ean' && !gtinValido(v)) throw erro(400, `EAN inválido (${v}).`);
       dados[p] = v;
     }
     if (!Object.keys(dados).length) throw erro(400, 'Nada para mandar.');

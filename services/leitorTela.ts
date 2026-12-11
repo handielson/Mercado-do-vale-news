@@ -56,6 +56,22 @@ export function preencherTela(pacote: PacoteEtiqueta, raiz: ParentNode = documen
   return feitos;
 }
 
+// leitor-pc-tipo-v1: IMEI só com 15 dígitos válidos (Luhn), EAN só código de barras válido; o resto fica de fora do campo.
+const soDigitos = (v: string) => /^\d+$/.test(v);
+function luhn(v: string) { let t = 0; for (let i = 0; i < v.length; i++) { let d = Number(v[v.length - 1 - i]); if (i % 2) { d *= 2; if (d > 9) d -= 9; } t += d; } return t % 10 === 0; }
+function gtin(v: string) { if (!/^(\d{8}|\d{12}|\d{13}|\d{14})$/.test(v)) return false; const d = v.split('').map(Number); const c = d.pop()!; const s = d.reverse().reduce((a, x, i) => a + x * (i % 2 ? 1 : 3), 0); return (10 - (s % 10)) % 10 === c; }
+export function valorDoPapel(p: PapelTela, v: string): boolean {
+  if (p === 'imei1' || p === 'imei2') return /^\d{15}$/.test(v) && luhn(v);
+  if (p === 'ean') return soDigitos(v) && gtin(v);
+  return !(/^\d{15}$/.test(v) && luhn(v));
+}
+export function limparPacote(pacote: PacoteEtiqueta): { pacote: PacoteEtiqueta; recusados: PapelTela[] } {
+  const out: PacoteEtiqueta = { id: pacote.id };
+  const recusados: PapelTela[] = [];
+  for (const p of PAPEIS_TELA) { const v = String(pacote[p] || '').trim(); if (!v) continue; if (valorDoPapel(p, v)) out[p] = v; else recusados.push(p); }
+  return { pacote: out, recusados };
+}
+
 /** Avisa a tela; se ninguém tratar (preventDefault), preenche pelos campos. */
 export function entregarPacote(pacote: PacoteEtiqueta): { tratado: boolean; preenchidos: PapelTela[] } {
   const ev = new CustomEvent(EVENTO_ETIQUETA, { detail: pacote, cancelable: true });

@@ -1,3 +1,10 @@
+# v1.2.1115-leitor-pc-tipo
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).
+EAN não entra mais no campo de IMEI. Registro: `docs/versoes/2026-12-11-v1.2.1115-leitor-pc-tipo.md`.
+
+---
+
 # v1.2.1114-leitor-pc-app
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (site; APK Gestão MDV 0.17.0 na pasta Mercado do Vale New).
