@@ -1,3 +1,10 @@
+# v1.2.1119-telegram-apagar
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Decidida sai do Telegram. Registro: `docs/versoes/2026-12-11-v1.2.1119-telegram-apagar.md`.
+
+---
+
 # v1.2.1118-telegram-link-proposta
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

@@ -154,7 +154,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     }
     return { ok: sent > 0, sent };
   }
-  /** Propostas decididas (o painel manda para limpar o WhatsApp): a mensagem do Telegram perde os botões. */
+  /** Propostas decididas (o painel manda para limpar o WhatsApp, depois de executar): a mensagem do Telegram é apagada. */
   async function decididas(lista = []) {
     try {
       const feitas = new Set((Array.isArray(lista) ? lista : []).map(Number).filter((n) => n > 0));
@@ -165,7 +165,10 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
       for (const r of rows || []) {
         const nums = String(r.nums).split(',').map(Number).filter(Boolean);
         if (!nums.length || !nums.every((x) => feitas.has(x))) continue;
-        try { await tg('editMessageText', { chat_id: String(r.chat_id), message_id: Number(r.message_id), text: `${r.html}\n\n✅ <b>Decidida</b>`.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: { inline_keyboard: [] } }); } catch {}
+        // telegram-apagar-v1 (dono: "as que forem decididas, apaga para não encher, assim que forem executadas"): sai do chat;
+        // mensagem com mais de 48 h o Telegram não deixa apagar → fica sem botões e com "✅ Decidida"
+        try { await tg('deleteMessage', { chat_id: String(r.chat_id), message_id: Number(r.message_id) }); }
+        catch { try { await tg('editMessageText', { chat_id: String(r.chat_id), message_id: Number(r.message_id), text: `${r.html}\n\n✅ <b>Decidida</b>`.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: { inline_keyboard: [] } }); } catch {} }
         await pool.query("UPDATE telegram_agentes_msgs SET estado = 'decidida' WHERE id = ?", [r.id]);
         n++;
       }

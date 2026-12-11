@@ -102,6 +102,7 @@ test('espelho: só Precisa de você e Resultados; aprovar, recusar com motivo, e
   assert.deepEqual(fila.pop(), { action: 'opcao', target: '383 2', origem: 'telegram' });
   assert.equal(await t.decididas([587]), 1);
   assert.equal(pool.st.msgs[0].estado, 'decidida');
+  assert.equal(tg.chamadas.filter((c) => c.metodo === 'deleteMessage').pop().corpo.message_id, 102, 'decidida sai do chat');
 });
 
 test('registro: espelha o onGroupSent da Clara e tira os botões quando o painel limpa', async () => {

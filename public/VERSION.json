@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1118-telegram-link-proposta",
+  "version": "v1.2.1119-telegram-apagar",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1118-telegram-link-proposta",
+  "tag": "v1.2.1119-telegram-apagar",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Botão 👁 do Telegram abre o painel já na proposta (agentes.html?p=N, painel 1.85.0), em vez da página inteira dos agentes.",
+  "summary": "Proposta decidida e executada sai do Telegram (deleteMessage; com mais de 48 h fica sem botões e com \"✅ Decidida\").",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -111,11 +111,10 @@
     "tmp-tests/telegram-agentes.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1118-telegram-link-proposta.md"
+    "docs/versoes/2026-12-11-v1.2.1119-telegram-apagar.md"
   ],
   "validations": [
-    "telegram-agentes 8/8 (url com ?p=N)",
-    "painel 1.85.0: 863 testes"
+    "telegram-agentes 8/8 (decidida → deleteMessage)"
   ],
   "site_release": {
     "status": "publicada",
@@ -302,7 +301,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1117-telegram-pendencias publicada.",
+  "previous_release": "v1.2.1118-telegram-link-proposta publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
