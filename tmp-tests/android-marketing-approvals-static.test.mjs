@@ -42,7 +42,7 @@ assert.match(activity, /marketingCreativeGallery/);
 assert.match(activity, /loadProductImage\(card\.imageUrl, photo\)/);
 assert.match(activity, /Crescimento de seguidores durante a campanha/);
 assert.match(activity, /Seguidores no início/);
-assert.match(gradle, /versionCode = 70/);
-assert.match(gradle, /versionName = "0\.16\.0"/);
+assert.match(gradle, /versionCode = 71/);
+assert.match(gradle, /versionName = "0\.17\.0"/);
 
 console.log('android marketing approvals: OK');

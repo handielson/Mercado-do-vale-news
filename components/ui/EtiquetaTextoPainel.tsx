@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowUpDown } from 'lucide-react';
+import { BarcodeScanButton } from './BarcodeScanButton';
 
 // etiqueta-texto-v1 (11/12/2026, dono: "ele pode ler toda a etiqueta e eu somente escolher o que é o que, ele deve identificar os
 // imei 1 e 2, mas em alguns casos pode falhar ou trocar, assim eu posso só escolher"). O texto lido vira sugestão; tocar num
@@ -26,15 +27,15 @@ export function EtiquetaTextoPainel({ leitura, papeis, rotuloUsar = 'Usar', onUs
   return (
     <div className="space-y-2" data-etiqueta-texto>
       {nada ? (
-        <p className="text-sm text-amber-300">Não achei IMEI, serial nem EAN. Use "Foto da etiqueta": a câmera do celular foca de perto.</p>
+        <p className="text-sm text-amber-300">Não achei IMEI, serial nem EAN. Toque no campo para digitar ou escanear só ele, ou leia de novo.</p>
       ) : (
         <p className="text-xs text-white/70">Lido na etiqueta. Confira e toque num campo para trocar.</p>
       )}
-      {!nada && papeis.map(papel => (
+      {papeis.map(papel => (
         <div key={papel} className="rounded-xl bg-white/10">
           <button type="button" onClick={() => setAberto(aberto === papel ? null : papel)} className="flex min-h-[48px] w-full items-center justify-between gap-2 px-3 text-left" data-papel={papel}>
             <span className="text-xs text-white/70">{NOME[papel]}</span>
-            <span className={`font-mono text-base font-bold ${escolha[papel] ? 'text-white' : 'text-white/40'}`}>{escolha[papel] || '—'}</span>
+            <span className={`font-mono text-base font-bold ${escolha[papel] ? 'text-white' : 'text-amber-300'}`}>{escolha[papel] || 'falta — toque'}</span>
           </button>
           {aberto === papel && (
             <div className="space-y-1 px-2 pb-2">
@@ -44,6 +45,15 @@ export function EtiquetaTextoPainel({ leitura, papeis, rotuloUsar = 'Usar', onUs
                   <span className="font-mono text-sm font-bold">{c.valor}</span><span className="text-xs opacity-70">{TIPO[c.tipo] || c.tipo}</span>
                 </button>
               ))}
+              {/* leitor-pc-campos-v1: faltou o campo → digitar ou escanear só ele (dono: "opção de digitar, ler a imagem, ou scanear só o campo faltante") */}
+              <div className="flex items-center gap-2">
+                <input defaultValue={escolha[papel]} inputMode={papel === 'serial' ? 'text' : 'numeric'} placeholder={`Digitar ${NOME[papel]}`} maxLength={80}
+                  onKeyDown={ev => { if (ev.key === 'Enter') { ev.preventDefault(); const v = ev.currentTarget.value.trim(); setEscolha(e => ({ ...e, [papel]: v })); setAberto(null); } }}
+                  onBlur={ev => { const v = ev.currentTarget.value.trim(); if (v !== escolha[papel]) setEscolha(e => ({ ...e, [papel]: v })); }}
+                  className="h-11 min-w-0 flex-1 rounded-lg px-3 font-mono text-slate-900" data-digitar={papel} />
+                <BarcodeScanButton kind={papel === 'imei1' || papel === 'imei2' ? 'imei' : papel === 'serial' ? 'serial' : 'ean'} title={`Escanear só o ${NOME[papel]}`}
+                  onScan={vals => { const v = String(vals[0] || '').trim(); if (v) { setEscolha(e => ({ ...e, [papel]: v })); setAberto(null); } }} />
+              </div>
               <button type="button" onClick={() => { setEscolha(e => ({ ...e, [papel]: '' })); setAberto(null); }} className="min-h-[40px] w-full rounded-lg bg-white/10 px-3 text-sm">Deixar vazio</button>
             </div>
           )}
@@ -56,7 +66,7 @@ export function EtiquetaTextoPainel({ leitura, papeis, rotuloUsar = 'Usar', onUs
           </button>
         )}
         {onLerDeNovo && <button type="button" onClick={onLerDeNovo} className="min-h-[48px] rounded-xl bg-white/10 px-3 text-sm font-semibold">Ler de novo</button>}
-        {!nada && (
+        {(
           <button type="button" disabled={!papeis.some(p => escolha[p])} onClick={() => onUsar(escolha)} className="min-h-[48px] flex-1 rounded-xl bg-emerald-500 px-3 text-base font-bold text-white disabled:opacity-50">
             {rotuloUsar}
           </button>

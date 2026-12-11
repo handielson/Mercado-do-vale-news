@@ -34,6 +34,6 @@ assert.match(rules, /\/D\//);
 assert.doesNotMatch(activity + rules, /x-sync-key|VITE_VPS_SYNC_KEY/i, 'só token de admin');
 
 // Versão.
-assert.match(gradle, /versionCode = 70/);
-assert.match(gradle, /versionName = "0\.16\.0"/);
+assert.match(gradle, /versionCode = 71/);
+assert.match(gradle, /versionName = "0\.17\.0"/);
 console.log('android returns: OK');

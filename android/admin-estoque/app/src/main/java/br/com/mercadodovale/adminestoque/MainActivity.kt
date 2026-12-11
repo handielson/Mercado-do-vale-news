@@ -53,6 +53,8 @@ import br.com.mercadodovale.adminestoque.domain.LabelSize
 import br.com.mercadodovale.adminestoque.domain.LocationStockItem
 import br.com.mercadodovale.adminestoque.domain.LocationTransferRules
 import br.com.mercadodovale.adminestoque.domain.MarketplaceReturnRules
+import br.com.mercadodovale.adminestoque.domain.PcReaderRole
+import br.com.mercadodovale.adminestoque.domain.PcReaderRules
 import br.com.mercadodovale.adminestoque.domain.ReturnItem
 import br.com.mercadodovale.adminestoque.domain.ReturnOnTheWay
 import br.com.mercadodovale.adminestoque.domain.ReturnOrder
@@ -87,7 +89,12 @@ import br.com.mercadodovale.adminestoque.push.SalesSoundSettings
 import br.com.mercadodovale.adminestoque.ui.MdvPalette
 import br.com.mercadodovale.adminestoque.ui.MdvShapes
 import br.com.mercadodovale.adminestoque.ui.PrinterStatusView
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import org.json.JSONArray
@@ -159,6 +166,8 @@ class MainActivity : Activity() {
     private var currentPrinterMessage = "Impressora desconectada."
     private var pendingCameraAction: (() -> Unit)? = null
     private var pendingWarrantyPhotoFile: File? = null
+    private var pendingPcReaderPhoto: File? = null
+    private val pcReaderValues = linkedMapOf<PcReaderRole, String>()
     private var pendingWarrantySale: SaleSummary? = null
     private lateinit var p50PrinterClient: P50PrinterClient
     private lateinit var genericPrinterClient: GenericEscPosPrinterClient
@@ -274,6 +283,7 @@ class MainActivity : Activity() {
                 SCREEN_STOCK_BATCH_BUILD -> showStockBatchBuilder()
                 SCREEN_LOCATION_TRANSFER -> showLocationTransfer()
                 SCREEN_RETURNS -> showReturns()
+                SCREEN_PC_READER -> showPcReader()
                 SCREEN_RETURN_ORDER -> currentReturnQuery?.let { openReturnSearch(it) } ?: showReturns()
                 SCREEN_STOCK -> showStockLocations()
                 SCREEN_PERMISSIONS -> showPermissions()
@@ -511,6 +521,13 @@ class MainActivity : Activity() {
         ) { showReturns() }
         root.addView(returnsCard)
         loadReturnsOnTheWayCount(returnsCard)
+        // 0.17.0: o celular vira leitor da etiqueta para a tela do MdV no PC
+        root.addView(card(
+            "Leitor do PC",
+            "Lê IMEI 1, IMEI 2, serial e EAN e põe cada um no seu campo da tela do MdV no PC.",
+            R.drawable.ic_barcode_scan,
+            MdvPalette.Tone.INFO,
+        ) { showPcReader() })
 
         root.addView(sectionTitle("Estoque"))
         root.addView(
@@ -4437,6 +4454,218 @@ class MainActivity : Activity() {
     }
 
 
+    // ---- 0.17.0: Leitor do PC (API v1.2.1113, /admin/leitor-pc/etiqueta) ----
+    // Dono: "para ler o código de barras está impossível [no site], use o mesmo método que usamos para movimentar estoque".
+    // O leitor do Google lê os códigos da etiqueta; foto (câmera ou galeria) lê códigos + texto. Faltou um campo: digitar,
+    // escanear só ele ou tirar outra foto. "Mandar para a tela do MdV" põe cada valor no seu campo da tela aberta no PC.
+
+    private fun pcReaderSnapshot(): Map<PcReaderRole, String> = pcReaderValues.filterValues { it.isNotBlank() }
+
+    private fun showPcReader(message: String? = null) {
+        currentScreen = SCREEN_PC_READER
+        val root = screen()
+        root.addView(back("Leitor do PC") { showDashboard() })
+        root.addView(header("Leitor do PC", "Lê a etiqueta e manda para a tela do MdV aberta no PC (mesmo login)."))
+        val status = text(message.orEmpty(), 15, pal.muted)
+
+        val readCard = sectionCard()
+        readCard.addView(primaryButton("Escanear códigos da etiqueta") {
+            ensureCameraPermission(status) { scanPcReaderLoop(null) }
+        }.apply {
+            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_barcode_scan, 0, 0, 0)
+            compoundDrawablePadding = dp(8)
+        })
+        readCard.addView(text("Lê um código por vez e já abre o próximo. Volte quando terminar.", 13, pal.muted))
+        readCard.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(button("Foto da etiqueta") { ensureCameraPermission(status) { launchPcReaderPhoto(status) } },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+            addView(button("Da galeria") { launchPcReaderGallery() },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        })
+        root.addView(readCard)
+
+        root.addView(sectionTitle("Campos"))
+        val values = pcReaderSnapshot()
+        PcReaderRole.entries.forEach { role -> root.addView(pcReaderRow(role, values[role].orEmpty(), status)) }
+
+        val missing = PcReaderRules.missing(values)
+        if (values.isNotEmpty() && missing.isNotEmpty()) {
+            root.addView(text("Falta: ${missing.joinToString(", ") { it.label }}. Digite, escaneie só o campo ou tire outra foto.", 14, pal.warning))
+        }
+        root.addView(primaryButton("Mandar para a tela do MdV") { sendPcReader(status) }.apply { isEnabled = values.isNotEmpty() })
+        root.addView(outlinedButton("Limpar tudo") { pcReaderValues.clear(); showPcReader() })
+        root.addView(status)
+        showContent(root)
+    }
+
+    private fun pcReaderRow(role: PcReaderRole, value: String, status: TextView) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(12), dp(16), dp(4))
+        surface(pal.surface)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
+        addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(text(role.label, 16, pal.text).apply { setPadding(0, 0, dp(8), 0) })
+            addView(chip(if (value.isBlank()) "falta" else "ok", if (value.isBlank()) MdvPalette.Tone.WARNING else MdvPalette.Tone.SUCCESS))
+        })
+        val input = field(if (role == PcReaderRole.SERIAL) "Digite o serial" else "Digite o ${role.label}").apply {
+            setText(value)
+            inputType = if (role == PcReaderRole.SERIAL) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS else InputType.TYPE_CLASS_NUMBER
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    val v = s?.toString()?.trim().orEmpty()
+                    if (v.isEmpty()) pcReaderValues.remove(role) else pcReaderValues[role] = v
+                }
+            })
+        }
+        addView(input)
+        addView(LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(button("Escanear este") {
+                ensureCameraPermission(status) {
+                    launchScanner { v ->
+                        pcReaderValues[role] = v.trim()
+                        showPcReader("${role.label} lido.")
+                    }
+                }
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+            addView(outlinedButton("Limpar") { pcReaderValues.remove(role); showPcReader() },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        })
+    }
+
+    /** Escaneia e abre o próximo até completar IMEI 1, IMEI 2, serial e EAN ou a pessoa voltar. */
+    private fun scanPcReaderLoop(lastMessage: String?) {
+        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(
+            Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39,
+            Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E, Barcode.FORMAT_ITF, Barcode.FORMAT_QR_CODE, Barcode.FORMAT_DATA_MATRIX,
+        ).build()
+        GmsBarcodeScanning.getClient(this, options).startScan()
+            .addOnSuccessListener { barcode ->
+                val value = barcode.rawValue?.trim().orEmpty()
+                val role = PcReaderRules.roleFor(value, pcReaderSnapshot())
+                val msg = when {
+                    value.isEmpty() -> "Não li nada."
+                    role == null -> "Ignorado (repetido ou não é IMEI/serial/EAN): $value"
+                    else -> { pcReaderValues[role] = value; "${role.label}: $value" }
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                if (PcReaderRules.missing(pcReaderSnapshot()).isEmpty()) showPcReader("Todos os campos lidos.")
+                else scanPcReaderLoop(msg)
+            }
+            .addOnCanceledListener { showPcReader(lastMessage) }
+            .addOnFailureListener { error -> showPcReader("Não foi possível abrir o leitor: ${error.message}") }
+    }
+
+    private fun launchPcReaderPhoto(status: TextView) {
+        val dir = File(cacheDir, "leitor-pc").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val photo = File(dir, "etiqueta-${System.currentTimeMillis()}.jpg")
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", photo)
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            clipData = ClipData.newRawUri("Etiqueta", uri)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (intent.resolveActivity(packageManager) == null) { status.text = "Nenhum aplicativo de câmera foi encontrado."; return }
+        pendingPcReaderPhoto = photo
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_PC_READER_PHOTO)
+    }
+
+    private fun launchPcReaderGallery() {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE) }
+        @Suppress("DEPRECATION")
+        startActivityForResult(Intent.createChooser(intent, "Escolher a foto da etiqueta"), REQUEST_PC_READER_GALLERY)
+    }
+
+    /** Foto (arquivo ou galeria): códigos de barras primeiro, depois o texto, só nos campos vazios. */
+    private fun readPcReaderImage(load: () -> android.graphics.Bitmap?) {
+        val root = screen()
+        root.addView(back("Leitor do PC") { showPcReader() })
+        root.addView(header("Lendo a foto…", "Códigos de barras e texto da etiqueta."))
+        showContent(root)
+        runAsync {
+            val result = runCatching {
+                val bitmap = load() ?: error("Não consegui abrir a foto.")
+                val image = InputImage.fromBitmap(bitmap, 0)
+                val codes = Tasks.await(BarcodeScanning.getClient().process(image)).mapNotNull { it.rawValue?.trim() }.filter { it.isNotEmpty() }
+                val texto = runCatching { Tasks.await(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(image)).text }.getOrDefault("")
+                bitmap.recycle()
+                codes to texto
+            }
+            runOnUiThread {
+                result.fold(
+                    onSuccess = { (codes, texto) ->
+                        val before = pcReaderSnapshot()
+                        val merged = PcReaderRules.fillFromText(texto, PcReaderRules.fillFromBarcodes(codes, before))
+                        pcReaderValues.clear(); pcReaderValues.putAll(merged)
+                        val novos = merged.keys.count { before[it].isNullOrBlank() }
+                        val falta = PcReaderRules.missing(merged)
+                        showPcReader(
+                            if (novos == 0) "Não achei nada novo na foto. Tente mais perto e com luz, ou escaneie o campo."
+                            else if (falta.isEmpty()) "Li todos os campos. Confira e mande."
+                            else "Li $novos campo(s). Falta: ${falta.joinToString(", ") { it.label }}.",
+                        )
+                    },
+                    onFailure = { showPcReader(it.message ?: "Não consegui ler a foto.") },
+                )
+            }
+        }
+    }
+
+    private fun decodeScaled(open: () -> java.io.InputStream?, maxSide: Int = 3000): android.graphics.Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
+        val bitmap = open()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
+        // a câmera grava a foto deitada e marca a rotação no EXIF
+        val degrees = runCatching {
+            open()?.use { stream ->
+                when (android.media.ExifInterface(stream).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
+                    6 -> 90; 3 -> 180; 8 -> 270; else -> 0
+                }
+            } ?: 0
+        }.getOrDefault(0)
+        if (degrees == 0) return bitmap
+        val m = android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }
+        return android.graphics.Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, m, true).also { if (it !== bitmap) bitmap.recycle() }
+    }
+
+    private fun sendPcReader(status: TextView) {
+        val values = pcReaderSnapshot()
+        val body = PcReaderRules.payload(values)
+        if (body.isEmpty()) { status.text = "Leia ou digite pelo menos um campo."; return }
+        val bad = body.entries.firstOrNull { !PcReaderRules.isSendable(it.value) }
+        if (bad != null) { status.text = "Valor com caractere que o PC não aceita em ${bad.key}."; return }
+        status.text = "Mandando…"
+        val accessToken = token.orEmpty()
+        runAsync {
+            val result = VpsApiClient(accessToken).post("/admin/leitor-pc/etiqueta", JSONObject(body))
+            runOnUiThread {
+                if (currentScreen != SCREEN_PC_READER) return@runOnUiThread
+                result.fold(
+                    onSuccess = { response ->
+                        val telas = runCatching { JSONObject(response).optInt("telas", 0) }.getOrDefault(0)
+                        if (telas <= 0) {
+                            status.text = "Nenhuma tela do MdV aberta no PC. Abra a tela (ex.: Entrada → Bipar) com o mesmo login e mande de novo."
+                        } else {
+                            pcReaderValues.clear()
+                            showPcReader("✅ Mandado para a tela do MdV. Pode ler o próximo aparelho.")
+                        }
+                    },
+                    onFailure = { handleProtectedApiFailure(it, status, "Não foi possível mandar para o PC.") },
+                )
+            }
+        }
+    }
+
     // ---- 0.16.0: Devoluções (API v1.2.1015, /admin/devolucoes) ----
 
     /** Atualiza a linha do card da tela inicial com quantos pedidos estão a caminho. Falha = card como está. */
@@ -5461,6 +5690,19 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (requestCode == REQUEST_PC_READER_PHOTO) {
+            val photo = pendingPcReaderPhoto
+            pendingPcReaderPhoto = null
+            if (resultCode == RESULT_OK && photo != null && photo.length() > 0) {
+                readPcReaderImage { decodeScaled({ photo.inputStream() }).also { photo.delete() } }
+            } else { photo?.delete(); showPcReader() }
+            return
+        }
+        if (requestCode == REQUEST_PC_READER_GALLERY) {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) readPcReaderImage { decodeScaled({ contentResolver.openInputStream(uri) }) } else showPcReader()
+            return
+        }
         if (resultCode != RESULT_OK) return
         when (requestCode) {
             REQUEST_SALES_SYSTEM_SOUND -> {
@@ -5948,6 +6190,8 @@ class MainActivity : Activity() {
         private const val REQUEST_SALES_SYSTEM_SOUND = 44
         private const val REQUEST_SALES_CUSTOM_SOUND = 45
         private const val REQUEST_SIGNED_WARRANTY_PHOTO = 46
+        private const val REQUEST_PC_READER_PHOTO = 47
+        private const val REQUEST_PC_READER_GALLERY = 48
         private const val SESSION_PREFERENCES = "mdv_admin_session"
         private const val SESSION_TOKEN_KEY = "access_token"
         private const val LABEL_PRODUCT_KEY = "selected_label_product"
@@ -5988,6 +6232,7 @@ class MainActivity : Activity() {
         private const val SCREEN_MARKETING = "marketing"
         private const val SCREEN_LOCATION_TRANSFER = "location_transfer"
         private const val SCREEN_RETURNS = "returns"
+        private const val SCREEN_PC_READER = "pc_reader"
         private const val SCREEN_RETURN_ORDER = "return_order"
         private const val STATE_RETURN_QUERY = "state_return_query"
         private const val STATE_MOVE_ORIGIN = "state_move_origin"

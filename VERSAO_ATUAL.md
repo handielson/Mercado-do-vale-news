@@ -1,3 +1,10 @@
+# v1.2.1114-leitor-pc-app
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (site; APK Gestão MDV 0.17.0 na pasta Mercado do Vale New).
+Leitor do PC no app Gestão MDV. Registro: `docs/versoes/2026-12-11-v1.2.1114-leitor-pc-app.md`.
+
+---
+
 # v1.2.1113-leitor-pc-campos
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).

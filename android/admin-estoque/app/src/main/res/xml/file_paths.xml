@@ -3,4 +3,7 @@
     <cache-path
         name="warranty_photos"
         path="signed-warranty/" />
+    <cache-path
+        name="leitor_pc_photos"
+        path="leitor-pc/" />
 </paths>
