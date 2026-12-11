@@ -76,7 +76,10 @@ const GROUP_SETORES = ['atendimento', 'sistema', 'kits', 'marketplaces', 'precis
 const MAX_TEXTO_GCODE = 15000;
 const LIMITE_HORA_GCODE = 40;
 // divisor-separado-v1 (05/12/2026): o divisor vem do marketplaceSalesGroup e vai numa mensagem só dele (sendWithDivisor), não no fim do aviso.
-const { sendWithDivisor, DIVISOR_DELAY_MS } = require('./marketplaceSalesGroup.cjs');
+const { sendWithDivisor, DIVISOR_DELAY_MS, numerarMensagem } = require('./marketplaceSalesGroup.cjs');
+// telegram-pendencias-v1: aviso curto no WhatsApp quando o 📥 Precisa de você vai para o Telegram (o espelho do Telegram ignora este texto)
+const AVISO_TELEGRAM_MARCA = 'Pendência nova no Telegram';
+const AVISO_TELEGRAM_MS = 30 * 60e3;
 const num = (value) => (value == null ? null : Number(value));
 
 function clampHours(value) {
@@ -294,6 +297,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   // Alerta dos agentes no WhatsApp: vai do número do robô para os números de admin ativos (n8n_bot_admin_numbers).
   // Freio: no máximo 30 por hora e o mesmo texto só uma vez a cada 20 min.
   const enviados = [];
+  let ultimoAvisoTelegram = -Infinity; // telegram-pendencias-v1
   const enviadosGcode = []; // email-gcode-v1
   const ultimos = new Map();
   // manda direto para os admins ativos (sem freio): usado pela trava de emergência
@@ -332,17 +336,34 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   async function alert(body = {}) {
     // alert-surrogate-v1: meio emoji (corte de texto) faz a Evolution mandar e responder erro → aviso reenviado sem parar.
     const ehGcode = String(body.grupo || '') === 'gcode'; // email-gcode-v1
-    const text = String(body.text ?? '').replace(/\u0000/g, '').trim().slice(0, ehGcode ? MAX_TEXTO_GCODE : 3500).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
-    if (!text) throw Object.assign(new Error('Texto vazio.'), { statusCode: 400 });
+    const text0 = String(body.text ?? '').replace(/\u0000/g, '').trim().slice(0, ehGcode ? MAX_TEXTO_GCODE : 3500).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+    if (!text0) throw Object.assign(new Error('Texto vazio.'), { statusCode: 400 });
     if (!evo.url || !evo.key || !evo.instance || typeof fetchImpl !== 'function') throw Object.assign(new Error('Evolution não configurada.'), { statusCode: 503 });
     const agora = now();
     const fila = ehGcode ? enviadosGcode : enviados;
     while (fila.length && agora - fila[0] > 3600e3) fila.shift();
     if (fila.length >= (ehGcode ? LIMITE_HORA_GCODE : 30)) return { ok: false, skipped: 'limite_hora', sent: 0 };
-    const chave = text.toLowerCase();
+    const chave = text0.toLowerCase();
     if (ultimos.has(chave) && agora - ultimos.get(chave) < 20 * 60e3) return { ok: true, skipped: 'repetido', sent: 0 };
     const setor = GROUP_SETORES.includes(String(body.grupo || '')) ? String(body.grupo) : null;
     let noGrupo = false;
+    // telegram-pendencias-v1 (dono, 11/12: "vamos mandar as pendências agora nele, e no whatsapp mande só um aviso que tem pendências no
+    // telegram e mande o link para abrir o bot"): com o Telegram pareado, o 📥 Precisa de você vai inteiro para o bot (com botões e o Nº);
+    // no grupo do WhatsApp sai só um aviso curto com o link, no máximo 1 a cada 30 min.
+    let text = text0;
+    if (setor === 'precisa' && api.telegram && await api.telegram.ativo().catch(() => false)) {
+      const jidP = await groupJid(setor).catch(() => null);
+      const n = jidP ? await numerarMensagem(jidP, text0) : null;
+      const r = await api.telegram.pendencia(n ? `${text0}\n\n🔢 Nº ${n}` : text0).catch((e) => ({ ok: false, erro: e?.message }));
+      if (r?.ok) {
+        if (agora - ultimoAvisoTelegram < AVISO_TELEGRAM_MS) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: r.sent, grupo: 'telegram' }; }
+        ultimoAvisoTelegram = agora;
+        const nums = [...new Set([...text0.matchAll(/#(\d{1,6})\b/g)].map((x) => `#${x[1]}`))].slice(0, 5);
+        const titulo = text0.split('\n').map((l) => l.trim()).find((l) => /#\d/.test(l)) || text0.split('\n')[0];
+        text = [`📥 *${AVISO_TELEGRAM_MARCA}*`, clean(titulo, 120), nums.length > 1 ? `(${nums.join(' ')})` : '', `👉 Abra o bot: ${await api.telegram.link().catch(() => 'https://t.me/')}`,
+          'Nos próximos 30 min, as novas vão só para o Telegram.'].filter(Boolean).join('\n');
+      }
+    }
     let textoNumerado = null; // msg-numero-privado-v1: o urgente que vai também no privado leva o mesmo Nº do grupo
     if (setor) {
       try {
@@ -536,7 +557,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   // clara-sucesso-v1: api.onGroupSent é ligado pela Clara (claraComandosServer); sem ela, nada muda.
   const api = { authorize, snapshot, evolutionState, wahaSaude, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog,
     // bot-focus-offer-v1: ganchos de /n8n-bot/messages/log (foco explícito ou mensagem dos agentes) e da mensagem manual da equipe
-    focoFromLog: (body) => foco.fromLog(body), focoFromManual: (input) => foco.fromManual(input), onGroupSent: null };
+    focoFromLog: (body) => foco.fromLog(body), focoFromManual: (input) => foco.fromManual(input), onGroupSent: null, telegram: null }; // telegram-pendencias-v1: api.telegram = { ativo, pendencia, link } (telegramAgentes)
   return api;
 }
 
@@ -611,4 +632,4 @@ function registerBotMonitorRoutes(fastify, { pool, ...options } = {}) {
   return api;
 }
 
-module.exports = { parseAgentCommand, createBotMonitorApi, registerBotMonitorRoutes, summarizeConversations, findDuplicates, responseTimes, clampHours };
+module.exports = { AVISO_TELEGRAM_MARCA, parseAgentCommand, createBotMonitorApi, registerBotMonitorRoutes, summarizeConversations, findDuplicates, responseTimes, clampHours };

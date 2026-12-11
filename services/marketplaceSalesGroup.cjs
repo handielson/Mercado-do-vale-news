@@ -34,6 +34,8 @@ function setGroupSentHook(fn) { groupSentHook = typeof fn === 'function' ? fn : 
 // todo envio aos grupos dos agentes ganha "🔢 Nº <n>" no fim; o numerador (ligado pela Clara) guarda o texto com o número.
 let messageNumberer = null;
 function setMessageNumberer(fn) { messageNumberer = typeof fn === 'function' ? fn : null; }
+/** telegram-pendencias-v1: o Nº de uma mensagem que vai só para o Telegram (mesma numeração dos grupos). */
+async function numerarMensagem(jid, texto) { if (!messageNumberer) return null; try { const n = await messageNumberer(jid, texto); return Number(n) > 0 ? Number(n) : null; } catch { return null; } }
 /** id da mensagem no retorno do postText: {id}, {key:{id}}, {json:{key:{id}}} ou um Response do fetch (lido por clone). */
 async function idDoEnvio(r) {
   try {
@@ -426,4 +428,4 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
 
 // stock-auditor-v1: o auditor de estoque usa o mesmo divisor e a mesma limpeza de emoji no grupo dele.
 module.exports = { limpaCodigo, AGENTES, comAgente, temAgente, shortSummary, itensLinhas, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji,
-  sendWithDivisor, semDivisor, DIVISOR_DELAY_MS, setGroupSentHook, setMessageNumberer, idDoEnvio }; // divisor-separado-v1, grupo-fim-do-dia-v1
+  sendWithDivisor, semDivisor, DIVISOR_DELAY_MS, setGroupSentHook, setMessageNumberer, idDoEnvio, numerarMensagem }; // divisor-separado-v1, grupo-fim-do-dia-v1

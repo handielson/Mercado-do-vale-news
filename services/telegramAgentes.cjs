@@ -10,6 +10,7 @@
 const crypto = require('node:crypto');
 
 const SETORES = ['precisa', 'resultados'];
+const AVISO_TELEGRAM_MARCA = 'Pendência nova no Telegram'; // telegram-pendencias-v1: o aviso curto do WhatsApp não volta para o Telegram
 const MOTIVOS = ['Sem motivo', 'Preço ou margem', 'Título ruim', 'Foto ruim', 'Informação errada', 'Não quero vender'];
 const PAINEL = 'https://servidor.mercadodovale.com.br/agentes.html';
 const RE_PROPOSTA = /#(\d{1,6})\b/g;
@@ -112,6 +113,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
   // ---------- espelho dos grupos ----------
   async function espelhar({ jid, text: text0, textoNumerado } = {}) {
     const text = textoNumerado || text0; // com o "🔢 Nº" do grupo, para copiar e pedir para ver
+    if (String(text || '').includes(AVISO_TELEGRAM_MARCA)) return 0; // telegram-pendencias-v1: já foi inteiro pelo pendencia()
     try {
       const setor = setorDe ? await setorDe(jid) : null;
       if (!SETORES.includes(setor)) return 0;
@@ -131,6 +133,25 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
       }
       return n;
     } catch (e) { logger.warn?.(`[telegram] espelho: ${clean(e?.message || e, 160)}`); return 0; }
+  }
+  // telegram-pendencias-v1: o 📥 Precisa de você vai inteiro para o bot (o WhatsApp leva só o aviso curto com o link)
+  async function ativo() { const c = await config(); return !!c?.token && (await chats()).length > 0; }
+  async function link() { const c = await config(); return c?.bot ? `https://t.me/${c.bot}` : 'https://t.me/'; }
+  async function pendencia(text) {
+    const lista = await chats();
+    const html = paraTelegram(text);
+    if (!lista.length || !html) return { ok: false, sent: 0 };
+    const teclado = botoesDe(text); const nums = propostasDe(text);
+    const temBotao = teclado.inline_keyboard.some((l) => l.some((b) => b.callback_data));
+    let sent = 0;
+    for (const ch of lista) {
+      try {
+        const m = await tg('sendMessage', { chat_id: ch.id, text: html, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: teclado });
+        if (temBotao) await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html) VALUES (?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html]);
+        sent++;
+      } catch (e) { logger.warn?.(`[telegram] pendência: ${clean(e?.message || e, 160)}`); }
+    }
+    return { ok: sent > 0, sent };
   }
   /** Propostas decididas (o painel manda para limpar o WhatsApp): a mensagem do Telegram perde os botões. */
   async function decididas(lista = []) {
@@ -248,7 +269,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     fastify.post('/admin/telegram/teste', admin, resp(() => teste()));
   }
 
-  return { estado, salvarToken, parear, remover, teste, espelhar, decididas, webhook, callback, mensagem, register };
+  return { estado, salvarToken, parear, remover, teste, espelhar, decididas, webhook, callback, mensagem, register, ativo, link, pendencia };
 }
 
 /** Liga no servidor: espelha o que a Clara registra dos grupos e tira os botões quando o painel limpa as decididas. */
@@ -259,9 +280,18 @@ function registerTelegramAgentes(fastify, { pool, requireAdminBearerToken, monit
   t.register(fastify, { requireAdminBearerToken });
   const antes = monitor.onGroupSent;
   monitor.onGroupSent = async (x) => { try { if (typeof antes === 'function') await antes(x); } finally { t.espelhar(x).catch(() => {}); } };
+  monitor.telegram = { ativo: () => t.ativo(), pendencia: (text) => t.pendencia(text), link: () => t.link() }; // telegram-pendencias-v1
+  // telegram-pendencias-v1: o painel manda as pendências que já estavam abertas (uma por vez, sem passar pelo WhatsApp)
+  fastify.post('/agent/monitor/telegram/pendencias', async (request, reply) => {
+    if (!monitor.authorize?.(request.headers)) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
+    const itens = Array.isArray(request.body?.itens) ? request.body.itens.slice(0, 40) : [];
+    let enviados = 0;
+    for (const it of itens) { const r = await t.pendencia(String(it?.texto || '').slice(0, 3800)).catch(() => ({ ok: false })); if (r.ok) enviados++; }
+    return { ok: true, enviados, de: itens.length };
+  });
   const limparAntes = clara.limpeza.limpar.bind(clara.limpeza);
   clara.limpeza.limpar = async (b = {}) => { const r = await limparAntes(b); t.decididas(b.decididas || []).catch(() => {}); return r; };
   return t;
 }
 
-module.exports = { createTelegramAgentes, registerTelegramAgentes, paraTelegram, propostasDe, opcoesDe, botoesDe, MOTIVOS };
+module.exports = { AVISO_TELEGRAM_MARCA, createTelegramAgentes, registerTelegramAgentes, paraTelegram, propostasDe, opcoesDe, botoesDe, MOTIVOS };

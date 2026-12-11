@@ -7,7 +7,7 @@ const openAiFinance = require('./deploy-openai-finance.cjs');
 const MARK = 'telegram-agentes-v1';
 const ANCHOR = 'claraComandosVps.register(fastify);';
 const HOOK = `// ${MARK}: avisos dos agentes no Telegram com botões (aprovar/recusar/opção sem escrever)\nrequire('./services/telegramAgentes.cjs').registerTelegramAgentes(fastify, { pool, requireAdminBearerToken, monitor: botMonitorApiVps, clara: claraComandosVps });`;
-const MODULES = ['services/telegramAgentes.cjs', 'services/botMonitorApi.cjs'];
+const MODULES = ['services/telegramAgentes.cjs', 'services/botMonitorApi.cjs', 'services/marketplaceSalesGroup.cjs']; // telegram-pendencias-v1: + numerarMensagem
 
 function patch(source) {
   const s = String(source).replace(/\r\n/g, '\n');

@@ -402,3 +402,35 @@ test('attr-opcao-v1: "#322 coaxial" é valor escrito; "#16 recusa" continua deci
   assert.deepEqual(parseAgentCommand('#16 recusa'), { action: 'recusar', target: '16' });
   assert.equal(parseAgentCommand('322 coaxial'), null, 'sem # não pega conversa comum');
 });
+
+test('telegram-pendencias-v1: com o Telegram pareado, o Precisa de você vai inteiro para o bot e o WhatsApp leva só o aviso curto (1 a cada 30 min)', async () => {
+  const envios = [];
+  const pool = { async query(sql) {
+    if (/CREATE TABLE IF NOT EXISTS agent_monitor_groups/.test(sql)) return [[]];
+    if (/FROM agent_monitor_groups/.test(sql)) return [[{ group_jid: '120363000000000009@g.us' }]];
+    throw new Error(`sql inesperado: ${sql}`);
+  } };
+  let agora = 1_000_000;
+  const fetchImpl = async (url, opt) => { const b = JSON.parse(opt.body); envios.push(b.text); return { ok: true, json: async () => ({ key: { id: 'X' } }) }; };
+  const api = createBotMonitorApi({ pool, key: KEY, fetchImpl, divisorDelayMs: 0, now: () => agora, evolution: { url: 'https://e', key: 'k', instance: 'bot' } });
+  const noTelegram = [];
+  api.telegram = { ativo: async () => true, pendencia: async (t) => { noTelegram.push(t); return { ok: true, sent: 1 }; }, link: async () => 'https://t.me/mdv_agentes_bot' };
+  const r1 = await api.alert({ text: 'Nova proposta #587\nDescrição precisa de ajuda', grupo: 'precisa' });
+  assert.equal(r1.ok, true);
+  assert.equal(noTelegram[0], 'Nova proposta #587\nDescrição precisa de ajuda');
+  assert.match(envios[0], /Pendência nova no Telegram/);
+  assert.match(envios[0], /#587/);
+  assert.match(envios[0], /https:\/\/t\.me\/mdv_agentes_bot/);
+  const antes = envios.length;
+  agora += 60e3;
+  const r2 = await api.alert({ text: 'Nova proposta #588\nOutra', grupo: 'precisa' });
+  assert.deepEqual([r2.ok, r2.grupo], [true, 'telegram']);
+  assert.equal(envios.length, antes, 'dentro de 30 min não manda outro aviso no WhatsApp');
+  assert.equal(noTelegram.length, 2);
+  agora += 31 * 60e3;
+  await api.alert({ text: 'Nova proposta #589\nMais uma', grupo: 'precisa' });
+  assert.ok(envios.length > antes, 'depois de 30 min manda de novo');
+  // outros grupos continuam iguais
+  await api.alert({ text: 'Resultado #590 publicado', grupo: 'sistema' });
+  assert.equal(envios.filter((t) => t === 'Resultado #590 publicado').length, 1);
+});

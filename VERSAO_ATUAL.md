@@ -1,3 +1,10 @@
+# v1.2.1117-telegram-pendencias
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Pendências no Telegram; WhatsApp só com o aviso curto. Registro: `docs/versoes/2026-12-11-v1.2.1117-telegram-pendencias.md`.
+
+---
+
 # v1.2.1116-telegram-agentes
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).

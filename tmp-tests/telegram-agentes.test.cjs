@@ -123,3 +123,22 @@ test('deploy: 1 linha depois da Clara; rodar de novo não duplica', () => {
   assert.match(p1, new RegExp(`${MARK}[\\s\\S]*registerTelegramAgentes\\(fastify, \\{ pool, requireAdminBearerToken, monitor: botMonitorApiVps, clara: claraComandosVps \\}\\);\\nfim`));
   assert.equal(patch(p1), p1);
 });
+
+test('telegram-pendencias-v1: pendência vai com botões; o aviso curto do WhatsApp não volta para o Telegram; rota do painel', async () => {
+  const { t, tg, pool } = await montar();
+  assert.equal(await t.ativo(), true);
+  assert.equal(await t.link(), 'https://t.me/MdvAgentesBot');
+  const r = await t.pendencia('Nova proposta #651\nDescrição precisa de ajuda\naprovar ou recusar\n\n🔢 Nº 1400');
+  assert.deepEqual(r, { ok: true, sent: 1 });
+  const env = tg.chamadas.filter((c) => c.metodo === 'sendMessage').pop();
+  assert.equal(env.corpo.reply_markup.inline_keyboard[0][0].callback_data, 'a:651');
+  assert.match(env.corpo.text, /Nº 1400/);
+  assert.equal(pool.st.msgs.pop().nums, '651');
+  assert.equal(await t.espelhar({ jid: 'P', text: '📥 *Pendência nova no Telegram*\n#651 x\n👉 Abra o bot: https://t.me/x' }), 0);
+  const rotas = {}; const monitor = { onGroupSent: null, enqueueCommand: async () => ({}), authorize: (h) => h['x-agent-key'] === 'k' };
+  const clara = { store: { groups: async () => new Map() }, limpeza: { limpar: async () => ({}) } };
+  registerTelegramAgentes({ get: () => {}, post: (u, a, b) => { rotas[u] = b || a; } }, { pool: poolFalso(), requireAdminBearerToken: () => {}, monitor, clara, logger: { warn() {}, error() {} } });
+  assert.equal(typeof monitor.telegram.pendencia, 'function');
+  const rep = { code(c) { this.c = c; return this; }, send(x) { return { c: this.c, ...x }; } };
+  assert.equal((await rotas['/agent/monitor/telegram/pendencias']({ headers: {}, body: {} }, rep)).c, 401);
+});
