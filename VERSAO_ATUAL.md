@@ -1,3 +1,10 @@
+# v1.2.1124-peso-plantao
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Plantão do peso Bling → MdV. Registro: `docs/versoes/2026-12-11-v1.2.1124-peso-plantao.md`.
+
+---
+
 # v1.2.1123-telegram-resultados
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

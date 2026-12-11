@@ -1300,6 +1300,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // peso-plantao-v1: peso do Bling vai sozinho para o MdV (módulo novo + 1 linha depois do Telegram)
+  if (process.argv.includes('--peso-plantao-only') || process.argv.includes('--peso-plantao-check')) {
+    await require('./scripts/deploy-peso-plantao.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--peso-plantao-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // telegram-agentes-v1: avisos dos agentes no bot do Telegram com botões (módulo novo + 1 linha depois da Clara)
   if (process.argv.includes('--telegram-agentes-only') || process.argv.includes('--telegram-agentes-check')) {
     await require('./scripts/deploy-telegram-agentes.cjs').deploy({appDir,apiProc,exec,root:__dirname,
