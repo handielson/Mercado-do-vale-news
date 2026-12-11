@@ -1,3 +1,10 @@
+# v1.2.1129-telegram-fixadas
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Fixadas no Telegram não são apagadas. Registro: `docs/versoes/2026-12-11-v1.2.1129-telegram-fixadas.md`.
+
+---
+
 # v1.2.1128-telegram-botoes
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

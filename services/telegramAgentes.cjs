@@ -170,7 +170,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
   async function pendencia(text, { setor = 'precisa' } = {}) {
     const lista = await chats();
     if (setor === 'status') { // telegram-menu-v1: só a última situação dos agentes fica no chat
-      try { const [velhas] = await pool.query("SELECT id, chat_id, message_id FROM telegram_agentes_msgs WHERE estado = 'status'"); for (const v of velhas || []) { await tg('deleteMessage', { chat_id: String(v.chat_id), message_id: Number(v.message_id) }).catch(() => {}); await pool.query("UPDATE telegram_agentes_msgs SET estado = 'apagada' WHERE id = ?", [v.id]); } } catch {}
+      try { const [velhas] = await pool.query("SELECT id, chat_id, message_id FROM telegram_agentes_msgs WHERE estado = 'status'"); for (const v of velhas || []) { if ((await fixadas(v.chat_id)).has(Number(v.message_id))) { await pool.query("UPDATE telegram_agentes_msgs SET estado = 'apagada' WHERE id = ?", [v.id]); continue; } await tg('deleteMessage', { chat_id: String(v.chat_id), message_id: Number(v.message_id) }).catch(() => {}); await pool.query("UPDATE telegram_agentes_msgs SET estado = 'apagada' WHERE id = ?", [v.id]); } } catch {}
     }
     const html = paraTelegram(text);
     if (!lista.length || !html) return { ok: false, sent: 0 };
@@ -200,7 +200,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
         if (!nums.length || !nums.every((x) => feitas.has(x))) continue;
         // telegram-apagar-v1 (dono: "as que forem decididas, apaga para não encher, assim que forem executadas"): sai do chat;
         // mensagem com mais de 48 h o Telegram não deixa apagar → fica sem botões e com "✅ Decidida"
-        try { await tg('deleteMessage', { chat_id: String(r.chat_id), message_id: Number(r.message_id) }); }
+        try { if ((await fixadas(r.chat_id)).has(Number(r.message_id))) throw new Error('fixada'); await tg('deleteMessage', { chat_id: String(r.chat_id), message_id: Number(r.message_id) }); }
         catch { try { await tg('editMessageText', { chat_id: String(r.chat_id), message_id: Number(r.message_id), text: `${r.html}\n\n✅ <b>Decidida</b>`.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: { inline_keyboard: [] } }); } catch {} }
         await pool.query("UPDATE telegram_agentes_msgs SET estado = 'decidida' WHERE id = ?", [r.id]);
         n++;
@@ -275,6 +275,14 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
   // telegram-limpar-v1 (dono: "limpe o bot e mande as pendências… coloque essas funções para limpar e reenviar"):
   // apaga tudo do chat (mensagens do bot e as dele) desde a última limpeza e, com reenviar, manda de novo só o que
   // ainda está aberto (uma mensagem por proposta: a mais nova), com os botões.
+  // telegram-fixadas-v1 (dono: "estou fixando o bot e você está tirando"): mensagem fixada nunca é apagada pelo bot
+  // (limpeza, decidida, situação velha). Fixada = a que o Telegram diz estar fixada agora + as que ele fixou (aviso de fixar no webhook).
+  async function fixadas(chat) {
+    const s = new Set();
+    try { const c = await tg('getChat', { chat_id: String(chat) }); if (c?.pinned_message?.message_id) s.add(Number(c.pinned_message.message_id)); } catch {}
+    try { const [r] = await pool.query("SELECT message_id FROM telegram_agentes_msgs WHERE chat_id = ? AND estado = 'fixada'", [String(chat)]); for (const x of r || []) s.add(Number(x.message_id)); } catch {}
+    return s;
+  }
   // telegram-completo-v1 (dono: "preciso que traga toda a informação, não consigo aprovar sem saber o que é"): resposta de comando
   // sobre uma proposta (ex.: "#636 ainda está em análise") vai junto com a proposta inteira, para decidir sem abrir o painel.
   async function completar(html, nums, chat) {
@@ -290,15 +298,19 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
   async function limpar(chatId, ateId, { reenviar = false } = {}) {
     await ensure();
     const chat = String(chatId);
-    const [abertas] = await pool.query("SELECT id, nums, html FROM telegram_agentes_msgs WHERE chat_id = ? AND estado IN ('aberta','fila') AND criado > NOW() - INTERVAL 7 DAY ORDER BY id", [chat]);
+    const fix = await fixadas(chat);
+    const [abertas0] = await pool.query("SELECT id, nums, html, message_id FROM telegram_agentes_msgs WHERE chat_id = ? AND estado IN ('aberta','fila') AND criado > NOW() - INTERVAL 7 DAY ORDER BY id", [chat]);
+    const fixNums = new Set((abertas0 || []).filter((r) => fix.has(Number(r.message_id))).map((r) => String(r.nums)));
+    const abertas = (abertas0 || []).filter((r) => !fixNums.has(String(r.nums))); // proposta fixada fica onde está (não duplica)
     const [[lim]] = await pool.query("SELECT MAX(message_id) AS m FROM telegram_agentes_msgs WHERE chat_id = ? AND estado = 'limpeza'", [chat]);
     const de = Math.max(1, Number(lim?.m || 0) + 1, Number(ateId) - 3000);
     let apagadas = 0;
     for (let i = de; i <= Number(ateId); i += 100) {
-      const ids = []; for (let k = i; k < Math.min(i + 100, Number(ateId) + 1); k++) ids.push(k);
+      const ids = []; for (let k = i; k < Math.min(i + 100, Number(ateId) + 1); k++) if (!fix.has(k)) ids.push(k);
+      if (!ids.length) continue;
       try { await tg('deleteMessages', { chat_id: chat, message_ids: ids }); apagadas += ids.length; } catch {}
     }
-    await pool.query("UPDATE telegram_agentes_msgs SET estado = 'apagada' WHERE chat_id = ? AND estado NOT IN ('apagada','decidida','limpeza')", [chat]);
+    await pool.query("UPDATE telegram_agentes_msgs SET estado = 'apagada' WHERE chat_id = ? AND estado NOT IN ('apagada','decidida','limpeza','fixada') AND message_id NOT IN (?)", [chat, fix.size ? [...fix] : [0]]);
     await pool.query("INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)", [chat, Number(ateId), '', '', 'limpeza']);
     let n = 0;
     if (reenviar) {
@@ -314,9 +326,13 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
         } catch (e) { logger.warn?.(`[telegram] reenvio: ${clean(e?.message || e, 160)}`); }
       }
     }
-    return { apagadas, reenviadas: n };
+    return { apagadas, reenviadas: n, fixadas: fix.size };
   }
   async function mensagem(m) {
+    if (m?.pinned_message?.message_id && m?.chat?.id && (await autorizado(m.chat.id))) {
+      await pool.query("INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)", [String(m.chat.id), Number(m.pinned_message.message_id), '', '', 'fixada']);
+      return;
+    }
     const chatId = m?.chat?.id; const texto = clean(m?.text, 600);
     if (!chatId || !texto) return;
     if (/^\/(limpar|pendencias|pendências)(@\w+)?$/i.test(texto)) {

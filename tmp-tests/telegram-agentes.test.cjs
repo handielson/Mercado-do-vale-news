@@ -22,9 +22,10 @@ function poolFalso() {
     if (/SET estado = 'fila'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'fila'; return [{}]; }
     if (/^SELECT id, chat_id, message_id FROM telegram_agentes_msgs WHERE estado = 'status'/.test(sql)) return [st.msgs.filter((m) => m.estado === 'status')];
     if (/^SELECT html FROM telegram_agentes_msgs WHERE chat_id = \? AND nums = \?/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && String(m.nums) === String(p[1]) && !/Resposta do comando/.test(m.html)).sort((a, b) => b.html.length - a.html.length).slice(0, 1)];
-    if (/^SELECT id, nums, html FROM telegram_agentes_msgs WHERE chat_id/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && ['aberta', 'fila'].includes(m.estado))];
+    if (/^SELECT id, nums, html(, message_id)? FROM telegram_agentes_msgs WHERE chat_id/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && ['aberta', 'fila'].includes(m.estado))];
     if (/^SELECT MAX\(message_id\)/.test(sql)) { const l = st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.estado === 'limpeza'); return [[{ m: l.length ? Math.max(...l.map((m) => m.message_id)) : null }]]; }
-    if (/SET estado = 'apagada' WHERE chat_id/.test(sql)) { for (const m of st.msgs) if (String(m.chat_id) === String(p[0]) && !['apagada', 'decidida', 'limpeza'].includes(m.estado)) m.estado = 'apagada'; return [{}]; }
+    if (/SET estado = 'apagada' WHERE chat_id/.test(sql)) { for (const m of st.msgs) if (String(m.chat_id) === String(p[0]) && !['apagada', 'decidida', 'limpeza', 'fixada'].includes(m.estado) && !(p[1] || []).includes(m.message_id)) m.estado = 'apagada'; return [{}]; }
+    if (/^SELECT message_id FROM telegram_agentes_msgs WHERE chat_id = \? AND estado = 'fixada'/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.estado === 'fixada')];
     if (/SET estado = 'apagada'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'apagada'; return [{}]; }
     if (/SET estado = 'decidida'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'decidida'; return [{}]; }
     throw new Error(`sql? ${sql.slice(0, 80)}`);
@@ -222,4 +223,21 @@ test('telegram-botoes-v2: aviso guardado sem a linha "Responda" (reenvio) contin
   assert.ok(cb.includes('a:641') && cb.includes('r:641') && cb.includes('n:641') && cb.includes('j:641'));
   const res = botoesDe('📊 Publicado na Shopee: Controle #641 link');
   assert.equal(res.inline_keyboard.flat().filter((b) => b.callback_data).length, 0, 'resultado não ganha botões');
+});
+
+test('telegram-fixadas-v1: mensagem que ele fixou não é apagada pelo /limpar nem pela decisão, e a proposta fixada não é reenviada', async () => {
+  const { t, tg, seg, pool } = await montar();
+  await t.pendencia('📥 Nova proposta #801 — x', {});
+  await t.pendencia('📥 Nova proposta #802 — y', {});
+  const m801 = pool.st.msgs.find((m) => m.nums === '801').message_id;
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { message_id: 400, chat: { id: 555 }, pinned_message: { message_id: m801 } } });
+  const antes = tg.chamadas.length;
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { message_id: 410, chat: { id: 555 }, text: '/pendencias' } });
+  const nov = tg.chamadas.slice(antes);
+  assert.ok(!nov.filter((c) => c.metodo === 'deleteMessages').flatMap((c) => c.corpo.message_ids).includes(m801), 'a fixada fica');
+  const env = nov.filter((c) => c.metodo === 'sendMessage').map((c) => c.corpo.text);
+  assert.ok(env.some((x) => /#802/.test(x)) && !env.some((x) => /#801/.test(x)), 'só reenvia a não fixada');
+  const a2 = tg.chamadas.length;
+  await t.decididas([801]);
+  assert.ok(!tg.chamadas.slice(a2).some((c) => c.metodo === 'deleteMessage' && c.corpo.message_id === m801), 'decidida fixada não some (fica marcada)');
 });
