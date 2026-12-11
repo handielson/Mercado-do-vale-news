@@ -1,3 +1,10 @@
+# v1.2.1130-telegram-fixar-chat
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Chat do bot nunca fica vazio na limpeza. Registro: `docs/versoes/2026-12-11-v1.2.1130-telegram-fixar-chat.md`.
+
+---
+
 # v1.2.1129-telegram-fixadas
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1129-telegram-fixadas",
+  "version": "v1.2.1130-telegram-fixar-chat",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1129-telegram-fixadas",
+  "tag": "v1.2.1130-telegram-fixar-chat",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Bot do Telegram: mensagem fixada pelo dono nunca é apagada (/limpar, /pendencias, proposta decidida, situação velha); proposta fixada não é reenviada em duplicidade.",
+  "summary": "Bot do Telegram: /limpar e /pendencias mandam o novo antes de apagar o velho; o chat nunca fica vazio e o bot não sai do topo da lista de conversas.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -111,10 +111,10 @@
     "tmp-tests/telegram-agentes.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1129-telegram-fixadas.md"
+    "docs/versoes/2026-12-11-v1.2.1130-telegram-fixar-chat.md"
   ],
   "validations": [
-    "telegram-agentes 13/13",
+    "telegram-agentes 14/14",
     "bot-monitor-api 32/32"
   ],
   "site_release": {
@@ -302,7 +302,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1128-telegram-botoes publicada.",
+  "previous_release": "v1.2.1129-telegram-fixadas publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

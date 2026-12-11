@@ -241,3 +241,13 @@ test('telegram-fixadas-v1: mensagem que ele fixou não é apagada pelo /limpar n
   await t.decididas([801]);
   assert.ok(!tg.chamadas.slice(a2).some((c) => c.metodo === 'deleteMessage' && c.corpo.message_id === m801), 'decidida fixada não some (fica marcada)');
 });
+
+test('telegram-fixar-chat-v1: na limpeza o novo chega antes de apagar o velho (o chat nunca fica vazio)', async () => {
+  const { t, tg, seg } = await montar();
+  await t.pendencia('📥 Nova proposta #901 — x', {});
+  const antes = tg.chamadas.length;
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { message_id: 500, chat: { id: 555 }, text: '/limpar' } });
+  const nov = tg.chamadas.slice(antes).map((c) => c.metodo).filter((x) => x === 'sendMessage' || x === 'deleteMessages');
+  assert.equal(nov[0], 'sendMessage', 'manda o aviso antes');
+  assert.ok(nov.includes('deleteMessages'));
+});
