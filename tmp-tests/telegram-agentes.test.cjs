@@ -1,0 +1,125 @@
+// telegram-agentes-v1: avisos dos agentes no Telegram com botões (dono: "para parar de ter que escrever").
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createTelegramAgentes, registerTelegramAgentes, paraTelegram, botoesDe, opcoesDe, propostasDe } = require('../services/telegramAgentes.cjs');
+
+const TOKEN = '123456789:AAEhBP0av28zW9-ABCDEFGHIJKLMNOPQRSTU';
+function poolFalso() {
+  const st = { cfg: null, chats: new Map(), msgs: [] };
+  return { st, async query(sql, p = []) {
+    if (/^CREATE TABLE/.test(sql)) return [{}];
+    if (/^SELECT token, bot, segredo, codigo/.test(sql)) return [st.cfg ? [{ ...st.cfg, expira: st.cfg.expira }] : []];
+    if (/^INSERT INTO telegram_agentes_config/.test(sql)) { st.cfg = { ...(st.cfg || {}), token: p[0], bot: p[1], segredo: p[2] }; return [{}]; }
+    if (/SET codigo = \?, codigo_expira/.test(sql)) { st.cfg.codigo = p[0]; st.cfg.expira = Math.floor(Date.now() / 1000) + 600; return [{}]; }
+    if (/SET codigo = NULL/.test(sql)) { st.cfg.codigo = null; return [{}]; }
+    if (/^SELECT chat_id, nome FROM telegram_agentes_chats/.test(sql)) return [[...st.chats.values()].filter((c) => c.ativo)];
+    if (/^SELECT 1 FROM telegram_agentes_chats/.test(sql)) return [st.chats.get(String(p[0]))?.ativo ? [{ 1: 1 }] : []];
+    if (/^INSERT INTO telegram_agentes_chats/.test(sql)) { st.chats.set(String(p[0]), { chat_id: p[0], nome: p[1], ativo: 1 }); return [{}]; }
+    if (/SET ativo = 0/.test(sql)) { const c = st.chats.get(String(p[0])); if (c) c.ativo = 0; return [{}]; }
+    if (/^INSERT INTO telegram_agentes_msgs/.test(sql)) { st.msgs.push({ id: st.msgs.length + 1, chat_id: p[0], message_id: p[1], nums: p[2], html: p[3], estado: 'aberta' }); return [{}]; }
+    if (/^SELECT id, html FROM telegram_agentes_msgs/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.message_id === p[1])];
+    if (/^SELECT id, chat_id, message_id, nums, html FROM telegram_agentes_msgs/.test(sql)) return [st.msgs.filter((m) => ['aberta', 'fila'].includes(m.estado))];
+    if (/SET estado = 'fila'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'fila'; return [{}]; }
+    if (/SET estado = 'decidida'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'decidida'; return [{}]; }
+    throw new Error(`sql? ${sql.slice(0, 80)}`);
+  } };
+}
+function tgFalso() {
+  const chamadas = []; let mid = 100;
+  const fetchImpl = async (url, op) => {
+    const metodo = url.split('/').pop(); const corpo = JSON.parse(op.body || '{}');
+    assert.ok(url.includes(`/bot${TOKEN}/`), 'usa o token salvo');
+    chamadas.push({ metodo, corpo });
+    const r = metodo === 'getMe' ? { username: 'MdvAgentesBot' } : metodo === 'sendMessage' ? { message_id: ++mid } : metodo === 'getWebhookInfo' ? { url: 'x' } : true;
+    return { json: async () => ({ ok: true, result: r }) };
+  };
+  return { chamadas, fetchImpl };
+}
+async function montar() {
+  const pool = poolFalso(); const tg = tgFalso(); const fila = [];
+  const t = createTelegramAgentes({ pool, fetchImpl: tg.fetchImpl, logger: { warn() {}, error() {} }, enqueue: async (c, a) => fila.push({ ...c, origem: a.origem }), setorDe: async (jid) => ({ P: 'precisa', R: 'resultados', V: 'vendas' }[jid] || null) });
+  await t.salvarToken({ token: TOKEN });
+  const { link } = await t.parear();
+  const codigo = link.split('start=')[1];
+  const seg = pool.st.cfg.segredo;
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { chat: { id: 555 }, from: { first_name: 'Handielson' }, text: `/start ${codigo}` } });
+  return { pool, tg, fila, t, seg };
+}
+
+test('texto do WhatsApp vira HTML do Telegram sem as instruções de responder no grupo', () => {
+  const h = paraTelegram('🔔 *Alice* · Precisa de você\n<x>\n↩️ Responda esta mensagem com *aprovar* ou *recusar*\n🔢 Nº 1273');
+  assert.match(h, /<b>Alice<\/b>/); assert.match(h, /&lt;x&gt;/); assert.doesNotMatch(h, /Responda/); assert.match(h, /Nº 1273/);
+});
+
+test('botões: 1 proposta = aprovar/recusar; atributo = opções; várias = só o painel', () => {
+  const um = botoesDe('📥 #587 Descrição precisa de ajuda\nResponda com aprovar ou recusar');
+  assert.deepEqual(um.inline_keyboard[0].map((b) => b.callback_data), ['a:587', 'r:587']);
+  const ops = 'Falta atributo na #383 (Tipo de conexão). Opções:\n1) Coaxial\n2) HDMI\n3) USB\nResponda "383 2" ou aprovar';
+  assert.deepEqual(opcoesDe(ops).map((o) => o.rotulo), ['Coaxial', 'HDMI', 'USB']);
+  assert.equal(botoesDe(ops).inline_keyboard[0][0].callback_data, 'o:383:1');
+  const varios = botoesDe('Esperando você: #587, #593, #601 decidir');
+  assert.equal(varios.inline_keyboard.length, 1); assert.ok(varios.inline_keyboard[0][0].url);
+  assert.deepEqual(propostasDe('#1 e #22 e #1'), [1, 22]);
+});
+
+test('token: confere no getMe, liga o webhook com segredo; parear pelo link /start', async () => {
+  const { pool, tg } = await montar();
+  assert.equal(pool.st.cfg.bot, 'MdvAgentesBot');
+  const wh = tg.chamadas.find((c) => c.metodo === 'setWebhook');
+  assert.equal(wh.corpo.url, 'https://api.xiaomipetrolina.com.br/telegram/agentes/webhook');
+  assert.equal(wh.corpo.secret_token.length, 48);
+  assert.equal(pool.st.chats.get('555').nome, 'Handielson');
+  assert.equal(pool.st.cfg.codigo, null, 'o código só vale uma vez');
+});
+
+test('webhook com segredo errado é recusado; chat não pareado não aperta botão', async () => {
+  const { t, fila, seg } = await montar();
+  await assert.rejects(t.webhook({ 'x-telegram-bot-api-secret-token': 'x'.repeat(48) }, {}), /segredo/);
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { callback_query: { id: '1', data: 'a:587', message: { chat: { id: 999 }, message_id: 1 } } });
+  assert.equal(fila.length, 0);
+});
+
+test('espelho: só Precisa de você e Resultados; aprovar, recusar com motivo, escrever motivo e opção viram comando', async () => {
+  const { t, fila, tg, pool, seg } = await montar();
+  assert.equal(await t.espelhar({ jid: 'V', text: 'venda #1 aprovar' }), 0, 'grupo de vendas não vai');
+  assert.equal(await t.espelhar({ jid: 'P', text: '📥 #587 precisa de você', textoNumerado: '📥 #587 precisa de você\n\n🔢 Nº 1300' }), 1);
+  const env = tg.chamadas.filter((c) => c.metodo === 'sendMessage').pop();
+  assert.match(env.corpo.text, /Nº 1300/);
+  const msgId = 102;
+  const cb = (data) => t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { callback_query: { id: 'q', data, message: { chat: { id: 555 }, message_id: msgId } } });
+  await cb('a:587');
+  assert.deepEqual(fila.pop(), { action: 'aprovar', target: '587', origem: 'telegram' });
+  assert.match(tg.chamadas.filter((c) => c.metodo === 'editMessageText').pop().corpo.text, /Aprovando #587/);
+  await cb('r:587');
+  assert.equal(tg.chamadas.filter((c) => c.metodo === 'editMessageReplyMarkup').pop().corpo.reply_markup.inline_keyboard[0][1].callback_data, 'm:587:1');
+  await cb('m:587:2');
+  assert.deepEqual(fila.pop(), { action: 'recusar', target: '587 Título ruim', origem: 'telegram' });
+  await cb('w:587');
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { chat: { id: 555 }, text: 'cor errada' } });
+  assert.deepEqual(fila.pop(), { action: 'recusar', target: '587 cor errada', origem: 'telegram' });
+  await cb('o:383:2');
+  assert.deepEqual(fila.pop(), { action: 'opcao', target: '383 2', origem: 'telegram' });
+  assert.equal(await t.decididas([587]), 1);
+  assert.equal(pool.st.msgs[0].estado, 'decidida');
+});
+
+test('registro: espelha o onGroupSent da Clara e tira os botões quando o painel limpa', async () => {
+  const pool = poolFalso(); const rotas = [];
+  const fastify = { get: (u) => rotas.push(u), post: (u) => rotas.push(u) };
+  let viu = 0, limpou = 0;
+  const monitor = { onGroupSent: async () => { viu++; }, enqueueCommand: async () => ({}) };
+  const clara = { store: { groups: async () => new Map([['P', 'precisa']]) }, limpeza: { limpar: async () => { limpou++; return { ok: true }; } } };
+  registerTelegramAgentes(fastify, { pool, requireAdminBearerToken: () => {}, monitor, clara, logger: { warn() {}, error() {} } });
+  await monitor.onGroupSent({ jid: 'P', text: 'x' });
+  assert.equal(viu, 1, 'a Clara continua recebendo');
+  assert.deepEqual(await clara.limpeza.limpar({ decididas: [1] }), { ok: true }); assert.equal(limpou, 1);
+  assert.ok(rotas.includes('/telegram/agentes/webhook') && rotas.includes('/admin/telegram/token'));
+});
+
+test('deploy: 1 linha depois da Clara; rodar de novo não duplica', () => {
+  const { patch, ANCHOR, MARK } = require('../scripts/deploy-telegram-agentes.cjs');
+  const src = `async function requireAdminBearerToken(r) {}\nconst botMonitorApiVps = 1;\n${ANCHOR}\nfim\n`;
+  const p1 = patch(src);
+  assert.match(p1, new RegExp(`${MARK}[\\s\\S]*registerTelegramAgentes\\(fastify, \\{ pool, requireAdminBearerToken, monitor: botMonitorApiVps, clara: claraComandosVps \\}\\);\\nfim`));
+  assert.equal(patch(p1), p1);
+});

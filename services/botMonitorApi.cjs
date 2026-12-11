@@ -363,7 +363,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
           // A Evolution não devolve pelo webhook o que a própria API mandou; por isso o registro é aqui, no envio.
           if (noGrupo && typeof api.onGroupSent === 'function') {
             const out = await res.json().catch(() => ({}));
-            Promise.resolve().then(() => api.onGroupSent({ jid, text, id: clean(out?.key?.id, 160) || `alerta-${now()}-${crypto.randomBytes(4).toString('hex')}`, divisorId }))
+            Promise.resolve().then(() => api.onGroupSent({ jid, text, textoNumerado, id: clean(out?.key?.id, 160) || `alerta-${now()}-${crypto.randomBytes(4).toString('hex')}`, divisorId })) // telegram-agentes-v1: com o Nº
               .catch((e) => console.warn('[bot-monitor] aviso para a Clara:', e?.message || e));
           }
         }

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1115-leitor-pc-tipo",
+  "version": "v1.2.1116-telegram-agentes",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1115-leitor-pc-tipo",
+  "tag": "v1.2.1116-telegram-agentes",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Cada campo só aceita o tipo dele: EAN não entra mais no IMEI 2 (painel do celular filtra e valida, a tela do PC recusa e mostra no aviso, a API devolve erro).",
+  "summary": "Telegram dos agentes: os avisos do Precisa de você e do Resultados também vão para um bot do Telegram com botões (aprovar, recusar com motivo, opções de atributo); admin em /admin/telegram-agentes para colar o token e parear.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,21 +107,31 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "components/ui/EtiquetaTextoPainel.tsx",
-    "services/leitorTela.ts",
-    "components/admin/LeitorTelaReceptor.tsx",
-    "services/leitorPcServer.cjs",
-    "tmp-tests/leitor-pc.test.cjs",
-    "tmp-tests/leitor-pc-campos.test.mjs",
+    "deploy-vps-server-only.cjs",
+    "infra/nginx/mdv-site-production.conf",
+    "infra/nginx/mdv-site-staging.conf",
+    "layouts/AdminLayout.tsx",
+    "routes/index.tsx",
+    "services/botMonitorApi.cjs",
+    "pages/admin/TelegramAgentesPage.tsx",
+    "scripts/deploy-telegram-agentes.cjs",
+    "services/telegramAgentes.cjs",
+    "tmp-tests/telegram-agentes.test.cjs",
+    "tmp-tests/bot-monitor-api.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1115-leitor-pc-tipo.md"
+    "docs/versoes/2026-12-11-v1.2.1116-telegram-agentes.md"
   ],
   "validations": [
-    "leitor-pc 8/8 (EAN no IMEI 2 → 400)",
-    "leitor-pc-campos 3/3",
-    "etiqueta-texto + site-static ok",
-    "tsc sem erro nos arquivos"
+    "telegram-agentes 7/7",
+    "bot-monitor-api 31/31 (onGroupSent leva textoNumerado)",
+    "clara-* ok",
+    "sync-nginx-spa-routes ok",
+    "server-entrypoints-route-parity ok",
+    "admin-layout ok",
+    "tsc sem erro nos arquivos",
+    "npm run build ok",
+    "vps-telegram-*.cjs: scripts de rede que já falhavam antes (não são desta versão)"
   ],
   "site_release": {
     "status": "publicada",
@@ -308,7 +318,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1114-leitor-pc-app publicada.",
+  "previous_release": "v1.2.1115-leitor-pc-tipo publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

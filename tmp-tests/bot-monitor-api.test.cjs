@@ -336,7 +336,7 @@ test('divisor-separado-v1: a Clara guarda o texto do aviso (sem divisor) e o id 
   await api.alert({ text: 'Proposta #7: corrigir estoque', grupo: 'sistema' });
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(envios, ['Proposta #7: corrigir estoque', '----------------------------']);
-  assert.deepEqual(guardados, [{ jid: '120363000000000002@g.us', text: 'Proposta #7: corrigir estoque', id: 'ID-AVISO', divisorId: 'ID-DIV' }]); // grupo-limpeza-v1: + id do divisor
+  assert.deepEqual(guardados, [{ jid: '120363000000000002@g.us', text: 'Proposta #7: corrigir estoque', textoNumerado: 'Proposta #7: corrigir estoque', id: 'ID-AVISO', divisorId: 'ID-DIV' }]); // grupo-limpeza-v1: + id do divisor
 });
 
 test('divisor-separado-v1: aviso que falhou no grupo não manda divisor e cai no privado', async () => {

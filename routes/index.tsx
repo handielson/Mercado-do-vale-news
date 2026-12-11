@@ -147,6 +147,7 @@ const MarketplaceReturnsPage = lazy(() => import('../pages/admin/sales/Marketpla
 const InsumosPage = lazy(() => import('../pages/admin/settings/InsumosPage')); // insumos-envio-v1
 const ImagensComplementaresPage = lazy(() => import('../pages/admin/settings/ImagensComplementaresPage')); // imagens-complementares-v1
 const LeitorPcPage = lazy(() => import('../pages/admin/LeitorPcPage')); // leitor-pc-v1
+const TelegramAgentesPage = lazy(() => import('../pages/admin/TelegramAgentesPage')); // telegram-agentes-v1
 const BlingPage = lazy(() => import('../pages/admin/settings/BlingPage'));
 const ShopeePage = lazy(() => import('../pages/admin/settings/ShopeePage'));
 const ShopeeTemplatesPage = lazy(() => import('../pages/admin/settings/ShopeeTemplatesPage'));
@@ -354,6 +355,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute requireAdmin={true}>
         <AdminLayout><MarketplaceReturnsPage /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/admin/telegram-agentes", // telegram-agentes-v1: avisos dos agentes no Telegram com botões
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><TelegramAgentesPage /></AdminLayout>
       </ProtectedRoute>
     )
   },

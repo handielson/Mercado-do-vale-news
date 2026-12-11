@@ -1,3 +1,10 @@
+# v1.2.1116-telegram-agentes
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).
+Avisos dos agentes no Telegram com botões. Registro: `docs/versoes/2026-12-11-v1.2.1116-telegram-agentes.md`.
+
+---
+
 # v1.2.1115-leitor-pc-tipo
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).

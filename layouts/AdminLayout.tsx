@@ -226,6 +226,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
         { to: '/admin/whatsapp/novo-bot', icon: <Bot size={18} />, label: 'Novo Bot', keywords: 'n8n novo bot reset bloquear cliente fluxo memoria contexto' },
         { to: '/admin/whatsapp/mensagens', icon: <MessageSquareDashed size={18} />, label: 'Mensagens WhatsApp', keywords: 'whatsapp conversas atendimento mensagens historico humano' },
         { to: '/admin/settings/telegram', icon: <Send size={18} />, label: 'Bot do Telegram', keywords: 'automacoes bot telegram robo respostas' },
+        { to: '/admin/telegram-agentes', icon: <Send size={18} />, label: 'Telegram dos agentes', keywords: 'telegram agentes botoes aprovar recusar propostas avisos precisa de voce resultados' }, // telegram-agentes-v1
         { to: '/admin/settings/email', icon: <Mail size={18} />, label: 'E-mail', keywords: 'email templates html cadastro promocao compra' },
         { to: '/admin/settings/integrations', icon: <Landmark size={18} />, label: 'Gateways Pagamento', keywords: 'mercado pago pagar.me stripe' },
       ]

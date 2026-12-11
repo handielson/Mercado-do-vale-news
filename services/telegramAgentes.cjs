@@ -1,0 +1,267 @@
+'use strict';
+
+// telegram-agentes-v1 (11/12/2026). Dono: "quero fazer esses bot no telegram com botões, para parar de ter que escrever".
+// Os avisos dos grupos 📥 Precisa de você e 📊 Resultados também vão para o bot do Telegram, com botões:
+//   proposta → ✅ Aprovar · ❌ Recusar (motivos prontos ou ✍️ escrever) · 👁 Painel; atributo → um botão por opção.
+// O toque vira o mesmo comando do WhatsApp ("aprovar 587") na fila dos agentes (agent_monitor_commands): o painel aplica em até 1 min.
+// Quando a proposta é decidida (por qualquer caminho), a mensagem do Telegram perde os botões e ganha "✅ Decidida".
+// Segurança: só os chats pareados (link com código de 10 min, gerado no admin) apertam; o webhook confere o segredo do Telegram;
+// o token fica só no banco (nunca volta na resposta nem no log).
+const crypto = require('node:crypto');
+
+const SETORES = ['precisa', 'resultados'];
+const MOTIVOS = ['Sem motivo', 'Preço ou margem', 'Título ruim', 'Foto ruim', 'Informação errada', 'Não quero vender'];
+const PAINEL = 'https://servidor.mercadodovale.com.br/agentes.html';
+const RE_PROPOSTA = /#(\d{1,6})\b/g;
+const clean = (v, n = 500) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, n);
+const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const uniq = (a) => [...new Set(a)];
+
+/** Texto do WhatsApp → HTML do Telegram (*negrito* → <b>), sem as instruções de responder no grupo. */
+function paraTelegram(texto) {
+  const linhas = String(texto ?? '').split('\n').filter((l) => !/^\s*↩️?\s*Responda|No grupo, responda|responda (esta|a) mensagem/i.test(l));
+  return esc(linhas.join('\n').trim()).replace(/\*([^*\n]{1,200})\*/g, '<b>$1</b>').replace(/_([^_\n]{1,200})_/g, '<i>$1</i>').slice(0, 3900);
+}
+/** Números de proposta do aviso (#587), na ordem. */
+function propostasDe(texto) { return uniq([...String(texto ?? '').matchAll(RE_PROPOSTA)].map((m) => Number(m[1])).filter((n) => n > 0)); }
+/** Opções numeradas do aviso de atributo ("1) Coaxial", "2. HDMI") — só quando o aviso fala de opção. */
+function opcoesDe(texto) {
+  const t = String(texto ?? '');
+  if (!/op[çc][ãa]o|opç[õo]es|responda .*\d/i.test(t)) return [];
+  const out = [];
+  for (const l of t.split('\n')) {
+    const m = /^\s*(?:\*?)(\d{1,2})\s*[).:-]\s*\*?\s*(.{1,60})$/.exec(l);
+    if (m && !out.some((x) => x.k === Number(m[1]))) out.push({ k: Number(m[1]), rotulo: clean(m[2].replace(/\*/g, ''), 30) });
+  }
+  return out.length >= 2 ? out.slice(0, 12) : [];
+}
+/** Botões do aviso. Uma proposta só: aprovar/recusar (e opções se tiver). Várias: só o painel. */
+function botoesDe(texto) {
+  const nums = propostasDe(texto);
+  const pedeDecisao = /aprovar|recusar|precisa de você|esperando (a sua|você)|decid/i.test(String(texto ?? ''));
+  const linhas = [];
+  if (nums.length === 1 && pedeDecisao) {
+    const n = nums[0];
+    const ops = opcoesDe(texto);
+    if (ops.length) for (let i = 0; i < ops.length; i += 2) linhas.push(ops.slice(i, i + 2).map((o) => ({ text: `${o.k}) ${o.rotulo}`, callback_data: `o:${n}:${o.k}` })));
+    linhas.push([{ text: '✅ Aprovar', callback_data: `a:${n}` }, { text: '❌ Recusar', callback_data: `r:${n}` }]);
+  }
+  linhas.push([{ text: '👁 Painel', url: PAINEL }]);
+  return { inline_keyboard: linhas };
+}
+
+function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = console, now = () => Date.now(), enqueue, setorDe, apiBase = 'https://api.xiaomipetrolina.com.br' } = {}) {
+  let pronto = null;
+  const ensure = () => (pronto ||= (async () => {
+    await pool.query(`CREATE TABLE IF NOT EXISTS telegram_agentes_config (id TINYINT PRIMARY KEY, token VARCHAR(200) NULL, bot VARCHAR(80) NULL,
+      segredo CHAR(48) NULL, codigo CHAR(8) NULL, codigo_expira DATETIME NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS telegram_agentes_chats (chat_id BIGINT PRIMARY KEY, nome VARCHAR(80) NULL, ativo TINYINT NOT NULL DEFAULT 1,
+      criado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS telegram_agentes_msgs (id BIGINT AUTO_INCREMENT PRIMARY KEY, chat_id BIGINT NOT NULL, message_id BIGINT NOT NULL,
+      nums VARCHAR(200) NOT NULL DEFAULT '', html MEDIUMTEXT NOT NULL, estado VARCHAR(12) NOT NULL DEFAULT 'aberta', criado DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_estado (estado, criado)) DEFAULT CHARSET=utf8mb4`);
+  })().catch((e) => { pronto = null; throw e; }));
+  const erro = (st, msg) => Object.assign(new Error(msg), { statusCode: st });
+  const escrevendo = new Map(); // chat_id → { n, ate } (✍️ motivo da recusa)
+
+  async function config() { await ensure(); const [r] = await pool.query('SELECT token, bot, segredo, codigo, UNIX_TIMESTAMP(codigo_expira) AS expira FROM telegram_agentes_config WHERE id = 1'); return r?.[0] || null; }
+  async function tg(metodo, corpo, token0 = null) {
+    const token = token0 || (await config())?.token;
+    if (!token) throw erro(409, 'Bot do Telegram não configurado.');
+    const r = await fetchImpl(`https://api.telegram.org/bot${token}/${metodo}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}), signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    if (!j?.ok) throw erro(502, `Telegram ${metodo}: ${clean(j?.description || r.status, 160)}`);
+    return j.result;
+  }
+  async function chats() { await ensure(); const [r] = await pool.query('SELECT chat_id, nome FROM telegram_agentes_chats WHERE ativo = 1 ORDER BY criado'); return (r || []).map((x) => ({ id: String(x.chat_id), nome: x.nome || '' })); }
+  async function autorizado(chatId) { const [r] = await pool.query('SELECT 1 FROM telegram_agentes_chats WHERE chat_id = ? AND ativo = 1', [String(chatId)]); return !!r?.length; }
+
+  // ---------- admin ----------
+  async function estado() {
+    const c = await config();
+    let webhook = null;
+    if (c?.token) { try { const w = await tg('getWebhookInfo', {}); webhook = { ok: !!w.url && !w.last_error_message, erro: clean(w.last_error_message, 160) || null, pendentes: w.pending_update_count || 0 }; } catch (e) { webhook = { ok: false, erro: clean(e.message, 160) }; } }
+    return { configurado: !!c?.token, bot: c?.bot || null, webhook, chats: (await chats()).map((x) => ({ id: `…${x.id.slice(-4)}`, chat: x.id, nome: x.nome })) };
+  }
+  async function salvarToken(b = {}) {
+    const token = String(b.token || '').trim();
+    if (!/^\d{5,15}:[\w-]{30,60}$/.test(token)) throw erro(400, 'Token inválido. Copie o token inteiro que o @BotFather mandou.');
+    const me = await tg('getMe', {}, token);
+    const segredo = crypto.randomBytes(24).toString('hex');
+    await tg('setWebhook', { url: `${apiBase}/telegram/agentes/webhook`, secret_token: segredo, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true }, token);
+    await ensure();
+    await pool.query(`INSERT INTO telegram_agentes_config (id, token, bot, segredo) VALUES (1, ?, ?, ?) ON DUPLICATE KEY UPDATE token = VALUES(token), bot = VALUES(bot), segredo = VALUES(segredo)`, [token, clean(me.username, 80), segredo]);
+    return { ok: true, bot: me.username };
+  }
+  async function parear() {
+    const c = await config();
+    if (!c?.token) throw erro(409, 'Salve o token do bot primeiro.');
+    const codigo = String(crypto.randomInt(0, 1e8)).padStart(8, '0');
+    await pool.query('UPDATE telegram_agentes_config SET codigo = ?, codigo_expira = DATE_ADD(NOW(), INTERVAL 10 MINUTE) WHERE id = 1', [codigo]);
+    return { ok: true, link: `https://t.me/${c.bot}?start=${codigo}`, validoMin: 10 };
+  }
+  async function remover(b = {}) { await ensure(); await pool.query('UPDATE telegram_agentes_chats SET ativo = 0 WHERE chat_id = ?', [String(b.chat || '')]); return { ok: true }; }
+  async function teste() {
+    const lista = await chats();
+    if (!lista.length) throw erro(409, 'Nenhum Telegram pareado.');
+    const texto = '🧪 <b>Teste do bot dos agentes</b>\n\nOs avisos do 📥 Precisa de você e do 📊 Resultados chegam aqui, com botões.';
+    for (const c of lista) await tg('sendMessage', { chat_id: c.id, text: texto, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '👁 Painel', url: PAINEL }]] } });
+    return { ok: true, enviados: lista.length };
+  }
+
+  // ---------- espelho dos grupos ----------
+  async function espelhar({ jid, text: text0, textoNumerado } = {}) {
+    const text = textoNumerado || text0; // com o "🔢 Nº" do grupo, para copiar e pedir para ver
+    try {
+      const setor = setorDe ? await setorDe(jid) : null;
+      if (!SETORES.includes(setor)) return 0;
+      const c = await config(); if (!c?.token) return 0;
+      const lista = await chats(); if (!lista.length) return 0;
+      const html = paraTelegram(text); if (!html) return 0;
+      const teclado = botoesDe(text);
+      const nums = propostasDe(text);
+      const temBotao = teclado.inline_keyboard.some((l) => l.some((b) => b.callback_data));
+      let n = 0;
+      for (const ch of lista) {
+        try {
+          const m = await tg('sendMessage', { chat_id: ch.id, text: html, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: teclado });
+          if (temBotao) await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html) VALUES (?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html]);
+          n++;
+        } catch (e) { logger.warn?.(`[telegram] envio: ${clean(e?.message || e, 160)}`); }
+      }
+      return n;
+    } catch (e) { logger.warn?.(`[telegram] espelho: ${clean(e?.message || e, 160)}`); return 0; }
+  }
+  /** Propostas decididas (o painel manda para limpar o WhatsApp): a mensagem do Telegram perde os botões. */
+  async function decididas(lista = []) {
+    try {
+      const feitas = new Set((Array.isArray(lista) ? lista : []).map(Number).filter((n) => n > 0));
+      if (!feitas.size) return 0;
+      await ensure();
+      const [rows] = await pool.query("SELECT id, chat_id, message_id, nums, html FROM telegram_agentes_msgs WHERE estado IN ('aberta','fila') AND criado > NOW() - INTERVAL 7 DAY ORDER BY id LIMIT 300");
+      let n = 0;
+      for (const r of rows || []) {
+        const nums = String(r.nums).split(',').map(Number).filter(Boolean);
+        if (!nums.length || !nums.every((x) => feitas.has(x))) continue;
+        try { await tg('editMessageText', { chat_id: String(r.chat_id), message_id: Number(r.message_id), text: `${r.html}\n\n✅ <b>Decidida</b>`.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: { inline_keyboard: [] } }); } catch {}
+        await pool.query("UPDATE telegram_agentes_msgs SET estado = 'decidida' WHERE id = ?", [r.id]);
+        n++;
+      }
+      return n;
+    } catch (e) { logger.warn?.(`[telegram] decididas: ${clean(e?.message || e, 160)}`); return 0; }
+  }
+
+  // ---------- webhook ----------
+  async function marcar(chatId, messageId, rodape, teclado = { inline_keyboard: [] }) {
+    const [r] = await pool.query('SELECT id, html FROM telegram_agentes_msgs WHERE chat_id = ? AND message_id = ? LIMIT 1', [String(chatId), Number(messageId)]);
+    const html = r?.[0]?.html;
+    if (html) {
+      await pool.query("UPDATE telegram_agentes_msgs SET estado = 'fila' WHERE id = ?", [r[0].id]);
+      await tg('editMessageText', { chat_id: String(chatId), message_id: Number(messageId), text: `${html}\n\n${rodape}`.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: teclado });
+    } else await tg('editMessageReplyMarkup', { chat_id: String(chatId), message_id: Number(messageId), reply_markup: teclado });
+  }
+  const hora = () => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Recife' }).format(new Date(now()));
+  async function comando(action, target, chatId) { await enqueue({ action, target: clean(target, 300) }, { phone: '', origem: 'telegram', chat: String(chatId) }); }
+
+  async function callback(q) {
+    const chatId = q?.message?.chat?.id; const msgId = q?.message?.message_id;
+    const responder = (text) => tg('answerCallbackQuery', { callback_query_id: q.id, text: clean(text, 190) }).catch(() => {});
+    if (!chatId || !(await autorizado(chatId))) return responder('Este Telegram não está pareado.');
+    const [tipo, a, b] = String(q.data || '').split(':');
+    const n = Number(a);
+    if (!Number.isInteger(n) || n <= 0) return responder('Botão inválido.');
+    if (tipo === 'a') { await comando('aprovar', String(n), chatId); await marcar(chatId, msgId, `⏳ <b>Aprovando #${n}</b> (${hora()}) — o servidor aplica em até 1 min.`); return responder(`#${n}: aprovando…`); }
+    if (tipo === 'r') {
+      const linhas = []; for (let i = 0; i < MOTIVOS.length; i += 2) linhas.push(MOTIVOS.slice(i, i + 2).map((m, j) => ({ text: m, callback_data: `m:${n}:${i + j}` })));
+      linhas.push([{ text: '✍️ Escrever motivo', callback_data: `w:${n}` }, { text: '↩️ Voltar', callback_data: `v:${n}` }]);
+      await tg('editMessageReplyMarkup', { chat_id: String(chatId), message_id: msgId, reply_markup: { inline_keyboard: linhas } });
+      return responder('Escolha o motivo da recusa.');
+    }
+    if (tipo === 'v') { await tg('editMessageReplyMarkup', { chat_id: String(chatId), message_id: msgId, reply_markup: { inline_keyboard: [[{ text: '✅ Aprovar', callback_data: `a:${n}` }, { text: '❌ Recusar', callback_data: `r:${n}` }], [{ text: '👁 Painel', url: PAINEL }]] } }); return responder(''); }
+    if (tipo === 'm') {
+      const motivo = MOTIVOS[Number(b)] ?? MOTIVOS[0];
+      await comando('recusar', motivo === MOTIVOS[0] ? String(n) : `${n} ${motivo}`, chatId);
+      await marcar(chatId, msgId, `⏳ <b>Recusando #${n}</b> (${hora()})${motivo === MOTIVOS[0] ? '' : ` — motivo: ${esc(motivo)}`}.`);
+      return responder(`#${n}: recusando…`);
+    }
+    if (tipo === 'w') {
+      escrevendo.set(String(chatId), { n, msgId, ate: now() + 10 * 60e3 });
+      await tg('sendMessage', { chat_id: String(chatId), text: `✍️ Escreva o motivo da recusa da #${n}:`, reply_markup: { force_reply: true, input_field_placeholder: `Motivo da #${n}` } });
+      return responder('Escreva o motivo.');
+    }
+    if (tipo === 'o') {
+      const k = Number(b);
+      if (!Number.isInteger(k) || k <= 0) return responder('Opção inválida.');
+      await comando('opcao', `${n} ${k}`, chatId);
+      await marcar(chatId, msgId, `⏳ <b>#${n}: opção ${k}</b> (${hora()}) — o servidor coloca no anúncio e confere em até 1 min.`);
+      return responder(`#${n}: opção ${k}`);
+    }
+    return responder('Botão desconhecido.');
+  }
+
+  async function mensagem(m) {
+    const chatId = m?.chat?.id; const texto = clean(m?.text, 600);
+    if (!chatId || !texto) return;
+    const inicio = /^\/start(?:\s+(\d{8}))?$/.exec(texto);
+    if (inicio) {
+      if (await autorizado(chatId)) return tg('sendMessage', { chat_id: String(chatId), text: '✅ Este Telegram já está pareado com os agentes do MdV.' });
+      const c = await config();
+      if (!inicio[1] || !c?.codigo || String(c.codigo) !== inicio[1] || !(Number(c.expira) * 1000 > now())) return tg('sendMessage', { chat_id: String(chatId), text: 'Para parear, gere o link em Admin → Telegram dos agentes e toque nele de novo.' });
+      const nome = clean([m.from?.first_name, m.from?.last_name].filter(Boolean).join(' ') || m.from?.username, 80);
+      await pool.query('INSERT INTO telegram_agentes_chats (chat_id, nome, ativo) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE ativo = 1, nome = VALUES(nome)', [String(chatId), nome]);
+      await pool.query('UPDATE telegram_agentes_config SET codigo = NULL, codigo_expira = NULL WHERE id = 1');
+      return tg('sendMessage', { chat_id: String(chatId), text: `✅ Pareado, ${nome || 'tudo certo'}!\nOs avisos do 📥 Precisa de você e do 📊 Resultados vão chegar aqui, com botões.` });
+    }
+    if (!(await autorizado(chatId))) return;
+    const esp = escrevendo.get(String(chatId));
+    if (esp && esp.ate > now()) {
+      escrevendo.delete(String(chatId));
+      await comando('recusar', `${esp.n} ${texto}`, chatId);
+      try { await marcar(chatId, esp.msgId, `⏳ <b>Recusando #${esp.n}</b> (${hora()}) — motivo: ${esc(texto)}.`); } catch {}
+      return tg('sendMessage', { chat_id: String(chatId), text: `❌ Recusando a #${esp.n} com o motivo. O servidor aplica em até 1 min.` });
+    }
+    return tg('sendMessage', { chat_id: String(chatId), text: 'Use os botões das mensagens. Para algo diferente, mande no grupo do WhatsApp por enquanto.' });
+  }
+
+  async function webhook(headers = {}, body = {}) {
+    const c = await config();
+    const seg = String(headers['x-telegram-bot-api-secret-token'] || '');
+    if (!c?.segredo || seg.length !== c.segredo.length || !crypto.timingSafeEqual(Buffer.from(seg), Buffer.from(c.segredo))) throw erro(401, 'segredo inválido');
+    try {
+      if (body.callback_query) await callback(body.callback_query);
+      else if (body.message) await mensagem(body.message);
+    } catch (e) { logger.warn?.(`[telegram] webhook: ${clean(e?.message || e, 160)}`); }
+    return { ok: true };
+  }
+
+  function register(fastify, { requireAdminBearerToken }) {
+    const resp = (fn) => async (request, reply) => {
+      try { reply.header('Cache-Control', 'no-store'); return await fn(request); }
+      catch (e) { if (e?.statusCode) return reply.code(e.statusCode).send({ error: e.message }); logger.error?.('[telegram]', clean(e?.message || e, 200)); return reply.code(500).send({ error: 'Falha no Telegram dos agentes.' }); }
+    };
+    const admin = { preHandler: requireAdminBearerToken };
+    fastify.post('/telegram/agentes/webhook', resp((r) => webhook(r.headers || {}, r.body || {})));
+    fastify.get('/admin/telegram/estado', admin, resp(() => estado()));
+    fastify.post('/admin/telegram/token', admin, resp((r) => salvarToken(r.body || {})));
+    fastify.post('/admin/telegram/parear', admin, resp(() => parear()));
+    fastify.post('/admin/telegram/remover', admin, resp((r) => remover(r.body || {})));
+    fastify.post('/admin/telegram/teste', admin, resp(() => teste()));
+  }
+
+  return { estado, salvarToken, parear, remover, teste, espelhar, decididas, webhook, callback, mensagem, register };
+}
+
+/** Liga no servidor: espelha o que a Clara registra dos grupos e tira os botões quando o painel limpa as decididas. */
+function registerTelegramAgentes(fastify, { pool, requireAdminBearerToken, monitor, clara, logger = console } = {}) {
+  const t = createTelegramAgentes({ pool, logger,
+    enqueue: (command, admin) => monitor.enqueueCommand({ command, admin }),
+    setorDe: async (jid) => (await clara.store.groups()).get(jid) || null });
+  t.register(fastify, { requireAdminBearerToken });
+  const antes = monitor.onGroupSent;
+  monitor.onGroupSent = async (x) => { try { if (typeof antes === 'function') await antes(x); } finally { t.espelhar(x).catch(() => {}); } };
+  const limparAntes = clara.limpeza.limpar.bind(clara.limpeza);
+  clara.limpeza.limpar = async (b = {}) => { const r = await limparAntes(b); t.decididas(b.decididas || []).catch(() => {}); return r; };
+  return t;
+}
+
+module.exports = { createTelegramAgentes, registerTelegramAgentes, paraTelegram, propostasDe, opcoesDe, botoesDe, MOTIVOS };

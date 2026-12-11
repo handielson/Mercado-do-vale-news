@@ -1300,6 +1300,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // telegram-agentes-v1: avisos dos agentes no bot do Telegram com botões (módulo novo + 1 linha depois da Clara)
+  if (process.argv.includes('--telegram-agentes-only') || process.argv.includes('--telegram-agentes-check')) {
+    await require('./scripts/deploy-telegram-agentes.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--telegram-agentes-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // leitor-pc-v1: celular vira leitor de código do PC (módulo novo + 1 linha no server.js)
   if (process.argv.includes('--leitor-pc-only') || process.argv.includes('--leitor-pc-check')) {
     await require('./scripts/deploy-leitor-pc.cjs').deploy({appDir,apiProc,exec,root:__dirname,
