@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1099-plataformas-comunicados",
+  "version": "v1.2.1100-waha-saude",
   "date": "2026-12-10",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1099-plataformas-comunicados",
+  "tag": "v1.2.1100-waha-saude",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Rota GET /agent/monitor/plataformas/comunicados: comunicados do ML (/communications/notices) e notificações da Central da Shopee (2 contas, sem as de pedido) para a Elisa analisar mudanças de plataforma.",
+  "summary": "WAHA (Status do WhatsApp) no retrato do Doutor Davi: status da sessão, RAM, pico 24 h e último reinício, lidos do vigia da VPS (/var/lib/mdv/waha-saude.json).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,14 +107,14 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/agentShopeeDraft.cjs",
-    "tmp-tests/plataformas-comunicados.test.cjs",
+    "services/botMonitorApi.cjs",
+    "tmp-tests/waha-saude.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1099-plataformas-comunicados.md"
+    "docs/versoes/2026-12-10-v1.2.1100-waha-saude.md"
   ],
   "validations": [
-    "plataformas-comunicados + shopee-sku-vivo + agent-shopee: 17/17"
+    "waha-saude + bot-monitor-api: 34/34"
   ],
   "site_release": {
     "status": "publicada",
@@ -217,7 +217,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --agent-shopee-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --bot-monitor-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -301,5 +301,16 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1098-shopee-sku-vivo publicada."
+  "previous_release": "v1.2.1099-plataformas-comunicados publicada.",
+  "waha_vigia": {
+    "script": "/root/mdv-ops/waha-vigia.py",
+    "cron": [
+      "*/5 * * * * (vigia: status + RAM)",
+      "0 7 * * * (4h Recife: reinício programado, espera WORKING até 3 min, tenta 2x)"
+    ],
+    "saida": "/var/lib/mdv/waha-saude.json",
+    "historico": "/var/log/mdv-waha-ram.csv",
+    "log": "/var/log/mdv-waha-vigia.log",
+    "teste_reinicio": "10/12 23:30: docker restart sem QR, WORKING em 56 s; RAM 5,3 GiB -> 2,3 GiB. Sem limite de memória (começa com ~2,3-2,9 GiB)."
+  }
 }

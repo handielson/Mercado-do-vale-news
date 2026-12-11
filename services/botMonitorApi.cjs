@@ -55,6 +55,8 @@ function parseAgentCommand(value) {
 }
 
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const WAHA_SAUDE_PADRAO = '/var/lib/mdv/waha-saude.json';
 const { createBotErrorLibrary } = require('./botErrorLibrary.cjs');
 const { createAgentMonitorLock } = require('./agentMonitorLock.cjs');
 // agent-monitor-parcelas-v1: parcelas no cartão pela tabela da maquininha (mesma regra do PDV).
@@ -143,7 +145,7 @@ function responseTimes(rows) {
 }
 
 function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now(),
-  divisorDelayMs = DIVISOR_DELAY_MS, focusOffer = null } = {}) {
+  divisorDelayMs = DIVISOR_DELAY_MS, focusOffer = null, wahaSaudePath = process.env.MDV_WAHA_SAUDE_PATH || WAHA_SAUDE_PADRAO } = {}) {
   const foco = focusOffer || createBotFocusOffer({ pool, now });
   const expected = Buffer.from(String(key || ''));
   const evo = {
@@ -156,6 +158,24 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     if (expected.length < 32) return false;
     const got = Buffer.from(String(headers['x-agent-key'] || ''));
     return got.length === expected.length && crypto.timingSafeEqual(got, expected);
+  }
+
+  // waha-saude-v1 (10/12/2026): WAHA (Status do WhatsApp) no retrato do Doutor Davi.
+  // O vigia da VPS (/root/mdv-ops/waha-vigia.py, cron 5 min) grava status da sessão + RAM do container nesse JSON.
+  // Por quê: o WAHA chegou a 5,3 GiB sem ninguém ver; os agendamentos de Status dependem dele.
+  // Sem arquivo/arquivo quebrado = { status: 'desconhecido' } (o Davi mostra aviso, não queda).
+  function wahaSaude() {
+    try {
+      const o = JSON.parse(fs.readFileSync(wahaSaudePath, 'utf8'));
+      const num = (v) => (Number.isFinite(Number(v)) && v !== null ? Number(v) : null);
+      const r = o?.ultimoReinicio && typeof o.ultimoReinicio === 'object' ? o.ultimoReinicio : null;
+      return {
+        status: clean(o?.status || 'desconhecido', 30), em: clean(o?.em || '', 25), ram_mib: num(o?.ramMiB),
+        pico_ram_24h_mib: num(o?.picoRam24hMiB), livre_vps_mib: num(o?.livreVpsMiB), iniciado_em: clean(o?.iniciadoEm || '', 25),
+        falhas_seguidas: num(o?.falhasSeguidas) || 0,
+        ultimo_reinicio: r ? { em: clean(r.em || '', 25), ok: !!r.ok, segundos: num(r.segundos), tentativas: num(r.tentativas) } : null,
+      };
+    } catch { return { status: 'desconhecido', note: 'vigia do WAHA sem dados' }; }
   }
 
   async function evolutionState() {
@@ -256,6 +276,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
       hours,
       bot_paused: !!(global?.[0] && Number(global[0].paused)),
       evolution: await evolutionState(),
+      waha: wahaSaude(),
       response_times: responseTimes(rows),
       totals: { messages: rows.length, inbound: rows.filter((r) => r.direction === 'inbound').length, conversations: conversations.length },
       conversations,
@@ -506,7 +527,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   }
 
   // clara-sucesso-v1: api.onGroupSent é ligado pela Clara (claraComandosServer); sem ela, nada muda.
-  const api = { authorize, snapshot, evolutionState, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog,
+  const api = { authorize, snapshot, evolutionState, wahaSaude, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog,
     // bot-focus-offer-v1: ganchos de /n8n-bot/messages/log (foco explícito ou mensagem dos agentes) e da mensagem manual da equipe
     focoFromLog: (body) => foco.fromLog(body), focoFromManual: (input) => foco.fromManual(input), onGroupSent: null };
   return api;

@@ -1,3 +1,10 @@
+# v1.2.1100-waha-saude
+
+Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
+WAHA no retrato do Doutor Davi (status + RAM, vigia a cada 5 min e reinício às 4h). Registro: `docs/versoes/2026-12-10-v1.2.1100-waha-saude.md`.
+
+---
+
 # v1.2.1099-plataformas-comunicados
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).
