@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1105-clara-citar",
+  "version": "v1.2.1106-aniversario-resposta",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1105-clara-citar",
+  "tag": "v1.2.1106-aniversario-resposta",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Clara: citando a mensagem da proposta não precisa do número (aprovar, recusar, \"2\" no atributo, \"opção 2\" na reunião); sem citar e sem número ela pergunta (não usa mais o último aviso).",
+  "summary": "\"Obrigado\" depois dos parabéns de aniversário: 1 resposta própria (\"Nós que agradecemos, <nome>! 🥳…\") e depois silêncio; não vai ao robô (n8n); parabéns e agradecimento entram no histórico da conversa.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,14 +107,18 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/claraComandos.cjs",
-    "tmp-tests/clara-citar.test.cjs",
+    "services/aniversarioResposta.cjs",
+    "services/evolutionWebhookRelay.cjs",
+    "scripts/deploy-aniversario-resposta.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/aniversario-resposta.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1105-clara-citar.md"
+    "docs/versoes/2026-12-11-v1.2.1106-aniversario-resposta.md"
   ],
   "validations": [
-    "clara-citar 7/7; clara, email-gcode, grupo-limpeza, msg-ok, bot-monitor: 86/86"
+    "aniversario-resposta 6/6",
+    "evolution-webhook-relay + clara-comandos 27/27"
   ],
   "site_release": {
     "status": "publicada",
@@ -217,7 +221,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --grupo-limpeza-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --aniversario-resposta-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -301,7 +305,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1104-email-gcode-previa publicada.",
+  "previous_release": "v1.2.1105-clara-citar publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

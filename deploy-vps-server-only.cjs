@@ -1291,6 +1291,24 @@ async function main() {
     conn.end(); return;
   }
   // grupo-limpeza-v1: proposta decidida sai do grupo (aviso, divisor, comando do dono e respostas); só módulos
+  // aniversario-resposta-v1: "obrigado" depois dos parabéns tem resposta própria (gancho no relay da Evolution)
+  if (process.argv.includes('--aniversario-resposta-only') || process.argv.includes('--aniversario-resposta-check')) {
+    await require('./scripts/deploy-aniversario-resposta.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--aniversario-resposta-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
+  // leitor-pc-v1: celular vira leitor de código do PC (módulo novo + 1 linha no server.js)
+  if (process.argv.includes('--leitor-pc-only') || process.argv.includes('--leitor-pc-check')) {
+    await require('./scripts/deploy-leitor-pc.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--leitor-pc-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--grupo-limpeza-only') || process.argv.includes('--grupo-limpeza-check')) {
     await require('./scripts/deploy-grupo-limpeza.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--grupo-limpeza-check'),

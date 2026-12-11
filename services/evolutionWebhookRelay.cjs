@@ -52,8 +52,10 @@ function shouldRelayEvolutionEvent(body) {
   return !(statuses.length && statuses.every((status) => ACK_STATUSES.has(status)));
 }
 
-function registerEvolutionWebhookRelay(fastify, { targetUrl = N8N_BOT_WEBHOOK_URL, instanceName = '', fetchImpl = globalThis.fetch, guard, logger = console, onGroupEvent = null } = {}) {
-  const stats = { since: new Date().toISOString(), relayed: 0, dropped: 0, failed: 0, rejected: 0, groups: 0, lastRelayAt: null, lastDropAt: null, lastError: null, groupHandler: typeof onGroupEvent === 'function' };
+// aniversario-resposta-v1 (11/12/2026): onDirectMessage(body) → { tratou: true } = a API já cuidou (ex.: "obrigado" depois dos
+// parabéns de aniversário) e a mensagem NÃO vai ao n8n. Falha ou demora no gancho = segue para o n8n como antes.
+function registerEvolutionWebhookRelay(fastify, { targetUrl = N8N_BOT_WEBHOOK_URL, instanceName = '', fetchImpl = globalThis.fetch, guard, logger = console, onGroupEvent = null, onDirectMessage = null } = {}) {
+  const stats = { since: new Date().toISOString(), relayed: 0, dropped: 0, failed: 0, rejected: 0, groups: 0, direct: 0, lastRelayAt: null, lastDropAt: null, lastError: null, groupHandler: typeof onGroupEvent === 'function' };
   fastify.post('/webhooks/evolution/whatsapp', { bodyLimit: 64 * 1024 * 1024 }, async (req, reply) => {
     const body = req.body && typeof req.body === 'object' ? req.body : null;
     if (!body) { stats.rejected += 1; return reply.code(400).send({ ok: false, error: 'JSON obrigatório' }); }
@@ -66,6 +68,12 @@ function registerEvolutionWebhookRelay(fastify, { targetUrl = N8N_BOT_WEBHOOK_UR
     if (!shouldRelayEvolutionEvent(body)) {
       stats.dropped += 1; stats.lastDropAt = new Date().toISOString();
       return { ok: true, relayed: false };
+    }
+    if (typeof onDirectMessage === 'function') {
+      try {
+        const r = await Promise.race([Promise.resolve().then(() => onDirectMessage(body)), new Promise((ok) => setTimeout(() => ok(null), 8000))]);
+        if (r?.tratou) { stats.direct += 1; return { ok: true, relayed: false, tratado: r.acao || true }; }
+      } catch (error) { logger.warn?.('[evolution-webhook-relay] gancho direto:', error?.message || error); }
     }
     try {
       const response = await fetchImpl(targetUrl, {
