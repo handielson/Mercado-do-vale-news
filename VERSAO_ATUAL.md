@@ -1,3 +1,10 @@
+# v1.2.1101-email-gcode
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+E-mail do G-Code no grupo 📧 Email GCode e resposta pelo WhatsApp. Registro: `docs/versoes/2026-12-11-v1.2.1101-email-gcode.md`.
+
+---
+
 # v1.2.1100-waha-saude
 
 Data: 10/12/2026. Branch: `main`. Status: **publicada** (API).

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1100-waha-saude",
-  "date": "2026-12-10",
+  "version": "v1.2.1101-email-gcode",
+  "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1100-waha-saude",
+  "tag": "v1.2.1101-email-gcode",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "WAHA (Status do WhatsApp) no retrato do Doutor Davi: status da sessão, RAM, pico 24 h e último reinício, lidos do vigia da VPS (/var/lib/mdv/waha-saude.json).",
+  "summary": "E-mail do G-Code no WhatsApp: grupo gcode aceito (📧 Email GCode, e-mail completo até 15 mil letras, 40/h próprio, fora do fim do dia); responder citando o aviso \"✉️ E-mail <n>\" vira resposta do e-mail (comando email-resp para o painel).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,14 +107,17 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
+    "services/claraComandos.cjs",
+    "services/claraComandosServer.cjs",
     "services/botMonitorApi.cjs",
-    "tmp-tests/waha-saude.test.cjs",
+    "tmp-tests/email-gcode.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-10-v1.2.1100-waha-saude.md"
+    "docs/versoes/2026-12-11-v1.2.1101-email-gcode.md"
   ],
   "validations": [
-    "waha-saude + bot-monitor-api: 34/34"
+    "email-gcode: 6/6",
+    "clara/bot-monitor/grupo-limpeza/msg-ok/msg-numero/waha-saude/marketplace-sales-group: 85/85"
   ],
   "site_release": {
     "status": "publicada",
@@ -217,7 +220,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --bot-monitor-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --grupo-limpeza-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -301,7 +304,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1099-plataformas-comunicados publicada.",
+  "previous_release": "v1.2.1100-waha-saude publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

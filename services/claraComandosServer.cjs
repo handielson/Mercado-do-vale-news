@@ -203,7 +203,7 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
 
   // grupo-fim-do-dia-v1 (09/12/2026): tudo que o robô manda aos grupos dos agentes é registrado (sendWithDivisor);
   // às 23:50 de Recife os avisos sem proposta saem e cada grupo recebe o 📋 Resumo do dia (que fica).
-  const NOMES_GRUPO = { atendimento: '💬 Atendimento do robô MdV', sistema: '🛠️ Sistema MdV', estoque: '📦 Estoque MdV', marketplaces: '🛒 Marketplaces MdV', kits: '🎁 Kits e Combos MdV', precisa: '📥 MdV · Precisa de você', resultados: '📊 MdV · Resultados' }; // grupos-dois-v1
+  const NOMES_GRUPO = { atendimento: '💬 Atendimento do robô MdV', sistema: '🛠️ Sistema MdV', estoque: '📦 Estoque MdV', marketplaces: '🛒 Marketplaces MdV', kits: '🎁 Kits e Combos MdV', precisa: '📥 MdV · Precisa de você', resultados: '📊 MdV · Resultados', gcode: '📧 Email GCode' }; // grupos-dois-v1 + email-gcode-v1
   setGroupSentHook(async (x) => { const grupos = await store.groups(); if (grupos.has(x.grupo)) await limpeza.registrarEnvio(x); });
   // msg-numero-v1: número de cada mensagem aos grupos dos agentes (o dono copia o número e pede para ver); o texto fica guardado
   let numeroPronto = null;
@@ -216,7 +216,8 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
     return Number(r?.insertId) || null;
   });
   async function fimDoDia(b = {}) {
-    const grupos = [...(await store.groups())].map(([jid, setor]) => ({ jid, nome: NOMES_GRUPO[setor] || setor }));
+    // email-gcode-v1: o 📧 Email GCode fica de fora do fim do dia (os e-mails não podem sumir; sem resumo do dia lá)
+    const grupos = [...(await store.groups())].filter(([, setor]) => setor !== 'gcode').map(([jid, setor]) => ({ jid, nome: NOMES_GRUPO[setor] || setor }));
     return limpeza.fimDoDia({ grupos, simular: b.simular === true, forcar: b.forcar === true,
       sendGroup: async (jid, texto) => { const r = await sendText({ phone: jid, remoteJid: jid }, texto); if (!r?.ok || r?.body?.error === true) throw new Error(`Evolution ${r?.status}`); } });
   }

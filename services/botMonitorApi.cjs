@@ -71,7 +71,10 @@ const digits = (value) => String(value ?? '').replace(/\D/g, '');
 // grupo-marketplaces-v1 (09/12/2026, dono): rascunhos de anúncio da Shopee vão no grupo de Vendas Marketplaces MdV.
 // grupos-dois-v1 (10/12/2026, dono: "não estou gostando de tantos grupos"): 📥 MdV · Precisa de você (o que espera resposta) e
 // 📊 MdV · Resultados (o que saiu sozinho). Os setores antigos continuam aceitos (o painel deixa de usar; o de vendas fica só com vendas e etiquetas).
-const GROUP_SETORES = ['atendimento', 'sistema', 'kits', 'marketplaces', 'precisa', 'resultados'];
+const GROUP_SETORES = ['atendimento', 'sistema', 'kits', 'marketplaces', 'precisa', 'resultados', 'gcode']; // email-gcode-v1: + 📧 Email GCode
+// email-gcode-v1: e-mail chega completo (até ~15 mil letras) e não conta no limite de 30 avisos/hora (tem o próprio: 40/hora)
+const MAX_TEXTO_GCODE = 15000;
+const LIMITE_HORA_GCODE = 40;
 // divisor-separado-v1 (05/12/2026): o divisor vem do marketplaceSalesGroup e vai numa mensagem só dele (sendWithDivisor), não no fim do aviso.
 const { sendWithDivisor, DIVISOR_DELAY_MS } = require('./marketplaceSalesGroup.cjs');
 const num = (value) => (value == null ? null : Number(value));
@@ -291,6 +294,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   // Alerta dos agentes no WhatsApp: vai do número do robô para os números de admin ativos (n8n_bot_admin_numbers).
   // Freio: no máximo 30 por hora e o mesmo texto só uma vez a cada 20 min.
   const enviados = [];
+  const enviadosGcode = []; // email-gcode-v1
   const ultimos = new Map();
   // manda direto para os admins ativos (sem freio): usado pela trava de emergência
   async function enviarAdmins(text) {
@@ -327,12 +331,14 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   }
   async function alert(body = {}) {
     // alert-surrogate-v1: meio emoji (corte de texto) faz a Evolution mandar e responder erro → aviso reenviado sem parar.
-    const text = String(body.text ?? '').replace(/\u0000/g, '').trim().slice(0, 3500).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+    const ehGcode = String(body.grupo || '') === 'gcode'; // email-gcode-v1
+    const text = String(body.text ?? '').replace(/\u0000/g, '').trim().slice(0, ehGcode ? MAX_TEXTO_GCODE : 3500).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
     if (!text) throw Object.assign(new Error('Texto vazio.'), { statusCode: 400 });
     if (!evo.url || !evo.key || !evo.instance || typeof fetchImpl !== 'function') throw Object.assign(new Error('Evolution não configurada.'), { statusCode: 503 });
     const agora = now();
-    while (enviados.length && agora - enviados[0] > 3600e3) enviados.shift();
-    if (enviados.length >= 30) return { ok: false, skipped: 'limite_hora', sent: 0 };
+    const fila = ehGcode ? enviadosGcode : enviados;
+    while (fila.length && agora - fila[0] > 3600e3) fila.shift();
+    if (fila.length >= (ehGcode ? LIMITE_HORA_GCODE : 30)) return { ok: false, skipped: 'limite_hora', sent: 0 };
     const chave = text.toLowerCase();
     if (ultimos.has(chave) && agora - ultimos.get(chave) < 20 * 60e3) return { ok: true, skipped: 'repetido', sent: 0 };
     const setor = GROUP_SETORES.includes(String(body.grupo || '')) ? String(body.grupo) : null;
@@ -379,7 +385,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
         } catch {}
       }
     }
-    if (sent) { enviados.push(agora); ultimos.set(chave, agora); }
+    if (sent) { fila.push(agora); ultimos.set(chave, agora); }
     for (const [k, v] of ultimos) if (agora - v > 3600e3) ultimos.delete(k);
     return { ok: sent > 0, sent, admins: numbers.length, ...(setor ? { grupo: noGrupo ? setor : null, ...(noGrupo ? {} : { fallback: 'privado' }) } : {}) };
   }
@@ -392,7 +398,8 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
       KEY idx_pending (consumed_at, id)) DEFAULT CHARSET=utf8mb4`)
       // bot-monitor-commands-v2: motivo da recusa cabe no alvo.
       // bot-monitor-ajustar-v1: o pedido de ajuste cabe inteiro (até 600).
-      .then(() => pool.query("ALTER TABLE agent_monitor_commands MODIFY target VARCHAR(600) NOT NULL DEFAULT ''"))
+      // email-gcode-v1: a resposta do e-mail (até 3.500 letras, em JSON) cabe no alvo.
+      .then(() => pool.query("ALTER TABLE agent_monitor_commands MODIFY target VARCHAR(8000) NOT NULL DEFAULT ''"))
       .catch((e) => { commandsReady = null; throw e; });
     return commandsReady;
   }

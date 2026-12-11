@@ -290,6 +290,11 @@ function lerEvento(body = {}) {
 
 // ---------- núcleo ----------
 
+// email-gcode-v1: o aviso do e-mail traz "✉️ E-mail <uid>"; a resposta citando esse aviso vira resposta do e-mail.
+const RE_REF_EMAIL = /✉️ E-mail (\d{1,10})\b/u;
+const MAX_RESPOSTA_EMAIL = 3500;
+function refEmailGcode(texto) { const m = RE_REF_EMAIL.exec(String(texto || '')); return m ? Number(m[1]) : null; }
+
 function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClientBlocked, enqueueAgentCommand, findAdmin,
   isLocked = async () => false, ai = createClaraAi({ apiKey: '' }), mode = () => process.env.CLARA_MODO || 'ligada', now = () => Date.now(), logger = console } = {}) {
   const envios = [];
@@ -488,6 +493,36 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
     return r;
   }
 
+  // email-gcode-v1 (dono, 10/12 23:37): "eu ou a pessoa que vou adicionar la no grupo, receba o email completo no whatsapp,
+  // e que eu ou ela possa responder esse email por lá". No grupo 📧 Email GCode:
+  // - responder CITANDO o aviso do e-mail ("✉️ E-mail <n>") = resposta do e-mail (o painel envia pelo iCloud e confirma no grupo);
+  // - qualquer membro do grupo pode responder (o dono escolhe quem entra); "ok" citando apaga o aviso, como nos outros grupos;
+  // - o resto do grupo é conversa: a Clara não interpreta comandos aqui.
+  async function emailGcode(ev) {
+    if (!ev.texto) return { ignorado: 'sem_texto' };
+    const ref = ev.citado ? refEmailGcode(ev.citado.texto) : null;
+    if (!ref) return { ignorado: 'conversa_gcode' };
+    if (!(await store.claim(ev.id, ev.grupo))) return { ignorado: 'repetido' };
+    const quem = digits(ev.autores?.find((a) => /@(s\.whatsapp\.net|c\.us)$/.test(a)) || ev.participante).slice(0, 32) || null;
+    if (RE_OK.test(norm(ev.texto)) && typeof store.apagarPorOk === 'function') {
+      let r = null; try { r = await store.apagarPorOk({ grupo: ev.grupo, citadoId: ev.citado.id, okId: ev.id, participant: ev.participante }); } catch (e) { logger.warn?.('[clara] ok:', e?.message || e); }
+      await store.finish(ev.id, { admin: quem, original: ev.texto, citado: ev.citado.texto, interpretacao: { acao: 'ok' }, acao: 'ignorar', resultado: r?.ok ? 'apagou' : 'ok' });
+      return { acao: 'ok' };
+    }
+    const texto = String(ev.texto).trim();
+    if (texto.length > MAX_RESPOSTA_EMAIL) {
+      await responderGrupo(ev.grupo, `✋ Resposta grande demais para o WhatsApp (${texto.length} letras).\nO limite é ${MAX_RESPOSTA_EMAIL}.\nResponda pelo e-mail ou mande mais curta.`);
+      await store.finish(ev.id, { admin: quem, original: texto.slice(0, 500), interpretacao: { acao: 'email-resp' }, acao: 'perguntar', resultado: 'grande' });
+      return { acao: 'email-grande' };
+    }
+    const alvo = JSON.stringify({ uid: ref, texto, quem: ev.pushName || null, msg: ev.id });
+    await enqueueAgentCommand({ action: 'email-resp', target: alvo }, { phone: quem });
+    const resposta = `📤 Enviando sua resposta do e-mail ${ref}…\nO servidor envia em até 1 minuto e confirma aqui.`;
+    await responderGrupo(ev.grupo, resposta);
+    await store.finish(ev.id, { admin: quem, original: texto.slice(0, 2000), citado: ev.citado.texto, interpretacao: { acao: 'email-resp', uid: ref }, acao: 'email-resp', resultado: 'na_fila', resposta });
+    return { acao: 'email-resp', uid: ref };
+  }
+
   /** Entrada pelo relay da Evolution (já sem n8n). Nunca lança. */
   async function handleWebhook(body) {
     try {
@@ -502,6 +537,7 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
         if (ev.texto && !ev.texto.startsWith(PREFIX) && /\*[^*\n]{2,60}\*/.test(ev.texto)) await store.saveGroupMessage({ grupo: ev.grupo, id: ev.id, texto: ev.texto, at: ev.at || nowSec() });
         return { ignorado: 'robo' };
       }
+      if (setor === 'gcode') return await emailGcode(ev); // email-gcode-v1
       return await processar(ev, setor);
     } catch (error) {
       logger.error?.('[clara] falhou:', String(error?.message || error).slice(0, 200));
@@ -514,4 +550,4 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
 
 /** clara-lida-v1: a resposta "❓ Não entendi o que fazer" (e o comando que a gerou) sai do grupo depois que o dono lê. */
 const RE_NAO_ENTENDI = /❓ Não entendi o que fazer/;
-module.exports = { RE_OK, RE_NAO_ENTENDI, MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };
+module.exports = { refEmailGcode, MAX_RESPOSTA_EMAIL, RE_OK, RE_NAO_ENTENDI, MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };
