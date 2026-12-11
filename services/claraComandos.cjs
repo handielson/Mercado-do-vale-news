@@ -284,37 +284,14 @@ function lerEvento(body = {}) {
     grupo, id: clean(key.id, 160), fromMe: key.fromMe === true, texto: textoDaMensagem(data.message || {}),
     participante: clean(key.participant || data.participant, 120), // grupo-limpeza-v1: para apagar o comando do dono depois
     audio: Boolean(data.message?.audioMessage), autores, pushName: clean(data.pushName, 80), citado,
+    imagem: Boolean(data.message?.imageMessage), raw: data.message?.imageMessage ? { key, message: data.message } : null, // email-gcode-previa-v1: foto no grupo do e-mail
     at: Number.isFinite(ts) && ts > 0 ? ts : null,
   };
 }
 
 // ---------- núcleo ----------
 
-// email-gcode-v1: o aviso do e-mail traz "✉️ E-mail <uid>"; a resposta citando esse aviso vira resposta do e-mail.
-const RE_REF_EMAIL = /✉️ E-mail (\d{1,10})\b/u;
-const MAX_RESPOSTA_EMAIL = 3500;
-const ASSUNTO_PADRAO_GCODE = 'G-Code 3D';
-const RE_EMAIL_VALIDO = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
-/** email-gcode-novo-v1: "Enviar para x@y.com" (1ª linha) + "Assunto: ..." (opcional) + texto. null = não é pedido de e-mail novo. */
-function emailNovoGcode(textoOriginal) {
-  const linhas = String(textoOriginal || '').replace(/\r/g, '').split('\n');
-  const m = /^\s*enviar\s+(?:(?:um\s+)?e-?mail\s+)?para\s*:?\s*(\S+)\s*$/i.exec(linhas[0] || '');
-  if (!m) return null;
-  const para = m[1].replace(/^<|>$/g, '').replace(/^mailto:/i, '').toLowerCase();
-  if (!RE_EMAIL_VALIDO.test(para)) return { erro: `✋ "${m[1].slice(0, 80)}" não parece um e-mail.\nMande assim:\nEnviar para cliente@exemplo.com\nAssunto: (opcional)\ntexto do e-mail` };
-  let resto = linhas.slice(1);
-  let assunto = ASSUNTO_PADRAO_GCODE;
-  const ia = resto.findIndex((l) => l.trim());
-  const ma = ia >= 0 ? /^\s*assunto\s*:\s*(.+)$/i.exec(resto[ia]) : null;
-  if (ma) { assunto = ma[1].trim().slice(0, 200); resto = resto.slice(ia + 1); }
-  const texto = resto.join('\n').trim();
-  if (!texto) return { erro: '✋ Faltou o texto do e-mail.\nMande assim:\nEnviar para cliente@exemplo.com\nAssunto: (opcional)\ntexto do e-mail' };
-  if (texto.length > MAX_RESPOSTA_EMAIL) return { erro: `✋ Texto grande demais para o WhatsApp (${texto.length} letras).\nO limite é ${MAX_RESPOSTA_EMAIL}.` };
-  return { para, assunto, texto };
-}
-function refEmailGcode(texto) { const m = RE_REF_EMAIL.exec(String(texto || '')); return m ? Number(m[1]) : null; }
-
-function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClientBlocked, enqueueAgentCommand, findAdmin,
+function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClientBlocked, enqueueAgentCommand, findAdmin, gcodeEmail = null,
   isLocked = async () => false, ai = createClaraAi({ apiKey: '' }), mode = () => process.env.CLARA_MODO || 'ligada', now = () => Date.now(), logger = console } = {}) {
   const envios = [];
   const nowSec = () => Math.floor(now() / 1000);
@@ -512,53 +489,28 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
     return r;
   }
 
-  // email-gcode-v1 (dono, 10/12 23:37): "eu ou a pessoa que vou adicionar la no grupo, receba o email completo no whatsapp,
-  // e que eu ou ela possa responder esse email por lá". No grupo 📧 Email GCode:
-  // - responder CITANDO o aviso do e-mail ("✉️ E-mail <n>") = resposta do e-mail (o painel envia pelo iCloud e confirma no grupo);
-  // - qualquer membro do grupo pode responder (o dono escolhe quem entra); "ok" citando apaga o aviso, como nos outros grupos;
-  // - o resto do grupo é conversa: a Clara não interpreta comandos aqui.
+  // email-gcode-v1 (dono, 10/12 23:37) + email-gcode-previa-v1 (11/12 00:21): no grupo 📧 Email GCode só o e-mail.
+  // Todo pedido (resposta citando "✉️ E-mail <n>", e-mail novo, foto, editar, enviar, cancelar) vai para o gcodeEmail
+  // (services/emailGcodeRascunhos.cjs): nada sai sem a prévia e o "enviar". "ok" citando apaga a mensagem, como nos outros grupos.
+  // Qualquer membro do grupo pode usar (o dono escolhe quem entra). O resto é conversa: a Clara não interpreta comandos aqui.
   async function emailGcode(ev) {
-    if (!ev.texto) return { ignorado: 'sem_texto' };
-    const ref = ev.citado ? refEmailGcode(ev.citado.texto) : null;
-    const novo = ref ? null : emailNovoGcode(ev.texto); // email-gcode-novo-v1: "Enviar para x@y.com" + texto
-    if (novo) return emailNovo(ev, novo);
-    if (!ref) return { ignorado: 'conversa_gcode' };
-    if (!(await store.claim(ev.id, ev.grupo))) return { ignorado: 'repetido' };
+    if (!ev.texto && !ev.imagem) return { ignorado: 'sem_texto' };
+    if (!gcodeEmail) return { ignorado: 'gcode_desligado' };
     const quem = digits(ev.autores?.find((a) => /@(s\.whatsapp\.net|c\.us)$/.test(a)) || ev.participante).slice(0, 32) || null;
-    if (RE_OK.test(norm(ev.texto)) && typeof store.apagarPorOk === 'function') {
+    if (ev.citado?.id && ev.texto && RE_OK.test(norm(ev.texto)) && typeof store.apagarPorOk === 'function') {
+      if (!(await store.claim(ev.id, ev.grupo))) return { ignorado: 'repetido' };
       let r = null; try { r = await store.apagarPorOk({ grupo: ev.grupo, citadoId: ev.citado.id, okId: ev.id, participant: ev.participante }); } catch (e) { logger.warn?.('[clara] ok:', e?.message || e); }
       await store.finish(ev.id, { admin: quem, original: ev.texto, citado: ev.citado.texto, interpretacao: { acao: 'ok' }, acao: 'ignorar', resultado: r?.ok ? 'apagou' : 'ok' });
       return { acao: 'ok' };
     }
-    const texto = String(ev.texto).trim();
-    if (texto.length > MAX_RESPOSTA_EMAIL) {
-      await responderGrupo(ev.grupo, `✋ Resposta grande demais para o WhatsApp (${texto.length} letras).\nO limite é ${MAX_RESPOSTA_EMAIL}.\nResponda pelo e-mail ou mande mais curta.`);
-      await store.finish(ev.id, { admin: quem, original: texto.slice(0, 500), interpretacao: { acao: 'email-resp' }, acao: 'perguntar', resultado: 'grande' });
-      return { acao: 'email-grande' };
-    }
-    const alvo = JSON.stringify({ uid: ref, texto, quem: ev.pushName || null, msg: ev.id });
-    await enqueueAgentCommand({ action: 'email-resp', target: alvo }, { phone: quem });
-    const resposta = `📤 Enviando sua resposta do e-mail ${ref}…\nO servidor envia em até 1 minuto e confirma aqui.`;
-    await responderGrupo(ev.grupo, resposta);
-    await store.finish(ev.id, { admin: quem, original: texto.slice(0, 2000), citado: ev.citado.texto, interpretacao: { acao: 'email-resp', uid: ref }, acao: 'email-resp', resultado: 'na_fila', resposta });
-    return { acao: 'email-resp', uid: ref };
-  }
-
-  // email-gcode-novo-v1 (dono, 10/12 23:52): "e se um de nós quiser enviar algum email ... Enviar para xxx@xxx ... e assim enviar
-  // um email com a assinatura e da caixa de email da gcode".
-  async function emailNovo(ev, novo) {
+    if (!ev.citado && !ev.imagem && !/^\s*(enviar\b|[123]\s*[-.):]?\s*\S|(para|e-?mail|assunto|texto)\s*:)/i.test(ev.texto || '')) return { ignorado: 'conversa_gcode' };
     if (!(await store.claim(ev.id, ev.grupo))) return { ignorado: 'repetido' };
-    const quem = digits(ev.autores?.find((a) => /@(s\.whatsapp\.net|c\.us)$/.test(a)) || ev.participante).slice(0, 32) || null;
-    if (novo.erro) {
-      await responderGrupo(ev.grupo, novo.erro);
-      await store.finish(ev.id, { admin: quem, original: String(ev.texto).slice(0, 500), interpretacao: { acao: 'email-novo' }, acao: 'perguntar', resultado: 'formato' });
-      return { acao: 'email-novo-erro' };
-    }
-    await enqueueAgentCommand({ action: 'email-novo', target: JSON.stringify({ para: novo.para, assunto: novo.assunto, texto: novo.texto, quem: ev.pushName || null, msg: ev.id }) }, { phone: quem });
-    const resposta = `📤 Enviando e-mail para ${novo.para}…\nAssunto: ${novo.assunto}\nO servidor envia em até 1 minuto e confirma aqui.`;
-    await responderGrupo(ev.grupo, resposta);
-    await store.finish(ev.id, { admin: quem, original: String(ev.texto).slice(0, 2000), interpretacao: { acao: 'email-novo', para: novo.para }, acao: 'email-novo', resultado: 'na_fila', resposta });
-    return { acao: 'email-novo', para: novo.para };
+    let r;
+    try { r = await gcodeEmail.tratar(ev, { enqueue: enqueueAgentCommand, quem }); }
+    catch (e) { logger.warn?.('[clara] gcode:', e?.message || e); r = { acao: 'erro' }; await responderGrupo(ev.grupo, '❌ Não consegui montar a prévia agora. Mande de novo.'); }
+    await store.finish(ev.id, { admin: quem, original: String(ev.texto || (ev.imagem ? '[foto]' : '')).slice(0, 2000), citado: ev.citado?.texto || null,
+      interpretacao: { acao: r.acao || r.ignorado, rascunho: r.rascunho || null }, acao: 'email-gcode', resultado: String(r.acao || r.ignorado || '').slice(0, 30) });
+    return r;
   }
 
   /** Entrada pelo relay da Evolution (já sem n8n). Nunca lança. */
@@ -588,4 +540,4 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
 
 /** clara-lida-v1: a resposta "❓ Não entendi o que fazer" (e o comando que a gerou) sai do grupo depois que o dono lê. */
 const RE_NAO_ENTENDI = /❓ Não entendi o que fazer/;
-module.exports = { emailNovoGcode, refEmailGcode, MAX_RESPOSTA_EMAIL, RE_OK, RE_NAO_ENTENDI, MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };
+module.exports = { RE_OK, RE_NAO_ENTENDI, MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };

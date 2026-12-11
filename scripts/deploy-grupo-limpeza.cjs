@@ -14,6 +14,7 @@ const MODULES = [
   'services/botMonitorApi.cjs', // id do divisor junto com o aviso
   'services/marketplaceSalesGroup.cjs', // sendWithDivisor: onDivisor + gancho de registro (grupo-fim-do-dia-v1)
   'services/stockAuditServer.cjs', // grupo-fim-do-dia-v1: Estela devolve o id do envio
+  'services/emailGcodeRascunhos.cjs', // email-gcode-previa-v1: rascunho + prévia do e-mail do G-Code (usado pelo claraComandosServer)
 ];
 
 function patch(source) {

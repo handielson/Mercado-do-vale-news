@@ -1,3 +1,10 @@
+# v1.2.1104-email-gcode-previa
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+E-mail do G-Code com prévia, campos numerados, foto e editar. Registro: `docs/versoes/2026-12-11-v1.2.1104-email-gcode-previa.md`.
+
+---
+
 # v1.2.1103-email-gcode-limpo
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

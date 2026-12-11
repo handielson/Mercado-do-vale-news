@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1103-email-gcode-limpo",
+  "version": "v1.2.1104-email-gcode-previa",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1103-email-gcode-limpo",
+  "tag": "v1.2.1104-email-gcode-previa",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "📧 Email GCode só com e-mail: sem a linha divisória automática dos outros grupos (sendWithDivisor divisor:false).",
+  "summary": "📧 Email GCode blindado: todo envio vira rascunho com prévia (📝 Prévia R<n>); campos 1 Para / 2 Assunto / 3 Texto; foto anexa; editar citando a prévia; só envia com \"enviar\" (cancelar descarta).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,15 +107,18 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/marketplaceSalesGroup.cjs",
-    "services/botMonitorApi.cjs",
+    "services/emailGcodeRascunhos.cjs",
+    "services/claraComandos.cjs",
+    "services/claraComandosServer.cjs",
+    "scripts/deploy-grupo-limpeza.cjs",
     "tmp-tests/email-gcode.test.cjs",
+    "tmp-tests/clara-comandos.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1103-email-gcode-limpo.md"
+    "docs/versoes/2026-12-11-v1.2.1104-email-gcode-previa.md"
   ],
   "validations": [
-    "email-gcode, clara, bot-monitor, grupo-limpeza, msg-ok, msg-numero, marketplace-sales-group: 91/91"
+    "email-gcode, clara-comandos, clara-lida, bot-monitor, grupo-limpeza, msg-ok, msg-numero, marketplace-sales-group, waha-saude: 96/96"
   ],
   "site_release": {
     "status": "publicada",
@@ -302,7 +305,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1102-email-gcode-novo publicada.",
+  "previous_release": "v1.2.1103-email-gcode-limpo publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

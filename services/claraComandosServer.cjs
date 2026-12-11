@@ -10,6 +10,7 @@ const { createClara, createClaraAi, HUMAN_SOURCES, RE_NAO_ENTENDI } = require('.
 // grupo-limpeza-v1 (08/12/2026): mensagens de proposta decidida saem do grupo (aviso, divisor, comando do dono e respostas)
 const { createGrupoLimpeza, numerosDoAviso, numeroDaRespostaClara } = require('./grupoLimpeza.cjs');
 const { setGroupSentHook, setMessageNumberer } = require('./marketplaceSalesGroup.cjs'); // grupo-fim-do-dia-v1, msg-numero-v1
+const { createGcodeEmail } = require('./emailGcodeRascunhos.cjs'); // email-gcode-previa-v1
 
 const clean = (value, limit = 500) => String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, limit);
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
@@ -148,8 +149,28 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
   const modo = () => (['ligada', 'ensaio', 'desligada'].includes(process.env.CLARA_MODO) ? process.env.CLARA_MODO : 'ligada');
   const numero = (c) => (String(c.remote_jid).endsWith('@s.whatsapp.net') ? digits(c.remote_jid) : String(c.remote_jid));
 
+  // email-gcode-previa-v1: rascunho + prévia do e-mail do G-Code (foto pela Evolution; a prévia antiga sai do grupo)
+  const evoCfg = () => ({ url: String(process.env.EVOLUTION_SERVER_URL || '').replace(/\/+$/, ''), key: process.env.EVOLUTION_API_KEY || '', inst: process.env.N8N_BOT_EVOLUTION_INSTANCE_NAME || '' });
+  const gcodeEmail = createGcodeEmail({ pool, logger,
+    enviarGrupo: async (jid, texto) => {
+      const r = await sendText({ phone: jid, remoteJid: jid }, texto);
+      if (!r?.ok || r?.body?.error === true) throw new Error(`Evolution ${r?.status}`);
+      return clean(r?.body?.key?.id, 160) || null;
+    },
+    apagarMensagem: async (jid, id) => {
+      const e = evoCfg(); if (!e.url || !e.key || !id) return;
+      await fetchImpl(`${e.url}/chat/deleteMessageForEveryone/${encodeURIComponent(e.inst)}`, { method: 'DELETE', headers: { apikey: e.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, remoteJid: jid, fromMe: true }), signal: AbortSignal.timeout(15000) });
+    },
+    baixarMidia: async (raw) => {
+      const e = evoCfg(); if (!e.url || !e.key || !raw) return null;
+      const r = await fetchImpl(`${e.url}/chat/getBase64FromMediaMessage/${encodeURIComponent(e.inst)}`, { method: 'POST', headers: { apikey: e.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: raw, convertToMp4: false }), signal: AbortSignal.timeout(60000) });
+      const j = await r.json().catch(() => ({}));
+      return j?.base64 ? { base64: String(j.base64).replace(/^data:[^,]*,/, ''), mimetype: j.mimetype || null } : null;
+    } });
   const clara = createClara({
-    store: storeClara, ai, logger, now, mode: modo,
+    store: storeClara, ai, logger, now, mode: modo, gcodeEmail,
     findAdmin: async (jid) => {
       const v = String(jid || '');
       if (v.endsWith('@lid')) {
@@ -231,6 +252,8 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
         .catch((e) => logger.warn?.('[clara-lida]', e?.message || e)).finally(() => { apagando = false; });
     }, 60e3);
     tl.unref?.();
+    const tg = setInterval(() => { gcodeEmail.limparVelhos().catch((e) => logger.warn?.('[gcode] limpar:', e?.message || e)); }, 6 * 3600e3); // fotos > 7 dias
+    tg.unref?.();
     let rodando = false;
     const t = setInterval(() => {
       if (rodando || !limpeza.horaDoFimDoDia()) return;
@@ -305,9 +328,12 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
     route('post', '/agent/monitor/grupo/resolver', (r) => limpeza.resolver(r.body || {})); // grupo-resolvido-v1: aviso de falha resolvida sai do grupo
     // grupo-fim-do-dia-v1: {simular: true} mostra o resumo e quantas sairiam; {forcar: true} refaz mesmo já feito hoje
     route('post', '/agent/monitor/grupo/fim-do-dia', (r) => fimDoDia(r.body || {}));
+    // email-gcode-previa-v1: o painel pega o rascunho (com as fotos) e devolve o resultado do envio
+    route('get', '/agent/monitor/gcode/rascunho/:id', (r) => gcodeEmail.paraEnvio(r.params?.id));
+    route('post', '/agent/monitor/gcode/rascunho/:id/estado', (r) => gcodeEmail.marcar(r.params?.id, r.body || {}));
   }
 
-  return { handleWebhook: clara.handleWebhook, register, status, pedidos, atualizarPedido, historico, store, limpeza, fimDoDia };
+  return { handleWebhook: clara.handleWebhook, gcodeEmail, register, status, pedidos, atualizarPedido, historico, store, limpeza, fimDoDia };
 }
 
 module.exports = { createClaraStore, createClaraServer };
