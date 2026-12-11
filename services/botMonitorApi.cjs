@@ -352,6 +352,9 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     // no grupo do WhatsApp sai só um aviso curto com o link, no máximo 1 a cada 30 min.
     let text = text0;
     if (setor === 'precisa' && api.telegram && await api.telegram.ativo().catch(() => false)) {
+      // telegram-analisar-v1: "Resposta do comando" de aprovar/recusar que deu certo não vai a lugar nenhum (o Telegram já mostra ⏳ e apaga
+      // quando executa); erro, ajuste refeito (✏️) e o resto vão para o Telegram
+      if (/Resposta do comando/.test(text0) && !/❌|⚠️|✏️|não consegui|não achei|não deu|falhou/i.test(text0)) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: 0, grupo: 'telegram', skipped: 'resposta_ok' }; }
       const jidP = await groupJid(setor).catch(() => null);
       const n = jidP ? await numerarMensagem(jidP, text0) : null;
       const r = await api.telegram.pendencia(n ? `${text0}\n\n🔢 Nº ${n}` : text0).catch((e) => ({ ok: false, erro: e?.message }));

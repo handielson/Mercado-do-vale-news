@@ -430,7 +430,14 @@ test('telegram-pendencias-v1: com o Telegram pareado, o Precisa de você vai int
   agora += 31 * 60e3;
   await api.alert({ text: 'Nova proposta #589\nMais uma', grupo: 'precisa' });
   assert.ok(envios.length > antes, 'depois de 30 min manda de novo');
-  // outros grupos continuam iguais
+  // telegram-analisar-v1: resposta de comando que deu certo não vai; erro/ajuste vai para o Telegram
+  const nT = noTelegram.length; const nW = envios.length;
+  const ok = await api.alert({ text: 'Resposta do comando (16:30)\n\n✅\nAprovada #636: x', grupo: 'precisa' });
+  assert.equal(ok.skipped, 'resposta_ok'); assert.equal(noTelegram.length, nT); assert.equal(envios.length, nW);
+  agora += 60e3;
+  await api.alert({ text: 'Resposta do comando (16:31)\n\n✏️ Antônio refez a #642 (versão 2)', grupo: 'precisa' });
+  assert.equal(noTelegram.length, nT + 1);
+    // outros grupos continuam iguais
   await api.alert({ text: 'Resultado #590 publicado', grupo: 'sistema' });
   assert.equal(envios.filter((t) => t === 'Resultado #590 publicado').length, 1);
 });

@@ -13,6 +13,8 @@ const SETORES = ['precisa', 'resultados'];
 const AVISO_TELEGRAM_MARCA = 'Pendência nova no Telegram'; // telegram-pendencias-v1: o aviso curto do WhatsApp não volta para o Telegram
 const MOTIVOS = ['Sem motivo', 'Preço ou margem', 'Título ruim', 'Foto ruim', 'Informação errada', 'Não quero vender'];
 const PAINEL = 'https://servidor.mercadodovale.com.br/agentes.html';
+// telegram-analisar-v1 (dono: "preciso de um botão para mandar analisar"): o agente refaz a proposta olhando a fundo (comando "ajustar" do painel)
+const PEDIDO_ANALISE = 'Analise a fundo antes de eu decidir: confira de novo as fontes (se for novidade de plataforma, abra a página completa e leia o texto inteiro), diga exatamente o que muda no MdV (o que usamos e o que é afetado) e o que fazer. Se não afeta nada, diga claramente que pode recusar.';
 const RE_PROPOSTA = /#(\d{1,6})\b/g;
 const clean = (v, n = 500) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, n);
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -46,6 +48,7 @@ function botoesDe(texto) {
     const ops = opcoesDe(texto);
     if (ops.length) for (let i = 0; i < ops.length; i += 2) linhas.push(ops.slice(i, i + 2).map((o) => ({ text: `${o.k}) ${o.rotulo}`, callback_data: `o:${n}:${o.k}` })));
     linhas.push([{ text: '✅ Aprovar', callback_data: `a:${n}` }, { text: '❌ Recusar', callback_data: `r:${n}` }]);
+    linhas.push([{ text: '🔎 Analisar a fundo', callback_data: `n:${n}` }, { text: '✍️ Pedir ajuste', callback_data: `j:${n}` }]);
   }
   // telegram-link-proposta-v1 (dono: "abre a página com todos os agentes, muito ruim"): 1 proposta → o painel abre já nela (painel 1.85.0)
   linhas.push([nums.length === 1 ? { text: `👁 Ver #${nums[0]} no painel`, url: `${PAINEL}?p=${nums[0]}` } : { text: '👁 Painel', url: PAINEL }]);
@@ -214,6 +217,16 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
       await tg('sendMessage', { chat_id: String(chatId), text: `✍️ Escreva o motivo da recusa da #${n}:`, reply_markup: { force_reply: true, input_field_placeholder: `Motivo da #${n}` } });
       return responder('Escreva o motivo.');
     }
+    if (tipo === 'n') {
+      await comando('ajustar', `${n}: ${PEDIDO_ANALISE}`, chatId);
+      await marcar(chatId, msgId, `🔎 <b>Analisando #${n}</b> (${hora()}) — o agente refaz e manda a versão nova aqui.`);
+      return responder(`#${n}: pedi a análise`);
+    }
+    if (tipo === 'j') {
+      escrevendo.set(String(chatId), { n, msgId, ate: now() + 10 * 60e3, modo: 'ajuste' });
+      await tg('sendMessage', { chat_id: String(chatId), text: `✍️ O que mudar na #${n}?`, reply_markup: { force_reply: true, input_field_placeholder: `Ajuste da #${n}` } });
+      return responder('Escreva o ajuste.');
+    }
     if (tipo === 'o') {
       const k = Number(b);
       if (!Number.isInteger(k) || k <= 0) return responder('Opção inválida.');
@@ -241,6 +254,11 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     const esp = escrevendo.get(String(chatId));
     if (esp && esp.ate > now()) {
       escrevendo.delete(String(chatId));
+      if (esp.modo === 'ajuste') {
+        await comando('ajustar', `${esp.n}: ${texto}`, chatId);
+        try { await marcar(chatId, esp.msgId, `✍️ <b>Ajustando #${esp.n}</b> (${hora()}) — pedido: ${esc(texto)}.`); } catch {}
+        return tg('sendMessage', { chat_id: String(chatId), text: `✍️ Pedi o ajuste da #${esp.n}. A versão nova chega aqui.` });
+      }
       await comando('recusar', `${esp.n} ${texto}`, chatId);
       try { await marcar(chatId, esp.msgId, `⏳ <b>Recusando #${esp.n}</b> (${hora()}) — motivo: ${esc(texto)}.`); } catch {}
       return tg('sendMessage', { chat_id: String(chatId), text: `❌ Recusando a #${esp.n} com o motivo. O servidor aplica em até 1 min.` });

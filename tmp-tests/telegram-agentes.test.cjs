@@ -54,7 +54,8 @@ test('texto do WhatsApp vira HTML do Telegram sem as instruções de responder n
 test('botões: 1 proposta = aprovar/recusar; atributo = opções; várias = só o painel', () => {
   const um = botoesDe('📥 #587 Descrição precisa de ajuda\nResponda com aprovar ou recusar');
   assert.deepEqual(um.inline_keyboard[0].map((b) => b.callback_data), ['a:587', 'r:587']);
-  assert.equal(um.inline_keyboard[1][0].url, 'https://servidor.mercadodovale.com.br/agentes.html?p=587', 'abre já na proposta');
+  assert.deepEqual(um.inline_keyboard[1].map((b) => b.callback_data), ['n:587', 'j:587']);
+  assert.equal(um.inline_keyboard[2][0].url, 'https://servidor.mercadodovale.com.br/agentes.html?p=587', 'abre já na proposta');
   const ops = 'Falta atributo na #383 (Tipo de conexão). Opções:\n1) Coaxial\n2) HDMI\n3) USB\nResponda "383 2" ou aprovar';
   assert.deepEqual(opcoesDe(ops).map((o) => o.rotulo), ['Coaxial', 'HDMI', 'USB']);
   assert.equal(botoesDe(ops).inline_keyboard[0][0].callback_data, 'o:383:1');
@@ -98,6 +99,11 @@ test('espelho: só Precisa de você e Resultados; aprovar, recusar com motivo, e
   await cb('w:587');
   await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { chat: { id: 555 }, text: 'cor errada' } });
   assert.deepEqual(fila.pop(), { action: 'recusar', target: '587 cor errada', origem: 'telegram' });
+  await cb('n:587');
+  assert.match(fila.pop().target, /^587: Analise a fundo/);
+  await cb('j:587');
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { chat: { id: 555 }, text: 'calcule a parcela de 6x' } });
+  assert.deepEqual(fila.pop(), { action: 'ajustar', target: '587: calcule a parcela de 6x', origem: 'telegram' });
   await cb('o:383:2');
   assert.deepEqual(fila.pop(), { action: 'opcao', target: '383 2', origem: 'telegram' });
   assert.equal(await t.decididas([587]), 1);

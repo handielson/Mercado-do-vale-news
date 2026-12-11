@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1119-telegram-apagar",
+  "version": "v1.2.1120-telegram-analisar",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1119-telegram-apagar",
+  "tag": "v1.2.1120-telegram-analisar",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Proposta decidida e executada sai do Telegram (deleteMessage; com mais de 48 h fica sem botões e com \"✅ Decidida\").",
+  "summary": "Telegram: botões 🔎 Analisar a fundo e ✍️ Pedir ajuste (o agente refaz a proposta e a versão nova chega no bot); resposta de comando que deu certo não vira mensagem.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,13 +108,16 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/telegramAgentes.cjs",
+    "services/botMonitorApi.cjs",
     "tmp-tests/telegram-agentes.test.cjs",
+    "tmp-tests/bot-monitor-api.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1119-telegram-apagar.md"
+    "docs/versoes/2026-12-11-v1.2.1120-telegram-analisar.md"
   ],
   "validations": [
-    "telegram-agentes 8/8 (decidida → deleteMessage)"
+    "telegram-agentes 8/8",
+    "bot-monitor-api 32/32 (resposta ok não vai; ✏️ vai)"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,7 +304,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1118-telegram-link-proposta publicada.",
+  "previous_release": "v1.2.1119-telegram-apagar publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
