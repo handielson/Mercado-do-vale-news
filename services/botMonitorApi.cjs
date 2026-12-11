@@ -80,6 +80,7 @@ const { sendWithDivisor, DIVISOR_DELAY_MS, numerarMensagem } = require('./market
 // telegram-pendencias-v1: aviso curto no WhatsApp quando o 📥 Precisa de você vai para o Telegram (o espelho do Telegram ignora este texto)
 const AVISO_TELEGRAM_MARCA = 'Pendência nova no Telegram';
 const AVISO_TELEGRAM_MS = 30 * 60e3;
+const AVISO_TELEGRAM_RESULTADO = 'Resultado novo no Telegram'; // telegram-resultados-v1
 const num = (value) => (value == null ? null : Number(value));
 
 function clampHours(value) {
@@ -297,7 +298,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   // Alerta dos agentes no WhatsApp: vai do número do robô para os números de admin ativos (n8n_bot_admin_numbers).
   // Freio: no máximo 30 por hora e o mesmo texto só uma vez a cada 20 min.
   const enviados = [];
-  let ultimoAvisoTelegram = -Infinity; // telegram-pendencias-v1
+  const ultimoAvisoTelegram = {}; // telegram-pendencias-v1: por setor
   const enviadosGcode = []; // email-gcode-v1
   const ultimos = new Map();
   // manda direto para os admins ativos (sem freio): usado pela trava de emergência
@@ -351,19 +352,20 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     // telegram e mande o link para abrir o bot"): com o Telegram pareado, o 📥 Precisa de você vai inteiro para o bot (com botões e o Nº);
     // no grupo do WhatsApp sai só um aviso curto com o link, no máximo 1 a cada 30 min.
     let text = text0;
-    if (setor === 'precisa' && api.telegram && await api.telegram.ativo().catch(() => false)) {
+    // telegram-resultados-v1 (dono: "Telegram: Resultados"): o 📊 Resultados também vai inteiro para o bot; no WhatsApp, só o aviso curto
+    if ((setor === 'precisa' || setor === 'resultados') && api.telegram && await api.telegram.ativo().catch(() => false)) {
       // telegram-analisar-v1: "Resposta do comando" de aprovar/recusar que deu certo não vai a lugar nenhum (o Telegram já mostra ⏳ e apaga
       // quando executa); erro, ajuste refeito (✏️) e o resto vão para o Telegram
-      if (/Resposta do comando/.test(text0) && !/❌|⚠️|✏️|não consegui|não achei|não deu|falhou/i.test(text0)) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: 0, grupo: 'telegram', skipped: 'resposta_ok' }; }
+      if (setor === 'precisa' && /Resposta do comando/.test(text0) && !/❌|⚠️|✏️|não consegui|não achei|não deu|falhou/i.test(text0)) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: 0, grupo: 'telegram', skipped: 'resposta_ok' }; }
       const jidP = await groupJid(setor).catch(() => null);
       const n = jidP ? await numerarMensagem(jidP, text0) : null;
-      const r = await api.telegram.pendencia(n ? `${text0}\n\n🔢 Nº ${n}` : text0).catch((e) => ({ ok: false, erro: e?.message }));
+      const r = await api.telegram.pendencia(n ? `${text0}\n\n🔢 Nº ${n}` : text0, { setor }).catch((e) => ({ ok: false, erro: e?.message }));
       if (r?.ok) {
-        if (agora - ultimoAvisoTelegram < AVISO_TELEGRAM_MS) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: r.sent, grupo: 'telegram' }; }
-        ultimoAvisoTelegram = agora;
+        if (agora - (ultimoAvisoTelegram[setor] ?? -Infinity) < AVISO_TELEGRAM_MS) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: r.sent, grupo: 'telegram' }; }
+        ultimoAvisoTelegram[setor] = agora;
         const nums = [...new Set([...text0.matchAll(/#(\d{1,6})\b/g)].map((x) => `#${x[1]}`))].slice(0, 5);
         const titulo = text0.split('\n').map((l) => l.trim()).find((l) => /#\d/.test(l)) || text0.split('\n')[0];
-        text = [`📥 *${AVISO_TELEGRAM_MARCA}*`, clean(titulo, 120), nums.length > 1 ? `(${nums.join(' ')})` : '', `👉 Abra o bot: ${await api.telegram.link().catch(() => 'https://t.me/')}`,
+        text = [setor === 'resultados' ? `📊 *${AVISO_TELEGRAM_RESULTADO}*` : `📥 *${AVISO_TELEGRAM_MARCA}*`, clean(titulo, 120), nums.length > 1 ? `(${nums.join(' ')})` : '', `👉 Abra o bot: ${await api.telegram.link().catch(() => 'https://t.me/')}`,
           'Nos próximos 30 min, as novas vão só para o Telegram.'].filter(Boolean).join('\n');
       }
     }
@@ -635,4 +637,4 @@ function registerBotMonitorRoutes(fastify, { pool, ...options } = {}) {
   return api;
 }
 
-module.exports = { AVISO_TELEGRAM_MARCA, parseAgentCommand, createBotMonitorApi, registerBotMonitorRoutes, summarizeConversations, findDuplicates, responseTimes, clampHours };
+module.exports = { AVISO_TELEGRAM_MARCA, AVISO_TELEGRAM_RESULTADO, parseAgentCommand, createBotMonitorApi, registerBotMonitorRoutes, summarizeConversations, findDuplicates, responseTimes, clampHours };

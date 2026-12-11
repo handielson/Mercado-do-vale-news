@@ -10,7 +10,8 @@
 const crypto = require('node:crypto');
 
 const SETORES = ['precisa', 'resultados'];
-const AVISO_TELEGRAM_MARCA = 'Pendência nova no Telegram'; // telegram-pendencias-v1: o aviso curto do WhatsApp não volta para o Telegram
+const AVISO_TELEGRAM_MARCA = 'Pendência nova no Telegram';
+const AVISO_TELEGRAM_RESULTADO = 'Resultado novo no Telegram'; // telegram-resultados-v1 // telegram-pendencias-v1: o aviso curto do WhatsApp não volta para o Telegram
 const MOTIVOS = ['Sem motivo', 'Preço ou margem', 'Título ruim', 'Foto ruim', 'Informação errada', 'Não quero vender'];
 const PAINEL = 'https://servidor.mercadodovale.com.br/agentes.html';
 // telegram-analisar-v1 (dono: "preciso de um botão para mandar analisar"): o agente refaz a proposta olhando a fundo (comando "ajustar" do painel)
@@ -126,7 +127,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
   // ---------- espelho dos grupos ----------
   async function espelhar({ jid, text: text0, textoNumerado } = {}) {
     const text = textoNumerado || text0; // com o "🔢 Nº" do grupo, para copiar e pedir para ver
-    if (String(text || '').includes(AVISO_TELEGRAM_MARCA)) return 0; // telegram-pendencias-v1: já foi inteiro pelo pendencia()
+    if (String(text || '').includes(AVISO_TELEGRAM_MARCA) || String(text || '').includes(AVISO_TELEGRAM_RESULTADO)) return 0; // telegram-pendencias-v1: já foi inteiro pelo pendencia()
     try {
       const setor = setorDe ? await setorDe(jid) : null;
       if (!SETORES.includes(setor)) return 0;
@@ -152,7 +153,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
   // telegram-pendencias-v1: o 📥 Precisa de você vai inteiro para o bot (o WhatsApp leva só o aviso curto com o link)
   async function ativo() { const c = await config(); return !!c?.token && (await chats()).length > 0; }
   async function link() { const c = await config(); return c?.bot ? `https://t.me/${c.bot}` : 'https://t.me/'; }
-  async function pendencia(text) {
+  async function pendencia(text, { setor = 'precisa' } = {}) {
     const lista = await chats();
     const html = paraTelegram(text);
     if (!lista.length || !html) return { ok: false, sent: 0 };
@@ -162,7 +163,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     for (const ch of lista) {
       try {
         const m = await tg('sendMessage', { chat_id: ch.id, text: html, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: teclado });
-        if (nums.length) await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html) VALUES (?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html]); // telegram-limpo-v1
+        if (nums.length) await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html, setor === 'resultados' ? 'resultado' : 'aberta']); // telegram-limpo-v1 (resultado fica)
         sent++;
       } catch (e) { logger.warn?.(`[telegram] pendência: ${clean(e?.message || e, 160)}`); }
     }
@@ -323,7 +324,7 @@ function registerTelegramAgentes(fastify, { pool, requireAdminBearerToken, monit
   t.register(fastify, { requireAdminBearerToken });
   const antes = monitor.onGroupSent;
   monitor.onGroupSent = async (x) => { try { if (typeof antes === 'function') await antes(x); } finally { t.espelhar(x).catch(() => {}); } };
-  monitor.telegram = { ativo: () => t.ativo(), pendencia: (text) => t.pendencia(text), link: () => t.link() }; // telegram-pendencias-v1
+  monitor.telegram = { ativo: () => t.ativo(), pendencia: (text, o) => t.pendencia(text, o), link: () => t.link() }; // telegram-pendencias-v1
   // telegram-pendencias-v1: o painel manda as pendências que já estavam abertas (uma por vez, sem passar pelo WhatsApp)
   fastify.post('/agent/monitor/telegram/pendencias', async (request, reply) => {
     if (!monitor.authorize?.(request.headers)) return reply.code(401).send({ error: 'Chave do monitor inválida.' });

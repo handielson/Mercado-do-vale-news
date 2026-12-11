@@ -414,7 +414,7 @@ test('telegram-pendencias-v1: com o Telegram pareado, o Precisa de você vai int
   const fetchImpl = async (url, opt) => { const b = JSON.parse(opt.body); envios.push(b.text); return { ok: true, json: async () => ({ key: { id: 'X' } }) }; };
   const api = createBotMonitorApi({ pool, key: KEY, fetchImpl, divisorDelayMs: 0, now: () => agora, evolution: { url: 'https://e', key: 'k', instance: 'bot' } });
   const noTelegram = [];
-  api.telegram = { ativo: async () => true, pendencia: async (t) => { noTelegram.push(t); return { ok: true, sent: 1 }; }, link: async () => 'https://t.me/mdv_agentes_bot' };
+  api.telegram = { ativo: async () => true, pendencia: async (t, o) => { noTelegram.push(t); return { ok: true, sent: 1 }; }, link: async () => 'https://t.me/mdv_agentes_bot' };
   const r1 = await api.alert({ text: 'Nova proposta #587\nDescrição precisa de ajuda', grupo: 'precisa' });
   assert.equal(r1.ok, true);
   assert.equal(noTelegram[0], 'Nova proposta #587\nDescrição precisa de ajuda');
@@ -437,7 +437,15 @@ test('telegram-pendencias-v1: com o Telegram pareado, o Precisa de você vai int
   agora += 60e3;
   await api.alert({ text: 'Resposta do comando (16:31)\n\n✏️ Antônio refez a #642 (versão 2)', grupo: 'precisa' });
   assert.equal(noTelegram.length, nT + 1);
-    // outros grupos continuam iguais
+    // telegram-resultados-v1: Resultados também vai para o bot e o WhatsApp leva o aviso curto (contagem própria de 30 min)
+  const nW2 = envios.length;
+  await api.alert({ text: '🚀 Descrição corrigida no ML (#663)\nhttps://x', grupo: 'resultados' });
+  assert.equal(noTelegram.length, nT + 2);
+  assert.match(envios[nW2], /Resultado novo no Telegram/);
+  agora += 60e3;
+  await api.alert({ text: '🚀 Publicado (#664)\nhttps://y', grupo: 'resultados' });
+  assert.equal(envios.filter((t) => /Resultado novo no Telegram/.test(t)).length, 1, 'dentro de 30 min, só o Telegram');
+  // outros grupos continuam iguais
   await api.alert({ text: 'Resultado #590 publicado', grupo: 'sistema' });
   assert.equal(envios.filter((t) => t === 'Resultado #590 publicado').length, 1);
 });

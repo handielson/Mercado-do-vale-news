@@ -151,6 +151,9 @@ test('telegram-pendencias-v1: pendência vai com botões; o aviso curto do Whats
   assert.match(env.corpo.text, /Nº 1400/);
   assert.equal(pool.st.msgs.pop().nums, '651');
   assert.equal(await t.espelhar({ jid: 'P', text: '📥 *Pendência nova no Telegram*\n#651 x\n👉 Abra o bot: https://t.me/x' }), 0);
+  assert.equal(await t.espelhar({ jid: 'R', text: '📊 *Resultado novo no Telegram*\n#663 x' }), 0);
+  await t.pendencia('🚀 Descrição corrigida (#663)', { setor: 'resultados' });
+  assert.equal(pool.st.msgs.pop().estado, 'resultado', 'resultado fica no chat');
   const rotas = {}; const monitor = { onGroupSent: null, enqueueCommand: async () => ({}), authorize: (h) => h['x-agent-key'] === 'k' };
   const clara = { store: { groups: async () => new Map() }, limpeza: { limpar: async () => ({}) } };
   registerTelegramAgentes({ get: () => {}, post: (u, a, b) => { rotas[u] = b || a; } }, { pool: poolFalso(), requireAdminBearerToken: () => {}, monitor, clara, logger: { warn() {}, error() {} } });
