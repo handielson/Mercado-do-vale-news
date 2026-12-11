@@ -1,3 +1,10 @@
+# v1.2.1131-telegram-resposta
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Recusa escrita no Telegram não se perde. Registro: `docs/versoes/2026-12-11-v1.2.1131-telegram-resposta.md`.
+
+---
+
 # v1.2.1130-telegram-fixar-chat
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

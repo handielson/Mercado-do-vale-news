@@ -25,6 +25,7 @@ function poolFalso() {
     if (/^SELECT id, nums, html(, message_id)? FROM telegram_agentes_msgs WHERE chat_id/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && ['aberta', 'fila'].includes(m.estado))];
     if (/^SELECT MAX\(message_id\)/.test(sql)) { const l = st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.estado === 'limpeza'); return [[{ m: l.length ? Math.max(...l.map((m) => m.message_id)) : null }]]; }
     if (/SET estado = 'apagada' WHERE chat_id/.test(sql)) { for (const m of st.msgs) if (String(m.chat_id) === String(p[0]) && !['apagada', 'decidida', 'limpeza', 'fixada'].includes(m.estado) && !(p[1] || []).includes(m.message_id)) m.estado = 'apagada'; return [{}]; }
+    if (/^SELECT message_id FROM telegram_agentes_msgs WHERE chat_id = \? AND nums = \?/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.nums === p[1] && ['aberta', 'fila'].includes(m.estado)).reverse()];
     if (/^SELECT message_id FROM telegram_agentes_msgs WHERE chat_id = \? AND estado = 'fixada'/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.estado === 'fixada')];
     if (/SET estado = 'apagada'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'apagada'; return [{}]; }
     if (/SET estado = 'decidida'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'decidida'; return [{}]; }
@@ -250,4 +251,15 @@ test('telegram-fixar-chat-v1: na limpeza o novo chega antes de apagar o velho (o
   const nov = tg.chamadas.slice(antes).map((c) => c.metodo).filter((x) => x === 'sendMessage' || x === 'deleteMessages');
   assert.equal(nov[0], 'sendMessage', 'manda o aviso antes');
   assert.ok(nov.includes('deleteMessages'));
+});
+
+test('telegram-resposta-v1: resposta ao "Escreva o motivo" vale depois de reinício; "recusar N motivo" escrito também', async () => {
+  const { t, seg, fila } = await montar();
+  await t.pendencia('📥 Nova proposta #641 — x', {});
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { message_id: 600, chat: { id: 555 }, text: 'Já atendido, IDs como texto', reply_to_message: { text: '✍️ Escreva o motivo da recusa da #641:' } } });
+  assert.deepEqual(fila.pop(), { action: 'recusar', target: '641 Já atendido, IDs como texto', origem: 'telegram' });
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { message_id: 601, chat: { id: 555 }, text: 'Recusar 641 - já atendido' } });
+  assert.deepEqual(fila.pop(), { action: 'recusar', target: '641 já atendido', origem: 'telegram' });
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { message_id: 602, chat: { id: 555 }, text: 'aprovar #586' } });
+  assert.deepEqual(fila.pop(), { action: 'aprovar', target: '586', origem: 'telegram' });
 });

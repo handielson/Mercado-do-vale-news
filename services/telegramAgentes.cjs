@@ -361,24 +361,45 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
       return tg('sendMessage', { chat_id: String(chatId), text: `✅ Pareado, ${nome || 'tudo certo'}!\nOs avisos do 📥 Precisa de você e do 📊 Resultados vão chegar aqui, com botões.` });
     }
     if (!(await autorizado(chatId))) return;
-    const esp = escrevendo.get(String(chatId));
+    // telegram-resposta-v1 (dono: "já recusei, vou fazer novamente" e a recusa da #641 não chegou): a resposta ao "✍️ Escreva…"
+    // vale mesmo depois de 10 min ou de um reinício da API (lê o #N da mensagem respondida); e "recusar 641 motivo" /
+    // "aprovar 641" escritos direto também valem.
+    let esp = escrevendo.get(String(chatId));
+    if (!(esp && esp.ate > now())) {
+      esp = null;
+      const rt = String(m.reply_to_message?.text || '');
+      const r1 = /motivo da recusa da #(\d+)/i.exec(rt) || /valor do atributo da #(\d+)/i.exec(rt) || /O que mudar na #(\d+)/i.exec(rt);
+      if (r1) {
+        const n = Number(r1[1]);
+        let msgId = null;
+        try { const [q] = await pool.query("SELECT message_id FROM telegram_agentes_msgs WHERE chat_id = ? AND nums = ? AND estado IN ('aberta','fila') ORDER BY id DESC LIMIT 1", [String(chatId), String(n)]); msgId = q?.[0]?.message_id || null; } catch {}
+        esp = { n, msgId, ate: now() + 1, modo: /valor do atributo/i.test(rt) ? 'valor' : /O que mudar/i.test(rt) ? 'ajuste' : undefined };
+      } else {
+        const d = /^(aprovar|recusar)\s+#?(\d+)\s*[-:,.;]*\s*(.*)$/i.exec(texto);
+        if (d) {
+          const acao = d[1].toLowerCase(); const n = Number(d[2]); const motivo = clean(d[3], 280);
+          await comando(acao, motivo ? `${n} ${motivo}` : String(n), chatId);
+          return tg('sendMessage', { chat_id: String(chatId), text: acao === 'aprovar' ? `✅ Aprovando a #${n}. O servidor aplica em até 1 min.` : `❌ Recusando a #${n}${motivo ? ' com o motivo' : ''}. O servidor aplica em até 1 min.` });
+        }
+      }
+    }
     if (esp && esp.ate > now()) {
       escrevendo.delete(String(chatId));
       if (esp.modo === 'valor') {
         await comando('opcao', `${esp.n} =${texto}`, chatId);
-        try { await marcar(chatId, esp.msgId, `⏳ <b>#${esp.n}: ${esc(texto)}</b> (${hora()}) — o servidor coloca no anúncio e confere em até 1 min.`); } catch {}
+        if (esp.msgId) try { await marcar(chatId, esp.msgId, `⏳ <b>#${esp.n}: ${esc(texto)}</b> (${hora()}) — o servidor coloca no anúncio e confere em até 1 min.`); } catch {}
         return tg('sendMessage', { chat_id: String(chatId), text: `✅ Mandei "${texto}" para a #${esp.n}. Se passar na conferência, aprova sozinho.` });
       }
       if (esp.modo === 'ajuste') {
         await comando('ajustar', `${esp.n}: ${texto}`, chatId);
-        try { await marcar(chatId, esp.msgId, `✍️ <b>Ajustando #${esp.n}</b> (${hora()}) — pedido: ${esc(texto)}.`); } catch {}
+        if (esp.msgId) try { await marcar(chatId, esp.msgId, `✍️ <b>Ajustando #${esp.n}</b> (${hora()}) — pedido: ${esc(texto)}.`); } catch {}
         return tg('sendMessage', { chat_id: String(chatId), text: `✍️ Pedi o ajuste da #${esp.n}. A versão nova chega aqui.` });
       }
       await comando('recusar', `${esp.n} ${texto}`, chatId);
-      try { await marcar(chatId, esp.msgId, `⏳ <b>Recusando #${esp.n}</b> (${hora()}) — motivo: ${esc(texto)}.`); } catch {}
+      if (esp.msgId) try { await marcar(chatId, esp.msgId, `⏳ <b>Recusando #${esp.n}</b> (${hora()}) — motivo: ${esc(texto)}.`); } catch {}
       return tg('sendMessage', { chat_id: String(chatId), text: `❌ Recusando a #${esp.n} com o motivo. O servidor aplica em até 1 min.` });
     }
-    return tg('sendMessage', { chat_id: String(chatId), text: 'Use os botões das mensagens. Para algo diferente, mande no grupo do WhatsApp por enquanto.' });
+    return tg('sendMessage', { chat_id: String(chatId), text: 'Não entendi. Use os botões das mensagens, ou escreva "recusar 641 motivo" / "aprovar 641".' });
   }
 
   async function webhook(headers = {}, body = {}) {
