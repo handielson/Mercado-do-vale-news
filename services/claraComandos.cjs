@@ -86,6 +86,25 @@ function opcaoDe(texto) {
   return null;
 }
 
+// clara-citar-v1 (11/12/2026, dono: "responder uma mensagem no grupo sem precisar colocar o número da proposta, aprovar ou recusar").
+// Citando a mensagem de UMA proposta (#N):
+//   - "aprovar" / "recusar motivo" já pegavam o número da citada (agora a mensagem ensina assim);
+//   - bloco "🔢 Escolha o atributo que falta": "2", "1 3" ou o valor escrito ("combinada") = resposta do atributo (opcao);
+//   - proposta de opções: "opção 2" (ou "aprovar opção 2") = escolhe a opção.
+function citandoProposta(interp, textoOriginal, ctx = {}) {
+  if (ctx.origem !== 'citado') return interp;
+  const n = propostaDoContexto(ctx.texto);
+  if (!n) return interp;
+  const t = clean(textoOriginal, 200);
+  const bloco = /Escolha o atributo que falta/.test(String(ctx.texto || ''));
+  const nums = /^(?:op[cç][aã]o\s*[:.]?\s*)?(\d{1,2}(?:(?:\s*[,;]\s*|\s+)\d{1,2}){0,3})$/i.exec(t);
+  if (bloco && nums && (interp.acao === 'desconhecido' || interp.acao === 'ignorar' || (interp.acao === 'opcao' && interp.proposta !== n))) return { acao: 'opcao', proposta: n, alvo: clean(`${n} ${nums[1].replace(/[,;]/g, ' ').replace(/\s+/g, ' ')}`, 60) };
+  if (bloco && interp.acao === 'desconhecido' && t.length <= 60 && !/\n/.test(t)) return { acao: 'opcao', proposta: n, alvo: clean(`${n} =${t}`, 80) };
+  const op = /op[cç][aã]o\s*#?(\d)\b/i.exec(t);
+  if (op && !bloco && (interp.acao === 'aprovar' || interp.acao === 'desconhecido' || interp.acao === 'ignorar')) return { acao: 'aprovar', proposta: interp.proposta || n, opcao: Number(op[1]) };
+  return interp;
+}
+
 function interpretar(textoOriginal) {
   const texto = clean(textoOriginal, 2000);
   const n = norm(texto);
@@ -366,8 +385,9 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
       case 'responder': return executarResponder({ ev, interp, ctx, setor, admin });
       case 'aprovar':
       case 'recusar': {
-        const n = interp.proposta || propostaDoContexto(ctx.texto);
-        if (!n) return { acao: 'perguntar', pendente: { acao: interp.acao }, resposta: junta(`❓ Qual proposta você quer ${interp.acao}?`, `Mande o número (ex.: "${interp.acao} 138").`) };
+        // clara-citar-v1: sem número, só vale o da mensagem CITADA (o "último aviso do grupo" podia ser outra proposta)
+        const n = interp.proposta || (ctx.origem === 'citado' || ctx.origem === 'pergunta' ? propostaDoContexto(ctx.texto) : null);
+        if (!n) return { acao: 'perguntar', pendente: { acao: interp.acao }, resposta: junta(`❓ Qual proposta você quer ${interp.acao}?`, `Segure a mensagem da proposta → Responder → escreva "${interp.acao}".`, `Ou mande o número (ex.: "${interp.acao} 138").`) };
         // clara-sucesso-v1 (03/12): o dono achava que "retorna sem sucesso". Sucesso claro na 1ª linha; nada de linha que
         // soe como erro ("não achei", "sem motivo"); falha de verdade começa com ⚠️ + motivo + o que fazer.
         const feita = interp.acao === 'aprovar' ? 'aprovada' : 'recusada';
@@ -390,7 +410,7 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
           resposta: falha('A trava de emergência dos agentes está ligada.', 'Destrave no painel e mande de novo.') };
         if (mode() === 'ensaio') return { acao: interp.acao, resultado: 'ensaio', proposta: n, motivo, resposta: junta(`🧪 (ensaio) A #${n} seria ${feita}.`, '', corpo) };
         try {
-          await enqueueAgentCommand({ action: interp.acao, target: clean(`${n}${motivo ? ` ${motivo}` : ''}`, 300) }, admin);
+          await enqueueAgentCommand({ action: interp.acao, target: clean(`${n}${interp.opcao ? ` opcao ${interp.opcao}` : ''}${motivo ? ` ${motivo}` : ''}`, 300) }, admin); // clara-citar-v1: opção junto
         } catch (error) {
           return { acao: interp.acao, resultado: 'falhou', proposta: n,
             resposta: falha(`Motivo: ${clean(error?.message || error, 160)}`, 'Mande de novo daqui a pouco ou use o painel (aba Aprovar).') };
@@ -451,6 +471,7 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
     }
     const ctx = await contextoDe(ev);
     let interp = interpretar(ev.texto);
+    interp = citandoProposta(interp, ev.texto, ctx); // clara-citar-v1
     // msg-ok-v1: "ok" citando um aviso do robô apaga o aviso (e o "ok") do grupo
     if (interp.acao === 'ignorar' && ev.citado?.id && RE_OK.test(norm(ev.texto)) && typeof store.apagarPorOk === 'function') {
       let r = null; try { r = await store.apagarPorOk({ grupo: ev.grupo, citadoId: ev.citado.id, okId: ev.id, participant: ev.participante }); } catch (e) { logger.warn?.('[clara] ok:', e?.message || e); }
@@ -540,4 +561,4 @@ function createClara({ store, sendGroup, sendCustomer, recordTeamReply, setClien
 
 /** clara-lida-v1: a resposta "❓ Não entendi o que fazer" (e o comando que a gerou) sai do grupo depois que o dono lê. */
 const RE_NAO_ENTENDI = /❓ Não entendi o que fazer/;
-module.exports = { RE_OK, RE_NAO_ENTENDI, MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };
+module.exports = { citandoProposta, RE_OK, RE_NAO_ENTENDI, MARK, PREFIX, SETORES, HUMAN_SOURCES, motivoDaRecusa, resumoProposta, interpretar, pistas, acharCliente, propostaDoContexto, extrairFala, fraseEducada, numeroProposta, lerEvento, createClara, createClaraAi, norm };
