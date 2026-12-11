@@ -1,3 +1,10 @@
+# v1.2.1126-telegram-limpar
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+/pendencias e /limpar no menu do bot. Registro: `docs/versoes/2026-12-11-v1.2.1126-telegram-limpar.md`.
+
+---
+
 # v1.2.1125-telegram-menu
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

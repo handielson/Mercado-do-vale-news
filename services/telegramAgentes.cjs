@@ -111,7 +111,11 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
   }
   // telegram-menu-v1: menu do bot (botão ☰ ao lado da caixa de texto)
   async function configurarMenu(token0 = null) {
-    await tg('setMyCommands', { commands: [{ command: 'agentes', description: 'Como estão os agentes agora' }] }, token0);
+    await tg('setMyCommands', { commands: [
+      { command: 'agentes', description: 'Como estão os agentes agora' },
+      { command: 'pendencias', description: 'Limpar o chat e reenviar as pendências' },
+      { command: 'limpar', description: 'Limpar o chat (pendências continuam no painel)' },
+    ] }, token0);
     await tg('setChatMenuButton', { menu_button: { type: 'commands' } }, token0);
     return true;
   }
@@ -264,9 +268,46 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     return responder('Botão desconhecido.');
   }
 
+  // telegram-limpar-v1 (dono: "limpe o bot e mande as pendências… coloque essas funções para limpar e reenviar"):
+  // apaga tudo do chat (mensagens do bot e as dele) desde a última limpeza e, com reenviar, manda de novo só o que
+  // ainda está aberto (uma mensagem por proposta: a mais nova), com os botões.
+  async function limpar(chatId, ateId, { reenviar = false } = {}) {
+    await ensure();
+    const chat = String(chatId);
+    const [abertas] = await pool.query("SELECT id, nums, html FROM telegram_agentes_msgs WHERE chat_id = ? AND estado IN ('aberta','fila') AND criado > NOW() - INTERVAL 7 DAY ORDER BY id", [chat]);
+    const [[lim]] = await pool.query("SELECT MAX(message_id) AS m FROM telegram_agentes_msgs WHERE chat_id = ? AND estado = 'limpeza'", [chat]);
+    const de = Math.max(1, Number(lim?.m || 0) + 1, Number(ateId) - 3000);
+    let apagadas = 0;
+    for (let i = de; i <= Number(ateId); i += 100) {
+      const ids = []; for (let k = i; k < Math.min(i + 100, Number(ateId) + 1); k++) ids.push(k);
+      try { await tg('deleteMessages', { chat_id: chat, message_ids: ids }); apagadas += ids.length; } catch {}
+    }
+    await pool.query("UPDATE telegram_agentes_msgs SET estado = 'apagada' WHERE chat_id = ? AND estado NOT IN ('apagada','decidida','limpeza')", [chat]);
+    await pool.query("INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)", [chat, Number(ateId), '', '', 'limpeza']);
+    let n = 0;
+    if (reenviar) {
+      const porProposta = new Map();
+      for (const r of abertas || []) porProposta.set(String(r.nums), r); // a mais nova de cada proposta
+      for (const r of porProposta.values()) {
+        try {
+          const texto = String(r.html).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+          const m2 = await tg('sendMessage', { chat_id: chat, text: r.html, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: botoesDe(texto) });
+          await pool.query("INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)", [chat, m2.message_id, r.nums, r.html, 'aberta']);
+          n++;
+        } catch (e) { logger.warn?.(`[telegram] reenvio: ${clean(e?.message || e, 160)}`); }
+      }
+    }
+    return { apagadas, reenviadas: n };
+  }
   async function mensagem(m) {
     const chatId = m?.chat?.id; const texto = clean(m?.text, 600);
     if (!chatId || !texto) return;
+    if (/^\/(limpar|pendencias|pendências)(@\w+)?$/i.test(texto)) {
+      if (!(await autorizado(chatId))) return;
+      const reenviar = !/limpar/i.test(texto);
+      const r = await limpar(chatId, m.message_id, { reenviar });
+      return tg('sendMessage', { chat_id: String(chatId), text: reenviar ? (r.reenviadas ? `🧹 Chat limpo. ${r.reenviadas} pendência(s) reenviada(s) acima.` : '🧹 Chat limpo. Nenhuma pendência aberta agora.') : '🧹 Chat limpo. As pendências continuam no painel; /pendencias manda de novo.' });
+    }
     // telegram-menu-v1: /agentes (menu do bot) → a situação dos agentes agora (o painel responde em até 1 min)
     if (/^\/agentes(@\w+)?$|^📊 Agentes agora$/i.test(texto)) {
       if (!(await autorizado(chatId))) return;
@@ -329,7 +370,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     fastify.post('/admin/telegram/teste', admin, resp(() => teste()));
   }
 
-  return { estado, salvarToken, parear, remover, teste, espelhar, decididas, webhook, callback, mensagem, register, ativo, link, pendencia, configurarMenu, config };
+  return { estado, salvarToken, parear, remover, teste, espelhar, decididas, webhook, callback, mensagem, register, ativo, link, pendencia, configurarMenu, config, limpar };
 }
 
 /** Liga no servidor: espelha o que a Clara registra dos grupos e tira os botões quando o painel limpa as decididas. */

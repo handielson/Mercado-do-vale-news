@@ -21,6 +21,9 @@ function poolFalso() {
     if (/^SELECT id, chat_id, message_id, nums, html FROM telegram_agentes_msgs/.test(sql)) return [st.msgs.filter((m) => ['aberta', 'fila'].includes(m.estado))];
     if (/SET estado = 'fila'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'fila'; return [{}]; }
     if (/^SELECT id, chat_id, message_id FROM telegram_agentes_msgs WHERE estado = 'status'/.test(sql)) return [st.msgs.filter((m) => m.estado === 'status')];
+    if (/^SELECT id, nums, html FROM telegram_agentes_msgs WHERE chat_id/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && ['aberta', 'fila'].includes(m.estado))];
+    if (/^SELECT MAX\(message_id\)/.test(sql)) { const l = st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.estado === 'limpeza'); return [[{ m: l.length ? Math.max(...l.map((m) => m.message_id)) : null }]]; }
+    if (/SET estado = 'apagada' WHERE chat_id/.test(sql)) { for (const m of st.msgs) if (String(m.chat_id) === String(p[0]) && !['apagada', 'decidida', 'limpeza'].includes(m.estado)) m.estado = 'apagada'; return [{}]; }
     if (/SET estado = 'apagada'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'apagada'; return [{}]; }
     if (/SET estado = 'decidida'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'decidida'; return [{}]; }
     throw new Error(`sql? ${sql.slice(0, 80)}`);
@@ -173,4 +176,27 @@ test('telegram-menu-v1: menu com /agentes; pedir a situação vira o comando sta
   await t.pendencia('Resposta do comando\n✅ Débora\nNada para aprovar.', { setor: 'status' });
   assert.equal(pool.st.msgs.filter((m) => m.estado === 'status').length, 1);
   assert.ok(tg.chamadas.some((c) => c.metodo === 'deleteMessage'), 'a situação velha sai');
+});
+
+test('telegram-limpar-v1: /pendencias apaga o chat desde a última limpeza e reenvia só o aberto (1 por proposta); /limpar só apaga', async () => {
+  const { t, tg, seg, pool } = await montar();
+  assert.ok(tg.chamadas.some((c) => c.metodo === 'setMyCommands' && c.corpo.commands.some((x) => x.command === 'pendencias') && c.corpo.commands.some((x) => x.command === 'limpar')));
+  await t.pendencia('📥 Proposta #701 — anúncio pronto\nResponda: agentes aprovar 701', {});
+  await t.pendencia('⏰ Lembrete #701 ainda espera\nResponda: agentes aprovar 701', {});
+  await t.pendencia('📊 Publicado #702 link', { setor: 'resultados' });
+  const antes = tg.chamadas.length;
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { message_id: 250, chat: { id: 555 }, text: '/pendencias' } });
+  const novas = tg.chamadas.slice(antes);
+  const del = novas.filter((c) => c.metodo === 'deleteMessages');
+  assert.ok(del.length >= 1 && del.flatMap((c) => c.corpo.message_ids).includes(250), 'apaga até a mensagem do comando');
+  const env = novas.filter((c) => c.metodo === 'sendMessage');
+  assert.equal(env.length, 2, '1 reenvio (#701, a mais nova) + o aviso');
+  assert.match(env[0].corpo.text, /Lembrete #701/);
+  assert.match(env[1].corpo.text, /1 pendência/);
+  assert.equal(pool.st.msgs.filter((m) => m.estado === 'aberta').length, 1);
+  const antes2 = tg.chamadas.length;
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { message_id: 260, chat: { id: 555 }, text: '/limpar' } });
+  const d2 = tg.chamadas.slice(antes2).filter((c) => c.metodo === 'deleteMessages').flatMap((c) => c.corpo.message_ids);
+  assert.equal(Math.min(...d2), 251, 'começa depois da última limpeza');
+  assert.equal(pool.st.msgs.filter((m) => m.estado === 'aberta').length, 0);
 });
