@@ -21,6 +21,7 @@ function poolFalso() {
     if (/^SELECT id, chat_id, message_id, nums, html FROM telegram_agentes_msgs/.test(sql)) return [st.msgs.filter((m) => ['aberta', 'fila'].includes(m.estado))];
     if (/SET estado = 'fila'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'fila'; return [{}]; }
     if (/^SELECT id, chat_id, message_id FROM telegram_agentes_msgs WHERE estado = 'status'/.test(sql)) return [st.msgs.filter((m) => m.estado === 'status')];
+    if (/^SELECT html FROM telegram_agentes_msgs WHERE chat_id = \? AND nums = \?/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && String(m.nums) === String(p[1]) && !/Resposta do comando/.test(m.html)).sort((a, b) => b.html.length - a.html.length).slice(0, 1)];
     if (/^SELECT id, nums, html FROM telegram_agentes_msgs WHERE chat_id/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && ['aberta', 'fila'].includes(m.estado))];
     if (/^SELECT MAX\(message_id\)/.test(sql)) { const l = st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.estado === 'limpeza'); return [[{ m: l.length ? Math.max(...l.map((m) => m.message_id)) : null }]]; }
     if (/SET estado = 'apagada' WHERE chat_id/.test(sql)) { for (const m of st.msgs) if (String(m.chat_id) === String(p[0]) && !['apagada', 'decidida', 'limpeza'].includes(m.estado)) m.estado = 'apagada'; return [{}]; }
@@ -199,4 +200,17 @@ test('telegram-limpar-v1: /pendencias apaga o chat desde a última limpeza e ree
   const d2 = tg.chamadas.slice(antes2).filter((c) => c.metodo === 'deleteMessages').flatMap((c) => c.corpo.message_ids);
   assert.equal(Math.min(...d2), 251, 'começa depois da última limpeza');
   assert.equal(pool.st.msgs.filter((m) => m.estado === 'aberta').length, 0);
+});
+
+test('telegram-completo-v1: resposta de comando sobre #N chega com a proposta inteira; o /pendencias também reenvia completo', async () => {
+  const { t, tg, seg } = await montar();
+  await t.pendencia('Sabrina da Seleção · Proposta em análise #636\nShopee: Controle Remoto LE-7019\nCorreção: X. Porquê: Y.', {});
+  await t.pendencia('Resposta do comando (16:30)\n⏳ #636 ainda está em análise (Tipo de Conexão)', {});
+  const ult = tg.chamadas.filter((c) => c.metodo === 'sendMessage').pop();
+  assert.match(ult.corpo.text, /ainda está em análise[\s\S]*A proposta #636[\s\S]*Controle Remoto LE-7019/);
+  const antes = tg.chamadas.length;
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { message_id: 300, chat: { id: 555 }, text: '/pendencias' } });
+  const env = tg.chamadas.slice(antes).filter((c) => c.metodo === 'sendMessage');
+  assert.match(env[0].corpo.text, /Controle Remoto LE-7019/);
+  assert.equal((env[0].corpo.text.match(/A proposta #636/g) || []).length, 1, 'não repete a proposta duas vezes');
 });
