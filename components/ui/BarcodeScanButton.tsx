@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Camera, ImageUp, Loader2, ScanLine, Type, X } from 'lucide-react';
-import { pickScannedValues, lerEtiqueta } from '../../services/deviceIdentifiers.mjs';
+import { pickScannedValues, lerEtiqueta, juntarLeituras } from '../../services/deviceIdentifiers.mjs';
 import { lerTexto, quadroDeArquivo, quadroParaTexto } from '../../services/textScanner'; // etiqueta-texto-v1
 import { EtiquetaTextoPainel, type LeituraEtiqueta, type PapelEtiqueta } from './EtiquetaTextoPainel';
-import { abrirCameraTraseira, decodeImageFile, imageDataFrom, loadBarcodeDecoder, recorteDoMeio } from '../../services/barcodeScanner';
+import { abrirCameraTraseira, imageDataFrom, lerTodosCodigosDaFoto, loadBarcodeDecoder, recorteDoMeio } from '../../services/barcodeScanner';
 import { CameraControles } from './CameraControles'; // camera-perto-v1
 import { cn } from '../../utils/cn';
 
@@ -185,22 +185,19 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
     if (values.length) finish(values);
   };
 
+  // foto-etiqueta-v1: a foto do app de câmera (foco de perto, resolução cheia) passa pelos códigos de barras E pelo texto
   const readPhoto = async (file: File | undefined) => {
     if (!file) return;
     setStatus('reading-photo');
     setMessage('');
     try {
-      const values = pickScannedValues(kind, await decodeImageFile(file));
-      if (!values.length) {
-        // sem código de barras na foto: tenta o texto da etiqueta (etiqueta-texto-v1)
-        await lerTextoDo(await quadroDeArquivo(file).catch(() => null));
-        return;
-      } else if (values.length === 1) {
-        finish(values);
-        return;
-      } else {
-        setCandidates(values);
-      }
+      const codigos = await lerTodosCodigosDaFoto(file).catch(() => []);
+      const values = pickScannedValues(kind, codigos);
+      if (values.length === 1 && !(kind === 'imei' && allowPair)) { finish(values); return; }
+      const texto = await quadroDeArquivo(file, 3000).then(q => (q ? lerTexto(q) : '')).catch(() => '');
+      const r = juntarLeituras(codigos, texto) as LeituraEtiqueta;
+      if (r.candidatos.length) setLeitura(r);
+      else setMessage(`Não encontrei ${KIND_LABEL[kind]} nessa foto. Tire de perto, com a etiqueta inteira e boa luz.`);
     } catch {
       setMessage('Não foi possível ler a foto.');
     }

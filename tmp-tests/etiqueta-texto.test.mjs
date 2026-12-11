@@ -23,3 +23,14 @@ test('número que não passa na conferência não entra; pedaço de EAN não vir
   assert.equal(r.sugestao.imei1, '');
   assert.deepEqual(r.candidatos, [{ valor: '6941764465282', tipo: 'ean' }]);
 });
+
+// foto-etiqueta-v1: códigos de barras + texto da mesma foto
+import { juntarLeituras } from '../services/deviceIdentifiers.mjs';
+test('foto: código de barras vale mais; texto completa; rótulo do texto decide IMEI 1 e 2', () => {
+  const r = juntarLeituras([{ text: '7892509144759', y: 300 }, { text: 'TM04017369', y: 320 }, { text: I2, y: 400 }, { text: I1, y: 410 }], `IMEI 1: ${I1} / IMEI 2: ${I2}`);
+  assert.deepEqual(r.sugestao, { imei1: I1, imei2: I2, serial: 'TM04017369', ean: '7892509144759' });
+  assert.deepEqual(r.candidatos.map((c) => c.tipo), ['imei', 'imei', 'serial', 'ean']);
+});
+test('foto sem texto legível: só os códigos, na ordem de cima para baixo', () => {
+  assert.deepEqual(juntarLeituras([{ text: I2, y: 50 }, { text: I1, y: 10 }], '').sugestao, { imei1: I1, imei2: I2, serial: '', ean: '' });
+});

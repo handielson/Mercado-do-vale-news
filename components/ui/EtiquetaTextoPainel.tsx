@@ -26,9 +26,9 @@ export function EtiquetaTextoPainel({ leitura, papeis, rotuloUsar = 'Usar', onUs
   return (
     <div className="space-y-2" data-etiqueta-texto>
       {nada ? (
-        <p className="text-sm text-amber-300">Não achei IMEI, serial nem EAN no texto. Chegue mais perto da etiqueta, com boa luz, e leia de novo.</p>
+        <p className="text-sm text-amber-300">Não achei IMEI, serial nem EAN. Use "Foto da etiqueta": a câmera do celular foca de perto.</p>
       ) : (
-        <p className="text-xs text-white/70">Lido no texto da etiqueta. Toque num campo para trocar.</p>
+        <p className="text-xs text-white/70">Lido na etiqueta. Confira e toque num campo para trocar.</p>
       )}
       {!nada && papeis.map(papel => (
         <div key={papel} className="rounded-xl bg-white/10">

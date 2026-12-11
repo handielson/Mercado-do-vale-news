@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, Keyboard, Loader2, Monitor, Plus, QrCode, ScanLine, Trash2, Type } from 'lucide-react';
+import { Camera, Download, Keyboard, Loader2, Monitor, Plus, QrCode, ScanLine, Trash2, Type } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
-import { abrirCameraTraseira, imageDataFrom, loadBarcodeDecoder, recorteDoMeio } from '@/services/barcodeScanner';
+import { abrirCameraTraseira, imageDataFrom, lerTodosCodigosDaFoto, loadBarcodeDecoder, recorteDoMeio } from '@/services/barcodeScanner';
 import { CameraControles } from '@/components/ui/CameraControles'; // camera-perto-v1
-import { lerEtiqueta } from '@/services/deviceIdentifiers.mjs';
-import { lerTexto, quadroParaTexto } from '@/services/textScanner';
+import { juntarLeituras, lerEtiqueta } from '@/services/deviceIdentifiers.mjs';
+import { lerTexto, quadroDeArquivo, quadroParaTexto } from '@/services/textScanner';
 import { EtiquetaTextoPainel, type LeituraEtiqueta, type PapelEtiqueta } from '@/components/ui/EtiquetaTextoPainel';
 
 // leitor-pc-v1 (11/12/2026). Dono: "quero que ele [o celular] se transforme em um leitor como se fosse um acoplado no usb do pc".
@@ -46,6 +46,8 @@ export default function LeitorPcPage() {
   const [digitado, setDigitado] = useState('');
   const [deviceId, setDeviceId] = useState<string | undefined>(undefined); // camera-perto-v1
   const [streamAtual, setStreamAtual] = useState<MediaStream | null>(null);
+  const fotoRef = useRef<HTMLInputElement>(null); // foto-etiqueta-v1
+  const [lendoFoto, setLendoFoto] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const hitsRef = useRef<Map<string, number>>(new Map());
@@ -128,6 +130,26 @@ export default function LeitorPcPage() {
     setStatus('lendo');
   };
 
+  // foto-etiqueta-v1 (dono: "quase 50 cm da imagem e fica borrado e não lê"): a câmera do próprio celular foca de perto e tira a foto
+  // em resolução cheia; o site lê todos os códigos de barras e o texto dela e mostra IMEI 1, IMEI 2, serial e EAN para conferir.
+  const lerFoto = async (file: File | undefined) => {
+    if (!file) return;
+    setLendoFoto(true); setMsg(''); setLeitura(null);
+    try {
+      const [codigos, texto] = await Promise.all([
+        lerTodosCodigosDaFoto(file).catch(() => []),
+        quadroDeArquivo(file, 3000).then(q => (q ? lerTexto(q) : '')).catch(() => ''),
+      ]);
+      const r = juntarLeituras(codigos, texto) as LeituraEtiqueta;
+      if (!r.candidatos.length) {
+        const outros = codigos.map(c => c.text).filter(t => RE_VALOR.test(t));
+        if (outros.length) r.candidatos = outros.map(valor => ({ valor, tipo: 'código' }));
+      }
+      setLeitura(r);
+    } catch { setMsg('Não consegui ler a foto. Tente de novo, mais perto e com boa luz.'); }
+    setLendoFoto(false);
+  };
+
   const fazerPareamento = async () => {
     setMsg('');
     try {
@@ -176,9 +198,20 @@ export default function LeitorPcPage() {
 
       {msg && <p className="text-sm text-amber-700 dark:text-amber-300">{msg}</p>}
 
+      <button type="button" disabled={!pcId || lendoFoto} onClick={() => fotoRef.current?.click()} className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-lg font-bold text-white disabled:opacity-50" data-foto-etiqueta>
+        {lendoFoto ? <><Loader2 className="animate-spin" size={22} /> Lendo a foto…</> : <><Camera size={24} /> Foto da etiqueta (de perto)</>}
+      </button>
+      <input ref={fotoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { void lerFoto(e.target.files?.[0]); e.target.value = ''; }} />
+      {!camera && leitura && (
+        <div className="rounded-2xl bg-black p-3 text-white">
+          <EtiquetaTextoPainel leitura={leitura} papeis={PAPEIS} rotuloUsar="Mandar para o PC"
+            onLerDeNovo={() => { setLeitura(null); fotoRef.current?.click(); }}
+            onUsar={async e => { setLeitura(null); for (const p of PAPEIS) if (e[p]) { await enviar(e[p]); await new Promise(ok => setTimeout(ok, 400)); } }} />
+        </div>
+      )}
       {!camera ? (
-        <button type="button" disabled={!pcId} onClick={() => setCamera(true)} className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 text-lg font-bold text-white disabled:opacity-50">
-          <ScanLine size={24} /> Começar a ler
+        <button type="button" disabled={!pcId} onClick={() => setCamera(true)} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 text-base font-bold text-white disabled:opacity-50">
+          <ScanLine size={22} /> Ler ao vivo (código de barras)
         </button>
       ) : (
         <div className="overflow-hidden rounded-2xl bg-black text-white">

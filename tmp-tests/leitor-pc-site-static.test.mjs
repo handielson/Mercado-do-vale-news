@@ -37,3 +37,11 @@ test('camera-perto-v1: foco contínuo, zoom 2x, troca de lente e leitura do meio
     assert.match(t, /<CameraControles stream=\{streamAtual\} onTrocar=\{setDeviceId\} \/>/, f);
   }
 });
+
+test('foto-etiqueta-v1: botão "Foto da etiqueta" abre a câmera do celular e lê códigos + texto; o 📷 dos campos também', () => {
+  const p = fs.readFileSync(new URL('../pages/admin/LeitorPcPage.tsx', import.meta.url), 'utf8');
+  assert.match(p, /accept="image\/\*" capture="environment"/);
+  assert.match(p, /lerTodosCodigosDaFoto\(file\)[\s\S]*quadroDeArquivo\(file, 3000\)[\s\S]*juntarLeituras\(codigos, texto\)/);
+  const b = fs.readFileSync(new URL('../components/ui/BarcodeScanButton.tsx', import.meta.url), 'utf8');
+  assert.match(b, /juntarLeituras\(codigos, texto\)/);
+});

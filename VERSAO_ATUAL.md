@@ -1,3 +1,10 @@
+# v1.2.1111-foto-etiqueta
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (site).
+Foto da etiqueta com a câmera do celular (códigos + texto). Registro: `docs/versoes/2026-12-11-v1.2.1111-foto-etiqueta.md`.
+
+---
+
 # v1.2.1110-camera-perto
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (site).

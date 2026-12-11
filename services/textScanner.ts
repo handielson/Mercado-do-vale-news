@@ -43,7 +43,7 @@ export async function lerTexto(image: HTMLCanvasElement | Blob): Promise<string>
 }
 
 /** Foto (arquivo) → quadro pronto para ler texto. */
-export async function quadroDeArquivo(file: Blob): Promise<HTMLCanvasElement | null> {
+export async function quadroDeArquivo(file: Blob, maxSide = 2200): Promise<HTMLCanvasElement | null> {
   const bitmap = await createImageBitmap(file);
-  try { return quadroParaTexto(bitmap, bitmap.width, bitmap.height); } finally { bitmap.close?.(); }
+  try { return quadroParaTexto(bitmap, bitmap.width, bitmap.height, maxSide); } finally { bitmap.close?.(); }
 }

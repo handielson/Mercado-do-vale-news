@@ -224,3 +224,41 @@ export function lerEtiqueta(texto) {
 
 /** Papéis que cada tipo pode ocupar (para o usuário trocar). */
 export const PAPEIS_ETIQUETA = Object.freeze({ imei1: ['imei'], imei2: ['imei'], serial: ['serial'], ean: ['ean'] });
+
+// foto-etiqueta-v1 (11/12/2026, dono: "quase 50 cm da imagem e fica borrado e não lê"): a foto do app de câmera (foco de perto,
+// resolução cheia) passa pelos DOIS leitores: códigos de barras (valem mais: não erram dígito) e texto (para o que só vem escrito).
+/**
+ * @param {Array<{ text: string, y?: number }>} codigos leituras de código de barras da foto
+ * @param {string} texto texto lido da foto (OCR)
+ */
+export function juntarLeituras(codigos, texto) {
+  const porTexto = lerEtiqueta(texto);
+  const ordenados = [...(Array.isArray(codigos) ? codigos : [])].filter((c) => c && String(c.text ?? '').trim()).sort((a, b) => (Number(a.y) || 0) - (Number(b.y) || 0));
+  const imeis = [], eans = [], seriais = [];
+  const add = (l, v) => { if (v && !l.includes(v)) l.push(v); };
+  for (const c of ordenados) {
+    const t = String(c.text).trim();
+    const d = onlyDigits(t);
+    if (/^\d+$/.test(t) && d.length % 15 === 0) { for (let i = 0; i < d.length; i += 15) if (isValidImei(d.slice(i, i + 15))) add(imeis, d.slice(i, i + 15)); continue; }
+    if (/^\d+$/.test(t) && isValidGtin(t)) { add(eans, t); continue; }
+    const limpo = t.replace(/\s+/g, '').toUpperCase();
+    if (/^[0-9A-Z/\-_.]{8,30}$/.test(limpo) && /[A-Z]/.test(limpo) && /\d/.test(limpo)) add(seriais, limpo);
+  }
+  const s = porTexto.sugestao;
+  // IMEI: rótulo do texto decide a ordem quando bate com o código de barras; senão, a ordem dos códigos na foto
+  const imeiTexto = [s.imei1, s.imei2].filter(Boolean);
+  const todosImeis = [...imeis, ...imeiTexto.filter((v) => !imeis.includes(v))];
+  let imei1 = s.imei1 && todosImeis.includes(s.imei1) ? s.imei1 : todosImeis[0] || '';
+  let imei2 = s.imei2 && s.imei2 !== imei1 ? s.imei2 : todosImeis.find((v) => v !== imei1) || '';
+  const serialTexto = porTexto.candidatos.filter((c) => c.tipo === 'serial').map((c) => c.valor);
+  const todosSeriais = [...serialTexto, ...seriais.filter((v) => !serialTexto.includes(v))];
+  const todosEans = [...eans, ...porTexto.candidatos.filter((c) => c.tipo === 'ean' && !eans.includes(c.valor)).map((c) => c.valor)];
+  return {
+    sugestao: { imei1, imei2, serial: s.serial || todosSeriais[0] || '', ean: todosEans[0] || '' },
+    candidatos: [
+      ...todosImeis.map((valor) => ({ valor, tipo: 'imei' })),
+      ...todosSeriais.map((valor) => ({ valor, tipo: 'serial' })),
+      ...todosEans.map((valor) => ({ valor, tipo: 'ean' })),
+    ],
+  };
+}

@@ -156,3 +156,21 @@ export function recorteDoMeio(video: HTMLVideoElement, fracao = 0.55, maxSide = 
   ctx.drawImage(video, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch, 0, 0, canvas.width, canvas.height);
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
+
+// foto-etiqueta-v1: todos os códigos de barras da foto (foto do app de câmera, resolução cheia), sem parar no primeiro tamanho.
+export async function lerTodosCodigosDaFoto(file: Blob): Promise<ScannedRead[]> {
+  const decode = await loadBarcodeDecoder();
+  const bitmap = await createImageBitmap(file);
+  try {
+    const reads: ScannedRead[] = [];
+    for (const maxSide of [1600, 3000, 4200]) {
+      const data = imageDataFrom(bitmap, bitmap.width, bitmap.height, maxSide);
+      if (!data) continue;
+      for (const r of await decode(data).catch(() => [] as ScannedRead[])) if (!reads.some(x => x.text === r.text)) reads.push({ text: r.text, y: r.y / data.height });
+      if (Math.max(bitmap.width, bitmap.height) <= maxSide) break;
+    }
+    return reads;
+  } finally {
+    bitmap.close?.();
+  }
+}
