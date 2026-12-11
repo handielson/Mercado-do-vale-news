@@ -356,6 +356,11 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     if ((setor === 'precisa' || setor === 'resultados') && api.telegram && await api.telegram.ativo().catch(() => false)) {
       // telegram-analisar-v1: "Resposta do comando" de aprovar/recusar que deu certo não vai a lugar nenhum (o Telegram já mostra ⏳ e apaga
       // quando executa); erro, ajuste refeito (✏️) e o resto vão para o Telegram
+      // telegram-menu-v1 (dono: "no menu, ver como estão os agentes naquele momento"): a resposta do /agentes vai só para o Telegram
+      if (setor === 'precisa' && /Resposta do comando/.test(text0) && /Para aprovar|Nada para aprovar/.test(text0)) {
+        const rs = await api.telegram.pendencia(text0, { setor: 'status' }).catch(() => ({ ok: false }));
+        if (rs?.ok) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: rs.sent, grupo: 'telegram', skipped: 'status' }; }
+      }
       if (setor === 'precisa' && /Resposta do comando/.test(text0) && !/❌|⚠️|✏️|não consegui|não achei|não deu|falhou/i.test(text0)) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: 0, grupo: 'telegram', skipped: 'resposta_ok' }; }
       const jidP = await groupJid(setor).catch(() => null);
       const n = jidP ? await numerarMensagem(jidP, text0) : null;

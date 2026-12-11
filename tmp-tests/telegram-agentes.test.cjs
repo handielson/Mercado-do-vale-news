@@ -20,6 +20,8 @@ function poolFalso() {
     if (/^SELECT id, html FROM telegram_agentes_msgs/.test(sql)) return [st.msgs.filter((m) => String(m.chat_id) === String(p[0]) && m.message_id === p[1])];
     if (/^SELECT id, chat_id, message_id, nums, html FROM telegram_agentes_msgs/.test(sql)) return [st.msgs.filter((m) => ['aberta', 'fila'].includes(m.estado))];
     if (/SET estado = 'fila'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'fila'; return [{}]; }
+    if (/^SELECT id, chat_id, message_id FROM telegram_agentes_msgs WHERE estado = 'status'/.test(sql)) return [st.msgs.filter((m) => m.estado === 'status')];
+    if (/SET estado = 'apagada'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'apagada'; return [{}]; }
     if (/SET estado = 'decidida'/.test(sql)) { st.msgs.find((m) => m.id === p[0]).estado = 'decidida'; return [{}]; }
     throw new Error(`sql? ${sql.slice(0, 80)}`);
   } };
@@ -160,4 +162,15 @@ test('telegram-pendencias-v1: pendência vai com botões; o aviso curto do Whats
   assert.equal(typeof monitor.telegram.pendencia, 'function');
   const rep = { code(c) { this.c = c; return this; }, send(x) { return { c: this.c, ...x }; } };
   assert.equal((await rotas['/agent/monitor/telegram/pendencias']({ headers: {}, body: {} }, rep)).c, 401);
+});
+
+test('telegram-menu-v1: menu com /agentes; pedir a situação vira o comando status; só a última situação fica', async () => {
+  const { t, tg, fila, seg, pool } = await montar();
+  assert.ok(tg.chamadas.some((c) => c.metodo === 'setMyCommands' && c.corpo.commands[0].command === 'agentes'), 'menu configurado ao salvar o token');
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { chat: { id: 555 }, text: '/agentes' } });
+  assert.deepEqual(fila.pop(), { action: 'status', target: '', origem: 'telegram' });
+  await t.pendencia('Resposta do comando\n✅ Débora\nNada para aprovar.', { setor: 'status' });
+  await t.pendencia('Resposta do comando\n✅ Débora\nNada para aprovar.', { setor: 'status' });
+  assert.equal(pool.st.msgs.filter((m) => m.estado === 'status').length, 1);
+  assert.ok(tg.chamadas.some((c) => c.metodo === 'deleteMessage'), 'a situação velha sai');
 });

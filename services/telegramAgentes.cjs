@@ -106,7 +106,14 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     await tg('setWebhook', { url: `${apiBase}/telegram/agentes/webhook`, secret_token: segredo, allowed_updates: ['message', 'callback_query'], drop_pending_updates: true }, token);
     await ensure();
     await pool.query(`INSERT INTO telegram_agentes_config (id, token, bot, segredo) VALUES (1, ?, ?, ?) ON DUPLICATE KEY UPDATE token = VALUES(token), bot = VALUES(bot), segredo = VALUES(segredo)`, [token, clean(me.username, 80), segredo]);
+    try { await configurarMenu(token); } catch {}
     return { ok: true, bot: me.username };
+  }
+  // telegram-menu-v1: menu do bot (botão ☰ ao lado da caixa de texto)
+  async function configurarMenu(token0 = null) {
+    await tg('setMyCommands', { commands: [{ command: 'agentes', description: 'Como estão os agentes agora' }] }, token0);
+    await tg('setChatMenuButton', { menu_button: { type: 'commands' } }, token0);
+    return true;
   }
   async function parear() {
     const c = await config();
@@ -155,6 +162,9 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
   async function link() { const c = await config(); return c?.bot ? `https://t.me/${c.bot}` : 'https://t.me/'; }
   async function pendencia(text, { setor = 'precisa' } = {}) {
     const lista = await chats();
+    if (setor === 'status') { // telegram-menu-v1: só a última situação dos agentes fica no chat
+      try { const [velhas] = await pool.query("SELECT id, chat_id, message_id FROM telegram_agentes_msgs WHERE estado = 'status'"); for (const v of velhas || []) { await tg('deleteMessage', { chat_id: String(v.chat_id), message_id: Number(v.message_id) }).catch(() => {}); await pool.query("UPDATE telegram_agentes_msgs SET estado = 'apagada' WHERE id = ?", [v.id]); } } catch {}
+    }
     const html = paraTelegram(text);
     if (!lista.length || !html) return { ok: false, sent: 0 };
     const teclado = botoesDe(text); const nums = propostasDe(text);
@@ -163,7 +173,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     for (const ch of lista) {
       try {
         const m = await tg('sendMessage', { chat_id: ch.id, text: html, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: teclado });
-        if (nums.length) await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html, setor === 'resultados' ? 'resultado' : 'aberta']); // telegram-limpo-v1 (resultado fica)
+        if (nums.length || setor === 'status') await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html, setor === 'resultados' ? 'resultado' : setor === 'status' ? 'status' : 'aberta']); // telegram-limpo-v1 (resultado fica)
         sent++;
       } catch (e) { logger.warn?.(`[telegram] pendência: ${clean(e?.message || e, 160)}`); }
     }
@@ -257,6 +267,12 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
   async function mensagem(m) {
     const chatId = m?.chat?.id; const texto = clean(m?.text, 600);
     if (!chatId || !texto) return;
+    // telegram-menu-v1: /agentes (menu do bot) → a situação dos agentes agora (o painel responde em até 1 min)
+    if (/^\/agentes(@\w+)?$|^📊 Agentes agora$/i.test(texto)) {
+      if (!(await autorizado(chatId))) return;
+      await comando('status', '', chatId);
+      return tg('sendMessage', { chat_id: String(chatId), text: '⏳ Perguntei aos agentes. A situação chega aqui em até 1 minuto.' });
+    }
     const inicio = /^\/start(?:\s+(\d{8}))?$/.exec(texto);
     if (inicio) {
       if (await autorizado(chatId)) return tg('sendMessage', { chat_id: String(chatId), text: '✅ Este Telegram já está pareado com os agentes do MdV.' });
@@ -313,7 +329,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     fastify.post('/admin/telegram/teste', admin, resp(() => teste()));
   }
 
-  return { estado, salvarToken, parear, remover, teste, espelhar, decididas, webhook, callback, mensagem, register, ativo, link, pendencia };
+  return { estado, salvarToken, parear, remover, teste, espelhar, decididas, webhook, callback, mensagem, register, ativo, link, pendencia, configurarMenu, config };
 }
 
 /** Liga no servidor: espelha o que a Clara registra dos grupos e tira os botões quando o painel limpa as decididas. */
@@ -324,7 +340,8 @@ function registerTelegramAgentes(fastify, { pool, requireAdminBearerToken, monit
   t.register(fastify, { requireAdminBearerToken });
   const antes = monitor.onGroupSent;
   monitor.onGroupSent = async (x) => { try { if (typeof antes === 'function') await antes(x); } finally { t.espelhar(x).catch(() => {}); } };
-  monitor.telegram = { ativo: () => t.ativo(), pendencia: (text, o) => t.pendencia(text, o), link: () => t.link() }; // telegram-pendencias-v1
+  monitor.telegram = { ativo: () => t.ativo(), pendencia: (text, o) => t.pendencia(text, o), link: () => t.link() };
+  setTimeout(() => { t.config().then((c) => (c?.token ? t.configurarMenu() : null)).catch(() => {}); }, 10000).unref?.(); // telegram-menu-v1 // telegram-pendencias-v1
   // telegram-pendencias-v1: o painel manda as pendências que já estavam abertas (uma por vez, sem passar pelo WhatsApp)
   fastify.post('/agent/monitor/telegram/pendencias', async (request, reply) => {
     if (!monitor.authorize?.(request.headers)) return reply.code(401).send({ error: 'Chave do monitor inválida.' });

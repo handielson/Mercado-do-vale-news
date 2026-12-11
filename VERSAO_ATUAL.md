@@ -1,3 +1,10 @@
+# v1.2.1125-telegram-menu
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Anúncios do ML em arquivo + menu /agentes no Telegram. Registro: `docs/versoes/2026-12-11-v1.2.1125-telegram-menu.md`.
+
+---
+
 # v1.2.1124-peso-plantao
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

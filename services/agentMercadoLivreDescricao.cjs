@@ -52,7 +52,7 @@ function tituloDeAparelho(titulo) {
   return MEMORIA.test(t) || !NOME_DE_ACESSORIO.test(t);
 }
 
-function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera = dormir, espacoMs = ESPACO_MS, headVideo, esperaRotaMs = ESPERA_ROTA_VIDEOS_MS } = {}) {
+function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera = dormir, espacoMs = ESPACO_MS, headVideo, esperaRotaMs = ESPERA_ROTA_VIDEOS_MS, arquivoPublicados = null } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error('agent-ml-descricao: falta pool');
   if (typeof request !== 'function') throw new Error('agent-ml-descricao: falta request do ML');
   const consulta = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
@@ -82,7 +82,12 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
   const videos = createVideoResolver({ pool, now, ...(headVideo ? { head: headVideo } : {}) }); // agent-ml-video-v1
   const cacheDesc = new Map(); // itemId → { em, v }
   const cacheCat = new Map(); // categoryId → { em, v }
-  let cachePub = null;
+  // ml-publicados-disco-v1 (11/12/2026, Débora parada por 524 depois de cada reinício da API): a lista fica também em arquivo
+  // (sobrevive ao reinício) e, velha, volta na hora enquanto atualiza por trás. Só dados públicos dos anúncios (sem chave).
+  const fs = require('node:fs');
+  const lerDisco = () => { if (!arquivoPublicados) return null; try { const j = JSON.parse(fs.readFileSync(arquivoPublicados, 'utf8')); return j && Array.isArray(j.itens) ? j : null; } catch { return null; } };
+  const gravarDisco = (m) => { if (!arquivoPublicados) return; try { fs.writeFileSync(`${arquivoPublicados}.tmp`, JSON.stringify(m)); fs.renameSync(`${arquivoPublicados}.tmp`, arquivoPublicados); } catch {} };
+  let cachePub = lerDisco();
   let pubEmCurso = null;
 
   async function seller() {
@@ -188,9 +193,18 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
   async function publicados(query = {}) {
     const pedido = Number.parseInt(query.limite, 10);
     const limite = Number.isFinite(pedido) && pedido > 0 ? Math.min(pedido, MAX_PUBLICADOS) : MAX_PUBLICADOS;
-    if (!(cachePub && now() - cachePub.atualizadoEm < CACHE_PUBLICADOS_MS)) {
-      if (!pubEmCurso) pubEmCurso = montarPublicados().then((m) => { cachePub = m; return m; }).finally(() => { pubEmCurso = null; });
-      await pubEmCurso;
+    const fresco = cachePub && now() - cachePub.atualizadoEm < CACHE_PUBLICADOS_MS;
+    if (!fresco && !pubEmCurso) {
+      pubEmCurso = montarPublicados().then((m) => { cachePub = m; gravarDisco(m); return m; }).finally(() => { pubEmCurso = null; });
+      pubEmCurso.catch(() => {});
+    }
+    // ml-publicados-disco-v1: velha → devolve na hora e atualiza por trás (a 1ª leitura leva ~100 s e o Cloudflare corta em 100 s: 524)
+    if (!fresco && cachePub) return { ...cachePub, atualizando: true, itens: cachePub.itens.slice(0, limite), chamadas: { ...chamadas } };
+    if (!fresco) {
+      const emCurso = pubEmCurso;
+      let tm = null;
+      const pronto = await Promise.race([emCurso.then(() => true), new Promise((ok) => { tm = setTimeout(() => ok(false), 80000); tm.unref?.(); })]).finally(() => clearTimeout(tm));
+      if (!pronto || !cachePub) throw Object.assign(new Error('Lendo os anúncios do ML pela primeira vez: tente de novo em 2 minutos.'), { statusCode: 503 });
     }
     return { ...cachePub, itens: cachePub.itens.slice(0, limite), chamadas: { ...chamadas } };
   }
@@ -380,9 +394,9 @@ function requestPadrao(pool) {
   };
 }
 
-function registerAgentMlDescricaoRoutes(fastify, { pool, authorize, request, now, headVideo } = {}) {
+function registerAgentMlDescricaoRoutes(fastify, { pool, authorize, request, now, headVideo, arquivoPublicados } = {}) {
   if (typeof authorize !== 'function') throw new Error('agent-ml-descricao: falta authorize');
-  const api = createAgentMlDescricao({ pool, request: request || requestPadrao(pool), now, ...(headVideo ? { headVideo } : {}) });
+  const api = createAgentMlDescricao({ pool, request: request || requestPadrao(pool), now, ...(headVideo ? { headVideo } : {}), arquivoPublicados: arquivoPublicados === undefined ? '/var/tmp/mdv-ml-publicados.json' : arquivoPublicados }); // ml-publicados-disco-v1
   const rota = (fn) => async (req, reply) => {
     if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
     try {

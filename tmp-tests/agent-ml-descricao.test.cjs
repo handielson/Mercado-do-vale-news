@@ -146,3 +146,22 @@ test('catálogo: fora do rodízio (contado em catalogo) e descrição 409', asyn
     assert.ok(!ml.calls.some((c) => c.resource === '/items/MLB1004/description'), 'nem lê a descrição');
   } finally { delete ITENS.MLB1004; }
 });
+
+test('ml-publicados-disco-v1: lista vai para o arquivo; depois do reinício volta na hora; velha volta e atualiza por trás', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const arq = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mlpub-')), 'pub.json');
+  let agora = 1;
+  const ml = fakeMl();
+  const api = createAgentMlDescricao({ pool: fakePool(), request: ml.request, now: () => agora, ...semEspera, arquivoPublicados: arq });
+  const a = await api.publicados({});
+  assert.ok(fs.existsSync(arq), 'gravou no arquivo');
+  const ml2 = fakeMl(); // "reinício": API nova, lê do arquivo sem chamar o ML
+  const api2 = createAgentMlDescricao({ pool: fakePool(), request: ml2.request, now: () => agora, ...semEspera, arquivoPublicados: arq });
+  const b = await api2.publicados({});
+  assert.deepEqual(b.itens.map((x) => x.itemId), a.itens.map((x) => x.itemId));
+  assert.equal(ml2.calls.length, 0, 'não chamou o ML');
+  agora += 7 * 3600e3; // velha
+  const c = await api2.publicados({});
+  assert.equal(c.atualizando, true, 'devolve na hora e atualiza por trás');
+  fs.rmSync(path.dirname(arq), { recursive: true, force: true });
+});

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1124-peso-plantao",
+  "version": "v1.2.1125-telegram-menu",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1124-peso-plantao",
+  "tag": "v1.2.1125-telegram-menu",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "⚖️ Plantão do peso: a cada 20 min, produto do MdV sem peso e ligado ao Bling recebe o peso bruto do Bling (e o líquido vazio no Bling fica igual ao bruto); aviso no Resultados; a Shopee confere de novo.",
+  "summary": "Lista dos anúncios do ML em arquivo (reinício da API não trava mais a Débora com 524; velha volta na hora e atualiza por trás) + menu do bot do Telegram com /agentes (situação dos agentes agora, só a última fica no chat).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,16 +107,21 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/pesoBlingPlantao.cjs",
-    "scripts/deploy-peso-plantao.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/peso-plantao.test.cjs",
+    "services/agentMercadoLivreDescricao.cjs",
+    "services/telegramAgentes.cjs",
+    "services/botMonitorApi.cjs",
+    "tmp-tests/agent-ml-descricao.test.cjs",
+    "tmp-tests/telegram-agentes.test.cjs",
+    "tmp-tests/bot-monitor-api.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1124-peso-plantao.md"
+    "docs/versoes/2026-12-11-v1.2.1125-telegram-menu.md"
   ],
   "validations": [
-    "peso-plantao 3/3"
+    "agent-ml-descricao 8/8 (arquivo + velha atualiza por trás)",
+    "telegram-agentes 9/9 (menu /agentes)",
+    "bot-monitor-api 32/32 (situação só no Telegram)",
+    "clara-* ok"
   ],
   "site_release": {
     "status": "publicada",
@@ -303,7 +308,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1123-telegram-resultados publicada.",
+  "previous_release": "v1.2.1124-peso-plantao publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

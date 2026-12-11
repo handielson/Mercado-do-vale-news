@@ -437,10 +437,14 @@ test('telegram-pendencias-v1: com o Telegram pareado, o Precisa de você vai int
   agora += 60e3;
   await api.alert({ text: 'Resposta do comando (16:31)\n\n✏️ Antônio refez a #642 (versão 2)', grupo: 'precisa' });
   assert.equal(noTelegram.length, nT + 1);
-    // telegram-resultados-v1: Resultados também vai para o bot e o WhatsApp leva o aviso curto (contagem própria de 30 min)
+    // telegram-menu-v1: a situação dos agentes (resposta do /agentes) vai só para o Telegram
+  const nW3 = envios.length; const nT3 = noTelegram.length;
+  const st = await api.alert({ text: 'Resposta do comando (18:30)\n\n✅ Débora\n\nNada para aprovar.', grupo: 'precisa' });
+  assert.equal(st.skipped, 'status'); assert.equal(noTelegram.length, nT3 + 1); assert.equal(envios.length, nW3);
+  // telegram-resultados-v1: Resultados também vai para o bot e o WhatsApp leva o aviso curto (contagem própria de 30 min)
   const nW2 = envios.length;
   await api.alert({ text: '🚀 Descrição corrigida no ML (#663)\nhttps://x', grupo: 'resultados' });
-  assert.equal(noTelegram.length, nT + 2);
+  assert.equal(noTelegram.length, nT + 3);
   assert.match(envios[nW2], /Resultado novo no Telegram/);
   agora += 60e3;
   await api.alert({ text: '🚀 Publicado (#664)\nhttps://y', grupo: 'resultados' });
