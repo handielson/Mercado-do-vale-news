@@ -29,15 +29,21 @@ function paraTelegram(texto) {
 function propostasDe(texto) { return uniq([...String(texto ?? '').matchAll(RE_PROPOSTA)].map((m) => Number(m[1])).filter((n) => n > 0)); }
 /** Opções numeradas do aviso de atributo ("1) Coaxial", "2. HDMI") — só quando o aviso fala de opção. */
 function opcoesDe(texto) {
-  const t = String(texto ?? '');
-  if (!/op[çc][ãa]o|opç[õo]es|responda .*\d/i.test(t)) return [];
-  const out = [];
-  for (const l of t.split('\n')) {
-    const m = /^\s*(?:\*?)(\d{1,2})\s*[).:-]\s*\*?\s*(.{1,60})$/.exec(l);
-    if (m && !out.some((x) => x.k === Number(m[1]))) out.push({ k: Number(m[1]), rotulo: clean(m[2].replace(/\*/g, ''), 30) });
+  // telegram-atributos-v1: só as opções do bloco "Escolha o atributo que falta" (a descrição pode ter "1. Conecte…"); 1 atributo com opções
+  const linhas = String(texto ?? '').split('\n');
+  const ini = linhas.findIndex((l) => /Escolha o atributo/i.test(l));
+  if (ini < 0) return [];
+  const out = []; let grupos = 0, noGrupo = false;
+  for (const l of linhas.slice(ini + 1)) {
+    if (/Responda|Ou escreva/i.test(l)) break;
+    const m = /^\s*(\d{1,2})\s*[).:-]\s*(.{1,60})$/.exec(l);
+    if (m) { if (!noGrupo) { grupos++; noGrupo = true; } if (grupos === 1) out.push({ k: Number(m[1]), rotulo: clean(m[2].replace(/\*/g, ''), 30) }); }
+    else if (l.trim()) noGrupo = false;
   }
-  return out.length >= 2 ? out.slice(0, 12) : [];
+  return grupos === 1 && out.length ? out.slice(0, 12) : [];
 }
+/** telegram-atributos-v1: o aviso aceita valor escrito (atributo de texto ou "pode escrever outro valor"). */
+const aceitaEscrever = (t) => /pode escrever outro valor|Ou escreva o valor|Escreva o valor de|atributos obrigatórios sem valor/i.test(String(t ?? ''));
 /** Botões do aviso. Uma proposta só: aprovar/recusar (e opções se tiver). Várias: só o painel. */
 function botoesDe(texto) {
   const nums = propostasDe(texto);
@@ -47,7 +53,10 @@ function botoesDe(texto) {
     const n = nums[0];
     const ops = opcoesDe(texto);
     if (ops.length) for (let i = 0; i < ops.length; i += 2) linhas.push(ops.slice(i, i + 2).map((o) => ({ text: `${o.k}) ${o.rotulo}`, callback_data: `o:${n}:${o.k}` })));
-    linhas.push([{ text: '✅ Aprovar', callback_data: `a:${n}` }, { text: '❌ Recusar', callback_data: `r:${n}` }]);
+    if (aceitaEscrever(texto)) linhas.push([{ text: '✍️ Escrever valor', callback_data: `e:${n}` }]);
+    // ainda não dá para aprovar (falta atributo, peso…): sem o ✅, só o que resolve
+    const naoPronta = /Ainda não dá para aprovar|ainda está em análise/i.test(String(texto ?? ''));
+    linhas.push(naoPronta ? [{ text: '❌ Recusar', callback_data: `r:${n}` }] : [{ text: '✅ Aprovar', callback_data: `a:${n}` }, { text: '❌ Recusar', callback_data: `r:${n}` }]);
     linhas.push([{ text: '🔎 Analisar a fundo', callback_data: `n:${n}` }, { text: '✍️ Pedir ajuste', callback_data: `j:${n}` }]);
   }
   // telegram-link-proposta-v1 (dono: "abre a página com todos os agentes, muito ruim"): 1 proposta → o painel abre já nela (painel 1.85.0)
@@ -222,6 +231,11 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
       await marcar(chatId, msgId, `🔎 <b>Analisando #${n}</b> (${hora()}) — o agente refaz e manda a versão nova aqui.`);
       return responder(`#${n}: pedi a análise`);
     }
+    if (tipo === 'e') {
+      escrevendo.set(String(chatId), { n, msgId, ate: now() + 10 * 60e3, modo: 'valor' });
+      await tg('sendMessage', { chat_id: String(chatId), text: `✍️ Escreva o valor do atributo da #${n} (mais de um: separe com ; na ordem):`, reply_markup: { force_reply: true, input_field_placeholder: `Valor da #${n}` } });
+      return responder('Escreva o valor.');
+    }
     if (tipo === 'j') {
       escrevendo.set(String(chatId), { n, msgId, ate: now() + 10 * 60e3, modo: 'ajuste' });
       await tg('sendMessage', { chat_id: String(chatId), text: `✍️ O que mudar na #${n}?`, reply_markup: { force_reply: true, input_field_placeholder: `Ajuste da #${n}` } });
@@ -254,6 +268,11 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     const esp = escrevendo.get(String(chatId));
     if (esp && esp.ate > now()) {
       escrevendo.delete(String(chatId));
+      if (esp.modo === 'valor') {
+        await comando('opcao', `${esp.n} =${texto}`, chatId);
+        try { await marcar(chatId, esp.msgId, `⏳ <b>#${esp.n}: ${esc(texto)}</b> (${hora()}) — o servidor coloca no anúncio e confere em até 1 min.`); } catch {}
+        return tg('sendMessage', { chat_id: String(chatId), text: `✅ Mandei "${texto}" para a #${esp.n}. Se passar na conferência, aprova sozinho.` });
+      }
       if (esp.modo === 'ajuste') {
         await comando('ajustar', `${esp.n}: ${texto}`, chatId);
         try { await marcar(chatId, esp.msgId, `✍️ <b>Ajustando #${esp.n}</b> (${hora()}) — pedido: ${esc(texto)}.`); } catch {}

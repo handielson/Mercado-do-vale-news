@@ -56,9 +56,12 @@ test('botões: 1 proposta = aprovar/recusar; atributo = opções; várias = só 
   assert.deepEqual(um.inline_keyboard[0].map((b) => b.callback_data), ['a:587', 'r:587']);
   assert.deepEqual(um.inline_keyboard[1].map((b) => b.callback_data), ['n:587', 'j:587']);
   assert.equal(um.inline_keyboard[2][0].url, 'https://servidor.mercadodovale.com.br/agentes.html?p=587', 'abre já na proposta');
-  const ops = 'Falta atributo na #383 (Tipo de conexão). Opções:\n1) Coaxial\n2) HDMI\n3) USB\nResponda "383 2" ou aprovar';
+  const ops = 'Nova proposta #383\nComo usar\n1. Conecte o cabo\n2. Ligue\n\n🔢 Escolha o atributo que falta:\n\nTipo de conexão (pode escrever outro valor):\n1. Coaxial\n2. HDMI\n3. USB\n\nResponda com o número da opção ou aprovar';
   assert.deepEqual(opcoesDe(ops).map((o) => o.rotulo), ['Coaxial', 'HDMI', 'USB']);
   assert.equal(botoesDe(ops).inline_keyboard[0][0].callback_data, 'o:383:1');
+  assert.ok(botoesDe(ops).inline_keyboard.some((l) => l[0].callback_data === 'e:383'), 'pode escrever');
+  const anatel = botoesDe('Nova proposta #620\n⚠️ Precisa de você: atributos obrigatórios sem valor: Nr. de Homologação Anatel.\nAinda não dá para aprovar (precisa de ajuda)');
+  assert.deepEqual(anatel.inline_keyboard.map((l) => l.map((b) => b.callback_data || 'url')), [['e:620'], ['r:620'], ['n:620', 'j:620'], ['url']]);
   const varios = botoesDe('Esperando você: #587, #593, #601 decidir');
   assert.equal(varios.inline_keyboard.length, 1); assert.ok(varios.inline_keyboard[0][0].url);
   assert.deepEqual(propostasDe('#1 e #22 e #1'), [1, 22]);
@@ -104,6 +107,9 @@ test('espelho: só Precisa de você e Resultados; aprovar, recusar com motivo, e
   await cb('j:587');
   await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { chat: { id: 555 }, text: 'calcule a parcela de 6x' } });
   assert.deepEqual(fila.pop(), { action: 'ajustar', target: '587: calcule a parcela de 6x', origem: 'telegram' });
+  await cb('e:620');
+  await t.webhook({ 'x-telegram-bot-api-secret-token': seg }, { message: { chat: { id: 555 }, text: '12345-67-8901' } });
+  assert.deepEqual(fila.pop(), { action: 'opcao', target: '620 =12345-67-8901', origem: 'telegram' });
   await cb('o:383:2');
   assert.deepEqual(fila.pop(), { action: 'opcao', target: '383 2', origem: 'telegram' });
   assert.equal(await t.decididas([587]), 1);

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1120-telegram-analisar",
+  "version": "v1.2.1121-telegram-atributos",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1120-telegram-analisar",
+  "tag": "v1.2.1121-telegram-atributos",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Telegram: botões 🔎 Analisar a fundo e ✍️ Pedir ajuste (o agente refaz a proposta e a versão nova chega no bot); resposta de comando que deu certo não vira mensagem.",
+  "summary": "Telegram: atributo que falta vira botões (opções do bloco \"Escolha o atributo\") e ✍️ Escrever valor; proposta que ainda não dá para aprovar fica sem o ✅. Painel 1.86.0: rascunho da Shopee aceita o atributo pelo comando opcao.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,16 +108,14 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/telegramAgentes.cjs",
-    "services/botMonitorApi.cjs",
     "tmp-tests/telegram-agentes.test.cjs",
-    "tmp-tests/bot-monitor-api.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1120-telegram-analisar.md"
+    "docs/versoes/2026-12-11-v1.2.1121-telegram-atributos.md"
   ],
   "validations": [
-    "telegram-agentes 8/8",
-    "bot-monitor-api 32/32 (resposta ok não vai; ✏️ vai)"
+    "telegram-agentes 8/8 (opções só do bloco, ✍️ escrever, sem ✅ quando não pronta)",
+    "painel 1.86.0: 865 testes (shopee-atributo novo)"
   ],
   "site_release": {
     "status": "publicada",
@@ -304,7 +302,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1119-telegram-apagar publicada.",
+  "previous_release": "v1.2.1120-telegram-analisar publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

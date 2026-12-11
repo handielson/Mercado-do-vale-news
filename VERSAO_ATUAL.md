@@ -1,3 +1,10 @@
+# v1.2.1121-telegram-atributos
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Atributos em botão no Telegram. Registro: `docs/versoes/2026-12-11-v1.2.1121-telegram-atributos.md`.
+
+---
+
 # v1.2.1120-telegram-analisar
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
