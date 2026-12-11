@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1117-telegram-pendencias",
+  "version": "v1.2.1118-telegram-link-proposta",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1117-telegram-pendencias",
+  "tag": "v1.2.1118-telegram-link-proposta",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Com o Telegram pareado, o 📥 Precisa de você vai inteiro para o bot (botões e Nº) e o grupo do WhatsApp leva só um aviso curto com o link do bot (no máximo 1 a cada 30 min); rota para o painel mandar as pendências já abertas.",
+  "summary": "Botão 👁 do Telegram abre o painel já na proposta (agentes.html?p=N, painel 1.85.0), em vez da página inteira dos agentes.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,20 +107,15 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/botMonitorApi.cjs",
     "services/telegramAgentes.cjs",
-    "services/marketplaceSalesGroup.cjs",
-    "scripts/deploy-telegram-agentes.cjs",
-    "tmp-tests/bot-monitor-api.test.cjs",
     "tmp-tests/telegram-agentes.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1117-telegram-pendencias.md"
+    "docs/versoes/2026-12-11-v1.2.1118-telegram-link-proposta.md"
   ],
   "validations": [
-    "bot-monitor-api 32/32 (novo: Telegram + aviso curto 1/30 min)",
-    "telegram-agentes 8/8",
-    "msg-numero-privado, clara-*, marketplace* ok"
+    "telegram-agentes 8/8 (url com ?p=N)",
+    "painel 1.85.0: 863 testes"
   ],
   "site_release": {
     "status": "publicada",
@@ -307,7 +302,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1116-telegram-agentes publicada.",
+  "previous_release": "v1.2.1117-telegram-pendencias publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

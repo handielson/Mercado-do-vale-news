@@ -54,6 +54,7 @@ test('texto do WhatsApp vira HTML do Telegram sem as instruções de responder n
 test('botões: 1 proposta = aprovar/recusar; atributo = opções; várias = só o painel', () => {
   const um = botoesDe('📥 #587 Descrição precisa de ajuda\nResponda com aprovar ou recusar');
   assert.deepEqual(um.inline_keyboard[0].map((b) => b.callback_data), ['a:587', 'r:587']);
+  assert.equal(um.inline_keyboard[1][0].url, 'https://servidor.mercadodovale.com.br/agentes.html?p=587', 'abre já na proposta');
   const ops = 'Falta atributo na #383 (Tipo de conexão). Opções:\n1) Coaxial\n2) HDMI\n3) USB\nResponda "383 2" ou aprovar';
   assert.deepEqual(opcoesDe(ops).map((o) => o.rotulo), ['Coaxial', 'HDMI', 'USB']);
   assert.equal(botoesDe(ops).inline_keyboard[0][0].callback_data, 'o:383:1');

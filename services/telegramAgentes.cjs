@@ -47,7 +47,8 @@ function botoesDe(texto) {
     if (ops.length) for (let i = 0; i < ops.length; i += 2) linhas.push(ops.slice(i, i + 2).map((o) => ({ text: `${o.k}) ${o.rotulo}`, callback_data: `o:${n}:${o.k}` })));
     linhas.push([{ text: '✅ Aprovar', callback_data: `a:${n}` }, { text: '❌ Recusar', callback_data: `r:${n}` }]);
   }
-  linhas.push([{ text: '👁 Painel', url: PAINEL }]);
+  // telegram-link-proposta-v1 (dono: "abre a página com todos os agentes, muito ruim"): 1 proposta → o painel abre já nela (painel 1.85.0)
+  linhas.push([nums.length === 1 ? { text: `👁 Ver #${nums[0]} no painel`, url: `${PAINEL}?p=${nums[0]}` } : { text: '👁 Painel', url: PAINEL }]);
   return { inline_keyboard: linhas };
 }
 
@@ -198,7 +199,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
       await tg('editMessageReplyMarkup', { chat_id: String(chatId), message_id: msgId, reply_markup: { inline_keyboard: linhas } });
       return responder('Escolha o motivo da recusa.');
     }
-    if (tipo === 'v') { await tg('editMessageReplyMarkup', { chat_id: String(chatId), message_id: msgId, reply_markup: { inline_keyboard: [[{ text: '✅ Aprovar', callback_data: `a:${n}` }, { text: '❌ Recusar', callback_data: `r:${n}` }], [{ text: '👁 Painel', url: PAINEL }]] } }); return responder(''); }
+    if (tipo === 'v') { await tg('editMessageReplyMarkup', { chat_id: String(chatId), message_id: msgId, reply_markup: { inline_keyboard: [[{ text: '✅ Aprovar', callback_data: `a:${n}` }, { text: '❌ Recusar', callback_data: `r:${n}` }], [{ text: `👁 Ver #${n} no painel`, url: `${PAINEL}?p=${n}` }]] } }); return responder(''); }
     if (tipo === 'm') {
       const motivo = MOTIVOS[Number(b)] ?? MOTIVOS[0];
       await comando('recusar', motivo === MOTIVOS[0] ? String(n) : `${n} ${motivo}`, chatId);

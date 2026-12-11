@@ -1,3 +1,10 @@
+# v1.2.1118-telegram-link-proposta
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
+Botão 👁 do Telegram abre a proposta. Registro: `docs/versoes/2026-12-11-v1.2.1118-telegram-link-proposta.md`.
+
+---
+
 # v1.2.1117-telegram-pendencias
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).
