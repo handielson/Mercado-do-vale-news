@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Download, Keyboard, Loader2, Monitor, Plus, QrCode, ScanLine, Trash2, Type } from 'lucide-react';
+import { Camera, Download, Images, Keyboard, Loader2, Monitor, Plus, QrCode, ScanLine, Trash2, Type } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
 import { abrirCameraTraseira, imageDataFrom, lerTodosCodigosDaFoto, loadBarcodeDecoder, recorteDoMeio } from '@/services/barcodeScanner';
 import { CameraControles } from '@/components/ui/CameraControles'; // camera-perto-v1
@@ -48,6 +48,8 @@ export default function LeitorPcPage() {
   const [streamAtual, setStreamAtual] = useState<MediaStream | null>(null);
   const fotoRef = useRef<HTMLInputElement>(null); // foto-etiqueta-v1
   const [lendoFoto, setLendoFoto] = useState(false);
+  const galeriaRef = useRef<HTMLInputElement>(null); // leitor-pc-campos-v1: foto já tirada
+  const [semTela, setSemTela] = useState<Record<PapelEtiqueta, string> | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const hitsRef = useRef<Map<string, number>>(new Map());
@@ -150,6 +152,22 @@ export default function LeitorPcPage() {
     setLendoFoto(false);
   };
 
+  // leitor-pc-campos-v1 (dono: "os campos devem ser interligados como imei1 = imei 1"): a etiqueta vai inteira para a tela do MdV
+  // aberta no PC (mesmo login) e cada valor cai no seu campo. Sem tela aberta, a leitura fica aqui para mandar de novo ou digitar.
+  const mandarParaTela = async (e: Record<PapelEtiqueta, string>) => {
+    setMsg(''); setSemTela(null);
+    try {
+      const r = await vpsClient.post<{ ok: boolean; telas: number }>('/admin/leitor-pc/etiqueta', e, { timeoutMs: 15000 });
+      const resumo = PAPEIS.filter(p => e[p]).map(p => e[p]).join(' · ');
+      bip();
+      if (!r.telas) { setSemTela(e); setMsg('Nenhuma tela do MdV aberta no PC agora. Abra a tela no PC (ex.: Entrada → Bipar) e toque em "Mandar de novo".'); return; }
+      setLeitura(null);
+      setEnviados(l => [{ valor: resumo, em: Date.now(), estado: 'entregue' as const }, ...l].slice(0, 30));
+      setMsg(`✅ Mandei para a tela do MdV (${r.telas === 1 ? '1 tela aberta' : `${r.telas} telas abertas`}).`);
+    } catch (err) { setMsg(erroTexto(err)); }
+  };
+  const digitarNoPc = async (e: Record<PapelEtiqueta, string>) => { setSemTela(null); setLeitura(null); for (const p of PAPEIS) if (e[p]) { await enviar(e[p]); await new Promise(ok => setTimeout(ok, 400)); } };
+
   const fazerPareamento = async () => {
     setMsg('');
     try {
@@ -198,15 +216,28 @@ export default function LeitorPcPage() {
 
       {msg && <p className="text-sm text-amber-700 dark:text-amber-300">{msg}</p>}
 
-      <button type="button" disabled={!pcId || lendoFoto} onClick={() => fotoRef.current?.click()} className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-lg font-bold text-white disabled:opacity-50" data-foto-etiqueta>
+      <div className="flex gap-2">
+      <button type="button" disabled={lendoFoto} onClick={() => fotoRef.current?.click()} className="flex h-16 flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-600 text-lg font-bold text-white disabled:opacity-50" data-foto-etiqueta>
         {lendoFoto ? <><Loader2 className="animate-spin" size={22} /> Lendo a foto…</> : <><Camera size={24} /> Foto da etiqueta (de perto)</>}
       </button>
+      <button type="button" disabled={lendoFoto} onClick={() => galeriaRef.current?.click()} className="flex h-16 w-24 flex-col items-center justify-center rounded-2xl border border-emerald-600 text-xs font-bold text-emerald-700 disabled:opacity-50 dark:text-emerald-300" data-foto-galeria>
+        <Images size={22} /> Galeria
+      </button>
+      </div>
       <input ref={fotoRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e => { void lerFoto(e.target.files?.[0]); e.target.value = ''; }} />
+      <input ref={galeriaRef} type="file" accept="image/*" className="hidden" onChange={e => { void lerFoto(e.target.files?.[0]); e.target.value = ''; }} />
+      {semTela && (
+        <div className="flex gap-2">
+          <button type="button" onClick={() => { void mandarParaTela(semTela); }} className="h-11 flex-1 rounded-lg bg-blue-600 text-sm font-semibold text-white">Mandar de novo</button>
+          <button type="button" disabled={!pcId} onClick={() => { void digitarNoPc(semTela); }} className="h-11 flex-1 rounded-lg bg-slate-700 text-sm font-semibold text-white disabled:opacity-50">Digitar no PC (Leitor MdV)</button>
+        </div>
+      )}
       {!camera && leitura && (
         <div className="rounded-2xl bg-black p-3 text-white">
-          <EtiquetaTextoPainel leitura={leitura} papeis={PAPEIS} rotuloUsar="Mandar para o PC"
+          <EtiquetaTextoPainel leitura={leitura} papeis={PAPEIS} rotuloUsar="Mandar para a tela do MdV"
             onLerDeNovo={() => { setLeitura(null); fotoRef.current?.click(); }}
-            onUsar={async e => { setLeitura(null); for (const p of PAPEIS) if (e[p]) { await enviar(e[p]); await new Promise(ok => setTimeout(ok, 400)); } }} />
+            onUsar={e => { void mandarParaTela(e); }} />
+          <p className="mt-2 text-xs text-white/60">Cada valor cai no seu campo da tela do MdV aberta no PC (IMEI 1 no IMEI 1, IMEI 2 no IMEI 2, serial e EAN).</p>
         </div>
       )}
       {!camera ? (
@@ -223,16 +254,16 @@ export default function LeitorPcPage() {
           </div>
           <div className="space-y-2 p-3">
             {leitura ? (
-              <EtiquetaTextoPainel leitura={leitura} papeis={PAPEIS} rotuloUsar="Mandar para o PC"
+              <EtiquetaTextoPainel leitura={leitura} papeis={PAPEIS} rotuloUsar="Mandar para a tela do MdV"
                 onLerDeNovo={() => { setLeitura(null); void lerTextoAgora(); }}
-                onUsar={async e => { setLeitura(null); for (const p of PAPEIS) if (e[p]) { await enviar(e[p]); await new Promise(ok => setTimeout(ok, 400)); } }} />
+                onUsar={e => { void mandarParaTela(e); }} />
             ) : (
               <div className="flex gap-2">
                 <button type="button" onClick={() => { void lerTextoAgora(); }} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 text-sm font-semibold"><Type size={18} /> Ler texto</button>
                 <button type="button" onClick={() => setCamera(false)} className="min-h-[48px] rounded-xl bg-white/10 px-4 text-sm font-semibold">Parar</button>
               </div>
             )}
-            {leitura && <p className="text-xs text-white/60">"Mandar para o PC" manda cada campo preenchido, na ordem: IMEI 1, IMEI 2, serial e EAN (um Enter depois de cada).</p>}
+            {leitura && <p className="text-xs text-white/60">Cada valor cai no seu campo da tela do MdV aberta no PC (IMEI 1 no IMEI 1, IMEI 2 no IMEI 2, serial e EAN).</p>}
           </div>
         </div>
       )}
@@ -249,7 +280,7 @@ export default function LeitorPcPage() {
           {enviados.map(x => (
             <div key={`${x.em}-${x.valor}`} className="flex items-center justify-between rounded-lg bg-slate-100 px-3 py-2 dark:bg-slate-800">
               <span className="font-mono text-sm">{x.valor}</span>
-              <span className="text-xs">{x.estado === 'entregue' ? '✅ digitado' : x.estado === 'fila' ? '⏳ esperando o PC' : x.estado === 'erro' ? `❌ ${x.erro || ''}` : '…'}</span>
+              <span className="text-xs">{x.estado === 'entregue' ? (x.valor.includes(' · ') || x.valor.length > 20 ? '✅ na tela' : '✅ digitado') : x.estado === 'fila' ? '⏳ esperando o PC' : x.estado === 'erro' ? `❌ ${x.erro || ''}` : '…'}</span>
             </div>
           ))}
         </div>

@@ -1,3 +1,10 @@
+# v1.2.1113-leitor-pc-campos
+
+Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).
+Etiqueta do celular cai em cada campo da tela do MdV no PC; foto da galeria/PC. Registro: `docs/versoes/2026-12-11-v1.2.1113-leitor-pc-campos.md`.
+
+---
+
 # v1.2.1112-leitor-pc-unica
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API + site).

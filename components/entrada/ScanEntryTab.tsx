@@ -9,6 +9,7 @@ import { CONDITIONS, RAM_OPTIONS, STORAGE_OPTIONS } from './ManualEntryTab';
 import { FixedVariationCard, type FixedVariation } from './FixedVariationCard';
 import { EntryFamilyPicker } from './VariationFamilyPicker';
 import type { EntryLine, EntryState } from './EntryListPanel';
+import { EVENTO_ETIQUETA, type PacoteEtiqueta } from '../../services/leitorTela'; // leitor-pc-campos-v1
 
 export interface ScanEntryTabProps {
     onAddLines: (lines: EntryLine[]) => void;
@@ -259,6 +260,25 @@ export const ScanEntryTab: React.FC<ScanEntryTabProps> = ({ onAddLines, existing
         }
         readField(at, first);
     };
+
+    // leitor-pc-campos-v1: a etiqueta que o celular manda entra cada uma no seu campo (serial, IMEI 1, IMEI 2); com IMEI 2 o aparelho entra na lista.
+    useEffect(() => {
+        if (!(scanning && canRead && ready)) return undefined;
+        const receber = (ev: Event) => {
+            const d = (ev as CustomEvent<PacoteEtiqueta>).detail || ({} as PacoteEtiqueta);
+            const serial = String(d.serial || '').trim(); const imei1 = String(d.imei1 || '').trim(); const imei2 = String(d.imei2 || '').trim();
+            if (!serial && !imei1 && !imei2) return;
+            ev.preventDefault();
+            const atual = deviceRef.current;
+            const current = { ...atual, serial: serial || atual.serial, imei1: imei1 || atual.imei1, imei2: imei2 || atual.imei2 };
+            setDevice(current);
+            if (current.imei2.trim()) { commitDevice(current); return; }
+            setFeedback(null);
+            focusStep(current.imei1.trim() ? 'imei2' : 'imei1');
+        };
+        window.addEventListener(EVENTO_ETIQUETA, receber);
+        return () => window.removeEventListener(EVENTO_ETIQUETA, receber);
+    });
 
     const counter = count === 1 ? '1 aparelho lido' : `${count} aparelhos lidos`;
 

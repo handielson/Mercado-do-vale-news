@@ -79,16 +79,19 @@ test('rotas: as de admin exigem o login de admin; as do PC usam o token', () => 
   const rotas = [];
   createLeitorPc({ pool: poolFalso() }).register({ get: (u, o) => rotas.push(['GET', u, typeof o === 'object' && !!o.preHandler]), post: (u, o) => rotas.push(['POST', u, typeof o === 'object' && !!o.preHandler]) }, { requireAdminBearerToken: () => {} });
   for (const [, u, admin] of rotas) assert.equal(admin, u.startsWith('/admin/'), u);
-  assert.equal(rotas.length, 8);
+  assert.equal(rotas.length, 10);
 });
 
 test('deploy: 1 linha depois da âncora; rodar de novo não duplica', () => {
-  const { patch, ANCHOR, MARK } = require('../scripts/deploy-leitor-pc.cjs');
-  const src = `a\n${ANCHOR}\nb\n`;
+  const { patch, ANCHOR, MARK, OLD_LINE, NEW_LINE } = require('../scripts/deploy-leitor-pc.cjs');
+  const src = `async function getVpsBearerAuthContext(r) {}\na\n${ANCHOR}\nb\n`;
   const p1 = patch(src);
-  assert.match(p1, new RegExp(`${MARK}[\\s\\S]*registerLeitorPcRoutes\\(fastify, \\{ pool, requireAdminBearerToken \\}\\);\\nb`));
+  assert.ok(p1.includes(`${MARK}`) && p1.includes(`${NEW_LINE}\nb`));
   assert.equal(patch(p1), p1);
-  assert.throws(() => patch('sem ancora'), /âncora 0x/);
+  // servidor que já tinha a v1: troca só a linha (passa o login)
+  const v1 = `a\n${ANCHOR}\n// ${MARK}: x\n${OLD_LINE}\nb\n`;
+  assert.equal(patch(v1), `a\n${ANCHOR}\n// ${MARK}: x\n${NEW_LINE}\nb\n`);
+  assert.throws(() => patch('async function getVpsBearerAuthContext(r) {}\nsem ancora'), /âncora 0x/);
 });
 
 test('QR do pareamento: link do admin com o código; PC já pareado não gera QR', async () => {
@@ -102,4 +105,20 @@ test('QR do pareamento: link do admin com o código; PC já pareado não gera QR
   assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
   await l.parear({ codigo: r.codigo });
   await assert.rejects(l.qr({ 'x-leitor-token': r.token }), /já está pareado/);
+});
+
+test('leitor-pc-campos-v1: etiqueta vai para a tela do mesmo login, cada valor no seu papel', async () => {
+  const l = createLeitorPc({ pool: poolFalso(), esperaMs: 200 });
+  const ini = await l.telaEsperar('7', { tela: 'pc1' });
+  assert.deepEqual(ini.pacotes, [], 'a 1ª chamada não traz o que chegou antes');
+  const espera = l.telaEsperar('7', { tela: 'pc1', desde: ini.ultimo });
+  const outro = l.telaEsperar('9', { tela: 'pc2', desde: ini.ultimo });
+  await new Promise((ok) => setTimeout(ok, 20));
+  const env = l.enviarEtiqueta('7', { imei1: '355811588479221', imei2: '359520828479224', serial: ' R5CX ', ean: '' });
+  assert.equal(env.telas, 1);
+  assert.deepEqual((await espera).pacotes, [{ id: env.id, imei1: '355811588479221', imei2: '359520828479224', serial: 'R5CX' }]);
+  assert.deepEqual((await outro).pacotes, [], 'outro login não recebe');
+  assert.equal(l.enviarEtiqueta('5', { imei1: '1' }).telas, 0, 'sem tela aberta');
+  assert.throws(() => l.enviarEtiqueta('7', {}), /Nada para mandar/);
+  assert.throws(() => l.enviarEtiqueta('7', { serial: 'a\nb' }), /inválido/);
 });

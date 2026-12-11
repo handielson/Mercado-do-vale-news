@@ -114,6 +114,7 @@ export const EANInput: React.FC<EANInputProps> = ({
                         <div key={index} className="flex items-center gap-2">
                             <div className="min-w-0 flex-1">
                                 <input
+                                    data-leitor="ean"
                                     type="text"
                                     inputMode="numeric"
                                     pattern="[0-9]*"

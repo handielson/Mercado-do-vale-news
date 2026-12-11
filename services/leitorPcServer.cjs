@@ -22,6 +22,10 @@ const CODIGO_MIN = 10;
 const ONLINE_S = 70;
 const MAX_REGISTROS_HORA = 30;
 const RE_VALOR = /^[\x20-\x7E]{1,80}$/;
+// leitor-pc-campos-v1: etiqueta (IMEI 1, IMEI 2, serial, EAN) que vai direto para a tela do MdV aberta no PC, cada valor no seu campo.
+const PAPEIS_ETIQUETA = ['imei1', 'imei2', 'serial', 'ean'];
+const PACOTE_MS = 90000;
+const TELA_ONLINE_MS = 40000;
 const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const clean = (v, n) => String(v ?? '').replace(/[^\x20-\x7EÀ-ÿ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -145,6 +149,46 @@ function createLeitorPc({ pool, now = () => Date.now(), esperaMs = ESPERA_MS, lo
     return { ok: true, entregue: false };
   }
 
+  // leitor-pc-campos-v1: por login (o celular e o PC entram com o mesmo admin). Em memória: o pacote vale 90 s.
+  const telas = new Map(); // dono → { pacotes, espera, ouvindo }
+  let seqTela = 0;
+  const caixa = (dono) => { let c = telas.get(dono); if (!c) { c = { pacotes: [], espera: new Set(), ouvindo: new Map() }; telas.set(dono, c); } return c; };
+
+  function enviarEtiqueta(dono, b = {}) {
+    const dados = {};
+    for (const p of PAPEIS_ETIQUETA) {
+      const v = String(b[p] ?? '').trim();
+      if (!v) continue;
+      if (!RE_VALOR.test(v)) throw erro(400, `Valor inválido em ${p}.`);
+      dados[p] = v;
+    }
+    if (!Object.keys(dados).length) throw erro(400, 'Nada para mandar.');
+    const c = caixa(dono); const t = now();
+    c.pacotes = c.pacotes.filter((x) => t - x.em < PACOTE_MS).slice(-19);
+    const id = ++seqTela;
+    c.pacotes.push({ id, em: t, dados });
+    const abertas = [...c.ouvindo.values()].filter((v) => t - v < TELA_ONLINE_MS).length;
+    for (const f of [...c.espera]) f();
+    return { ok: true, id, telas: abertas };
+  }
+
+  async function telaEsperar(dono, query = {}) {
+    const c = caixa(dono);
+    const tela = String(query.tela || '').replace(/[^\w-]/g, '').slice(0, 40) || 'tela';
+    c.ouvindo.set(tela, now());
+    const desde = Number(query.desde);
+    // primeira chamada da tela: só pega o número atual (não preenche com o que chegou antes de abrir)
+    if (!Number.isFinite(desde) || desde < 0) return { ultimo: seqTela, pacotes: [] };
+    const novos = () => c.pacotes.filter((x) => x.id > desde && now() - x.em < PACOTE_MS);
+    let lista = novos();
+    if (!lista.length) {
+      await new Promise((ok) => { let t = null; const fim = () => { clearTimeout(t); c.espera.delete(fim); ok(); }; t = setTimeout(fim, esperaMs); c.espera.add(fim); });
+      lista = novos();
+    }
+    c.ouvindo.set(tela, now());
+    return { ultimo: seqTela, pacotes: lista.map((x) => ({ id: x.id, ...x.dados })) };
+  }
+
   async function remover(b = {}) {
     await ensure();
     await pool.query('UPDATE leitor_pc_dispositivos SET removido = 1 WHERE id = ?', [Number(b.pc) || 0]);
@@ -152,7 +196,8 @@ function createLeitorPc({ pool, now = () => Date.now(), esperaMs = ESPERA_MS, lo
     return { ok: true };
   }
 
-  function register(fastify, { requireAdminBearerToken }) {
+  function register(fastify, { requireAdminBearerToken, getAuth }) {
+    const dono = async (r) => { try { const a = getAuth ? await getAuth(r) : null; return String(a?.customerId || a?.userId || 'admin'); } catch { return 'admin'; } };
     const resp = (fn) => async (request, reply) => {
       try { reply.header('Cache-Control', 'no-store'); return await fn(request); }
       catch (e) { if (e?.statusCode) return reply.code(e.statusCode).send({ error: e.message }); logger.error?.('[leitor-pc]', e?.message || e); return reply.code(500).send({ error: 'Falha no Leitor do PC.' }); }
@@ -168,14 +213,16 @@ function createLeitorPc({ pool, now = () => Date.now(), esperaMs = ESPERA_MS, lo
     fastify.get('/admin/leitor-pc/pcs', { preHandler: requireAdminBearerToken }, resp(() => pcs()));
     fastify.post('/admin/leitor-pc/enviar', { preHandler: requireAdminBearerToken }, resp((r) => enviar(r.body || {})));
     fastify.post('/admin/leitor-pc/remover', { preHandler: requireAdminBearerToken }, resp((r) => remover(r.body || {})));
+    fastify.post('/admin/leitor-pc/etiqueta', { preHandler: requireAdminBearerToken }, resp(async (r) => enviarEtiqueta(await dono(r), r.body || {})));
+    fastify.get('/admin/leitor-pc/tela-esperar', { preHandler: requireAdminBearerToken }, resp(async (r) => telaEsperar(await dono(r), r.query || {})));
   }
 
-  return { registrar, estado, esperar, parear, pcs, enviar, remover, qr, register };
+  return { registrar, estado, esperar, parear, pcs, enviar, remover, qr, enviarEtiqueta, telaEsperar, register };
 }
 
-function registerLeitorPcRoutes(fastify, { pool, requireAdminBearerToken, logger } = {}) {
+function registerLeitorPcRoutes(fastify, { pool, requireAdminBearerToken, getAuth, logger } = {}) {
   const l = createLeitorPc({ pool, logger });
-  l.register(fastify, { requireAdminBearerToken });
+  l.register(fastify, { requireAdminBearerToken, getAuth });
   return l;
 }
 

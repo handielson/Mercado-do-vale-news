@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, ImageUp, Loader2, ScanLine, Type, X } from 'lucide-react';
+import { Camera, ImageUp, Images, Loader2, ScanLine, Type, X } from 'lucide-react';
 import { pickScannedValues, lerEtiqueta, juntarLeituras } from '../../services/deviceIdentifiers.mjs';
 import { lerTexto, quadroDeArquivo, quadroParaTexto } from '../../services/textScanner'; // etiqueta-texto-v1
 import { EtiquetaTextoPainel, type LeituraEtiqueta, type PapelEtiqueta } from './EtiquetaTextoPainel';
@@ -68,6 +68,7 @@ interface DialogProps {
 function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const galeriaRef = useRef<HTMLInputElement>(null); // leitor-pc-campos-v1
   const streamRef = useRef<MediaStream | null>(null);
   const hitsRef = useRef<Map<string, number>>(new Map());
   const doneRef = useRef(false);
@@ -207,7 +208,8 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
   const showPair = kind === 'imei' && allowPair && candidates.length >= 2;
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label={`Ler ${KIND_LABEL[kind]}`} data-barcode-scanner>
+    <div className="fixed inset-0 z-[100] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label={`Ler ${KIND_LABEL[kind]}`} data-barcode-scanner
+      onDragOver={e => { e.preventDefault(); }} onDrop={e => { e.preventDefault(); const f = Array.from(e.dataTransfer?.files || []).find(x => x.type.startsWith('image/')); if (f) void readPhoto(f); }}>
       <div className="flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
         <p className="text-base font-semibold">Aponte para o {KIND_LABEL[kind]}</p>
         <button type="button" onClick={onClose} aria-label="Fechar leitor" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10">
@@ -255,6 +257,9 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
           <button type="button" onClick={() => fileRef.current?.click()} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-semibold">
             {status === 'nocamera' ? <Camera size={18} /> : <ImageUp size={18} />} Tirar foto
           </button>
+          <button type="button" onClick={() => galeriaRef.current?.click()} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-semibold" data-foto-galeria>
+            <Images size={18} /> Escolher foto
+          </button>
           {status === 'scanning' && (
             <button type="button" onClick={lerTextoAgora} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-sm font-semibold" data-ler-texto>
               <Type size={18} /> Ler texto
@@ -263,6 +268,8 @@ function BarcodeScannerDialog({ kind, allowPair, onClose, onPick }: DialogProps)
           <button type="button" onClick={onClose} className="min-h-[48px] rounded-xl bg-white/10 px-4 text-sm font-semibold">Cancelar</button>
         </div>
         <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={event => { void readPhoto(event.target.files?.[0]); event.target.value = ''; }} />
+        {/* leitor-pc-campos-v1: foto já tirada (galeria do celular ou arquivo do PC) */}
+        <input ref={galeriaRef} type="file" accept="image/*" className="hidden" onChange={event => { void readPhoto(event.target.files?.[0]); event.target.value = ''; }} />
       </div>
     </div>,
     document.body,

@@ -25,6 +25,8 @@ interface IMEIInputProps {
   checkRegistered?: boolean;
   /** Ao editar: aparelhos deste produto não contam como repetidos. */
   excludeProductId?: string | null;
+  /** leitor-pc-campos-v1: campo que recebe o IMEI 1 ou o IMEI 2 do celular (padrão: pelo rótulo/id). */
+  leitor?: 'imei1' | 'imei2';
 }
 
 /**
@@ -51,7 +53,9 @@ export const IMEIInput: React.FC<IMEIInputProps> = ({
   onScanPair,
   checkRegistered = true,
   excludeProductId = null,
+  leitor,
 }) => {
+  const papelLeitor = leitor || (/2/.test(`${label || ''} ${technicalName || ''} ${id || ''}`) ? 'imei2' : 'imei1');
   const registered = useRegisteredIdentifier('imei', value, { enabled: checkRegistered, excludeProductId });
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
@@ -81,6 +85,7 @@ export const IMEIInput: React.FC<IMEIInputProps> = ({
       <div className="flex min-w-0 items-center gap-2">
       <input
         id={id}
+        data-leitor={papelLeitor}
         type="text"
         inputMode="numeric"
         pattern="[0-9]*"

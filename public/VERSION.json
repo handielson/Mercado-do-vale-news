@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1112-leitor-pc-unica",
+  "version": "v1.2.1113-leitor-pc-campos",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1112-leitor-pc-unica",
+  "tag": "v1.2.1113-leitor-pc-campos",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Leitor MdV 1.1.1: o PC digitava a mesma leitura em loop (o timer entrava de novo enquanto o SendKeys digitava). Trava de reentrada + não digita o mesmo id 2 vezes; a API entrega cada leitura uma vez só mesmo com 2 esperas ao mesmo tempo.",
+  "summary": "Etiqueta do celular direto nos campos da tela do MdV no PC (IMEI 1→IMEI 1, IMEI 2→IMEI 2, serial, EAN), pelo mesmo login; Entrada → Bipar fecha o aparelho; foto da galeria no celular e escolher/arrastar foto no PC.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,16 +107,28 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "tools/leitor-pc/LeitorMdV.ps1",
+    "components/entrada/ScanEntryTab.tsx",
+    "components/ui/BarcodeScanButton.tsx",
+    "components/ui/EANInput.tsx",
+    "components/ui/IMEIInput.tsx",
+    "layouts/AdminLayout.tsx",
+    "pages/admin/LeitorPcPage.tsx",
+    "scripts/deploy-leitor-pc.cjs",
     "services/leitorPcServer.cjs",
     "tmp-tests/leitor-pc.test.cjs",
+    "components/admin/LeitorTelaReceptor.tsx",
+    "services/leitorTela.ts",
+    "tmp-tests/leitor-pc-campos.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1112-leitor-pc-unica.md"
+    "docs/versoes/2026-12-11-v1.2.1113-leitor-pc-campos.md"
   ],
   "validations": [
-    "leitor-pc 7/7 (novo: 2 esperas ao mesmo tempo → 1 entrega)",
-    "reproduzido pelo dono: IMEI 355811588479221 digitado dezenas de vezes no Nitro"
+    "leitor-pc 8/8",
+    "leitor-pc-campos 2/2",
+    "leitor-pc-site-static + etiqueta-texto ok",
+    "tsc sem erro nos arquivos",
+    "npm run build ok"
   ],
   "site_release": {
     "status": "publicada",
@@ -303,7 +315,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1111-foto-etiqueta publicada.",
+  "previous_release": "v1.2.1112-leitor-pc-unica publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
