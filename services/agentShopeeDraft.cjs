@@ -533,6 +533,19 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       try {
       const linkAgora = (await q('SELECT shopee_item_id FROM shopee_products WHERE product_id = ? AND connection_id = ? AND shopee_item_id IS NOT NULL LIMIT 1', [String(row.id), conta]))[0];
       if (linkAgora) { resultado.pulados.push({ conta, motivo: 'já tem anúncio nessa conta' }); continue; }
+      // shopee-kit-sku-v1 (12/12/2026, dono: "já temos segurança em fazer? sem virar duplicados?"): o vínculo do MdV pode ter se perdido
+      // (repetido de 09/12) → antes de criar, busca na própria Shopee pelo SKU do kit. Achou vivo: não cria e grava o vínculo que faltava.
+      // A busca falhou: não cria (melhor esperar a próxima rodada que arriscar um repetido).
+      let vivo;
+      try { vivo = await vivoNaShopee(conta, String(row.sku)); }
+      catch (e) { resultado.pulados.push({ conta, motivo: `não consegui conferir o SKU na Shopee (${txt(e?.message || e, 100)}): tento na próxima rodada` }); continue; }
+      if (vivo) {
+        await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_category_id, shopee_price, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 'active', NOW(), NOW())
+          ON DUPLICATE KEY UPDATE shopee_item_id = VALUES(shopee_item_id), status = 'active', updated_at = NOW()`, [crypto.randomUUID(), row.company_id || null, conta, String(row.id), vivo]).catch(() => {});
+        resultado.pulados.push({ conta, motivo: 'já tem anúncio na Shopee com esse SKU (achado na busca): gravei o vínculo, não criei outro', itemId: vivo });
+        continue;
+      }
       const naConta = await pecasNaConta(pecas, conta);
       if (naConta.faltam.length) { resultado.pulados.push({ conta, motivo: `falta anunciar a peça nessa conta: ${naConta.faltam.map((x) => x.sku).join(', ')}`, faltamPecas: naConta.faltam.map((x) => x.id) }); continue; }
       try {
@@ -701,6 +714,17 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   /** shopee-sku-vivo-v1 (10/12/2026, dono "1": a Elisa confere antes de avisar "anúncio apagado"): anúncios vivos de um SKU em cada conta.
    *  Junta a busca da Shopee pelo SKU do anúncio (pega o repetido que não ficou gravado, como o de 09/12) com os vínculos do MdV.
    *  repetido = conta com mais de 1 anúncio vivo desse SKU. Só leitura. */
+  /** shopee-kit-sku-v1: anúncio vivo (NORMAL/UNLIST/REVIEWING) com esse item_sku na conta; null se não tem. Erro na busca = lança. */
+  async function vivoNaShopee(conta, sku) {
+    const r = await shopee(conta, 'GET', '/api/v2/product/search_item', { offset: 0, page_size: 50, item_sku: String(sku).slice(0, 100) });
+    if (r?.error) throw new Error(txt(r.message || r.error, 120));
+    const ids = (r?.response?.item_id_list || []).map(Number).filter((n) => n > 0);
+    if (!ids.length) return null;
+    const b = await shopee(conta, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: ids.slice(0, 50).join(',') });
+    if (b?.error) throw new Error(txt(b.message || b.error, 120));
+    const it = (b?.response?.item_list || []).find((x) => ['NORMAL', 'UNLIST', 'REVIEWING'].includes(String(x.item_status)));
+    return it ? Number(it.item_id) : null;
+  }
   async function skuVivo(query = {}) {
     await ensure();
     const sku = txt(query.sku, 100);

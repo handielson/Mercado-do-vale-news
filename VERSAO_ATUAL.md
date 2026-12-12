@@ -1,3 +1,10 @@
+# v1.2.1133-shopee-kit-sku
+
+Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
+Kit na Shopee confere o SKU na Shopee antes de criar. Registro: `docs/versoes/2026-12-12-v1.2.1133-shopee-kit-sku.md`.
+
+---
+
 # v1.2.1132-custo-bling
 
 Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).

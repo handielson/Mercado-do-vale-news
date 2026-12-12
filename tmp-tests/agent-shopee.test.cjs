@@ -200,6 +200,39 @@ test('shopee-kit-v1: duas publicações do mesmo kit ao mesmo tempo criam um só
   assert.equal(a.publicados.length + b.publicados.length, 1);
 });
 
+test('shopee-kit-sku-v1: antes de criar, busca o SKU na Shopee; achou vivo = não cria e grava o vínculo; a busca falhou = não cria', async () => {
+  const produto = { id: 'k1', sku: 'KIT-1', name: 'Kit Capa', ean: '', price_retail: 4990, price_cost: 1500, stock_quantity: 0, status: 'active', is_parent: 0, is_virtual: 0, is_gift: 0, is_combo: 1,
+    combo_filhos: 1, combo_escolha: 0, combo_estoque: 7, category_id: 'c1', parent_id: null, images: '["https://x/a.png"]', specs: '{}', weight_kg: 0.1, dimensions: null, company_id: 'co', brand_name: '' };
+  const gravados = [];
+  const pool = { query: async (sql, params) => {
+    if (/FROM products p WHERE p.id/.test(sql)) return [[produto]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Capas', parent_id: null }]];
+    if (/FROM product_combos pc JOIN/.test(sql)) return [[{ id: 'cap', qtd: 3, tipo: 'fixed', sku: 'CAP', name: 'Capa', price_retail: 1500 }]];
+    if (/SELECT shopee_item_id, shopee_model_id FROM shopee_products WHERE product_id = \? AND connection_id = \?/.test(sql)) return [[{ shopee_item_id: 11, shopee_model_id: null }]];
+    if (/^\s*INSERT INTO shopee_products/.test(sql)) { gravados.push(params); return [{}]; }
+    return [[]];
+  } };
+  let modo = 'vivo'; let criados = 0;
+  const shopee = async (conta, metodo, path) => {
+    if (/search_item/.test(path)) return modo === 'falha' ? { error: 'error_server', message: 'fora do ar' } : { response: { item_id_list: modo === 'vivo' ? [555] : [] } };
+    if (/get_item_base_info/.test(path)) return { response: { item_list: [{ item_id: 555, item_status: 'NORMAL', item_sku: 'KIT-1' }] } };
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }] } };
+    if (/add_kit_item/.test(path)) { criados++; return { response: { item_id: 999 } }; }
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const corpo = { productId: 'k1', titulo: 'Kit 3 Capas de Silicone Compatível com Redmi Note 13', descricao: 'Kit com três capas de silicone para Redmi Note 13.', preco: 49.9, contas: ['primary'], aprovacao: { por: 'dono', em: '2026-12-12', proposta: '#1' } };
+  const a = await ag.publicarKit(corpo);
+  assert.equal(criados, 0); assert.equal(a.publicados.length, 0);
+  assert.match(a.pulados[0].motivo, /achado na busca/); assert.equal(gravados.length, 1); assert.equal(gravados[0][4], 555);
+  modo = 'falha';
+  const b = await ag.publicarKit(corpo);
+  assert.equal(criados, 0); assert.match(b.pulados[0].motivo, /não consegui conferir/);
+  modo = 'nada';
+  const c = await ag.publicarKit(corpo);
+  assert.equal(criados, 1); assert.equal(c.publicados.length, 1);
+});
+
 test('shopee-familia-variacao-v1: as cores da família viram 1 anúncio comum com a variação Cor (categoria e atributos da capa); cor já anunciada trava', async () => {
   const filho = (id, sku, cor) => ({ id, sku, name: `Kit 3 Películas + Capa Cor:${cor}`, ean: '', price_retail: 5490, price_cost: 1500, stock_quantity: 0, status: 'active', is_parent: 0, is_virtual: 0,
     is_gift: 0, is_combo: 1, combo_filhos: 2, combo_escolha: 0, combo_estoque: id === 'f1' ? 4 : 2, category_id: 'c1', parent_id: 'pai', images: `["https://x/${id}.png"]`, specs: JSON.stringify({ color: cor }),
