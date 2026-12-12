@@ -1,3 +1,10 @@
+# v1.2.1134-shopee-so-kits
+
+Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
+Shopee: só kits soltos (combos ficam de fora). Registro: `docs/versoes/2026-12-12-v1.2.1134-shopee-so-kits.md`.
+
+---
+
 # v1.2.1133-shopee-kit-sku
 
 Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).

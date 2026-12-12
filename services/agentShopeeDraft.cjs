@@ -479,7 +479,10 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   /** Kits/combos ativos (peças fixas, com estoque) que faltam em alguma conta da Shopee, com o que falta em cada uma. */
   async function kitCandidatos(query = {}) {
     const limite = Math.min(Number.parseInt(query.limite, 10) || 20, 100);
-    const ids = (await q(`SELECT DISTINCT pc.combo_product_id AS id FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id WHERE k.status = 'active'`)).map((x) => String(x.id));
+    // shopee-kit-so-kits-v1 (12/12/2026, dono: "quero liberar os kits na shopee" / combos esperam): só kit solto. Combo da Cora (SKU CB…) e
+    // kit de cor de uma família (tem pai) ficam de fora: no kit nativo cada cor viraria um anúncio (vão pelo anúncio de família, quando o dono liberar)
+    const ids = (await q(`SELECT DISTINCT pc.combo_product_id AS id FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id
+      WHERE k.status = 'active' AND k.parent_id IS NULL AND k.sku NOT LIKE 'CB%'`)).map((x) => String(x.id));
     const links = await vinculos(); const todas = await contas(); const out = [];
     for (const id of ids) {
       if (out.length >= limite) break;

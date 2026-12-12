@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1133-shopee-kit-sku",
+  "version": "v1.2.1134-shopee-so-kits",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1133-shopee-kit-sku",
+  "tag": "v1.2.1134-shopee-so-kits",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Kit na Shopee: antes de criar em cada conta, busca o SKU na própria Shopee; achou anúncio vivo = não cria e grava o vínculo que faltava; busca falhou = não cria (próxima rodada).",
+  "summary": "Kits na Shopee: candidatos só kit solto; combos da Cora (SKU CB…) e kits de cor de família (com pai) ficam de fora até o anúncio de família.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,13 +108,12 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/agentShopeeDraft.cjs",
-    "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-12-v1.2.1133-shopee-kit-sku.md"
+    "docs/versoes/2026-12-12-v1.2.1134-shopee-so-kits.md"
   ],
   "validations": [
-    "agent-shopee 14/14 (achou vivo não cria e grava vínculo; busca falhou não cria; sem anúncio cria)"
+    "agent-shopee 14/14"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,7 +300,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1132-custo-bling publicada.",
+  "previous_release": "v1.2.1133-shopee-kit-sku publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
