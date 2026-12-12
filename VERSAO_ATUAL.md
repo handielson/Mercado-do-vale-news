@@ -1,3 +1,10 @@
+# v1.2.1132-custo-bling
+
+Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
+Custo do Bling para o anúncio parado seguir. Registro: `docs/versoes/2026-12-12-v1.2.1132-custo-bling.md`.
+
+---
+
 # v1.2.1131-telegram-resposta
 
 Data: 11/12/2026. Branch: `main`. Status: **publicada** (API).

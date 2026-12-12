@@ -1300,6 +1300,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // custo-bling-v1: rota do custo para o anúncio parado sem custo (1 linha depois do plantão do peso)
+  if (process.argv.includes('--custo-bling-only') || process.argv.includes('--custo-bling-check')) {
+    await require('./scripts/deploy-custo-bling.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--custo-bling-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // peso-plantao-v1: peso do Bling vai sozinho para o MdV (módulo novo + 1 linha depois do Telegram)
   if (process.argv.includes('--peso-plantao-only') || process.argv.includes('--peso-plantao-check')) {
     await require('./scripts/deploy-peso-plantao.cjs').deploy({appDir,apiProc,exec,root:__dirname,

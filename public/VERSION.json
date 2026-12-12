@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1131-telegram-resposta",
+  "version": "v1.2.1132-custo-bling",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1131-telegram-resposta",
+  "tag": "v1.2.1132-custo-bling",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Bot do Telegram: resposta ao \"Escreva o motivo/valor/ajuste\" vale mesmo depois de 10 min ou de reinício da API; \"recusar N motivo\" e \"aprovar N\" escritos direto também valem.",
+  "summary": "Rota do custo para o anúncio parado sem custo: custo do MdV; vazio no MdV e preenchido no Bling (fornecedor.precoCusto) = copia para o MdV; sem custo = link do Bling para o aviso no Telegram.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,15 +107,16 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/telegramAgentes.cjs",
-    "tmp-tests/telegram-agentes.test.cjs",
+    "services/pesoBlingPlantao.cjs",
+    "scripts/deploy-custo-bling.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/peso-plantao.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-11-v1.2.1131-telegram-resposta.md"
+    "docs/versoes/2026-12-12-v1.2.1132-custo-bling.md"
   ],
   "validations": [
-    "telegram-agentes 15/15",
-    "bot-monitor-api 32/32"
+    "peso-plantao 4/4 (custo MdV, custo do Bling gravado, link do Bling, sem reler antes de 10 min)"
   ],
   "site_release": {
     "status": "publicada",
@@ -302,7 +303,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1130-telegram-fixar-chat publicada.",
+  "previous_release": "v1.2.1131-telegram-resposta publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

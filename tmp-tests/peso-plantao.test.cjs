@@ -34,3 +34,20 @@ test('deploy: 1 linha depois do Telegram; rodar de novo não duplica', () => {
   assert.match(p1, new RegExp(`${MARK}[\\s\\S]*registerPesoPlantao\\(`));
   assert.equal(patch(p1), p1);
 });
+
+test('custo-bling-v1: custo do MdV volta direto; vazio no MdV e com custo no Bling → grava no MdV; sem custo nenhum → link do Bling', async () => {
+  const { createCustoBling } = require('../services/pesoBlingPlantao.cjs');
+  const db = { p1: { id: 'p1', sku: 'A', name: 'Kit A', price_cost: '1500.00', bling_id: '11' }, p2: { id: 'p2', sku: 'B', name: 'Kit B', price_cost: '0.00', bling_id: '22' }, p3: { id: 'p3', sku: 'C', name: 'C', price_cost: null, bling_id: '33' } };
+  const updates = [];
+  const pool = { query: async (sql, p) => { if (/^SELECT/.test(sql)) return [[db[p[0]]].filter(Boolean)]; updates.push(p); db[p[1]].price_cost = String(p[0]); return [{}]; } };
+  const fetchImpl = async (url) => ({ ok: true, status: 200, json: async () => ({ data: { fornecedor: { precoCusto: url.endsWith('/22') ? 12.34 : 0 } } }) });
+  const c = createCustoBling({ pool, getToken: async () => 't', fetchImpl, logger: { warn() {} } });
+  assert.deepEqual(await c.custo({ productId: 'p1' }), { productId: 'p1', sku: 'A', nome: 'Kit A', blingId: '11', linkBling: 'https://app.bling.com.br/produtos/11', custo: 15, de: 'mdv' });
+  const b = await c.custo({ productId: 'p2' });
+  assert.equal(b.custo, 12.34); assert.equal(b.de, 'bling'); assert.deepEqual(updates, [[1234, 'p2']]);
+  const n = await c.custo({ productId: 'p3' });
+  assert.equal(n.custo, 0); assert.equal(n.linkBling, 'https://app.bling.com.br/produtos/33');
+  const n2 = await c.custo({ productId: 'p3' });
+  assert.equal(n2.lidoBling, true, 'não lê o Bling de novo antes de 10 min');
+});
+
