@@ -45,6 +45,15 @@ test('criar pula o que já existe no MdV ou no Bling (inclusive variação) e cr
   assert.deepEqual(r.pulados.map((x) => x.sku), ['LE-651', 'CA15']);
   assert.equal(posts.length, 1); assert.equal(posts[0].situacao, 'I');
 });
+test('limite de requisições do Bling: espera e tenta de novo', async () => {
+  let n = 0; const posts = [];
+  const pool = { async query() { return [[]]; } };
+  const cli = { async get() { n++; return n === 1 ? { status: 429, json: { error: { description: 'O limite de requisições por segundo foi atingido' } } } : { status: 200, json: { data: [] } }; },
+    async post(path, body) { posts.push(body); return posts.length === 1 ? { status: 429, json: {} } : { status: 201, json: { data: { id: 1 } } }; } };
+  const api = createPreCadastro({ pool, bling: cli, logger: { info() {} }, pausaMs: 0 });
+  const r = await api.preCadastro({ modo: 'criar', itens: [SIMPLES] });
+  assert.deepEqual(r.feitos.map((x) => x.sku), ['LE-651']); assert.equal(posts.length, 2);
+});
 test('SKU repetido na lista é recusado', async () => {
   const { api } = fake();
   await assert.rejects(api.preCadastro({ modo: 'criar', itens: [SIMPLES, SIMPLES] }), /repetido/);

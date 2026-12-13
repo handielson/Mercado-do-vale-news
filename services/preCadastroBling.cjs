@@ -44,6 +44,10 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
   if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
   const q = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
   const okBling = (r) => r && r.status >= 200 && r.status < 300;
+  const espera = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
+  // o Bling limita ~3 chamadas/s: espera entre chamadas e tenta de novo (até 4x) quando ele responde "limite de requisições" (429)
+  const limite = (r) => r?.status === 429 || /limite de requisi/i.test(JSON.stringify(r?.json || ''));
+  const chamar = async (fn) => { let r; for (let t = 0; t < 4; t++) { await espera(t ? pausaMs * 2 * t : Math.min(pausaMs, 400)); r = await fn(); if (!limite(r)) return r; } return r; };
   const erroBling = (r) => { const e = r?.json?.error || {}; return txt([e.description || e.message || `Bling respondeu ${r?.status}`, ...(Array.isArray(e.fields) ? e.fields.map((f) => `${f?.element || ''} ${f?.msg || ''}`.trim()) : [])].filter(Boolean).join(' · '), 400); };
 
   async function existeNoMdv(skus) {
@@ -52,7 +56,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     return rows.map((r) => r.sku);
   }
   async function existeNoBling(sku) {
-    const r = await bling.get(`produtos?codigos[]=${encodeURIComponent(sku)}&limite=5`);
+    const r = await chamar(() => bling.get(`produtos?codigos[]=${encodeURIComponent(sku)}&limite=5`));
     if (!okBling(r)) throw fail(`Bling: ${erroBling(r)}`, 502);
     return (r.json?.data || []).some((p) => String(p.codigo || '').trim().toUpperCase() === sku.toUpperCase());
   }
@@ -91,7 +95,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         const ja = skus.filter((s) => noMdv.has(s.toUpperCase()));
         for (const s of skus) if (!ja.includes(s) && await existeNoBling(s)) ja.push(s);
         if (ja.length) { pulados.push({ sku: p.codigo, motivo: `já existe: ${ja.join(', ')}` }); continue; }
-        const r = await bling.post('produtos', p);
+        const r = await chamar(() => bling.post('produtos', p));
         if (!okBling(r)) { erros.push({ sku: p.codigo, erro: erroBling(r) }); continue; }
         feitos.push({ sku: p.codigo, nome: p.nome, blingId: r.json?.data?.id ?? null, variacoes: (p.variacoes || []).map((v) => v.codigo) });
       } catch (e) { erros.push({ sku: p.codigo, erro: txt(e?.message || e, 300) }); }
