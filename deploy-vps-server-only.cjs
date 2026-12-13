@@ -1066,6 +1066,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // visibilidade-familia-v1 (13/12/2026): ocultar o pai no admin oculta as variações
+  if (process.argv.includes('--visibilidade-familia-only') || process.argv.includes('--visibilidade-familia-check')) {
+    await require('./scripts/deploy-visibilidade-familia.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--visibilidade-familia-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // pre-cadastro-v1 (13/12/2026): produto novo de nota de compra → Bling inativo, sem estoque (aguardando conferência)
   if (process.argv.includes('--pre-cadastro-only') || process.argv.includes('--pre-cadastro-check')) {
     await require('./scripts/deploy-pre-cadastro.cjs').deploy({appDir,apiProc,exec,root:__dirname,

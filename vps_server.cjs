@@ -29203,12 +29203,17 @@ fastify.patch('/products/:id/seo', { preHandler: requireSyncKey }, async (req, r
 
 fastify.patch('/products/:id/catalog-visibility', { preHandler: requireSyncKey }, async (req, reply) => {
   const { hide_from_catalog } = req.body || {};
+  // visibilidade-familia-v1: o pai leva as variações junto (oculto no pai = oculto na família toda)
   const [result] = await pool.query(
     'UPDATE products SET hide_from_catalog=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
     [hide_from_catalog ? 1 : 0, req.params.id]
   );
   if (result.affectedRows === 0) return reply.code(404).send({ error: 'Not found' });
-  return { ok: true, hide_from_catalog: Boolean(hide_from_catalog) };
+  const [familia] = await pool.query(
+    'UPDATE products SET hide_from_catalog=?, updated_at=CURRENT_TIMESTAMP WHERE parent_id=?',
+    [hide_from_catalog ? 1 : 0, req.params.id]
+  );
+  return { ok: true, hide_from_catalog: Boolean(hide_from_catalog), variacoes: Number(familia?.affectedRows || 0) };
 });
 
 // Bulk update category + specs for multiple products

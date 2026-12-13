@@ -1,3 +1,10 @@
+# v1.2.1153-visibilidade-familia
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Ocultar o produto pai oculta as variações. Registro: `docs/versoes/2026-12-13-v1.2.1153-visibilidade-familia.md`.
+
+---
+
 # v1.2.1152-pre-cadastro-bling
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
