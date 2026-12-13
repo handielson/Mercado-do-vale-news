@@ -13,14 +13,14 @@ test('payload: inativo, sem estoque, preço 0, NCM formatado, 1 foto', () => {
   const p = payloadProduto(SIMPLES, { origem: 'NF 1525' });
   assert.equal(p.situacao, 'I'); assert.equal(p.formato, 'S'); assert.equal(p.preco, 0); assert.equal(p.tributacao.ncm, '8527.19.90');
   assert.ok(!('estoque' in p)); assert.match(p.observacoes, /Aguardando conferência \(NF 1525\)/);
-  assert.equal(p.midia.imagens.imagensURL.length, 1);
+  assert.equal(p.midia.imagens.externas.length, 1);
 });
 test('família: pai V + variações inativas, cada uma com 1 foto (a própria ou a do pai)', () => {
   const p = payloadProduto(FAMILIA);
   assert.equal(p.formato, 'V'); assert.equal(p.variacoes.length, 2);
   assert.deepEqual(p.variacoes.map((v) => v.variacao.nome), ['Conector:Lightning', 'Conector:Tipo-C']);
-  assert.ok(p.variacoes.every((v) => v.situacao === 'I' && v.midia.imagens.imagensURL.length === 1));
-  assert.equal(p.variacoes[1].midia.imagens.imagensURL[0].link, 'https://x.com/p.jpg');
+  assert.ok(p.variacoes.every((v) => v.situacao === 'I' && v.midia.imagens.externas.length === 1));
+  assert.equal(p.variacoes[1].midia.imagens.externas[0].link, 'https://x.com/p.jpg');
 });
 test('NCM inválido e SKU vazio são barrados', () => {
   assert.throws(() => payloadProduto({ ...SIMPLES, ncm: '8527' }), /8 dígitos/);

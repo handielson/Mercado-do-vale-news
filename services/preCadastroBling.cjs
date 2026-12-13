@@ -26,7 +26,7 @@ function payloadProduto(it, { origem = '' } = {}) {
   const obs = `Aguardando conferência${origem ? ` (${txt(origem, 60)})` : ''}: completar quantidade, peso, código de barras e preço na chegada.`;
   const base = { nome, codigo: sku, tipo: 'P', situacao: 'I', unidade: txt(it.unidade || 'UN', 6), preco: 0, condicao: 0,
     marca: txt(it.marca, 60), observacoes: obs, tributacao: { origem: 0, ncm: fmtNcm(it.ncm) } };
-  const img = (u) => (urlOk(u) ? { midia: { imagens: { imagensURL: [{ link: u }] } } } : {});
+  const img = (u) => (urlOk(u) ? { midia: { imagens: { externas: [{ link: u }] } } } : {});
   const vars = Array.isArray(it.variacoes) ? it.variacoes : [];
   if (!vars.length) return { ...base, formato: 'S', ...img(it.imagem) };
   const atributo = txt(it.atributo || 'Modelo', 30);
