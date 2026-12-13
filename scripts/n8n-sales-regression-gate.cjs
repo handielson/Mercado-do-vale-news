@@ -9,7 +9,9 @@ const tests=['tmp-tests/n8n-sales-end-to-end.test.cjs','tmp-tests/n8n-sales-vari
   // regra do dono (01/12/2026): conversa real que deu errado vira teste permanente
   'tmp-tests/n8n-real-conversation-regressions.test.cjs',
   // llm-loop-guard-v1 (13/12/2026): IA em loop não chega ao cliente; lista prometida vai junto
-  'tmp-tests/n8n-llm-loop-guard.test.cjs'];
+  'tmp-tests/n8n-llm-loop-guard.test.cjs',
+  // brand-order-v1 (13/12/2026): a lista do WhatsApp segue a ordem única das marcas (Samsung primeiro)
+  'tmp-tests/n8n-brand-order.test.cjs'];
 function fingerprint(workflow){return crypto.createHash('sha256').update(JSON.stringify({nodes:workflow.nodes,connections:workflow.connections})).digest('hex');}
 function runGate(snapshot,{stdio='inherit'}={}){
   if(!snapshot)throw new Error('Informe --snapshot com o candidato exato. A suite nao altera automaticamente o workflow nem ignora testes.');

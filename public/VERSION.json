@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1150-shopee-inmetro-balanca-cozinha",
+  "version": "v1.2.1151-ordem-marcas",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1150-shopee-inmetro-balanca-cozinha",
+  "tag": "v1.2.1151-ordem-marcas",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: balança de cozinha vai com \"Número de registro INMETRO\" = \"N/A – NBR não aplicável\" (Nº 1865, dono escolheu a opção 1).",
+  "summary": "Ordem única das marcas nas listas para clientes (Admin > Marcas): lista do WhatsApp (n8n) e lista de preços leem dela; Samsung primeiro.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,16 +107,27 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/agentShopeeDraft.cjs",
-    "tmp-tests/agent-shopee.test.cjs",
+    "services/brandOrder.cjs",
+    "services/phonePriceListServer.cjs",
+    "services/vpsApiService.ts",
+    "components/settings/BrandOrderCard.tsx",
+    "pages/admin/settings/BrandsPage.tsx",
+    "scripts/deploy-brand-order.cjs",
+    "deploy-vps-server-only.cjs",
+    "scripts/n8n-brand-order.cjs",
+    "scripts/deploy-n8n-brand-order.cjs",
+    "scripts/n8n-sales-regression-gate.cjs",
+    "tmp-tests/brand-order.test.cjs",
+    "tmp-tests/n8n-brand-order.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-13-v1.2.1150-shopee-inmetro-balanca-cozinha.md"
+    "docs/versoes/2026-12-13-v1.2.1151-ordem-marcas.md"
   ],
   "validations": [
-    "agent-shopee 24/24",
-    "agent-ml-draft 26/26",
-    "vendas-feed 3/3"
+    "brand-order 4/4",
+    "phone-price-list-server/artwork/social-story/n8n-cards 0 falhas",
+    "n8n-brand-order: falha antes, passa depois",
+    "gate n8n 240/240"
   ],
   "site_release": {
     "status": "publicada",
@@ -303,7 +314,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1149-shopee-categoria-folha publicada.",
+  "previous_release": "v1.2.1150-shopee-inmetro-balanca-cozinha publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

@@ -304,6 +304,27 @@ class VpsApiService {
 
 
 
+  // ── brand-order-v1: ordem única das marcas nas listas para clientes ───
+  async getBrandOrder(): Promise<{ marcas: string[]; padrao: string[] } | null> {
+    try {
+      const res = await fetch(proxyUrl('/public/brand-order'), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) });
+      return res.ok ? await res.json() : null;
+    } catch { return null; }
+  }
+
+  async saveBrandOrder(marcas: string[]): Promise<{ ok: boolean; marcas?: string[]; error?: string }> {
+    try {
+      const res = await fetch(proxyUrl('/admin/brand-order', 'PUT'), {
+        method: 'PUT',
+        headers: await this.authHeaders({ 'Content-Type': 'application/json', Accept: 'application/json' }),
+        body: JSON.stringify({ marcas }),
+        signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+      });
+      const j = await res.json().catch(() => ({}));
+      return res.ok ? { ok: true, marcas: j.marcas } : { ok: false, error: j.error || `erro ${res.status}` };
+    } catch (e: any) { return { ok: false, error: e?.message || 'falha de rede' }; }
+  }
+
   // ── Field Presets ──────────────────────────────────────────────────────
 
   async getFieldPresets(): Promise<FieldPreset[] | null> {

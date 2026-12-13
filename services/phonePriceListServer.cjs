@@ -8,6 +8,7 @@ const { effectivePriceCents } = require('./promoPricingCore.cjs');
 const { registerPromoCampaignRoutes } = require('./promoCampaignServer.cjs');
 
 const DEFAULT_BRANDS = ['Xiaomi', 'POCO', 'realme'];
+const { posicaoMarca } = require('./brandOrder.cjs'); // brand-order-v1: ordem única das marcas
 const IMAGE_HOSTS = new Set(['api.xiaomipetrolina.com.br', 'imagens.xiaomipetrolina.com.br', 'mercadodovale.com.br', 'www.mercadodovale.com.br']);
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const parse = (value, fallback = {}) => { try { return typeof value === 'string' ? JSON.parse(value) : value || fallback; } catch { return fallback; } };
@@ -53,7 +54,7 @@ function productIdentity(product) {
   return { name, memory };
 }
 
-function buildPriceListGroups(rows, requestedGroups, brands = DEFAULT_BRANDS, priceMode = 'cash') {
+function buildPriceListGroups(rows, requestedGroups, brands = DEFAULT_BRANDS, priceMode = 'cash', brandOrder = null) {
   const eligible = rows.filter(product => isEligible(product, priceMode !== 'none'));
   const byId = new Map(eligible.map((p) => [String(p.id), p]));
   if (requestedGroups) {
@@ -86,7 +87,10 @@ function buildPriceListGroups(rows, requestedGroups, brands = DEFAULT_BRANDS, pr
     group.priceCents = Math.max(group.priceCents, effectivePriceCents(product));
     group.products.push(product);
   }
-  return [...groups.values()].sort((a, b) => a.priceCents - b.priceCents || a.name.localeCompare(b.name, 'pt-BR'));
+  // brand-order-v1: com a ordem única das marcas, agrupa por marca (na ordem) e, dentro da marca, pelo preço
+  const pos = (g) => (brandOrder ? posicaoMarca(brandOrder, g.brand) : 0);
+  const porMarca = (a, b) => { const pa = pos(a), pb = pos(b); if (pa !== pb) return pa < pb ? -1 : 1; return pa === Infinity ? String(a.brand).localeCompare(String(b.brand), 'pt-BR') : 0; };
+  return [...groups.values()].sort((a, b) => porMarca(a, b) || a.priceCents - b.priceCents || a.name.localeCompare(b.name, 'pt-BR'));
 }
 
 function validateSelection(body = {}) {
@@ -145,6 +149,7 @@ async function readPublicImage(value) {
 
 function createPhonePriceListGenerator(dependencies) {
   const { pool, uploadsDir } = dependencies;
+  if (!dependencies.loadBrandOrder && pool) dependencies = { ...dependencies, loadBrandOrder: require('./brandOrder.cjs').createBrandOrder({ pool }).ler }; // brand-order-v1
   const publicApiUrl = String(dependencies.publicApiUrl || 'https://api.xiaomipetrolina.com.br').replace(/\/+$/, '');
   // Limits expensive rendering while coalescing identical concurrent bot requests.
   const inFlight = new Map();
@@ -164,7 +169,9 @@ function createPhonePriceListGenerator(dependencies) {
       WHERE p.status='active' ${ids ? 'AND p.id IN (?)' : ''} ORDER BY p.name,p.id`, ids ? [ids] : []);
     const availableBrands = [...new Set(rows.filter(p => isEligible(p, selection.priceMode !== 'none')).map(resolveBrand))]
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const groups = buildPriceListGroups(rows, selection.groups, selection.brands, selection.priceMode);
+    let brandOrder = null; // brand-order-v1: a ordem única das marcas (Admin > Marcas); sem ela, fica só pelo preço
+    try { if (dependencies.loadBrandOrder) brandOrder = await dependencies.loadBrandOrder(); } catch { brandOrder = null; }
+    const groups = buildPriceListGroups(rows, selection.groups, selection.brands, selection.priceMode, brandOrder);
     if (selection.priceMode === 'card' && groups.length) {
       if (!dependencies.calculateCardInstallment) throw failure('Cálculo de cartão indisponível.', 503);
       const plans = new Map();

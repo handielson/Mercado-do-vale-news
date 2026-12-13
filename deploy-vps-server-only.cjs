@@ -1094,6 +1094,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // brand-order-v1: ordem única das marcas nas listas para clientes
+  if (process.argv.includes('--brand-order-only') || process.argv.includes('--brand-order-check')) {
+    await require('./scripts/deploy-brand-order.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--brand-order-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // vendas-feed-v1: vendas pagas de todos os canais para o Repor vendas da cotação
   if (process.argv.includes('--vendas-feed-only') || process.argv.includes('--vendas-feed-check')) {
     await require('./scripts/deploy-vendas-feed.cjs').deploy({appDir,apiProc,exec,root:__dirname,

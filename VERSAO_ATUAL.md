@@ -1,3 +1,10 @@
+# v1.2.1151-ordem-marcas
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API, n8n e site).
+Ordem única das marcas nas listas para clientes. Registro: `docs/versoes/2026-12-13-v1.2.1151-ordem-marcas.md`.
+
+---
+
 # v1.2.1150-shopee-inmetro-balanca-cozinha
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).

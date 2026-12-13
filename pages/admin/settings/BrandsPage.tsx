@@ -4,6 +4,7 @@ import { BadgeCheck, Plus, Pencil, Trash2, Search, X } from 'lucide-react';
 import { Brand } from '../../../types/brand';
 import { brandService } from '../../../services/brands';
 import { BrandModal } from '../../../components/settings/BrandModal';
+import { BrandOrderCard } from '../../../components/settings/BrandOrderCard'; // brand-order-v1
 import { NextStepBanner } from '../../../components/ui/NextStepBanner';
 import { brandWarrantyLabel, filterBrands } from '../../../utils/brandWarranty.mjs';
 
@@ -104,6 +105,9 @@ export function BrandsPage() {
                     Nova Marca
                 </button>
             </div>
+
+            {/* brand-order-v1: ordem única das marcas nas listas para clientes */}
+            <BrandOrderCard />
 
             {/* Error Banner */}
             {deleteError && (
