@@ -297,7 +297,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         categoriaMdv: txt(ctx.categorias.get(String(r.category_id || ''))?.name, 80) || null }));
   }
 
-  async function produto(productId, { kit = false } = {}) {
+  async function produto(productId, { kit = false, variacao = false } = {}) {
     const id = String(productId || '').trim();
     if (!/^[0-9a-z-]{1,36}$/i.test(id)) throw fail('Informe o productId.');
     const rows = await q(`SELECT ${PRODUTO_SQL}, p.description, p.weight_kg, p.dimensions, p.video_url, p.marketing_video_url FROM products p WHERE p.id = ?`, [id]);
@@ -308,7 +308,8 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const falta = faltaParaAnunciar(row);
     if (falta) throw fail(`Produto ainda não pode virar anúncio: ${falta}.`, 409);
     if (kit && !Number(row.is_combo)) throw fail('Produto não é kit/combo.', 409);
-    if (!kit && (row.parent_id || Number(row.is_combo))) throw fail('Variação ou kit: use a rota do kit (kit/publicar) ou fica para a próxima fase.', 409);
+    if (variacao && (!row.parent_id || Number(row.is_combo))) throw fail('Não é uma cor de família (variação).', 409); // shopee-familia-capa-v1
+    if (!kit && !variacao && (row.parent_id || Number(row.is_combo))) throw fail('Variação ou kit: use a rota do kit (kit/publicar) ou fica para a próxima fase.', 409);
     return row;
   }
 
@@ -322,7 +323,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   }
 
   async function base(query = {}) {
-    const row = await produto(query.productId);
+    const row = await produto(query.productId, { variacao: String(query.variacao || '') === '1' }); // shopee-familia-capa-v1: cor de família (Caio monta categoria/atributos)
     const links = (await vinculos()).get(String(row.id)) || new Set();
     const todas = await contas();
     const modelos = await q('SELECT name, priority, active, rules, attribute_defaults, shopee_category_id, dangerous_terms FROM shopee_templates').catch(() => []);
@@ -507,18 +508,24 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   }
   /** shopee-familia-candidatos-v1 (12/12/2026, dono: combos na Shopee + cor nova no anúncio já publicado): famílias (pai com combos ativos)
    *  que faltam em alguma conta: 'nova' (nenhuma cor na conta) ou 'cores' (cores novas para entrar no anúncio da família). Só leitura. */
+  // shopee-familia-capa-v1 (12/12/2026, dono "sim": capas com cor na Shopee): tipo=variacao → famílias de cores sem combo (capas, fones, cabos…);
+  // celular/tablet ficam de fora (motivoExclusao). temBase = alguma cor já está na Shopee (categoria e atributos vêm dela).
   async function familiaCandidatos(query = {}) {
     await ensure();
     const limite = Math.min(Number.parseInt(query.limite, 10) || 20, 60);
+    const variacao = String(query.tipo || '') === 'variacao'; const combo = variacao ? 0 : 1;
+    const ctx = variacao ? await contexto() : null;
     const pais = await q(`SELECT DISTINCT pai.id, pai.sku, pai.name FROM products pai JOIN products f ON f.parent_id = pai.id
-      WHERE pai.is_parent = 1 AND f.status = 'active' AND COALESCE(f.is_combo, 0) = 1 ORDER BY pai.sku LIMIT 400`);
+      WHERE pai.is_parent = 1 AND f.status = 'active' AND COALESCE(f.is_combo, 0) = ? ORDER BY pai.sku LIMIT 600`, [combo]);
+    const pular = new Set(String(query.pular || '').split(',').map((x) => x.trim()).filter(Boolean));
     const todas = await contas(); const out = [];
     for (const pai of pais) {
       if (out.length >= limite) break;
-      const filhos = await q(`SELECT ${PRODUTO_SQL} FROM products p WHERE p.parent_id = ? AND p.status = 'active' AND COALESCE(p.is_combo, 0) = 1 ORDER BY p.sku`, [String(pai.id)]);
-      const cores = filhos.filter((r) => !faltaParaAnunciar(r) && estoqueEfetivo(r) > 0);
+      if (pular.has(String(pai.id))) continue;
+      const filhos = await q(`SELECT ${PRODUTO_SQL} FROM products p WHERE p.parent_id = ? AND p.status = 'active' AND COALESCE(p.is_combo, 0) = ? ORDER BY p.sku`, [String(pai.id), combo]);
+      const cores = filhos.filter((r) => !faltaParaAnunciar(r) && estoqueEfetivo(r) > 0 && !(variacao && motivoExclusao(r, ctx)));
       if (!cores.length) continue;
-      const lig = await q(`SELECT product_id, connection_id FROM shopee_products WHERE product_id IN (?) AND shopee_item_id IS NOT NULL AND COALESCE(status, 'active') NOT IN ('deleted', 'removido')`, [cores.map((r) => String(r.id))]);
+      const lig = await q(`SELECT product_id, connection_id FROM shopee_products WHERE product_id IN (?) AND shopee_item_id IS NOT NULL AND COALESCE(status, 'active') NOT IN ('deleted', 'removido')`, [(variacao ? filhos : cores).map((r) => String(r.id))]);
       const porConta = [];
       for (const c of todas) {
         const na = new Set(lig.filter((x) => String(x.connection_id || PRIMARY) === c.id).map((x) => String(x.product_id)));
@@ -526,7 +533,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         if (faltam.length) porConta.push({ id: c.id, nome: c.nome, estado: na.size ? 'cores' : 'nova', faltam: faltam.map((r) => String(r.sku)) });
       }
       if (!porConta.length) continue;
-      out.push({ parentId: String(pai.id), sku: String(pai.sku), nome: txt(pai.name, 200), cores: cores.map((r) => ({ productId: String(r.id), sku: String(r.sku), nome: txt(r.name, 160), preco: reais(r.price_retail), custo: reais(r.price_cost), estoque: estoqueEfetivo(r) })), contas: porConta });
+      out.push({ parentId: String(pai.id), sku: String(pai.sku), nome: txt(pai.name, 200), ...(variacao ? { tipo: 'variacao', temBase: lig.length > 0 } : {}), cores: cores.map((r) => ({ productId: String(r.id), sku: String(r.sku), nome: txt(r.name, 160), preco: reais(r.price_retail), custo: reais(r.price_cost), estoque: estoqueEfetivo(r) })), contas: porConta });
     }
     return out;
   }
@@ -647,12 +654,14 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     if (!/^[0-9a-z-]{1,36}$/i.test(paiId)) throw fail('Informe o parentId.');
     const [pai] = await q('SELECT id, sku, name, is_parent FROM products WHERE id = ?', [paiId]);
     if (!pai || !Number(pai.is_parent)) throw fail('O produto não é pai de uma família.', 409);
-    const filhosIds = (await q("SELECT id FROM products WHERE parent_id = ? AND status = 'active' AND COALESCE(is_combo, 0) = 1 ORDER BY sku", [paiId])).map((x) => String(x.id));
+    const variacao = String(body.tipo || '') === 'variacao'; // shopee-familia-capa-v1: família de cores sem combo (capa etc.)
+    const filhosIds = (await q("SELECT id FROM products WHERE parent_id = ? AND status = 'active' AND COALESCE(is_combo, 0) = ? ORDER BY sku", [paiId, variacao ? 0 : 1])).map((x) => String(x.id));
     const resultado = { parentId: paiId, sku: String(pai.sku), publicados: [], pulados: [], erros: [], cores: [] };
     const cores = [];
     for (const id of filhosIds) {
       try {
-        const row = await produto(id, { kit: true });
+        const row = await produto(id, variacao ? { variacao: true } : { kit: true });
+        if (variacao && estoqueEfetivo(row) <= 0) continue; // cor sem estoque não entra (entra depois, como cor nova)
         let sp = {}; try { sp = typeof row.specs === 'string' ? JSON.parse(row.specs) : (row.specs || {}); } catch {}
         const nome = String(row.name || '');
         const cor = txt(sp.color || (nome.includes(' Cor:') ? nome.slice(nome.indexOf(' Cor:') + 5) : nome.slice(nome.lastIndexOf('·') + 1).replace(/^\s*Capa\s+/i, '')), 20) || String(row.sku);
@@ -661,8 +670,8 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         const pedido = r2(body.precoShopee);
         const preco = pedido > 0 ? pedido : precoLoja;
         if (taxaShopee(preco).liquido - reais(row.price_cost) <= 0) { resultado.pulados.push({ sku: row.sku, motivo: 'preço não cobre o custo e a taxa da Shopee' }); continue; }
-        cores.push({ row, cor, preco, estoque: Math.max(0, estoqueEfetivo(row)), pecas: await pecasDoKit(row.id) });
-      } catch (e) { resultado.pulados.push({ productId: id, motivo: txt(e?.message || e, 200) }); }
+        cores.push({ row, cor, preco, estoque: Math.max(0, estoqueEfetivo(row)), pecas: variacao ? [] : await pecasDoKit(row.id) });
+      } catch (e) { if (!(variacao && /sem estoque/.test(String(e?.message)))) resultado.pulados.push({ productId: id, motivo: txt(e?.message || e, 200) }); }
     }
     if (!cores.length) throw fail(`Nenhuma cor da família pode ser publicada: ${resultado.pulados.map((x) => x.motivo).join('; ').slice(0, 300)}`, 409);
     if (new Set(cores.map((x) => x.cor.toLowerCase())).size !== cores.length) throw fail('Duas cores com o mesmo nome na família.', 409);
@@ -670,19 +679,31 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const contaDe = async (pcId) => (await q("SELECT connection_id, shopee_item_id FROM shopee_products WHERE product_id = ? AND shopee_item_id IS NOT NULL AND COALESCE(status, 'active') NOT IN ('deleted', 'removido') ORDER BY connection_id = 'primary' DESC, updated_at DESC LIMIT 1", [pcId]))[0];
     let base = null;
     const vezes = (id) => cores.filter((x) => x.pecas.some((pc) => pc.id === id)).length;
-    for (const c of cores) {
-      const principal = [...c.pecas].sort((a, b) => (vezes(a.id) - vezes(b.id)) || (b.preco - a.preco))[0];
+    for (const c of (variacao ? filhosIds.map((id) => ({ id })) : cores)) {
+      const principal = variacao ? c : [...c.pecas].sort((a, b) => (vezes(a.id) - vezes(b.id)) || (b.preco - a.preco))[0];
       const l = await contaDe(principal.id); if (!l) continue;
       const info = await shopee(l.connection_id, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: Number(l.shopee_item_id) }).catch(() => ({}));
       const it = info?.response?.item_list?.[0];
       if (it?.category_id) { base = it; break; }
     }
+    let atributosNovos = null;
+    if (!base && variacao) { // família nova: categoria e atributos do Caio (como no produto simples)
+      const categoriaId = Number(body.categoriaId);
+      if (!(categoriaId > 0)) throw fail('Nenhuma cor da família está na Shopee: mande a categoriaId e os atributos (Caio).', 409);
+      const arv = (await categoria({ categoriaId })).atributos;
+      const modelos = await q('SELECT name, priority, active, rules, attribute_defaults, shopee_category_id, dangerous_terms FROM shopee_templates').catch(() => []);
+      const padroes = modeloDoProduto(modelos, { nome: txt(cores[0].row.name, 300), sku: String(cores[0].row.sku), categoriaMdvId: cores[0].row.category_id }).padroes;
+      const { lista, faltando } = montarAtributos(arv, body.atributos || {}, padroes);
+      if (faltando.length) throw fail(`Faltam atributos obrigatórios da categoria: ${faltando.join(', ')}.`, 422);
+      atributosNovos = lista;
+      base = { category_id: categoriaId, brand: { brand_id: Number(body.marcaId) || 0, original_brand_name: txt(body.marca, 80) || 'NoBrand' }, attribute_list: [] };
+    }
     if (!base) throw fail('Nenhuma capa da família está anunciada na Shopee (preciso dela para a categoria e os atributos).', 409);
-    const atributos = (base.attribute_list || []).map((a) => ({ attribute_id: a.attribute_id, attribute_value_list: (a.attribute_value_list || []).map((v) => (Number(v.value_id)
+    const atributos = atributosNovos || (base.attribute_list || []).map((a) => ({ attribute_id: a.attribute_id, attribute_value_list: (a.attribute_value_list || []).map((v) => (Number(v.value_id)
       ? { value_id: Number(v.value_id) } : { value_id: 0, original_value_name: v.original_value_name, ...(v.value_unit ? { value_unit: v.value_unit } : {}) })) }));
     // anúncio da capa sem atributo obrigatório novo da categoria: completa o que tem valor seguro (Tipo de Conexão = "Com fio, Sem conexão ou Outros")
     try {
-      const arv = (await categoria({ categoriaId: Number(base.category_id) })).atributos || [];
+      const arv = atributosNovos ? [] : (await categoria({ categoriaId: Number(base.category_id) })).atributos || [];
       const tem = new Set(atributos.map((a) => Number(a.attribute_id)));
       for (const a of arv.filter((x) => x.obrigatorio && !x.pai && !tem.has(x.attributeId))) {
         const op = a.attributeId === 100408 ? (a.opcoes || []).find((o) => /^wired$/i.test(o.nome)) : null;
@@ -712,7 +733,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       let itemId = 0;
       try {
         const ja = await q(`SELECT DISTINCT p.sku, s.shopee_item_id, s.product_id FROM shopee_products s JOIN products p ON p.id = s.product_id WHERE s.connection_id = ? AND s.shopee_item_id IS NOT NULL
-          AND COALESCE(s.status, 'active') NOT IN ('deleted', 'removido') AND s.product_id IN (?)`, [conta, cores.map((x) => String(x.row.id))]);
+          AND COALESCE(s.status, 'active') NOT IN ('deleted', 'removido') AND s.product_id IN (?)`, [conta, filhosIds]); // shopee-familia-capa-v1: todas as cores (até as sem estoque) contam
         if (ja.length) {
           // shopee-familia-cor-nova-v1 (12/12/2026, dono: "quando entrar uma nova variação de um anúncio já publicado?"): as cores que já estão
           // na conta são do MESMO anúncio de família (com a variação Cor) → as cores novas entram nele (update_tier_variation + add_model).
@@ -721,7 +742,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           let ml = null;
           if (itens.length === 1) ml = await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: itens[0] }).catch(() => null);
           const tvAtual = ml?.response?.tier_variation?.[0];
-          if (itens.length !== 1 || !tvAtual || !(ml?.response?.model || []).length) { resultado.pulados.push({ conta, motivo: `já tem anúncio de cor nessa conta (${ja.map((x) => x.sku).join(', ')}): apague o solto antes, para não duplicar` }); continue; }
+          if (itens.length !== 1 || !tvAtual || (ml?.response?.tier_variation || []).length > 1 || !(ml?.response?.model || []).length) { resultado.pulados.push({ conta, motivo: `já tem anúncio de cor nessa conta (${ja.map((x) => x.sku).join(', ')}): apague o solto antes, para não duplicar` }); continue; }
           const ligados = new Set(ja.map((x) => String(x.product_id)));
           const novas = cores.filter((c) => !ligados.has(String(c.row.id)) && !(tvAtual.option_list || []).some((o) => String(o.option || '').toLowerCase() === c.cor.toLowerCase()));
           const opcoes = (tvAtual.option_list || []).map((o) => ({ option: String(o.option || ''), ...(o.image?.image_id ? { image: { image_id: o.image.image_id } } : {}) }));
@@ -743,6 +764,11 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           resultado.atualizados = [...(resultado.atualizados || []), { conta, itemId: itens[0], link: await linkDoAnuncio(conta, itens[0]), coresNovas: novas.map((x) => x.cor), fotosNasCores: true }];
           continue;
         }
+        // shopee-familia-capa-v1: antes de criar, procura na Shopee um anúncio vivo com o SKU da família ou de uma cor (anúncio antigo sem vínculo)
+        let vivo = null;
+        try { for (const s of [String(pai.sku), ...cores.map((x) => String(x.row.sku))]) { const id = await vivoNaShopee(conta, s); if (id) { vivo = { s, id }; break; } } }
+        catch (e) { resultado.pulados.push({ conta, motivo: `não consegui conferir na Shopee se o anúncio já existe (${txt(e?.message || e, 100)}): não criei, para não duplicar` }); continue; }
+        if (vivo) { resultado.pulados.push({ conta, motivo: `já existe anúncio vivo com o SKU ${vivo.s} (item ${vivo.id}) sem vínculo no MdV: não criei, para não duplicar`, itemId: vivo.id, link: await linkDoAnuncio(conta, vivo.id) }); continue; }
         const imagens = await uploadImages({ images: fotos }, conta);
         if (!imagens.length) throw new Error('nenhuma foto subiu para a Shopee');
         const resp = await shopee(conta, 'POST', '/api/v2/product/add_item', {

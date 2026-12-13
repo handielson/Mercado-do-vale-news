@@ -391,3 +391,42 @@ test('shopee-familia-candidatos-v1: família nova numa conta e cores novas na ou
   assert.equal(r[0].cores[0].custo, 15);
 });
 
+
+test('shopee-familia-capa-v1: família de capa nova (sem cor na Shopee) usa a categoria/atributos do Caio; SKU vivo sem vínculo não duplica; cor sem estoque fica fora', async () => {
+  const filho = (id, sku, cor, est) => ({ id, sku, name: `Capa de Silicone Cor:${cor}`, ean: '', price_retail: 2990, price_cost: 800, stock_quantity: est, status: 'active', is_parent: 0, is_virtual: 0,
+    is_gift: 0, is_combo: 0, combo_filhos: 0, combo_escolha: 0, combo_estoque: 0, category_id: 'c1', parent_id: 'pai', images: `["https://x/${id}.png"]`, specs: JSON.stringify({ color: cor }),
+    weight_kg: 0.05, dimensions: null, company_id: 'co', brand_name: '', description: '<p>Capa de silicone macia com proteção de câmera e toque aveludado.</p>' });
+  const filhos = { f1: filho('f1', 'CS-PRE', 'Preto', 3), f2: filho('f2', 'CS-ROS', 'Rosa', 2), f3: filho('f3', 'CS-AZU', 'Azul', 0) };
+  const sqls = [];
+  const pool = { query: async (sql, params) => {
+    sqls.push([sql, params]);
+    if (/SELECT id, sku, name, is_parent FROM products WHERE id = \?/.test(sql)) return [[{ id: 'pai', sku: 'CS', name: 'Capa de Silicone', is_parent: 1 }]];
+    if (/WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f1' }, { id: 'f2' }, { id: 'f3' }]];
+    if (/FROM products p WHERE p.id/.test(sql)) return [[filhos[params[0]]]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Capas', parent_id: null }]];
+    return [[]];
+  } };
+  let item, tier, vivo = null;
+  const shopee = async (conta, metodo, path, corpo) => {
+    if (/get_attribute_tree/.test(path)) return { response: { list: [{ category_id: 100490, attribute_tree: [{ attribute_id: 100408, mandatory: true, name: 'Connection Type', input_type: 1, attribute_value_list: [{ value_id: 2498, name: 'Wired' }] }] }] } };
+    if (/search_item/.test(path)) return { response: { item_id_list: vivo ? [vivo] : [] } };
+    if (/get_item_base_info/.test(path)) return { response: { item_list: [{ item_id: vivo, item_status: 'NORMAL' }] } };
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }] } };
+    if (/add_item/.test(path)) { item = corpo; return { response: { item_id: 888 } }; }
+    if (/init_tier_variation/.test(path)) { tier = corpo; return { response: {} }; }
+    if (/get_model_list/.test(path)) return { response: { model: [{ model_id: 81, model_sku: 'CS-PRE' }, { model_id: 82, model_sku: 'CS-ROS' }] } };
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ap = { por: 'automático', em: '2026-12-12', proposta: 'auto' };
+  await assert.rejects(ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: ap }), /categoriaId/);
+  const r = await ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: ap, categoriaId: 100490, atributos: { 100408: 'Wired' }, precoShopee: 29.9 });
+  assert.deepEqual(r.publicados.map((x) => [x.itemId, x.cores.join(',')]), [[888, 'Preto,Rosa']], 'Azul sem estoque fica fora');
+  assert.equal(item.category_id, 100490); assert.equal(item.item_sku, 'CS');
+  assert.deepEqual(item.attribute_list, [{ attribute_id: 100408, attribute_value_list: [{ value_id: 2498 }] }]);
+  assert.deepEqual(tier.model.map((m) => [m.model_sku, m.seller_stock[0].stock, m.original_price]), [['CS-PRE', 3, 29.9], ['CS-ROS', 2, 29.9]]);
+  assert.ok(sqls.some(([s, p]) => /COALESCE\(is_combo, 0\) = \?/.test(s) && p[1] === 0), 'só filhos sem combo');
+  vivo = 555; item = null;
+  const r2 = await ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: ap, categoriaId: 100490, atributos: { 100408: 'Wired' } });
+  assert.equal(item, null); assert.match(r2.pulados[0].motivo, /SKU CS .*item 555.*não duplicar/);
+});
