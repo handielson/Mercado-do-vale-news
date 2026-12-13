@@ -1094,6 +1094,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // vendas-feed-v1: vendas pagas de todos os canais para o Repor vendas da cotação
+  if (process.argv.includes('--vendas-feed-only') || process.argv.includes('--vendas-feed-check')) {
+    await require('./scripts/deploy-vendas-feed.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--vendas-feed-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // nfe-cancel-feed-v1: NF-e autorizada com pedido cancelado (o painel cancela pelo site do Bling)
   if (process.argv.includes('--nfe-cancel-feed-only') || process.argv.includes('--nfe-cancel-feed-check')) {
     await require('./scripts/deploy-nfe-cancel-feed.cjs').deploy({appDir,apiProc,exec,root:__dirname,

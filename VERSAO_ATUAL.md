@@ -1,3 +1,10 @@
+# v1.2.1147-vendas-feed
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Feed de vendas para o Repor vendas da cotação. Registro: `docs/versoes/2026-12-13-v1.2.1147-vendas-feed.md`.
+
+---
+
 # v1.2.1146-n8n-ia-em-loop
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (n8n).
