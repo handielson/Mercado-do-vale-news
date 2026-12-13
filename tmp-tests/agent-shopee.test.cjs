@@ -499,3 +499,33 @@ test('shopee-sem-radio-v1 (Nº 1683): USB e cooler sem rádio; USB com bluetooth
   assert.equal(ag.semRadio('Mouse Sem Fio USB 2.4Ghz'), false);
   assert.equal(ag.semRadio('Antena Adaptador Wifi 150 mbps USB'), false);
 });
+
+test('shopee-gtin-modelo-v1: cor nova recusada por GTIN → modelos antigos ganham SEM GTIN e a variação vai de novo; modelos novos já com SEM GTIN', async () => {
+  const filho = (id, sku, cor) => ({ id, sku, name: `Capa Cor:${cor}`, ean: '', price_retail: 1490, price_cost: 500, stock_quantity: 2, status: 'active', is_parent: 0, is_virtual: 0, is_gift: 0, is_combo: 0,
+    combo_filhos: 0, combo_escolha: 0, combo_estoque: 0, category_id: 'c1', parent_id: 'pai', images: `["https://x/${id}.png"]`, specs: JSON.stringify({ color: cor }), weight_kg: 0.05, dimensions: null, company_id: 'co', brand_name: '', description: 'Capa de silicone macia com toque aveludado.' });
+  const filhos = { f1: filho('f1', 'C-LIL', 'Lilás'), f2: filho('f2', 'C-PRE', 'Preto') };
+  const pool = { query: async (sql, p) => {
+    if (/SELECT id, sku, name, is_parent FROM products WHERE id = \?/.test(sql)) return [[{ id: 'pai', sku: 'C', name: 'Capa de silicone', is_parent: 1 }]];
+    if (/WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f1' }, { id: 'f2' }]];
+    if (/FROM products p WHERE p.id/.test(sql)) return [[filhos[p[0]]]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Capas', parent_id: null }]];
+    if (/SELECT connection_id, shopee_item_id FROM shopee_products WHERE product_id = \?/.test(sql)) return [p[0] === 'f1' ? [{ connection_id: 'primary', shopee_item_id: 77 }] : []];
+    if (/SELECT DISTINCT p.sku, s.shopee_item_id, s.product_id FROM shopee_products/.test(sql)) return [[{ sku: 'C-LIL', shopee_item_id: 77, product_id: 'f1' }]];
+    return [[]];
+  } };
+  const chamadas = []; let tentativas = 0; let add;
+  const shopee = async (conta, m, path, corpo) => {
+    chamadas.push([path, corpo]);
+    if (/get_item_base_info/.test(path)) return { response: { item_list: [{ item_id: 77, category_id: 100, brand: { brand_id: 0 }, attribute_list: [] }] } };
+    if (/get_model_list/.test(path)) return { response: { tier_variation: [{ name: 'Cor', option_list: [{ option: 'Lilás', image: { image_id: 'a' } }] }], model: [{ model_id: 701, model_sku: 'C-LIL' }] } };
+    if (/update_tier_variation/.test(path)) { tentativas++; return tentativas === 1 ? { error: 'product.error', message: 'The GTIN code is mandatory, please check and upload again.' } : { response: {} }; }
+    if (/add_model/.test(path)) { add = corpo; return { response: {} }; }
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const r = await ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: { por: 'dono', em: '2026-12-13' }, precoShopee: 15.9 });
+  assert.equal(tentativas, 2);
+  assert.deepEqual(chamadas.find((c) => /update_model/.test(c[0]))[1].model, [{ model_id: 701, gtin_code: 'SEM GTIN' }]);
+  assert.equal(add.model_list[0].gtin_code, 'SEM GTIN');
+  assert.deepEqual(r.atualizados.map((x) => x.coresNovas.join(',')), ['Preto']);
+});

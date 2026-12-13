@@ -1,3 +1,10 @@
+# v1.2.1145-shopee-gtin-modelo
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Variações com SEM GTIN. Registro: `docs/versoes/2026-12-13-v1.2.1145-shopee-gtin-modelo.md`.
+
+---
+
 # v1.2.1144-shopee-familia-parecido
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).

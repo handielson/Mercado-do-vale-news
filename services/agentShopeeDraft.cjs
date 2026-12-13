@@ -785,10 +785,17 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           if (!novas.length && !fotoNova) { resultado.pulados.push({ conta, motivo: 'família completa nessa conta' }); continue; }
           const base0 = opcoes.length;
           for (const c of novas) { const id = await fotoDaCor(c, conta); opcoes.push({ option: c.cor, ...(id ? { image: { image_id: id } } : {}) }); }
-          const up = await shopee(conta, 'POST', '/api/v2/product/update_tier_variation', { item_id: itens[0], tier_variation: [{ name: String(tvAtual.name || 'Cor'), option_list: opcoes }] });
+          const tvNova = { item_id: itens[0], tier_variation: [{ name: String(tvAtual.name || 'Cor'), option_list: opcoes }] };
+          let up = await shopee(conta, 'POST', '/api/v2/product/update_tier_variation', tvNova);
+          // shopee-gtin-modelo-v1 (13/12/2026, capa C85: "The GTIN code is mandatory"): modelo antigo sem GTIN → põe SEM GTIN (regra do dono, 09/12) e tenta de novo
+          if (up?.error && /gtin/i.test(String(up?.message || up?.error))) {
+            const mods = (ml?.response?.model || []).map((x) => ({ model_id: Number(x.model_id), gtin_code: SEM_GTIN })).filter((x) => x.model_id);
+            if (mods.length) await shopee(conta, 'POST', '/api/v2/product/update_model', { item_id: itens[0], model: mods }).catch(() => null);
+            up = await shopee(conta, 'POST', '/api/v2/product/update_tier_variation', tvNova);
+          }
           if (up?.error) throw new Error(`cores novas (variação): ${txt(up?.message || up?.error, 300)}`);
           if (novas.length) {
-            const am = await shopee(conta, 'POST', '/api/v2/product/add_model', { item_id: itens[0], model_list: novas.map((c, k) => ({ tier_index: [base0 + k], original_price: c.preco, model_sku: String(c.row.sku).slice(0, 100), seller_stock: [{ stock: c.estoque }] })) });
+            const am = await shopee(conta, 'POST', '/api/v2/product/add_model', { item_id: itens[0], model_list: novas.map((c, k) => ({ tier_index: [base0 + k], original_price: c.preco, model_sku: String(c.row.sku).slice(0, 100), seller_stock: [{ stock: c.estoque }], gtin_code: SEM_GTIN })) });
             if (am?.error) throw new Error(`cores novas (modelos): ${txt(am?.message || am?.error, 300)}`);
             const ml2 = await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: itens[0] }).catch(() => ({}));
             const porSku2 = new Map((ml2?.response?.model || []).map((x) => [String(x.model_sku || ''), Number(x.model_id) || null]));
@@ -818,7 +825,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         const fotosCor = []; for (const c of cores) fotosCor.push(await fotoDaCor(c, conta));
         const tv = await shopee(conta, 'POST', '/api/v2/product/init_tier_variation', {
           item_id: itemId, tier_variation: [{ name: 'Cor', option_list: cores.map((x, i) => ({ option: x.cor, ...(fotosCor[i] ? { image: { image_id: fotosCor[i] } } : {}) })) }],
-          model: cores.map((x, i) => ({ tier_index: [i], original_price: x.preco, model_sku: String(x.row.sku).slice(0, 100), seller_stock: [{ stock: x.estoque }] })),
+          model: cores.map((x, i) => ({ tier_index: [i], original_price: x.preco, model_sku: String(x.row.sku).slice(0, 100), seller_stock: [{ stock: x.estoque }], gtin_code: SEM_GTIN })), // shopee-gtin-modelo-v1
         });
         if (tv?.error) throw new Error(`variações: ${txt(tv?.message || tv?.error, 300)}`);
         const ml = await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: itemId }).catch(() => ({}));

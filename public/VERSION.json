@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1144-shopee-familia-parecido",
+  "version": "v1.2.1145-shopee-gtin-modelo",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1144-shopee-familia-parecido",
+  "tag": "v1.2.1145-shopee-gtin-modelo",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee famílias e combos: sem cor na Shopee, copia categoria/atributos de um produto parecido já anunciado.",
+  "summary": "Shopee famílias: variações com SEM GTIN (cor nova não trava mais no GTIN).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
