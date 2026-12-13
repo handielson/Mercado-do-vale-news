@@ -6,6 +6,8 @@
 // Na conferência o dono completa (quantidade pela nota, peso, código de barras, preço) e ativa.
 // Rota (chave do monitor):
 //   POST /agent/monitor/produtos/pre-cadastro {modo: 'validar'|'criar', origem: 'NF 1525', itens: [...], referenciaSku?}
+//   {modo: 'foto', fotos: [{sku, imagem}]}: 1 foto em produto INATIVO e SEM foto (conserto do pré-cadastro); ativo nunca é tocado.
+//   Foto: midia.imagens.imagensURL (esta conta guarda as imagens no Bling; link em 'externas' é ignorado por ela).
 //   item simples:  {sku, nome, marca, ncm, unidade?, imagem?}
 //   item família:  {sku, nome, marca, ncm, unidade?, imagem?, atributo: 'Conector', variacoes: [{sku, valor, imagem?}]}
 //   'validar' não grava nada: devolve os payloads, os SKUs que já existem (MdV e Bling) e, com referenciaSku, a forma de um produto
@@ -26,7 +28,7 @@ function payloadProduto(it, { origem = '' } = {}) {
   const obs = `Aguardando conferência${origem ? ` (${txt(origem, 60)})` : ''}: completar quantidade, peso, código de barras e preço na chegada.`;
   const base = { nome, codigo: sku, tipo: 'P', situacao: 'I', unidade: txt(it.unidade || 'UN', 6), preco: 0, condicao: 0,
     marca: txt(it.marca, 60), observacoes: obs, tributacao: { origem: 0, ncm: fmtNcm(it.ncm) } };
-  const img = (u) => (urlOk(u) ? { midia: { imagens: { externas: [{ link: u }] } } } : {});
+  const img = (u) => (urlOk(u) ? { midia: { imagens: { imagensURL: [{ link: u }] } } } : {});
   const vars = Array.isArray(it.variacoes) ? it.variacoes : [];
   if (!vars.length) return { ...base, formato: 'S', ...img(it.imagem) };
   const atributo = txt(it.atributo || 'Modelo', 30);
@@ -61,6 +63,37 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     if (!okBling(r)) throw fail(`Bling: ${erroBling(r)}`, 502);
     return (r.json?.data || []).some((p) => String(p.codigo || '').trim().toUpperCase() === sku.toUpperCase());
   }
+  /** id no Bling pelo SKU (inclui inativos). */
+  async function idNoBling(sku) {
+    const r = await chamar(() => bling.get(`produtos?codigos[]=${encodeURIComponent(sku)}&criterio=5&limite=5`));
+    if (!okBling(r)) throw fail(`Bling: ${erroBling(r)}`, 502);
+    const p = (r.json?.data || []).find((x) => String(x.codigo || '').trim().toUpperCase() === sku.toUpperCase());
+    return p ? p.id : null;
+  }
+  /** modo 'foto': põe 1 foto (imagensURL: o Bling baixa e guarda) só em produto INATIVO e SEM foto. Nunca mexe em ativo. */
+  async function foto(body = {}) {
+    if (typeof bling.put !== 'function') throw fail('Bling indisponível nesta API.', 503);
+    const lista = (Array.isArray(body.fotos) ? body.fotos : []).slice(0, 60);
+    const feitos = []; const pulados = []; const erros = [];
+    for (const f of lista) {
+      const sku = txt(f?.sku, 60); const u = f?.imagem;
+      try {
+        if (!urlOk(u)) { pulados.push({ sku, motivo: 'sem link https' }); continue; }
+        const id = await idNoBling(sku); if (!id) { pulados.push({ sku, motivo: 'não está no Bling' }); continue; }
+        const g = await chamar(() => bling.get(`produtos/${id}`)); if (!okBling(g)) { erros.push({ sku, erro: erroBling(g) }); continue; }
+        const d = g.json?.data || {};
+        if (d.situacao !== 'I') { pulados.push({ sku, motivo: 'produto ativo: não mexo' }); continue; }
+        const im = d.midia?.imagens || {};
+        if ([...(im.internas || []), ...(im.externas || []), ...(im.imagensURL || [])].length) { pulados.push({ sku, motivo: 'já tem foto' }); continue; }
+        const payload = { ...d, midia: { ...(d.midia || {}), imagens: { imagensURL: [{ link: u }] } } };
+        delete payload.estoque; delete payload.variacoes; // só a foto deste produto (variação é atualizada pelo próprio id)
+        const r = await chamar(() => bling.put(`produtos/${id}`, payload));
+        if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
+        feitos.push({ sku, blingId: id });
+      } catch (e) { erros.push({ sku, erro: txt(e?.message || e, 300) }); }
+    }
+    return { ok: true, modo: 'foto', feitos, pulados, erros };
+  }
   async function forma(sku) {
     const [p] = await q('SELECT bling_id FROM products WHERE UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [txt(sku, 60)]);
     if (!p?.bling_id) return null;
@@ -73,6 +106,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
   }
 
   async function preCadastro(body = {}) {
+    if (body.modo === 'foto') return foto(body);
     const modo = body.modo === 'criar' ? 'criar' : 'validar';
     if (!bling || typeof bling.get !== 'function' || typeof bling.post !== 'function') throw fail('Bling indisponível nesta API.', 503);
     const itens = (Array.isArray(body.itens) ? body.itens : []).slice(0, 40);

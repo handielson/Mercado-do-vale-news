@@ -13,14 +13,14 @@ test('payload: inativo, sem estoque, preço 0, NCM formatado, 1 foto', () => {
   const p = payloadProduto(SIMPLES, { origem: 'NF 1525' });
   assert.equal(p.situacao, 'I'); assert.equal(p.formato, 'S'); assert.equal(p.preco, 0); assert.equal(p.tributacao.ncm, '8527.19.90');
   assert.ok(!('estoque' in p)); assert.match(p.observacoes, /Aguardando conferência \(NF 1525\)/);
-  assert.equal(p.midia.imagens.externas.length, 1);
+  assert.equal(p.midia.imagens.imagensURL.length, 1);
 });
 test('família: pai V + variações inativas, cada uma com 1 foto (a própria ou a do pai)', () => {
   const p = payloadProduto(FAMILIA);
   assert.equal(p.formato, 'V'); assert.equal(p.variacoes.length, 2);
   assert.deepEqual(p.variacoes.map((v) => v.variacao.nome), ['Conector:Lightning', 'Conector:Tipo-C']);
-  assert.ok(p.variacoes.every((v) => v.situacao === 'I' && v.midia.imagens.externas.length === 1));
-  assert.equal(p.variacoes[1].midia.imagens.externas[0].link, 'https://x.com/p.jpg');
+  assert.ok(p.variacoes.every((v) => v.situacao === 'I' && v.midia.imagens.imagensURL.length === 1));
+  assert.equal(p.variacoes[1].midia.imagens.imagensURL[0].link, 'https://x.com/p.jpg');
 });
 test('NCM inválido e SKU vazio são barrados', () => {
   assert.throws(() => payloadProduto({ ...SIMPLES, ncm: '8527' }), /8 dígitos/);
@@ -60,11 +60,26 @@ test('a busca no Bling inclui inativos (criterio=5)', async () => {
   await api.preCadastro({ modo: 'validar', itens: [SIMPLES] });
   assert.ok(paths.every((p) => /criterio=5/.test(p)));
 });
+test('foto: só em inativo sem foto; ativo e com foto ficam como estão', async () => {
+  const puts = []; const pool = { async query() { return [[]]; } };
+  const prod = { 'A1': { id: 1, codigo: 'A1', situacao: 'I', midia: { imagens: { internas: [] } }, estoque: { minimo: 0 }, variacoes: [{ id: 9 }] }, 'B2': { id: 2, codigo: 'B2', situacao: 'A' }, 'C3': { id: 3, codigo: 'C3', situacao: 'I', midia: { imagens: { internas: [{ link: 'x' }] } } } };
+  const porId = Object.fromEntries(Object.values(prod).map((p) => [p.id, p]));
+  const cli = { async get(p) { const c = (p.match(/codigos\[\]=([^&]+)/) || [])[1]; if (c) return { status: 200, json: { data: prod[c] ? [prod[c]] : [] } }; return { status: 200, json: { data: porId[p.split('/')[1]] } }; },
+    async post() { return { status: 201 }; }, async put(p, b) { puts.push([p, b]); return { status: 200, json: {} }; } };
+  const api = createPreCadastro({ pool, bling: cli, pausaMs: 0 });
+  const r = await api.preCadastro({ modo: 'foto', fotos: [{ sku: 'A1', imagem: 'https://x/a.jpg' }, { sku: 'B2', imagem: 'https://x/b.jpg' }, { sku: 'C3', imagem: 'https://x/c.jpg' }, { sku: 'Z9', imagem: 'https://x/z.jpg' }] });
+  assert.deepEqual(r.feitos.map((x) => x.sku), ['A1']); assert.equal(puts.length, 1);
+  assert.deepEqual(puts[0][1].midia.imagens, { imagensURL: [{ link: 'https://x/a.jpg' }] });
+  assert.ok(!('estoque' in puts[0][1]) && !('variacoes' in puts[0][1]));
+  assert.deepEqual(r.pulados.map((x) => x.sku), ['B2', 'C3', 'Z9']);
+});
 test('SKU repetido na lista é recusado', async () => {
   const { api } = fake();
   await assert.rejects(api.preCadastro({ modo: 'criar', itens: [SIMPLES, SIMPLES] }), /repetido/);
 });
 test('deploy: entra antes do kits-auto-v2 e é idempotente', () => {
   const src = 'async function getBlingProductDetailAuthHeaderVps(){}\nasync function readBlingProxyResponse(){}\nbotMonitorApiVps\n// kits-auto-v2: kit aprovado pelo dono\n';
-  const a = patch(src); assert.match(a, /pre-cadastro-v1[\s\S]*kits-auto-v2/); assert.equal(patch(a), a);
+  const a = patch(src); assert.match(a, /pre-cadastro-v2[\s\S]*put: async[\s\S]*kits-auto-v2/); assert.equal(patch(a), a);
+  const v1 = src.replace('// kits-auto-v2', "// pre-cadastro-v1: x\nrequire('a').b({ bling: { get } }).register(fastify, { authorize: (h) => botMonitorApiVps.authorize(h) });\n// kits-auto-v2");
+  const b = patch(v1); assert.ok(!b.includes('pre-cadastro-v1:')); assert.equal((b.match(/pre-cadastro-v2/g) || []).length, 1); assert.match(b, /put: async/);
 });
