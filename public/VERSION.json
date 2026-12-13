@@ -217,9 +217,9 @@
     ]
   },
   "api_release": {
-    "status": "pendente",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --pre-cadastro-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --pre-cadastro-only (pm2 restart com aviso ao Davi); último backup /var/www/mdv-api/backups/pre-cadastro-1797190230155. Uso: NF 1525 → 18 cadastros (22 SKUs) inativos no Bling em 13/12 16:24–16:35, 1 foto cada; nenhum entrou no MdV."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
