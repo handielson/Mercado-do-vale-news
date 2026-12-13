@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1143-shopee-medidas-usb",
+  "version": "v1.2.1144-shopee-familia-parecido",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1143-shopee-medidas-usb",
+  "tag": "v1.2.1144-shopee-familia-parecido",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: medidas do pacote de um produto parecido quando o cadastro não tem; USB e cooler com rádio = Não.",
+  "summary": "Shopee famílias e combos: sem cor na Shopee, copia categoria/atributos de um produto parecido já anunciado.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70

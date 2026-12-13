@@ -702,6 +702,21 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       if (it?.category_id) { base = it; break; }
     }
     let atributosNovos = null;
+    // shopee-familia-parecido-v1 (13/12/2026, dono: "ainda não vi nenhum combo na shopee"): sem cor nenhuma na Shopee e sem a categoria do Caio,
+    // copia categoria, marca e atributos de um produto PARECIDO já anunciado (mesma categoria do MdV, mesmo começo do nome) — como as medidas.
+    if (!base && !(Number(body.categoriaId) > 0)) {
+      const ref = variacao ? cores[0].row : (cores[0].pecas.find((pc) => /capa|case/i.test(String(pc.nome || ''))) || cores[0].pecas[0]);
+      const refRow = variacao ? ref : (await q('SELECT id, name, category_id FROM products WHERE id = ?', [String(ref.id)]))[0];
+      const prefixo = String(refRow?.name || '').replace(/\s+Cor:.*$/i, '').trim().split(/\s+/).slice(0, 3).join(' ');
+      const pares = refRow ? await q(`SELECT s.connection_id, s.shopee_item_id FROM shopee_products s JOIN products p ON p.id = s.product_id
+        WHERE p.category_id <=> ? AND p.name LIKE ? AND s.shopee_item_id IS NOT NULL AND COALESCE(s.status, 'active') NOT IN ('deleted', 'removido')
+        ORDER BY s.connection_id = 'primary' DESC, s.updated_at DESC LIMIT 5`, [refRow.category_id ?? null, `${prefixo}%`]).catch(() => []) : [];
+      for (const l of pares) {
+        const info = await shopee(l.connection_id, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: Number(l.shopee_item_id) }).catch(() => ({}));
+        const it = info?.response?.item_list?.[0];
+        if (it?.category_id) { base = it; resultado.baseDe = { itemId: Number(l.shopee_item_id), nome: txt(it.item_name, 120) }; break; }
+      }
+    }
     if (!base && variacao) { // família nova: categoria e atributos do Caio (como no produto simples)
       const categoriaId = Number(body.categoriaId);
       if (!(categoriaId > 0)) throw fail('Nenhuma cor da família está na Shopee: mande a categoriaId e os atributos (Caio).', 409);

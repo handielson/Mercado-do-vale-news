@@ -1,3 +1,10 @@
+# v1.2.1144-shopee-familia-parecido
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Família/combo copiam categoria de um parecido. Registro: `docs/versoes/2026-12-13-v1.2.1144-shopee-familia-parecido.md`.
+
+---
+
 # v1.2.1143-shopee-medidas-usb
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).

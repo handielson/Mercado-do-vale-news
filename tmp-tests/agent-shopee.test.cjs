@@ -398,9 +398,10 @@ test('shopee-familia-capa-v1: família de capa nova (sem cor na Shopee) usa a ca
     weight_kg: 0.05, dimensions: null, company_id: 'co', brand_name: '', description: '<p>Capa de silicone macia com proteção de câmera e toque aveludado.</p>' });
   const filhos = { f1: filho('f1', 'CS-PRE', 'Preto', 3), f2: filho('f2', 'CS-ROS', 'Rosa', 2), f3: filho('f3', 'CS-AZU', 'Azul', 0) };
   filhos.f1.description = ''; // cadastro sem descrição
-  const sqls = [];
+  const sqls = []; let parecido = false;
   const pool = { query: async (sql, params) => {
     sqls.push([sql, params]);
+    if (/JOIN products p ON p.id = s.product_id\s+WHERE p.category_id/.test(sql)) { assert.equal(params[1], 'Capa de Silicone%'); return [parecido ? [{ connection_id: 'primary', shopee_item_id: 4242 }] : []]; }
     if (/SELECT id, sku, name, is_parent FROM products WHERE id = \?/.test(sql)) return [[{ id: 'pai', sku: 'CS', name: 'Capa de Silicone', is_parent: 1 }]];
     if (/WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f1' }, { id: 'f2' }, { id: 'f3' }]];
     if (/FROM products p WHERE p.id/.test(sql)) return [[filhos[params[0]]]];
@@ -411,7 +412,7 @@ test('shopee-familia-capa-v1: família de capa nova (sem cor na Shopee) usa a ca
   const shopee = async (conta, metodo, path, corpo) => {
     if (/get_attribute_tree/.test(path)) return { response: { list: [{ category_id: 100490, attribute_tree: [{ attribute_id: 100408, mandatory: true, name: 'Connection Type', input_type: 1, attribute_value_list: [{ value_id: 2498, name: 'Wired' }] }] }] } };
     if (/search_item/.test(path)) return { response: { item_id_list: vivo ? [vivo] : [] } };
-    if (/get_item_base_info/.test(path)) return { response: { item_list: [{ item_id: vivo, item_status: 'NORMAL' }] } };
+    if (/get_item_base_info/.test(path)) return corpo?.item_list_id === undefined && parecido && !vivo ? { response: { item_list: [{ item_id: 4242, item_name: 'Capa parecida', category_id: 555, brand: { brand_id: 0 }, attribute_list: [] }] } } : { response: { item_list: [{ item_id: vivo, item_status: 'NORMAL' }] } };
     if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }] } };
     if (/add_item/.test(path)) { item = corpo; return { response: { item_id: 888 } }; }
     if (/init_tier_variation/.test(path)) { tier = corpo; return { response: {} }; }
@@ -421,6 +422,10 @@ test('shopee-familia-capa-v1: família de capa nova (sem cor na Shopee) usa a ca
   const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const ap = { por: 'automático', em: '2026-12-12', proposta: 'auto' };
   await assert.rejects(ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: ap }), /categoriaId/);
+  // shopee-familia-parecido-v1: com um parecido anunciado, copia dele (sem precisar do Caio)
+  parecido = true; item = null;
+  const rp = await ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: ap, precoShopee: 29.9 });
+  assert.equal(item.category_id, 555); assert.equal(rp.baseDe.itemId, 4242); parecido = false;
   const r = await ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: ap, categoriaId: 100490, atributos: { 100408: 'Wired' }, precoShopee: 29.9 });
   assert.deepEqual(r.publicados.map((x) => [x.itemId, x.cores.join(',')]), [[888, 'Preto,Rosa']], 'Azul sem estoque fica fora');
   assert.equal(item.category_id, 100490); assert.equal(item.item_sku, 'CS');
