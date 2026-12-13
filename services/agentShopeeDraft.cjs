@@ -185,6 +185,21 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       shopee_item_id BIGINT NULL, preco DECIMAL(10,2) NULL, titulo VARCHAR(200) NULL, estado VARCHAR(20) NOT NULL, erro VARCHAR(500) NULL,
       aprovacao JSON NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_msp_prod (product_id)) DEFAULT CHARSET=utf8mb4`).catch((e) => { pronto = null; throw e; }));
 
+  // shopee-medidas-v1 (13/12/2026, Nº 1682: "Parcel size is required" na #721, película sem medidas no cadastro): como o peso (#628),
+  // sem medidas no cadastro usa as de um produto parecido (mesma categoria, mesmo começo do nome) e grava no cadastro (só se estiver vazio).
+  async function medidasDoProduto(row) {
+    const m = catalogMeasures(row);
+    if (m.height || !row?.id) return m;
+    const prefixo = String(row.name || '').trim().split(/\s+/).slice(0, 3).join(' ');
+    const cand = await q(`SELECT p.id, p.name, p.dimensions FROM products p WHERE p.id <> ? AND p.category_id <=> ? AND p.dimensions IS NOT NULL
+      ORDER BY (p.name LIKE ?) DESC LIMIT 30`, [String(row.id), row.category_id ?? null, `${prefixo}%`]).catch(() => []);
+    const achado = cand.map((c) => ({ c, x: catalogMeasures({ dimensions: c.dimensions }) })).find((y) => y.x.height);
+    if (!achado) return m;
+    const d = typeof achado.c.dimensions === 'string' ? json(achado.c.dimensions, null) : achado.c.dimensions;
+    await q("UPDATE products SET dimensions = ? WHERE id = ? AND (dimensions IS NULL OR JSON_TYPE(dimensions) <> 'OBJECT')", [JSON.stringify(d), String(row.id)]).catch((e) => logger.warn?.(`[${MARK}] medidas:`, txt(e?.message || e, 120)));
+    logger.info?.(`[${MARK}] medidas de ${row.sku} copiadas de "${txt(achado.c.name, 80)}"`);
+    return { ...m, height: achado.x.height, width: achado.x.width, length: achado.x.length, copiadoDe: txt(achado.c.name, 120) };
+  }
   async function contas() {
     let outras = [];
     try { outras = await q("SELECT id, COALESCE(NULLIF(display_name,''), id) AS nome FROM shopee_shop_connections WHERE COALESCE(active, 1) = 1"); }
@@ -334,7 +349,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       const r = await shopee(PRIMARY, 'GET', '/api/v2/product/category_recommend', { item_name: p.nome.slice(0, TITULO_MAX) });
       sugeridas = (r?.response?.category_id || []).map(Number).filter((x) => x > 0).slice(0, 5);
     } catch (e) { logger.warn?.(`[${MARK}] category_recommend:`, txt(e?.message || e, 120)); }
-    const medidas = catalogMeasures(row);
+    const medidas = await medidasDoProduto(row);
     return {
       productId: String(row.id), sku: p.sku, nome: p.nome, descricao: typeof row.description === 'string' ? row.description : '',
       marca: txt(row.brand_name, 120) || null, gtin: validGtin(row.ean) ? String(row.ean).trim() : null,
@@ -376,7 +391,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     if (faltando.length) throw fail(`Faltam atributos obrigatórios da categoria: ${faltando.join(', ')}.`, 422);
     const links = (await vinculos()).get(String(row.id)) || new Set();
     const pedidas = (Array.isArray(body.contas) && body.contas.length ? body.contas : (await contas()).map((c) => c.id)).map(String);
-    const medidas = catalogMeasures(row);
+    const medidas = await medidasDoProduto(row);
     const estoque = estoqueEfetivo(row);
     const resultado = { productId: String(row.id), sku: String(row.sku), publicados: [], pulados: [], erros: [], semVideo: [], taxa: t };
     const video = body.semVideo ? '' : await videoDoProduto(row);
@@ -454,7 +469,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   /** Anúncio da peça sem atributo obrigatório novo da categoria: completa o que tem valor seguro e salva (o resto da lista fica igual).
    *  Seguro hoje: Tipo de Conexão = "Com fio, Sem conexão ou Outros" (capa, película, suporte, cabo). Devolve [nomes que ainda faltam]. */
   const RE_COM_RADIO = /\b(fones?|headset|earbuds?|airdots?|caixa de som|speaker|rel[oó]gio|smartwatch|smartband|pulseira inteligente|controle|joystick|gamepad|bluetooth|wi-?fi|wireless|sem fio|roteador|repetidor|transmissor|receptor|r[aá]dio|walkie|c[aâ]mera|rastreador|tv ?box|smart|alexa|echo|tablet|celular|smartphone)\b/i;
-  const RE_SEM_RADIO = /\b(cabos?|capas?|capinhas?|cases?|pel[ií]culas?|suportes?|carregador(?:es)? de parede|fontes?|extensor|adaptador (?:otg|usb|tipo)|hub usb|protetor|pop ?socket|anel|term[oô]metros?|conversor(?:es)?|adaptador(?:es)? (?:conversor )?(?:hdmi|vga|p2|rca|av))\b/i; // shopee-sem-radio-v1 (+ 12/12: termômetro, conversor, HDMI/VGA)
+  const RE_SEM_RADIO = /\b(cabos?|capas?|capinhas?|cases?|pel[ií]culas?|suportes?|carregador(?:es)? de parede|fontes?|extensor|adaptador (?:otg|usb|tipo)|hub usb|protetor|pop ?socket|anel|term[oô]metros?|conversor(?:es)?|adaptador(?:es)? (?:conversor )?(?:hdmi|vga|p2|rca|av)|usb|usb-?c|tipo-?c|cooler|base refrigerada|ventilador)\b/i; // shopee-sem-radio-v1 (+ 12/12: termômetro, conversor, HDMI/VGA) (+ 13/12, Nº 1683 "usb não é bluetooth": USB, cooler; com bluetooth/sem fio/wi-fi no nome continua com o dono)
   const semRadio = (nome) => RE_SEM_RADIO.test(String(nome || '')) && !RE_COM_RADIO.test(String(nome || ''));
   async function corrigirPeca(conta, itemId) {
     const info = await shopee(conta, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: itemId });
@@ -565,7 +580,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     if (t.liquido - reais(row.price_cost) <= 0) throw fail('Preço não cobre o custo e a taxa da Shopee.', 422);
     const links = (await vinculos()).get(String(row.id)) || new Set();
     const pedidas = (Array.isArray(body.contas) && body.contas.length ? body.contas : (await contas()).map((c) => c.id)).map(String);
-    const medidas = catalogMeasures(row);
+    const medidas = await medidasDoProduto(row);
     const ordemPrincipal = [...pecas].sort((a, b) => b.preco - a.preco).map((x) => x.id); // a peça principal dá a categoria e os atributos: a mais cara primeiro
     const resultado = { productId: String(row.id), sku: String(row.sku), publicados: [], pulados: [], erros: [], taxa: t };
     for (const conta of pedidas) {
@@ -719,7 +734,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const probs = problemasRascunho({ titulo, descricao, preco: cores[0].preco, categoriaId: Number(base.category_id), fotos, pesoKg: Number(cores[0].row.weight_kg) || 0.1 });
     if (probs.length) throw fail(`Rascunho com problema: ${probs.map((x) => x.motivo).join('; ')}.`, 422);
     const pedidas = (Array.isArray(body.contas) && body.contas.length ? body.contas : (await contas()).map((c) => c.id)).map(String);
-    const medidas = catalogMeasures(cores[0].row);
+    const medidas = await medidasDoProduto(cores[0].row);
     const fotoDaCor = async (c, conta) => { const u = fotosDe(c.row).filter(https)[0]; if (!u) return null; try { return (await uploadImages({ images: [u] }, conta))[0] || null; } catch { return null; } };
     const gravarCor = async (c, conta, itemId, porSku, categoriaId, tituloAnuncio) => {
       await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_model_sku, shopee_category_id, shopee_price, status, created_at, updated_at)

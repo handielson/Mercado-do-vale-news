@@ -1,3 +1,10 @@
+# v1.2.1143-shopee-medidas-usb
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Medidas de produto parecido e USB/cooler sem rádio. Registro: `docs/versoes/2026-12-13-v1.2.1143-shopee-medidas-usb.md`.
+
+---
+
 # v1.2.1142-marca-proibida-2
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).

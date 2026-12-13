@@ -461,3 +461,36 @@ test('marca-proibida-v1: marca de receptor pirata trava (nome ou marca); excluir
   const r = await ag.itemExcluir({ conta: 'primary', itemId: 5, aprovacao: ap });
   assert.equal(r.excluido, true); assert.equal(apagou, 1); assert.deepEqual(upd[0], ['primary', 5]);
 });
+
+test('shopee-medidas-v1 (Nº 1682): sem medidas no cadastro, usa as de um parecido da categoria e grava no cadastro', async () => {
+  const row = { id: 'p1', sku: 'P3DPO12P', name: 'Película 3D Privativa para Iphone 12 Pró', ean: '', price_retail: 2990, price_cost: 500, stock_quantity: 3, status: 'active', is_parent: 0, is_virtual: 0, is_gift: 0, is_combo: 0,
+    category_id: '0cf32f52-d562-4df8-b3bb-5be890a8fd22', parent_id: null, images: '["https://x/a.png"]', specs: '{}', weight_kg: 0.2, dimensions: null, company_id: 'co', brand_name: '', description: '<p>Película privativa 3D.</p>' };
+  const upd = []; let item;
+  const pool = { query: async (sql, p) => {
+    if (/FROM products p WHERE p.id = \?/.test(sql)) return [[row]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Películas', parent_id: null }]];
+    if (/p.dimensions IS NOT NULL/.test(sql)) { assert.equal(p[2], 'Película 3D Privativa%'); return [[{ id: 'p2', name: 'Película 3D Privativa para Iphone 12 Pró Max', dimensions: { depth_cm: 20, width_cm: 10, height_cm: 2 } }]]; }
+    if (/UPDATE products SET dimensions/.test(sql)) { upd.push(p); return [{}]; }
+    return [[]];
+  } };
+  const shopee = async (conta, m, path, corpo) => {
+    if (/get_attribute_tree/.test(path)) return { response: { list: [{ category_id: 100, attribute_tree: [] }] } };
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 1, enabled: true }] } };
+    if (/add_item/.test(path)) { item = corpo; return { response: { item_id: 9 } }; }
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  await ag.publicar({ productId: 'p1', titulo: 'Película 3D Privativa Compatível com iPhone 12 Pró', descricao: 'Película privativa 3D com bordas curvas e proteção de tela.', preco: 29.9, categoriaId: 100, contas: ['primary'], semVideo: true, aprovacao: { por: 'dono', em: '2026-12-13' } });
+  assert.deepEqual(item.dimension, { package_length: 20, package_width: 10, package_height: 2 });
+  assert.equal(upd.length, 1); assert.equal(upd[0][1], 'p1'); assert.deepEqual(JSON.parse(upd[0][0]), { depth_cm: 20, width_cm: 10, height_cm: 2 });
+});
+
+test('shopee-sem-radio-v1 (Nº 1683): USB e cooler sem rádio; USB com bluetooth/sem fio continua com o dono', () => {
+  const { createAgentShopee: c } = require('../services/agentShopeeDraft.cjs');
+  const ag = c({ pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [] });
+  assert.equal(ag.semRadio('Kit 2 Cooler USB Cliptec DX260 Dobrável'), true);
+  assert.equal(ag.semRadio('Mouse USB Óptico com fio'), true);
+  assert.equal(ag.semRadio('Adaptador Bluetooth Receptor de Música Sem Fio, USB'), false);
+  assert.equal(ag.semRadio('Mouse Sem Fio USB 2.4Ghz'), false);
+  assert.equal(ag.semRadio('Antena Adaptador Wifi 150 mbps USB'), false);
+});

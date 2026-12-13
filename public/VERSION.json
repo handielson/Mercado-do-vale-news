@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1142-marca-proibida-2",
+  "version": "v1.2.1143-shopee-medidas-usb",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1142-marca-proibida-2",
+  "tag": "v1.2.1143-shopee-medidas-usb",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Limpeza de marca proibida: anúncio com venda só sai com a autorização do dono para aquele item.",
+  "summary": "Shopee: medidas do pacote de um produto parecido quando o cadastro não tem; USB e cooler com rádio = Não.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
