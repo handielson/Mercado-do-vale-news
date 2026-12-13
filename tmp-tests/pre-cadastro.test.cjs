@@ -54,6 +54,12 @@ test('limite de requisições do Bling: espera e tenta de novo', async () => {
   const r = await api.preCadastro({ modo: 'criar', itens: [SIMPLES] });
   assert.deepEqual(r.feitos.map((x) => x.sku), ['LE-651']); assert.equal(posts.length, 2);
 });
+test('a busca no Bling inclui inativos (criterio=5)', async () => {
+  const paths = []; const pool = { async query() { return [[]]; } };
+  const api = createPreCadastro({ pool, bling: { async get(p) { paths.push(p); return { status: 200, json: { data: [] } }; }, async post() { return { status: 201, json: { data: { id: 1 } } }; } }, pausaMs: 0 });
+  await api.preCadastro({ modo: 'validar', itens: [SIMPLES] });
+  assert.ok(paths.every((p) => /criterio=5/.test(p)));
+});
 test('SKU repetido na lista é recusado', async () => {
   const { api } = fake();
   await assert.rejects(api.preCadastro({ modo: 'criar', itens: [SIMPLES, SIMPLES] }), /repetido/);

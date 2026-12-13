@@ -55,8 +55,9 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     const rows = await q(`SELECT sku FROM products WHERE UPPER(TRIM(sku)) IN (${skus.map(() => 'UPPER(?)').join(',')})`, skus);
     return rows.map((r) => r.sku);
   }
+  // criterio=5 (todos): sem ele o Bling só devolve os ativos e o pré-cadastro (inativo) passaria como inexistente
   async function existeNoBling(sku) {
-    const r = await chamar(() => bling.get(`produtos?codigos[]=${encodeURIComponent(sku)}&limite=5`));
+    const r = await chamar(() => bling.get(`produtos?codigos[]=${encodeURIComponent(sku)}&criterio=5&limite=5`));
     if (!okBling(r)) throw fail(`Bling: ${erroBling(r)}`, 502);
     return (r.json?.data || []).some((p) => String(p.codigo || '').trim().toUpperCase() === sku.toUpperCase());
   }
