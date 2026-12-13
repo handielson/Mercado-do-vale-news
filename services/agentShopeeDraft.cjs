@@ -497,6 +497,12 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   const RE_COM_RADIO = /\b(fones?|headset|earbuds?|airdots?|caixa de som|speaker|rel[oó]gio|smartwatch|smartband|pulseira inteligente|controle|joystick|gamepad|bluetooth|wi-?fi|wireless|sem fio|roteador|repetidor|transmissor|receptor|r[aá]dio|walkie|c[aâ]mera|rastreador|tv ?box|smart|alexa|echo|tablet|celular|smartphone)\b/i;
   const RE_SEM_RADIO = /\b(cabos?|capas?|capinhas?|cases?|pel[ií]culas?|suportes?|carregador(?:es)? de parede|fontes?|extensor|adaptador (?:otg|usb|tipo)|hub usb|protetor|pop ?socket|anel|term[oô]metros?|conversor(?:es)?|adaptador(?:es)? (?:conversor )?(?:hdmi|vga|p2|rca|av)|usb|usb-?c|tipo-?c|cooler|base refrigerada|ventilador|acendedor(?:es)?|isqueiros?|lanternas?)\b/i; // (+ 13/12, Nº 1835: acendedor/isqueiro/lanterna) shopee-sem-radio-v1 (+ 12/12: termômetro, conversor, HDMI/VGA) (+ 13/12, Nº 1683 "usb não é bluetooth": USB, cooler; com bluetooth/sem fio/wi-fi no nome continua com o dono)
   const semRadio = (nome) => RE_SEM_RADIO.test(String(nome || '')) && !RE_COM_RADIO.test(String(nome || ''));
+  // shopee-inmetro-na-balanca-v1 (13/12/2026, Nº 1865, dono escolheu a opção 1): balança de COZINHA (uso em casa, a pilha) não tem registro
+  // obrigatório no Inmetro (a exigência é da balança comercial). Só nela, "Número de registro INMETRO" = "N/A – NBR não aplicável".
+  // Balança comercial/plataforma/industrial e qualquer outro produto continuam travados com o dono.
+  const inmetroNaoAplica = (nome) => /\bbalan[çc]as?\b[^|]*\bcozinha\b|\bbalan[çc]as? de cozinha\b/i.test(String(nome || '')) && !/comercial|plataforma|industrial|contadora|com selo/i.test(String(nome || ''));
+  const opcaoInmetroNA = (a, nome) => (inmetroNaoAplica(nome) && /inmetro/i.test(`${a.nomePt || ''} ${a.nome || ''}`)
+    ? (a.opcoes || []).find((o) => /^n\/?a\b|n[aã]o aplic/i.test(String(o.nomePt || o.nome || '').trim())) || null : null);
   async function corrigirPeca(conta, itemId) {
     const info = await shopee(conta, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: itemId });
     const it = info?.response?.item_list?.[0];
@@ -513,6 +519,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       if (!op && semRadio(it.item_name) && /bluetooth|wi-?fi|r[aá]dio\s*frequ|radio frequency/i.test(`${a.nomePt || ''} ${a.nome || ''}`)) {
         op = (a.opcoes || []).find((o) => /^(n[aã]o|no)$/i.test(String(o.nomePt || o.nome || '').trim())) || null;
       }
+      if (!op) op = opcaoInmetroNA(a, it.item_name); // shopee-inmetro-na-balanca-v1
       if (op) novos.push({ attribute_id: a.attributeId, attribute_value_list: [{ value_id: op.valueId }] }); else resto.push(a.nomePt || a.nome);
     }
     if (!novos.length) return resto;
@@ -766,6 +773,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         let op = a.attributeId === 100408 ? (a.opcoes || []).find((o) => /^wired$/i.test(o.nome)) : null;
         // shopee-familia-capa-v1: rádio = "Não" em acessório sem rádio (a mesma regra das peças dos kits)
         if (!op && semRadio(pai.name) && /bluetooth|wi-?fi|r[aá]dio\s*frequ|radio frequency/i.test(`${a.nomePt || ''} ${a.nome || ''}`)) op = (a.opcoes || []).find((o) => /^(n[aã]o|no)$/i.test(String(o.nomePt || o.nome || '').trim())) || null;
+        if (!op) op = opcaoInmetroNA(a, pai.name); // shopee-inmetro-na-balanca-v1
         if (op) atributos.push({ attribute_id: a.attributeId, attribute_value_list: [{ value_id: op.valueId }] });
       }
     } catch (e) { logger.warn?.(`[${MARK}] atributos da família:`, txt(e?.message || e, 120)); }
@@ -1019,7 +1027,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/sku-vivo', rota(skuVivo, 'query')); // shopee-sku-vivo-v1
     fastify.get('/agent/monitor/plataformas/comunicados', rota(comunicados, 'query')); // plataformas-comunicados-v1
   }
-  return { contas, candidatos, base, categoria, folha, ehFolha, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
+  return { contas, candidatos, base, categoria, folha, ehFolha, inmetroNaoAplica, opcaoInmetroNA, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

@@ -544,3 +544,11 @@ test('shopee-categoria-folha-v1: categoria com filhas vira a folha recomendada d
   assert.equal(await ag.folha(200, 'x'), 200, 'folha fica');
   assert.equal(await ag.ehFolha(100), false); assert.equal(await ag.ehFolha(110), true);
 });
+
+test('shopee-inmetro-na-balanca-v1: só balança de cozinha vai com "N/A – NBR não aplicável" (Nº 1865)', () => {
+  const ag = createAgentShopee({ pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const a = { nomePt: 'Número de registro INMETRO', nome: 'Inmetro Certification', opcoes: [{ valueId: 17633, nome: 'N/A – NBR not applicable', nomePt: 'N/A – NBR não aplicável' }] };
+  assert.equal(ag.opcaoInmetroNA(a, 'Balança Digital de Cozinha 10KG Original line')?.valueId, 17633);
+  assert.equal(ag.opcaoInmetroNA(a, 'Kit 2 Balança Digital de Cozinha 10KG Alta Precisão')?.valueId, 17633);
+  for (const n of ['Balança Comercial 40kg', 'Balança de Plataforma 150kg', 'Carregador USB-C 20W', 'Balança Corporal Digital']) assert.equal(ag.opcaoInmetroNA(a, n), null, n);
+});
