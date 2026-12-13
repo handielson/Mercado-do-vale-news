@@ -453,7 +453,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   /** Anúncio da peça sem atributo obrigatório novo da categoria: completa o que tem valor seguro e salva (o resto da lista fica igual).
    *  Seguro hoje: Tipo de Conexão = "Com fio, Sem conexão ou Outros" (capa, película, suporte, cabo). Devolve [nomes que ainda faltam]. */
   const RE_COM_RADIO = /\b(fones?|headset|earbuds?|airdots?|caixa de som|speaker|rel[oó]gio|smartwatch|smartband|pulseira inteligente|controle|joystick|gamepad|bluetooth|wi-?fi|wireless|sem fio|roteador|repetidor|transmissor|receptor|r[aá]dio|walkie|c[aâ]mera|rastreador|tv ?box|smart|alexa|echo|tablet|celular|smartphone)\b/i;
-  const RE_SEM_RADIO = /\b(cabos?|capas?|capinhas?|cases?|pel[ií]culas?|suportes?|carregador(?:es)? de parede|fontes?|extensor|adaptador (?:otg|usb|tipo)|hub usb|protetor|pop ?socket|anel)\b/i;
+  const RE_SEM_RADIO = /\b(cabos?|capas?|capinhas?|cases?|pel[ií]culas?|suportes?|carregador(?:es)? de parede|fontes?|extensor|adaptador (?:otg|usb|tipo)|hub usb|protetor|pop ?socket|anel|term[oô]metros?|conversor(?:es)?|adaptador(?:es)? (?:conversor )?(?:hdmi|vga|p2|rca|av))\b/i; // shopee-sem-radio-v1 (+ 12/12: termômetro, conversor, HDMI/VGA)
   const semRadio = (nome) => RE_SEM_RADIO.test(String(nome || '')) && !RE_COM_RADIO.test(String(nome || ''));
   async function corrigirPeca(conta, itemId) {
     const info = await shopee(conta, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: itemId });

@@ -1,3 +1,10 @@
+# v1.2.1138-shopee-sem-radio-2
+
+Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
+Rádio = Não para termômetro e conversores. Registro: `docs/versoes/2026-12-12-v1.2.1138-shopee-sem-radio-2.md`.
+
+---
+
 # v1.2.1137-shopee-familia-cores
 
 Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
