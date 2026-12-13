@@ -1,3 +1,10 @@
+# v1.2.1148-shopee-sem-radio-acendedor
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Acendedor/isqueiro/lanterna sem rádio na Shopee. Registro: `docs/versoes/2026-12-13-v1.2.1148-shopee-sem-radio-acendedor.md`.
+
+---
+
 # v1.2.1147-vendas-feed
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).

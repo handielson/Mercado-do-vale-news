@@ -495,6 +495,7 @@ test('shopee-sem-radio-v1 (Nº 1683): USB e cooler sem rádio; USB com bluetooth
   const ag = c({ pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [] });
   assert.equal(ag.semRadio('Kit 2 Cooler USB Cliptec DX260 Dobrável'), true);
   assert.equal(ag.semRadio('Mouse USB Óptico com fio'), true);
+  assert.equal(ag.semRadio('Acendedor de Fogão Bateria Recarregável Plasma KAPBOM KA-4916'), true, 'Nº 1835');
   assert.equal(ag.semRadio('Adaptador Bluetooth Receptor de Música Sem Fio, USB'), false);
   assert.equal(ag.semRadio('Mouse Sem Fio USB 2.4Ghz'), false);
   assert.equal(ag.semRadio('Antena Adaptador Wifi 150 mbps USB'), false);

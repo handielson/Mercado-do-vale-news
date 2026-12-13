@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1147-vendas-feed",
+  "version": "v1.2.1148-shopee-sem-radio-acendedor",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1147-vendas-feed",
+  "tag": "v1.2.1148-shopee-sem-radio-acendedor",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Feed de vendas pagas de todos os canais (loja, site e marketplaces pelo Bling) para o Repor vendas da cotação.",
+  "summary": "Shopee: acendedor, isqueiro e lanterna sem rádio (\"Contém Bluetooth, Wi-Fi e/ou RF\" = Não) — Nº 1835.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -111,10 +111,10 @@
     "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-12-v1.2.1138-shopee-sem-radio-2.md"
+    "docs/versoes/2026-12-13-v1.2.1148-shopee-sem-radio-acendedor.md"
   ],
   "validations": [
-    "agent-shopee 17/17"
+    "agent-shopee 22/22"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,7 +301,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1137-shopee-familia-cores publicada.",
+  "previous_release": "v1.2.1147-vendas-feed publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
