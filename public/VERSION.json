@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1141-marca-proibida",
-  "date": "2026-12-12",
+  "version": "v1.2.1142-marca-proibida-2",
+  "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1141-marca-proibida",
+  "tag": "v1.2.1142-marca-proibida-2",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Marcas de receptor pirata (Alphasat, Cinebox, Azamerica e outras) travadas em todas as plataformas; rotas para conferir vendas e excluir anúncio sem venda (ML e Shopee).",
+  "summary": "Limpeza de marca proibida: anúncio com venda só sai com a autorização do dono para aquele item.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70

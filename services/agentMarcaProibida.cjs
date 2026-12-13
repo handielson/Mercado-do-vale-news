@@ -20,7 +20,8 @@ function createMlPoliticas({ pool, request }) {
     const ap = body.aprovacao || {};
     if (!String(ap.por || '').trim() || !String(ap.em || '').trim()) throw fail('Excluir exige a aprovação registrada (por, em).', 403);
     const s = await situacao({ itemId: body.itemId });
-    if (s.vendas > 0) throw fail(`O anúncio ${s.itemId} tem ${s.vendas} venda(s): página com venda não se mexe (o dono decide).`, 409);
+    // marca-proibida-v2 (13/12, dono "Correção: excluir os 3"): com venda só sai com a autorização do dono para aquele item (comVenda)
+    if (s.vendas > 0 && !(body.comVenda === true && String(ap.proposta || '').includes(s.itemId))) throw fail(`O anúncio ${s.itemId} tem ${s.vendas} venda(s): página com venda não se mexe (o dono decide).`, 409);
     if (s.status !== 'closed') await request(`/items/${s.itemId}`, { method: 'PUT', body: JSON.stringify({ status: 'closed' }) });
     await request(`/items/${s.itemId}`, { method: 'PUT', body: JSON.stringify({ deleted: 'true' }) });
     await pool.query('DELETE FROM mercado_livre_products WHERE item_id = ?', [s.itemId]);

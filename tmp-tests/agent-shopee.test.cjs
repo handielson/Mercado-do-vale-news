@@ -454,6 +454,9 @@ test('marca-proibida-v1: marca de receptor pirata trava (nome ou marca); excluir
   const ap = { por: 'dono', em: '2026-12-12' };
   await assert.rejects(ag.itemExcluir({ conta: 'primary', itemId: 5, aprovacao: ap }), /venda não se mexe/);
   assert.equal(apagou, 0);
+  await assert.rejects(ag.itemExcluir({ conta: 'primary', itemId: 5, comVenda: true, aprovacao: ap }), /venda não se mexe/, 'comVenda sem o item na autorização não vale');
+  const rv = await ag.itemExcluir({ conta: 'primary', itemId: 5, comVenda: true, aprovacao: { ...ap, proposta: 'dono: excluir 5' } });
+  assert.equal(rv.excluido, true); apagou = 0;
   venda = 0;
   const r = await ag.itemExcluir({ conta: 'primary', itemId: 5, aprovacao: ap });
   assert.equal(r.excluido, true); assert.equal(apagou, 1); assert.deepEqual(upd[0], ['primary', 5]);

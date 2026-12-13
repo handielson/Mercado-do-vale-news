@@ -1,3 +1,10 @@
+# v1.2.1142-marca-proibida-2
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Excluir anúncio com venda só com autorização do dono por item. Registro: `docs/versoes/2026-12-13-v1.2.1142-marca-proibida-2.md`.
+
+---
+
 # v1.2.1141-marca-proibida
 
 Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).

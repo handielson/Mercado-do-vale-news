@@ -836,7 +836,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const ap = body.aprovacao || {};
     if (!txt(ap.por, 120) || !txt(ap.em, 40)) throw fail('Excluir exige a aprovação registrada (por, em).', 403);
     const s = await itemSituacao(body);
-    if (s.existe && s.vendas > 0) throw fail(`O anúncio ${s.itemId} tem ${s.vendas} venda(s): página com venda não se mexe (o dono decide).`, 409);
+    if (s.existe && s.vendas > 0 && !(body.comVenda === true && String(ap.proposta || '').includes(String(s.itemId)))) throw fail(`O anúncio ${s.itemId} tem ${s.vendas} venda(s): página com venda não se mexe (o dono decide).`, 409);
     if (s.existe) { const d = await shopee(s.conta, 'POST', '/api/v2/product/delete_item', { item_id: s.itemId }); if (d?.error) throw fail(`Shopee: ${txt(d.message || d.error, 200)}`, 502); }
     await q("UPDATE shopee_products SET status = 'deleted', updated_at = NOW() WHERE connection_id = ? AND shopee_item_id = ?", [s.conta, s.itemId]);
     return { ...s, excluido: true, motivo: txt(body.motivo, 200) };
