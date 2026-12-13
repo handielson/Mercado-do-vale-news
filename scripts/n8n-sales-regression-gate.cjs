@@ -7,7 +7,9 @@ const tests=['tmp-tests/n8n-sales-end-to-end.test.cjs','tmp-tests/n8n-sales-vari
   'tmp-tests/n8n-conversation-state-api-static.test.mjs','tmp-tests/n8n-admin-handoff-relay-static.test.mjs',
   'tmp-tests/n8n-payjoy-contextual-intent.test.cjs','tmp-tests/n8n-payjoy-knowledge.test.cjs',
   // regra do dono (01/12/2026): conversa real que deu errado vira teste permanente
-  'tmp-tests/n8n-real-conversation-regressions.test.cjs'];
+  'tmp-tests/n8n-real-conversation-regressions.test.cjs',
+  // llm-loop-guard-v1 (13/12/2026): IA em loop não chega ao cliente; lista prometida vai junto
+  'tmp-tests/n8n-llm-loop-guard.test.cjs'];
 function fingerprint(workflow){return crypto.createHash('sha256').update(JSON.stringify({nodes:workflow.nodes,connections:workflow.connections})).digest('hex');}
 function runGate(snapshot,{stdio='inherit'}={}){
   if(!snapshot)throw new Error('Informe --snapshot com o candidato exato. A suite nao altera automaticamente o workflow nem ignora testes.');

@@ -1,3 +1,10 @@
+# v1.2.1146-n8n-ia-em-loop
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (n8n).
+IA do bot sem loop e lista prometida vai junto. Registro: `docs/versoes/2026-12-13-v1.2.1146-n8n-ia-em-loop.md`.
+
+---
+
 # v1.2.1145-shopee-gtin-modelo
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).

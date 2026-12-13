@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1145-shopee-gtin-modelo",
+  "version": "v1.2.1146-n8n-ia-em-loop",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1145-shopee-gtin-modelo",
+  "tag": "v1.2.1146-n8n-ia-em-loop",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee famílias: variações com SEM GTIN (cor nova não trava mais no GTIN).",
+  "summary": "n8n: IA com limite de 800 tokens, texto da IA limpo antes de enviar e lista prometida vai junto (caso Naiara).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
