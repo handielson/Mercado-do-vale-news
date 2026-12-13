@@ -328,6 +328,31 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     return row;
   }
 
+  // shopee-categoria-folha-v1 (13/12/2026, Nº 1839 "Invalid category: should use leaf category"): a Shopee só aceita a última categoria
+  // da árvore. Árvore em cache (12 h); categoria com filhas vira a recomendada pelo nome que fica debaixo dela (ou a 1ª recomendada).
+  let arvCache = null;
+  async function arvoreCategorias() {
+    if (arvCache && Date.now() - arvCache.em < 12 * 3600e3) return arvCache.m;
+    const r = await shopee(PRIMARY, 'GET', '/api/v2/product/get_category', { language: 'pt-br' });
+    const m = new Map((r?.response?.category_list || []).map((c) => [Number(c.category_id), { pai: Number(c.parent_category_id) || 0, filhas: !!c.has_children }]));
+    if (m.size) arvCache = { em: Date.now(), m };
+    return m;
+  }
+  async function ehFolha(id) { try { const m = await arvoreCategorias(); const c = m.get(Number(id)); return c ? !c.filhas : true; } catch { return true; } }
+  async function folha(id, nome) {
+    id = Number(id) || 0;
+    let m; try { m = await arvoreCategorias(); } catch { return id || null; }
+    if (id && !(m.get(id)?.filhas)) return id;
+    let recs = [];
+    try { const r = await shopee(PRIMARY, 'GET', '/api/v2/product/category_recommend', { item_name: String(nome || '').slice(0, TITULO_MAX) }); recs = (r?.response?.category_id || []).map(Number).filter((x) => x > 0 && !m.get(x)?.filhas); } catch {}
+    const debaixo = (c) => { for (let x = c, n = 0; x && n < 10; x = m.get(x)?.pai, n++) if (x === id) return true; return false; };
+    return recs.find(debaixo) || recs[0] || id || null;
+  }
+  async function exigirFolha(id) {
+    if (await ehFolha(id)) return;
+    throw fail(`A categoria ${id} da Shopee não é a última da árvore ("should use leaf category"): o Caio precisa escolher a categoria final.`, 422);
+  }
+
   async function categoria(query = {}) {
     const id = Number(query.categoriaId);
     if (!(id > 0)) throw fail('Informe a categoriaId da Shopee.');
@@ -358,7 +383,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       medidas: medidas.height ? { comprimento: medidas.length, largura: medidas.width, altura: medidas.height } : null,
       specs: json(row.specs, {}) || {},
       modelo: { nome: modelo.nome, padroes: modelo.padroes, termos: modelo.termos },
-      categoriaSugerida: modelo.categoriaId || sugeridas[0] || null, categoriasSugeridas: sugeridas,
+      categoriaSugerida: await folha(modelo.categoriaId || sugeridas[0] || 0, p.nome), categoriasSugeridas: sugeridas, // shopee-categoria-folha-v1
       contas: todas.map((c) => ({ ...c, temAnuncio: links.has(c.id) })),
     };
   }
@@ -384,6 +409,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     // shopee-abaixo-loja-v1 (12/12/2026, dono: "pode vender abaixo da loja sim, não pode vender fora da margem"): só a conta do custo trava
     const t = taxaShopee(r.preco); const custo = reais(row.price_cost);
     if (t.liquido - custo <= 0) throw fail('Preço não cobre o custo e a taxa da Shopee.', 422);
+    await exigirFolha(r.categoriaId); // shopee-categoria-folha-v1
     const arv = (await categoria({ categoriaId: r.categoriaId })).atributos;
     const modelos = await q('SELECT name, priority, active, rules, attribute_defaults, shopee_category_id, dangerous_terms FROM shopee_templates').catch(() => []);
     const padroes = modeloDoProduto(modelos, { nome: txt(row.name, 300), sku: String(row.sku), categoriaMdvId: row.category_id }).padroes;
@@ -714,12 +740,13 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       for (const l of pares) {
         const info = await shopee(l.connection_id, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: Number(l.shopee_item_id) }).catch(() => ({}));
         const it = info?.response?.item_list?.[0];
-        if (it?.category_id) { base = it; resultado.baseDe = { itemId: Number(l.shopee_item_id), nome: txt(it.item_name, 120) }; break; }
+        if (it?.category_id && await ehFolha(it.category_id)) { base = it; resultado.baseDe = { itemId: Number(l.shopee_item_id), nome: txt(it.item_name, 120) }; break; } // parecido em categoria que deixou de ser folha não serve
       }
     }
     if (!base && variacao) { // família nova: categoria e atributos do Caio (como no produto simples)
       const categoriaId = Number(body.categoriaId);
       if (!(categoriaId > 0)) throw fail('Nenhuma cor da família está na Shopee: mande a categoriaId e os atributos (Caio).', 409);
+      await exigirFolha(categoriaId); // shopee-categoria-folha-v1
       const arv = (await categoria({ categoriaId })).atributos;
       const modelos = await q('SELECT name, priority, active, rules, attribute_defaults, shopee_category_id, dangerous_terms FROM shopee_templates').catch(() => []);
       const padroes = modeloDoProduto(modelos, { nome: txt(cores[0].row.name, 300), sku: String(cores[0].row.sku), categoriaMdvId: cores[0].row.category_id }).padroes;
@@ -992,7 +1019,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/sku-vivo', rota(skuVivo, 'query')); // shopee-sku-vivo-v1
     fastify.get('/agent/monitor/plataformas/comunicados', rota(comunicados, 'query')); // plataformas-comunicados-v1
   }
-  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
+  return { contas, candidatos, base, categoria, folha, ehFolha, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

@@ -530,3 +530,17 @@ test('shopee-gtin-modelo-v1: cor nova recusada por GTIN → modelos antigos ganh
   assert.equal(add.model_list[0].gtin_code, 'SEM GTIN');
   assert.deepEqual(r.atualizados.map((x) => x.coresNovas.join(',')), ['Preto']);
 });
+
+test('shopee-categoria-folha-v1: categoria com filhas vira a folha recomendada debaixo dela (Nº 1839)', async () => {
+  const shopee = async (conta, metodo, rota) => {
+    if (rota === '/api/v2/product/get_category') return { response: { category_list: [
+      { category_id: 100, parent_category_id: 0, has_children: true }, { category_id: 110, parent_category_id: 100, has_children: false },
+      { category_id: 200, parent_category_id: 0, has_children: false } ] } };
+    if (rota === '/api/v2/product/category_recommend') return { response: { category_id: [200, 110] } };
+    return {};
+  };
+  const ag = createAgentShopee({ pool: { query: async () => [[]] }, shopee, uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  assert.equal(await ag.folha(100, 'Pilha AAA Recarregável MOX C4'), 110, 'a recomendada debaixo da 100');
+  assert.equal(await ag.folha(200, 'x'), 200, 'folha fica');
+  assert.equal(await ag.ehFolha(100), false); assert.equal(await ag.ehFolha(110), true);
+});

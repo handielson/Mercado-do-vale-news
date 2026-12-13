@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1148-shopee-sem-radio-acendedor",
+  "version": "v1.2.1149-shopee-categoria-folha",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1148-shopee-sem-radio-acendedor",
+  "tag": "v1.2.1149-shopee-categoria-folha",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: acendedor, isqueiro e lanterna sem rádio (\"Contém Bluetooth, Wi-Fi e/ou RF\" = Não) — Nº 1835.",
+  "summary": "Shopee: só categoria folha (Nº 1839 \"should use leaf category\"): sugestão do Caio vira a folha; parecido em categoria com filhas não serve.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -111,10 +111,12 @@
     "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-13-v1.2.1148-shopee-sem-radio-acendedor.md"
+    "docs/versoes/2026-12-13-v1.2.1149-shopee-categoria-folha.md"
   ],
   "validations": [
-    "agent-shopee 22/22"
+    "agent-shopee 23/23",
+    "agent-ml-draft 26/26",
+    "vendas-feed 3/3"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,7 +303,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1147-vendas-feed publicada.",
+  "previous_release": "v1.2.1148-shopee-sem-radio-acendedor publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
