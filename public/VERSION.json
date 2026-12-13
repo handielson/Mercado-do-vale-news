@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1151-ordem-marcas",
+  "version": "v1.2.1152-pre-cadastro-bling",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1151-ordem-marcas",
+  "tag": "v1.2.1152-pre-cadastro-bling",
   "release_vps": "/var/www/mdv-site/releases/20261213-160710-v1151-ordem-marcas",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Ordem única das marcas nas listas para clientes (Admin > Marcas): lista do WhatsApp (n8n) e lista de preços leem dela; Samsung primeiro.",
+  "summary": "Pré-cadastro no Bling de produto novo de nota de compra: INATIVO, sem estoque e sem preço, com NCM, marca e 1 foto por produto/variação (aguardando conferência). POST /agent/monitor/produtos/pre-cadastro.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,27 +107,16 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/brandOrder.cjs",
-    "services/phonePriceListServer.cjs",
-    "services/vpsApiService.ts",
-    "components/settings/BrandOrderCard.tsx",
-    "pages/admin/settings/BrandsPage.tsx",
-    "scripts/deploy-brand-order.cjs",
+    "services/preCadastroBling.cjs",
+    "scripts/deploy-pre-cadastro.cjs",
     "deploy-vps-server-only.cjs",
-    "scripts/n8n-brand-order.cjs",
-    "scripts/deploy-n8n-brand-order.cjs",
-    "scripts/n8n-sales-regression-gate.cjs",
-    "tmp-tests/brand-order.test.cjs",
-    "tmp-tests/n8n-brand-order.test.cjs",
+    "tmp-tests/pre-cadastro.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-13-v1.2.1151-ordem-marcas.md"
+    "docs/versoes/2026-12-13-v1.2.1152-pre-cadastro-bling.md"
   ],
   "validations": [
-    "brand-order 4/4",
-    "phone-price-list-server/artwork/social-story/n8n-cards 0 falhas",
-    "n8n-brand-order: falha antes, passa depois",
-    "gate n8n 240/240"
+    "pre-cadastro 7/7"
   ],
   "site_release": {
     "status": "publicada",
@@ -228,9 +217,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "pendente",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --leitor-pc-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --pre-cadastro-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -314,7 +303,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1150-shopee-inmetro-balanca-cozinha publicada.",
+  "previous_release": "v1.2.1151-ordem-marcas publicada (API, n8n e site).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

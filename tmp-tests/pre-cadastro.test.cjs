@@ -1,0 +1,55 @@
+'use strict';
+// pre-cadastro-v1 (13/12/2026): produto novo de nota de compra → Bling INATIVO, sem estoque, 1 foto por produto/variação; nada que já existe é tocado.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createPreCadastro, payloadProduto } = require('../services/preCadastroBling.cjs');
+const { patch } = require('../scripts/deploy-pre-cadastro.cjs');
+
+const SIMPLES = { sku: 'LE-651', nome: 'Rádio de Pilha AM FM Lelong LE-651', marca: 'Lelong', ncm: '85271990', imagem: 'https://x.com/a.jpg' };
+const FAMILIA = { sku: 'CA15', nome: 'Carregador Turbo 30W AGOLD CA15', marca: 'AGOLD', ncm: '85044010', imagem: 'https://x.com/p.jpg', atributo: 'Conector',
+  variacoes: [{ sku: 'CA15-2', valor: 'Lightning', imagem: 'https://x.com/l.jpg' }, { sku: 'CA15-3', valor: 'Tipo-C' }] };
+
+test('payload: inativo, sem estoque, preço 0, NCM formatado, 1 foto', () => {
+  const p = payloadProduto(SIMPLES, { origem: 'NF 1525' });
+  assert.equal(p.situacao, 'I'); assert.equal(p.formato, 'S'); assert.equal(p.preco, 0); assert.equal(p.tributacao.ncm, '8527.19.90');
+  assert.ok(!('estoque' in p)); assert.match(p.observacoes, /Aguardando conferência \(NF 1525\)/);
+  assert.equal(p.midia.imagens.imagensURL.length, 1);
+});
+test('família: pai V + variações inativas, cada uma com 1 foto (a própria ou a do pai)', () => {
+  const p = payloadProduto(FAMILIA);
+  assert.equal(p.formato, 'V'); assert.equal(p.variacoes.length, 2);
+  assert.deepEqual(p.variacoes.map((v) => v.variacao.nome), ['Conector:Lightning', 'Conector:Tipo-C']);
+  assert.ok(p.variacoes.every((v) => v.situacao === 'I' && v.midia.imagens.imagensURL.length === 1));
+  assert.equal(p.variacoes[1].midia.imagens.imagensURL[0].link, 'https://x.com/p.jpg');
+});
+test('NCM inválido e SKU vazio são barrados', () => {
+  assert.throws(() => payloadProduto({ ...SIMPLES, ncm: '8527' }), /8 dígitos/);
+  assert.throws(() => payloadProduto({ ...SIMPLES, sku: '' }), /SKU/);
+});
+function fake({ mdv = [], bling = [] } = {}) {
+  const posts = [];
+  const pool = { async query(sql, p) { if (/FROM products WHERE UPPER\(TRIM\(sku\)\) IN/.test(sql)) return [mdv.filter((s) => p.map((x) => x.toUpperCase()).includes(s.toUpperCase())).map((sku) => ({ sku }))]; return [[]]; } };
+  const cli = { async get(path) { const c = decodeURIComponent((path.match(/codigos\[\]=([^&]+)/) || [])[1] || ''); return { status: 200, json: { data: bling.includes(c) ? [{ codigo: c }] : [] } }; },
+    async post(path, body) { posts.push(body); return { status: 201, json: { data: { id: 100 + posts.length } } }; } };
+  return { posts, api: createPreCadastro({ pool, bling: cli, logger: { info() {} }, pausaMs: 0 }) };
+}
+test('validar não grava nada', async () => {
+  const { posts, api } = fake({ mdv: ['LE-651'] });
+  const r = await api.preCadastro({ modo: 'validar', itens: [SIMPLES, FAMILIA] });
+  assert.equal(posts.length, 0); assert.deepEqual(r.jaNoMdv, ['LE-651']);
+});
+test('criar pula o que já existe no MdV ou no Bling (inclusive variação) e cria o resto', async () => {
+  const { posts, api } = fake({ mdv: ['LE-651'], bling: ['CA15-3'] });
+  const r = await api.preCadastro({ modo: 'criar', origem: 'NF 1525', itens: [SIMPLES, FAMILIA, { ...SIMPLES, sku: 'KP-2013', nome: 'Mini Teclado Knup KP-2013', ncm: '84716052' }] });
+  assert.deepEqual(r.feitos.map((x) => x.sku), ['KP-2013']);
+  assert.deepEqual(r.pulados.map((x) => x.sku), ['LE-651', 'CA15']);
+  assert.equal(posts.length, 1); assert.equal(posts[0].situacao, 'I');
+});
+test('SKU repetido na lista é recusado', async () => {
+  const { api } = fake();
+  await assert.rejects(api.preCadastro({ modo: 'criar', itens: [SIMPLES, SIMPLES] }), /repetido/);
+});
+test('deploy: entra antes do kits-auto-v2 e é idempotente', () => {
+  const src = 'async function getBlingProductDetailAuthHeaderVps(){}\nasync function readBlingProxyResponse(){}\nbotMonitorApiVps\n// kits-auto-v2: kit aprovado pelo dono\n';
+  const a = patch(src); assert.match(a, /pre-cadastro-v1[\s\S]*kits-auto-v2/); assert.equal(patch(a), a);
+});

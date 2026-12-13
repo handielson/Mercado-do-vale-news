@@ -1,3 +1,10 @@
+# v1.2.1152-pre-cadastro-bling
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Pré-cadastro no Bling (inativo, sem estoque) de produto novo de nota de compra. Registro: `docs/versoes/2026-12-13-v1.2.1152-pre-cadastro-bling.md`.
+
+---
+
 # v1.2.1151-ordem-marcas
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API, n8n e site).

@@ -1066,6 +1066,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // pre-cadastro-v1 (13/12/2026): produto novo de nota de compra → Bling inativo, sem estoque (aguardando conferência)
+  if (process.argv.includes('--pre-cadastro-only') || process.argv.includes('--pre-cadastro-check')) {
+    await require('./scripts/deploy-pre-cadastro.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--pre-cadastro-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // agent-shopee-v1 (09/12/2026): rotas da equipe de anúncios para a Shopee (as duas contas)
   if (process.argv.includes('--agent-shopee-only') || process.argv.includes('--agent-shopee-check')) {
     await require('./scripts/deploy-agent-shopee.cjs').deploy({appDir,apiProc,exec,root:__dirname,

@@ -1,0 +1,113 @@
+'use strict';
+// pre-cadastro-v1 (13/12/2026, dono: "Cadastrar novos produtos no bling, mais só podemos colocar no MDV e nas demais plataformas, quando
+// terminarmos o cadastro completo, pq a quantidade, valor, peso, codigo de barras e outras informações so teremos quando os produtos
+// chegarem para conferir" / NF 1525: "pode"): produto novo de nota de compra entra no BLING como INATIVO ("aguardando conferência"),
+// sem estoque, sem preço, com NCM, marca, unidade e a foto do fornecedor. Inativo = o MdV não publica e os agentes não anunciam.
+// Na conferência o dono completa (quantidade pela nota, peso, código de barras, preço) e ativa.
+// Rota (chave do monitor):
+//   POST /agent/monitor/produtos/pre-cadastro {modo: 'validar'|'criar', origem: 'NF 1525', itens: [...], referenciaSku?}
+//   item simples:  {sku, nome, marca, ncm, unidade?, imagem?}
+//   item família:  {sku, nome, marca, ncm, unidade?, imagem?, atributo: 'Conector', variacoes: [{sku, valor, imagem?}]}
+//   'validar' não grava nada: devolve os payloads, os SKUs que já existem (MdV e Bling) e, com referenciaSku, a forma de um produto
+//   que já existe no Bling (para conferir os campos). 'criar' = POST /produtos no Bling, um por vez; SKU que já existe é pulado.
+// Nunca apaga nem altera produto que já existe.
+const MARK = 'pre-cadastro-v1';
+const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
+const txt = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const digitos = (v) => String(v || '').replace(/\D/g, '');
+const fmtNcm = (v) => { const d = digitos(v); return `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6, 8)}`; };
+const urlOk = (u) => /^https:\/\/[^\s"'<>]+$/i.test(String(u || ''));
+
+/** Payload do POST /produtos (API v3). Puro (testado). */
+function payloadProduto(it, { origem = '' } = {}) {
+  const sku = txt(it.sku, 60); const nome = txt(it.nome, 120);
+  if (!sku || !nome) throw fail(`item sem SKU ou nome (${sku || nome || '?'})`);
+  if (digitos(it.ncm).length !== 8) throw fail(`${sku}: NCM precisa de 8 dígitos`);
+  const obs = `Aguardando conferência${origem ? ` (${txt(origem, 60)})` : ''}: completar quantidade, peso, código de barras e preço na chegada.`;
+  const base = { nome, codigo: sku, tipo: 'P', situacao: 'I', unidade: txt(it.unidade || 'UN', 6), preco: 0, condicao: 0,
+    marca: txt(it.marca, 60), observacoes: obs, tributacao: { origem: 0, ncm: fmtNcm(it.ncm) } };
+  const img = (u) => (urlOk(u) ? { midia: { imagens: { imagensURL: [{ link: u }] } } } : {});
+  const vars = Array.isArray(it.variacoes) ? it.variacoes : [];
+  if (!vars.length) return { ...base, formato: 'S', ...img(it.imagem) };
+  const atributo = txt(it.atributo || 'Modelo', 30);
+  return { ...base, formato: 'V', ...img(it.imagem),
+    variacoes: vars.map((v, i) => {
+      const vs = txt(v.sku, 60); const valor = txt(v.valor, 40);
+      if (!vs || !valor) throw fail(`${sku}: variação sem SKU ou valor`);
+      return { nome: `${nome} ${atributo}:${valor}`, codigo: vs, tipo: 'P', situacao: 'I', formato: 'S', unidade: base.unidade, preco: 0, condicao: 0,
+        marca: base.marca, tributacao: base.tributacao, ...img(v.imagem || it.imagem), variacao: { nome: `${atributo}:${valor}`, ordem: i + 1, produtoPai: { cloneInfo: false } } };
+    }) };
+}
+const skusDo = (p) => [p.codigo, ...(p.variacoes || []).map((v) => v.codigo)];
+
+function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {}) {
+  if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
+  const q = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
+  const okBling = (r) => r && r.status >= 200 && r.status < 300;
+  const erroBling = (r) => { const e = r?.json?.error || {}; return txt([e.description || e.message || `Bling respondeu ${r?.status}`, ...(Array.isArray(e.fields) ? e.fields.map((f) => `${f?.element || ''} ${f?.msg || ''}`.trim()) : [])].filter(Boolean).join(' · '), 400); };
+
+  async function existeNoMdv(skus) {
+    if (!skus.length) return [];
+    const rows = await q(`SELECT sku FROM products WHERE UPPER(TRIM(sku)) IN (${skus.map(() => 'UPPER(?)').join(',')})`, skus);
+    return rows.map((r) => r.sku);
+  }
+  async function existeNoBling(sku) {
+    const r = await bling.get(`produtos?codigos[]=${encodeURIComponent(sku)}&limite=5`);
+    if (!okBling(r)) throw fail(`Bling: ${erroBling(r)}`, 502);
+    return (r.json?.data || []).some((p) => String(p.codigo || '').trim().toUpperCase() === sku.toUpperCase());
+  }
+  async function forma(sku) {
+    const [p] = await q('SELECT bling_id FROM products WHERE UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [txt(sku, 60)]);
+    if (!p?.bling_id) return null;
+    const r = await bling.get(`produtos/${p.bling_id}`);
+    if (!okBling(r)) return { erro: erroBling(r) };
+    const d = r.json?.data || {};
+    const v0 = (d.variacoes || [])[0] || null;
+    return { chaves: Object.keys(d), formato: d.formato, situacao: d.situacao, midia: d.midia ? JSON.stringify(d.midia).slice(0, 300) : null, tributacao: d.tributacao ? Object.keys(d.tributacao) : null,
+      variacao: v0 ? { chaves: Object.keys(v0), variacao: v0.variacao } : null };
+  }
+
+  async function preCadastro(body = {}) {
+    const modo = body.modo === 'criar' ? 'criar' : 'validar';
+    if (!bling || typeof bling.get !== 'function' || typeof bling.post !== 'function') throw fail('Bling indisponível nesta API.', 503);
+    const itens = (Array.isArray(body.itens) ? body.itens : []).slice(0, 40);
+    if (!itens.length) throw fail('Mande itens.');
+    const payloads = itens.map((it) => payloadProduto(it, { origem: body.origem }));
+    const todos = payloads.flatMap(skusDo);
+    const repetidos = todos.filter((s, i) => todos.indexOf(s) !== i);
+    if (repetidos.length) throw fail(`SKU repetido na lista: ${[...new Set(repetidos)].join(', ')}`);
+    const noMdv = new Set((await existeNoMdv(todos)).map((s) => s.toUpperCase()));
+    if (modo === 'validar') {
+      const noBling = [];
+      for (const s of todos) { if (await existeNoBling(s)) noBling.push(s); if (pausaMs) await new Promise((r) => setTimeout(r, Math.min(pausaMs, 400))); }
+      return { ok: true, modo, total: payloads.length, skus: todos.length, jaNoMdv: [...noMdv], jaNoBling: noBling,
+        referencia: body.referenciaSku ? await forma(body.referenciaSku) : null, payloads };
+    }
+    const feitos = []; const pulados = []; const erros = [];
+    for (const [k, p] of payloads.entries()) {
+      if (k && pausaMs) await new Promise((r) => setTimeout(r, pausaMs));
+      const skus = skusDo(p);
+      try {
+        const ja = skus.filter((s) => noMdv.has(s.toUpperCase()));
+        for (const s of skus) if (!ja.includes(s) && await existeNoBling(s)) ja.push(s);
+        if (ja.length) { pulados.push({ sku: p.codigo, motivo: `já existe: ${ja.join(', ')}` }); continue; }
+        const r = await bling.post('produtos', p);
+        if (!okBling(r)) { erros.push({ sku: p.codigo, erro: erroBling(r) }); continue; }
+        feitos.push({ sku: p.codigo, nome: p.nome, blingId: r.json?.data?.id ?? null, variacoes: (p.variacoes || []).map((v) => v.codigo) });
+      } catch (e) { erros.push({ sku: p.codigo, erro: txt(e?.message || e, 300) }); }
+    }
+    if (feitos.length) logger.info?.(`[${MARK}] ${feitos.length} produto(s) criados inativos no Bling (${txt(body.origem, 40)})`);
+    return { ok: true, modo, feitos, pulados, erros };
+  }
+
+  function register(fastify, { authorize }) {
+    const rota = (fn) => async (request, reply) => {
+      if (!authorize(request.headers)) return reply.code(401).send({ error: 'unauthorized' });
+      try { return await fn(request.body || {}); } catch (e) { return reply.code(e.statusCode || 500).send({ error: txt(e.message, 400) }); }
+    };
+    fastify.post('/agent/monitor/produtos/pre-cadastro', rota(preCadastro));
+  }
+  return { preCadastro, register };
+}
+
+module.exports = { createPreCadastro, payloadProduto, MARK };
