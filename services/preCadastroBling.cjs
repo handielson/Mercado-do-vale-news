@@ -86,7 +86,10 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         const im = d.midia?.imagens || {};
         if ([...(im.internas || []), ...(im.externas || []), ...(im.imagensURL || [])].length) { pulados.push({ sku, motivo: 'já tem foto' }); continue; }
         const payload = { ...d, midia: { ...(d.midia || {}), imagens: { imagensURL: [{ link: u }] } } };
-        delete payload.estoque; delete payload.variacoes; // só a foto deste produto (variação é atualizada pelo próprio id)
+        delete payload.estoque;
+        // produto com variações: o Bling exige as variações no PUT; vão como vieram do GET (sem estoque). Sem variações: só a foto deste.
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v }; delete c.estoque; return c; });
+        else delete payload.variacoes;
         const r = await chamar(() => bling.put(`produtos/${id}`, payload));
         if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
         feitos.push({ sku, blingId: id });

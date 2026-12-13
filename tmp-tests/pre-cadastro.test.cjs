@@ -70,8 +70,16 @@ test('foto: só em inativo sem foto; ativo e com foto ficam como estão', async 
   const r = await api.preCadastro({ modo: 'foto', fotos: [{ sku: 'A1', imagem: 'https://x/a.jpg' }, { sku: 'B2', imagem: 'https://x/b.jpg' }, { sku: 'C3', imagem: 'https://x/c.jpg' }, { sku: 'Z9', imagem: 'https://x/z.jpg' }] });
   assert.deepEqual(r.feitos.map((x) => x.sku), ['A1']); assert.equal(puts.length, 1);
   assert.deepEqual(puts[0][1].midia.imagens, { imagensURL: [{ link: 'https://x/a.jpg' }] });
-  assert.ok(!('estoque' in puts[0][1]) && !('variacoes' in puts[0][1]));
+  assert.ok(!('estoque' in puts[0][1]) && !('variacoes' in puts[0][1])); // A1 é simples (sem formato V)
   assert.deepEqual(r.pulados.map((x) => x.sku), ['B2', 'C3', 'Z9']);
+});
+test('foto no pai com variações: manda as variações como vieram (sem estoque)', async () => {
+  const puts = []; const pool = { async query() { return [[]]; } };
+  const pai = { id: 5, codigo: 'P5', situacao: 'I', formato: 'V', midia: { imagens: {} }, variacoes: [{ id: 6, codigo: 'P5-1', estoque: { minimo: 0 }, midia: { imagens: { internas: [{ link: 'v' }] } } }] };
+  const cli = { async get(p) { return /codigos/.test(p) ? { status: 200, json: { data: [pai] } } : { status: 200, json: { data: pai } }; }, async post() {}, async put(p, b) { puts.push(b); return { status: 200, json: {} }; } };
+  const r = await createPreCadastro({ pool, bling: cli, pausaMs: 0 }).preCadastro({ modo: 'foto', fotos: [{ sku: 'P5', imagem: 'https://x/p.jpg' }] });
+  assert.equal(r.feitos.length, 1);
+  assert.deepEqual(puts[0].variacoes, [{ id: 6, codigo: 'P5-1', midia: { imagens: { internas: [{ link: 'v' }] } } }]);
 });
 test('SKU repetido na lista é recusado', async () => {
   const { api } = fake();
