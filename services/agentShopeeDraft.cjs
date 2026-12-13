@@ -706,12 +706,15 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       const arv = atributosNovos ? [] : (await categoria({ categoriaId: Number(base.category_id) })).atributos || [];
       const tem = new Set(atributos.map((a) => Number(a.attribute_id)));
       for (const a of arv.filter((x) => x.obrigatorio && !x.pai && !tem.has(x.attributeId))) {
-        const op = a.attributeId === 100408 ? (a.opcoes || []).find((o) => /^wired$/i.test(o.nome)) : null;
+        let op = a.attributeId === 100408 ? (a.opcoes || []).find((o) => /^wired$/i.test(o.nome)) : null;
+        // shopee-familia-capa-v1: rádio = "Não" em acessório sem rádio (a mesma regra das peças dos kits)
+        if (!op && semRadio(pai.name) && /bluetooth|wi-?fi|r[aá]dio\s*frequ|radio frequency/i.test(`${a.nomePt || ''} ${a.nome || ''}`)) op = (a.opcoes || []).find((o) => /^(n[aã]o|no)$/i.test(String(o.nomePt || o.nome || '').trim())) || null;
         if (op) atributos.push({ attribute_id: a.attributeId, attribute_value_list: [{ value_id: op.valueId }] });
       }
     } catch (e) { logger.warn?.(`[${MARK}] atributos da família:`, txt(e?.message || e, 120)); }
     const titulo = txt(body.titulo || pai.name, 120);
-    const descricao = String(body.descricao || cores[0].row.description || '').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+    let descricao = String(body.descricao || cores[0].row.description || '').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+    if (descricao.length < 25) descricao = `${titulo}.\nCores disponíveis: ${cores.map((x) => x.cor).join(', ')}.\nEscolha a cor na variação do anúncio.`; // shopee-familia-capa-v1: cadastro sem descrição (só o que se sabe)
     const fotos = [...new Set(cores.flatMap((x, i) => fotosDe(x.row).filter(https).slice(0, i ? 1 : MAX_FOTOS)))].slice(0, MAX_FOTOS);
     const probs = problemasRascunho({ titulo, descricao, preco: cores[0].preco, categoriaId: Number(base.category_id), fotos, pesoKg: Number(cores[0].row.weight_kg) || 0.1 });
     if (probs.length) throw fail(`Rascunho com problema: ${probs.map((x) => x.motivo).join('; ')}.`, 422);

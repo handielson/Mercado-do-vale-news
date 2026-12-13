@@ -397,6 +397,7 @@ test('shopee-familia-capa-v1: família de capa nova (sem cor na Shopee) usa a ca
     is_gift: 0, is_combo: 0, combo_filhos: 0, combo_escolha: 0, combo_estoque: 0, category_id: 'c1', parent_id: 'pai', images: `["https://x/${id}.png"]`, specs: JSON.stringify({ color: cor }),
     weight_kg: 0.05, dimensions: null, company_id: 'co', brand_name: '', description: '<p>Capa de silicone macia com proteção de câmera e toque aveludado.</p>' });
   const filhos = { f1: filho('f1', 'CS-PRE', 'Preto', 3), f2: filho('f2', 'CS-ROS', 'Rosa', 2), f3: filho('f3', 'CS-AZU', 'Azul', 0) };
+  filhos.f1.description = ''; // cadastro sem descrição
   const sqls = [];
   const pool = { query: async (sql, params) => {
     sqls.push([sql, params]);
@@ -423,6 +424,7 @@ test('shopee-familia-capa-v1: família de capa nova (sem cor na Shopee) usa a ca
   const r = await ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: ap, categoriaId: 100490, atributos: { 100408: 'Wired' }, precoShopee: 29.9 });
   assert.deepEqual(r.publicados.map((x) => [x.itemId, x.cores.join(',')]), [[888, 'Preto,Rosa']], 'Azul sem estoque fica fora');
   assert.equal(item.category_id, 100490); assert.equal(item.item_sku, 'CS');
+  assert.match(item.description, /Cores disponíveis: Preto, Rosa/, 'sem descrição no cadastro: título + cores');
   assert.deepEqual(item.attribute_list, [{ attribute_id: 100408, attribute_value_list: [{ value_id: 2498 }] }]);
   assert.deepEqual(tier.model.map((m) => [m.model_sku, m.seller_stock[0].stock, m.original_price]), [['CS-PRE', 3, 29.9], ['CS-ROS', 2, 29.9]]);
   assert.ok(sqls.some(([s, p]) => /COALESCE\(is_combo, 0\) = \?/.test(s) && p[1] === 0), 'só filhos sem combo');

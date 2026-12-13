@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1139-shopee-familia-capa",
+  "version": "v1.2.1140-shopee-familia-capa-2",
   "date": "2026-12-12",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1139-shopee-familia-capa",
+  "tag": "v1.2.1140-shopee-familia-capa-2",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: famílias de capa (e outras famílias de cores sem combo) viram 1 anúncio com variação Cor; categoria do Caio quando nenhuma cor está na Shopee; não duplica anúncio vivo pelo SKU.",
+  "summary": "Shopee famílias: rádio = Não em acessório sem rádio; cadastro sem descrição vira título + cores.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70

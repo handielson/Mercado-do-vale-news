@@ -1,3 +1,10 @@
+# v1.2.1140-shopee-familia-capa-2
+
+Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
+Shopee famílias: rádio = Não e descrição de reserva. Registro: `docs/versoes/2026-12-12-v1.2.1140-shopee-familia-capa-2.md`.
+
+---
+
 # v1.2.1139-shopee-familia-capa
 
 Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
