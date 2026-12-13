@@ -452,6 +452,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   }
   /** Anúncio da peça sem atributo obrigatório novo da categoria: completa o que tem valor seguro e salva (o resto da lista fica igual).
    *  Seguro hoje: Tipo de Conexão = "Com fio, Sem conexão ou Outros" (capa, película, suporte, cabo). Devolve [nomes que ainda faltam]. */
+  const RE_COM_RADIO = /\b(fones?|headset|earbuds?|airdots?|caixa de som|speaker|rel[oó]gio|smartwatch|smartband|pulseira inteligente|controle|joystick|gamepad|bluetooth|wi-?fi|wireless|sem fio|roteador|repetidor|transmissor|receptor|r[aá]dio|walkie|c[aâ]mera|rastreador|tv ?box|smart|alexa|echo|tablet|celular|smartphone)\b/i;
+  const RE_SEM_RADIO = /\b(cabos?|capas?|capinhas?|cases?|pel[ií]culas?|suportes?|carregador(?:es)? de parede|fontes?|extensor|adaptador (?:otg|usb|tipo)|hub usb|protetor|pop ?socket|anel)\b/i;
+  const semRadio = (nome) => RE_SEM_RADIO.test(String(nome || '')) && !RE_COM_RADIO.test(String(nome || ''));
   async function corrigirPeca(conta, itemId) {
     const info = await shopee(conta, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: itemId });
     const it = info?.response?.item_list?.[0];
@@ -462,7 +465,12 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     if (!faltam.length) return [];
     const novos = []; const resto = [];
     for (const a of faltam) {
-      const op = a.attributeId === 100408 ? (a.opcoes || []).find((o) => /^wired$/i.test(o.nome)) : null;
+      let op = a.attributeId === 100408 ? (a.opcoes || []).find((o) => /^wired$/i.test(o.nome)) : null;
+      // shopee-sem-radio-v1 (12/12/2026, dono "sim"): "Contém Bluetooth, Wi-fi e/ou Tecnologia de Radio Frequência?" = "Não" em acessório sem
+      // rádio (cabo, capa, película, suporte, carregador com fio). Fone, caixa de som, relógio, controle e afins continuam com o dono.
+      if (!op && semRadio(it.item_name) && /bluetooth|wi-?fi|r[aá]dio\s*frequ|radio frequency/i.test(`${a.nomePt || ''} ${a.nome || ''}`)) {
+        op = (a.opcoes || []).find((o) => /^(n[aã]o|no)$/i.test(String(o.nomePt || o.nome || '').trim())) || null;
+      }
       if (op) novos.push({ attribute_id: a.attributeId, attribute_value_list: [{ value_id: op.valueId }] }); else resto.push(a.nomePt || a.nome);
     }
     if (!novos.length) return resto;
@@ -839,7 +847,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/sku-vivo', rota(skuVivo, 'query')); // shopee-sku-vivo-v1
     fastify.get('/agent/monitor/plataformas/comunicados', rota(comunicados, 'query')); // plataformas-comunicados-v1
   }
-  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, register, ensure };
+  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

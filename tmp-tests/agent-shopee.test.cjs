@@ -327,3 +327,10 @@ test('shopee-kit-peca-model-v1: peça ligada sem model num item com várias core
     aprovacao: { por: 'dono', em: '2026-12-10', proposta: '#1' } });
   assert.equal(kit.item_setting.model_list[0].component_list[0].component_model_id, 502);
 });
+
+test('shopee-sem-radio-v1: "Contém Bluetooth/Wi-fi/Rádio?" = Não só em acessório sem rádio', () => {
+  const ag = createAgentShopee({ pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  for (const n of ['Cabo Extensor USB Macho x Fêmea 2 Metros LE-803', 'Capa de Silicone Compatível com Redmi Note 13', 'Película 3D Vidro iPhone 15', 'Suporte Veicular', 'Fonte 12V 1A Ruider']) assert.equal(ag.semRadio(n), true, n);
+  for (const n of ['Fone Bluetooth i12', 'Caixa de Som Portátil', 'Relógio Smartwatch D20', 'Controle Remoto TV Box', 'Adaptador Wifi GL-06', 'Cabo para Fone Sem Fio']) assert.equal(ag.semRadio(n), false, n);
+});
+

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1134-shopee-so-kits",
+  "version": "v1.2.1135-shopee-sem-radio",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1134-shopee-so-kits",
+  "tag": "v1.2.1135-shopee-sem-radio",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Kits na Shopee: candidatos só kit solto; combos da Cora (SKU CB…) e kits de cor de família (com pai) ficam de fora até o anúncio de família.",
+  "summary": "Kit na Shopee: peça sem o atributo \"Contém Bluetooth, Wi-fi e/ou Rádio Frequência?\" recebe \"Não\" sozinha quando é acessório sem rádio (cabo, capa, película, suporte, fonte); produto com rádio continua com o dono.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,12 +108,13 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/agentShopeeDraft.cjs",
+    "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-12-v1.2.1134-shopee-so-kits.md"
+    "docs/versoes/2026-12-12-v1.2.1135-shopee-sem-radio.md"
   ],
   "validations": [
-    "agent-shopee 14/14"
+    "agent-shopee 15/15 (semRadio: 5 sem rádio, 6 com rádio)"
   ],
   "site_release": {
     "status": "publicada",
@@ -300,7 +301,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1133-shopee-kit-sku publicada.",
+  "previous_release": "v1.2.1134-shopee-so-kits publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

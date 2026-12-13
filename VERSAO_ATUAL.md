@@ -1,3 +1,10 @@
+# v1.2.1135-shopee-sem-radio
+
+Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
+Shopee: atributo de rádio = Não em acessório sem rádio. Registro: `docs/versoes/2026-12-12-v1.2.1135-shopee-sem-radio.md`.
+
+---
+
 # v1.2.1134-shopee-so-kits
 
 Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
