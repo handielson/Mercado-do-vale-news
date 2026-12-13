@@ -496,6 +496,10 @@ test('shopee-sem-radio-v1 (Nº 1683): USB e cooler sem rádio; USB com bluetooth
   assert.equal(ag.semRadio('Kit 2 Cooler USB Cliptec DX260 Dobrável'), true);
   assert.equal(ag.semRadio('Mouse USB Óptico com fio'), true);
   assert.equal(ag.semRadio('Acendedor de Fogão Bateria Recarregável Plasma KAPBOM KA-4916'), true, 'Nº 1835');
+  assert.equal(ag.semRadio('Conjunto Aquecimento Hotend para Bambu lab A1/A1 Mini BLA1H01'), true, 'Nº 1909');
+  assert.equal(ag.semRadio('Kit 3 Conjunto Aquecimento Hotend Quick Swap 300°C Compatível com Bambu Lab A1 e A1 Mini'), true, 'Nº 1909');
+  assert.equal(ag.semRadio('Placa PEI Texturizada Preta 257x257 mm para Impressora 3D'), true, 'Nº 1909');
+  assert.equal(ag.semRadio('Impressora 3D Bambu Lab A1 Mini'), false, 'impressora tem Wi-Fi');
   assert.equal(ag.semRadio('Adaptador Bluetooth Receptor de Música Sem Fio, USB'), false);
   assert.equal(ag.semRadio('Mouse Sem Fio USB 2.4Ghz'), false);
   assert.equal(ag.semRadio('Antena Adaptador Wifi 150 mbps USB'), false);

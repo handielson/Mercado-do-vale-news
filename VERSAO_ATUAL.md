@@ -1,3 +1,10 @@
+# v1.2.1154-shopee-sem-radio-3d
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Peças de impressora 3D sem rádio na Shopee. Registro: `docs/versoes/2026-12-13-v1.2.1154-shopee-sem-radio-3d.md`.
+
+---
+
 # v1.2.1153-visibilidade-familia
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
