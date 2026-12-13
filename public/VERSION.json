@@ -218,9 +218,9 @@
     ]
   },
   "api_release": {
-    "status": "pendente",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --visibilidade-familia-only"
+    "note": "node deploy-vps-server-only.cjs --visibilidade-familia-only (pm2 restart com aviso ao Davi); backup /var/www/mdv-api/backups/visibilidade-familia-1797194294572. Dado: C17P6256L e C17P6256P ocultos (backup /var/www/mdv-api/backups/visibilidade-c17plus-1797194327097.json)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
