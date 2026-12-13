@@ -1,3 +1,10 @@
+# v1.2.1136-abaixo-loja
+
+Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
+Shopee aceita preço abaixo da loja (margem é a trava). Registro: `docs/versoes/2026-12-12-v1.2.1136-abaixo-loja.md`.
+
+---
+
 # v1.2.1135-shopee-sem-radio
 
 Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).

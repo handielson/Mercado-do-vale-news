@@ -72,7 +72,7 @@ test('publicar: exige aprovação, preço >= loja, publica só nas contas que fa
   const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], resync: async () => null, fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const corpo = { productId: 'p1', titulo: 'Cabo USB Tipo C 1 metro carregamento rápido', descricao: 'Cabo USB tipo C de 1 metro para carregar e transferir dados.', preco: 35.9, categoriaId: 1, atributos: { 10: 'Wired', 30: 'PVC' } };
   await assert.rejects(() => ag.publicar(corpo), /aprovação/);
-  await assert.rejects(() => ag.publicar({ ...corpo, preco: 20, aprovacao: { por: 'dono', em: '2026-12-09' } }), /abaixo do preço da loja/);
+  await assert.rejects(() => ag.publicar({ ...corpo, preco: 5, aprovacao: { por: 'dono', em: '2026-12-09' } }), /não cobre o custo/); // shopee-abaixo-loja-v1: abaixo da loja pode, fora da conta do custo não
   const r = await ag.publicar({ ...corpo, aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
   assert.deepEqual(r.publicados.map((x) => [x.conta, x.itemId]), [['g1', 777]]);
   assert.deepEqual(r.pulados, [{ conta: 'primary', motivo: 'já tem anúncio nessa conta' }]);
@@ -273,7 +273,7 @@ test('shopee-familia-variacao-v1: as cores da família viram 1 anúncio comum co
   assert.deepEqual(tier.model.map((m) => m.original_price), [54.9, 54.9]);
   const r3 = await ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap, precoShopee: 59.9 });
   assert.deepEqual(tier.model.map((m) => m.original_price), [59.9, 59.9]); assert.equal(r3.publicados.length, 1);
-  await assert.rejects(ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap, precoShopee: 40 }), /abaixo do da loja/);
+  await assert.rejects(ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap, precoShopee: 10 })); // shopee-abaixo-loja-v1: abaixo da loja pode; sem cobrir o custo, nenhuma cor vai
   jaTem = true; item = null;
   const r2 = await ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap });
   assert.equal(item, null); assert.match(r2.pulados[0].motivo, /K-PRE.*não duplicar/);

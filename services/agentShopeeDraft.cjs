@@ -365,7 +365,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       pesoKg: Number(body.pesoKg) > 0 ? Number(body.pesoKg) : Number(row.weight_kg) };
     const probs = problemasRascunho(r);
     if (probs.length) throw fail(`Rascunho com problema: ${probs.map((x) => x.motivo).join('; ')}.`, 422);
-    if (r.preco < reais(row.price_retail)) throw fail(`Preço abaixo do preço da loja (${reais(row.price_retail)}).`, 422);
+    // shopee-abaixo-loja-v1 (12/12/2026, dono: "pode vender abaixo da loja sim, não pode vender fora da margem"): só a conta do custo trava
     const t = taxaShopee(r.preco); const custo = reais(row.price_cost);
     if (t.liquido - custo <= 0) throw fail('Preço não cobre o custo e a taxa da Shopee.', 422);
     const arv = (await categoria({ categoriaId: r.categoriaId })).atributos;
@@ -528,7 +528,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       pesoKg: Number(body.pesoKg) > 0 ? Number(body.pesoKg) : Number(row.weight_kg) };
     const probs = problemasRascunho(r);
     if (probs.length) throw fail(`Rascunho com problema: ${probs.map((x) => x.motivo).join('; ')}.`, 422);
-    if (r.preco < reais(row.price_retail)) throw fail(`Preço abaixo do preço da loja (${reais(row.price_retail)}).`, 422);
+    // shopee-abaixo-loja-v1 (12/12/2026, dono: "pode vender abaixo da loja sim, não pode vender fora da margem"): só a conta do custo trava
     const t = taxaShopee(r.preco);
     if (t.liquido - reais(row.price_cost) <= 0) throw fail('Preço não cobre o custo e a taxa da Shopee.', 422);
     const links = (await vinculos()).get(String(row.id)) || new Set();
@@ -634,7 +634,6 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         // shopee-familia-preco-v1 (10/12, dono "Sim" a R$ 20,90 no combo Redmi A1): preço só da Shopee (precoShopee), nunca abaixo do da loja
         const precoLoja = reais(row.price_retail);
         const pedido = r2(body.precoShopee);
-        if (pedido > 0 && pedido < precoLoja) { resultado.pulados.push({ sku: row.sku, motivo: `preço da Shopee abaixo do da loja (${precoLoja})` }); continue; }
         const preco = pedido > 0 ? pedido : precoLoja;
         if (taxaShopee(preco).liquido - reais(row.price_cost) <= 0) { resultado.pulados.push({ sku: row.sku, motivo: 'preço não cobre o custo e a taxa da Shopee' }); continue; }
         cores.push({ row, cor, preco, estoque: Math.max(0, estoqueEfetivo(row)), pecas: await pecasDoKit(row.id) });
