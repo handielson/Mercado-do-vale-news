@@ -432,3 +432,29 @@ test('shopee-familia-capa-v1: família de capa nova (sem cor na Shopee) usa a ca
   const r2 = await ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: ap, categoriaId: 100490, atributos: { 100408: 'Wired' } });
   assert.equal(item, null); assert.match(r2.pulados[0].motivo, /SKU CS .*item 555.*não duplicar/);
 });
+
+test('marca-proibida-v1: marca de receptor pirata trava (nome ou marca); excluir só sem venda', async () => {
+  const { marcaProibida } = require('../services/agentMarcaProibida.cjs');
+  const { motivoExclusao } = require('../services/agentMercadoLivreDraft.cjs');
+  for (const n of ['Controle Remoto para Receptor Alphasat Tx Plus', 'Controle Remoto para Receptor Cinebox FBG-7500', 'Azamerica King GX Pró, IKS, SKS', 'Controle Remoto para Receptores Aphasat', 'Receptor Blue TV 4K', 'LNB Universal Gosat GS-2152', 'Controle para Receptor Tocomlink'])
+    assert.ok(marcaProibida(n), n);
+  for (const n of ['Receptor da Nova Parabólica Digital Multilaser GS0640', 'Controle Remoto Receptor Claro TV Original', 'Capa de Silicone para Redmi 15C', 'Cabo HDMI 2.0 Intelbras', 'Mouse Sem Fio Phenom'])
+    assert.equal(marcaProibida(n), '', n);
+  assert.match(motivoExclusao({ id: 'x', name: 'Controle Remoto FBG-7500', brand_name: 'Cinebox', category_id: 'c' }), /marca de receptor pirata/);
+  let apagou = 0; const upd = [];
+  const pool = { query: async (sql, p) => { if (/UPDATE shopee_products SET status = 'deleted'/.test(sql)) upd.push(p); return [[]]; } };
+  let venda = 3;
+  const shopee = async (conta, m, path) => {
+    if (/get_item_base_info/.test(path)) return { response: { item_list: [{ item_id: 5, item_name: 'Controle Alphasat', item_status: 'NORMAL' }] } };
+    if (/get_item_extra_info/.test(path)) return { response: { item_list: [{ item_id: 5, sale: venda }] } };
+    if (/delete_item/.test(path)) { apagou++; return { response: {} }; }
+    return {};
+  };
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ap = { por: 'dono', em: '2026-12-12' };
+  await assert.rejects(ag.itemExcluir({ conta: 'primary', itemId: 5, aprovacao: ap }), /venda não se mexe/);
+  assert.equal(apagou, 0);
+  venda = 0;
+  const r = await ag.itemExcluir({ conta: 'primary', itemId: 5, aprovacao: ap });
+  assert.equal(r.excluido, true); assert.equal(apagou, 1); assert.deepEqual(upd[0], ['primary', 5]);
+});

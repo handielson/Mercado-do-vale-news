@@ -1,3 +1,10 @@
+# v1.2.1141-marca-proibida
+
+Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
+Marcas de receptor pirata travadas + limpeza sem venda. Registro: `docs/versoes/2026-12-12-v1.2.1141-marca-proibida.md`.
+
+---
+
 # v1.2.1140-shopee-familia-capa-2
 
 Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).

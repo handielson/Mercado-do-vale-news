@@ -136,6 +136,7 @@ function fotosDe(row) {
 /** Motivo para o produto NÃO virar anúncio (celular, tablet, IMEI...) ou '' se pode.
  *  ctx = {categorias: Map, unidades: Map, acessorios?: Set de ids de categoria de acessório}. */
 function motivoExclusao(row, { categorias = new Map(), unidades = new Map(), acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
+  { const m = require('./agentMarcaProibida.cjs').marcaProibida(row.name, row.brand_name); if (m) return `marca de receptor pirata proibida nas plataformas ("${m}")`; } // marca-proibida-v1
   if (Number(unidades.get(String(row.id)) || 0) > 0) return 'unidade serializada (IMEI/serial)';
   const specs = json(row.specs, {}) || {};
   if (plain(specs) && SERIAL_SPECS.some((k) => String(specs[k] || '').trim())) return 'IMEI/serial no cadastro';
@@ -550,6 +551,7 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   // e só com a aprovação do dono registrada (services/agentMercadoLivrePublish.cjs). Mesmo registro: o deploy da equipe leva junto.
   require('./agentMercadoLivrePublish.cjs').registerAgentMlPublishRoutes(fastify, { pool, authorize, request: request || requestPadrao(pool) });
   // agent-ml-certificacao-v1 (09/12): grava no cadastro o número de certificação achado; agent-ml-avisos-v1: anúncios pausados com o motivo
+  require('./agentMarcaProibida.cjs').registerMlPoliticasRoutes(fastify, { pool, authorize, request: request || requestPadrao(pool) }); // marca-proibida-v1
   require('./agentMercadoLivreCertificacao.cjs').registerAgentMlCertificacaoRoutes(fastify, { pool, authorize, request: request || requestPadrao(pool), now });
   return api;
 }

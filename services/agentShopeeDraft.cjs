@@ -822,6 +822,25 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const it = (b?.response?.item_list || []).find((x) => ['NORMAL', 'UNLIST', 'REVIEWING'].includes(String(x.item_status)));
     return it ? Number(it.item_id) : null;
   }
+  // marca-proibida-v1 (12/12/2026): limpeza das marcas de receptor pirata — vendas do item e excluir SÓ sem venda (com venda: o dono decide)
+  async function itemSituacao(query = {}) {
+    const conta = String(query.conta || PRIMARY); const itemId = Number(query.itemId);
+    if (!(itemId > 0)) throw fail('Informe o itemId.');
+    const [b, x] = await Promise.all([shopee(conta, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: itemId }), shopee(conta, 'GET', '/api/v2/product/get_item_extra_info', { item_id_list: itemId })]);
+    if (b?.error || x?.error) throw fail(`Shopee: ${txt(b?.message || b?.error || x?.message || x?.error, 200)}`, 502);
+    const it = b?.response?.item_list?.[0]; const ex = x?.response?.item_list?.[0];
+    if (!it) return { conta, itemId, existe: false, vendas: 0 };
+    return { conta, itemId, existe: true, titulo: it.item_name || '', status: it.item_status || '', vendas: Number(ex?.sale) || 0, link: await linkDoAnuncio(conta, itemId) };
+  }
+  async function itemExcluir(body = {}) {
+    const ap = body.aprovacao || {};
+    if (!txt(ap.por, 120) || !txt(ap.em, 40)) throw fail('Excluir exige a aprovação registrada (por, em).', 403);
+    const s = await itemSituacao(body);
+    if (s.existe && s.vendas > 0) throw fail(`O anúncio ${s.itemId} tem ${s.vendas} venda(s): página com venda não se mexe (o dono decide).`, 409);
+    if (s.existe) { const d = await shopee(s.conta, 'POST', '/api/v2/product/delete_item', { item_id: s.itemId }); if (d?.error) throw fail(`Shopee: ${txt(d.message || d.error, 200)}`, 502); }
+    await q("UPDATE shopee_products SET status = 'deleted', updated_at = NOW() WHERE connection_id = ? AND shopee_item_id = ?", [s.conta, s.itemId]);
+    return { ...s, excluido: true, motivo: txt(body.motivo, 200) };
+  }
   async function skuVivo(query = {}) {
     await ensure();
     const sku = txt(query.sku, 100);
@@ -930,11 +949,13 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/kit/candidatos', rota(async (x) => ({ itens: await kitCandidatos(x) }), 'query'));
     fastify.post('/agent/monitor/shopee/kit/publicar', rota(publicarKit, 'body'));
     fastify.post('/agent/monitor/shopee/kit/familia/publicar', rota(publicarKitFamilia, 'body')); // shopee-kit-familia-v1
+    fastify.get('/agent/monitor/shopee/item/situacao', rota(itemSituacao, 'query')); // marca-proibida-v1
+    fastify.post('/agent/monitor/shopee/item/excluir', rota(itemExcluir, 'body')); // marca-proibida-v1
     fastify.get('/agent/monitor/shopee/kit/familia/candidatos', rota(async (x) => ({ itens: await familiaCandidatos(x) }), 'query')); // shopee-familia-candidatos-v1
     fastify.get('/agent/monitor/shopee/sku-vivo', rota(skuVivo, 'query')); // shopee-sku-vivo-v1
     fastify.get('/agent/monitor/plataformas/comunicados', rota(comunicados, 'query')); // plataformas-comunicados-v1
   }
-  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, register, ensure };
+  return { contas, candidatos, base, categoria, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

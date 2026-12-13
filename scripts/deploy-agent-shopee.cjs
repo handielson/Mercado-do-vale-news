@@ -7,7 +7,7 @@ const MARK = 'agent-shopee-v1';
 const ANCHOR = '// kits-auto-v2: kit aprovado pelo dono';
 const NEEDS = ['async function getShopeeCatalogCredentialsVps', 'async function shopeeCatalogGetVps', 'async function shopeeCatalogPostVps',
   'function encodeShopeeCatalogParamsVps', 'async function uploadShopeeActionsProductImagesVps', 'async function syncMarketplaceStockAfterLocalMutationVps', 'botMonitorApiVps'];
-const MODULES = ['services/agentShopeeDraft.cjs'];
+const MODULES = ['services/agentShopeeDraft.cjs', 'services/agentMarcaProibida.cjs'];
 const BLOCO = `// ${MARK}: rotas da equipe de anúncios para a Shopee (as duas contas); publicar exige a aprovação registrada.
 require('./services/agentShopeeDraft.cjs').createAgentShopee({ pool, logger: console,
   shopee: async (conta, metodo, caminho, dados) => {
