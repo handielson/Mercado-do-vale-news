@@ -1,3 +1,10 @@
+# v1.2.1137-shopee-familia-cores
+
+Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).
+Shopee: famílias de combo com foto por cor e cor nova no mesmo anúncio. Registro: `docs/versoes/2026-12-12-v1.2.1137-shopee-familia-cores.md`.
+
+---
+
 # v1.2.1136-abaixo-loja
 
 Data: 12/12/2026. Branch: `main`. Status: **publicada** (API).

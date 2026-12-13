@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1136-abaixo-loja",
+  "version": "v1.2.1137-shopee-familia-cores",
   "date": "2026-12-11",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1136-abaixo-loja",
+  "tag": "v1.2.1137-shopee-familia-cores",
   "release_vps": "/var/www/mdv-site/releases/20261210-120641-v1093-sino",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: preço abaixo do preço da loja passa a ser aceito (publicar, kit e família); só trava preço que não cobre o custo e a taxa (a margem mínima é do painel).",
+  "summary": "Combos na Shopee: cada opção de cor com a foto da capa daquela cor; cor nova de família já publicada entra no mesmo anúncio (update_tier_variation + add_model); lista de famílias pendentes por conta.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -111,10 +111,10 @@
     "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-12-v1.2.1136-abaixo-loja.md"
+    "docs/versoes/2026-12-12-v1.2.1137-shopee-familia-cores.md"
   ],
   "validations": [
-    "agent-shopee 15/15"
+    "agent-shopee 17/17 (foto por cor; cor nova no mesmo anúncio; cor solta pula; candidatos)"
   ],
   "site_release": {
     "status": "publicada",
@@ -301,7 +301,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1135-shopee-sem-radio publicada.",
+  "previous_release": "v1.2.1136-abaixo-loja publicada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
