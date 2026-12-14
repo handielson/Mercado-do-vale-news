@@ -97,6 +97,47 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     }
     return { ok: true, modo: 'foto', feitos, pulados, erros };
   }
+  /**
+   * pre-cadastro-v3 (13/12/2026, dono: "Produção = terceiros ... Crossdocking = 1, Mínimo = 1" + Condição Novo): completa campos do cadastro
+   * em produto INATIVO (o pré-cadastro): {modo: 'completar', skus: [...], campos: {tipoProducao, condicao, minimo, crossdocking}, cest?: {sku: 'xx.xxx.xx'}}.
+   * Produto com variações: os campos vão no pai e em cada variação, no mesmo PUT (o Bling exige as variações). Ativo nunca é tocado.
+   */
+  async function completar(body = {}) {
+    if (typeof bling.put !== 'function') throw fail('Bling indisponível nesta API.', 503);
+    const skus = (Array.isArray(body.skus) ? body.skus : []).map((x) => txt(x, 60)).filter(Boolean).slice(0, 80);
+    const c = body.campos || {};
+    const cest = body.cest && typeof body.cest === 'object' ? body.cest : {};
+    const aplicar = (o, sku) => {
+      const x = { ...o };
+      if (c.tipoProducao === 'T' || c.tipoProducao === 'P') x.tipoProducao = c.tipoProducao;
+      if ([0, 1, 2].includes(c.condicao)) x.condicao = c.condicao;
+      if (c.minimo != null || c.crossdocking != null) {
+        x.estoque = { ...(o.estoque || {}) };
+        delete x.estoque.saldoVirtualTotal; delete x.estoque.saldoFisicoTotal;
+        if (c.minimo != null) x.estoque.minimo = Number(c.minimo);
+        if (c.crossdocking != null) x.estoque.crossdocking = Number(c.crossdocking);
+      } else delete x.estoque;
+      const ce = cest[sku] ?? cest[o.codigo];
+      if (ce !== undefined) x.tributacao = { ...(o.tributacao || {}), cest: ce ? String(ce) : '' };
+      return x;
+    };
+    const feitos = []; const pulados = []; const erros = [];
+    for (const sku of skus) {
+      try {
+        const id = await idNoBling(sku); if (!id) { pulados.push({ sku, motivo: 'não está no Bling' }); continue; }
+        const g = await chamar(() => bling.get(`produtos/${id}`)); if (!okBling(g)) { erros.push({ sku, erro: erroBling(g) }); continue; }
+        const d = g.json?.data || {};
+        if (d.situacao !== 'I') { pulados.push({ sku, motivo: 'produto ativo: não mexo' }); continue; }
+        const payload = aplicar(d, sku);
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => aplicar(v, v.codigo));
+        else delete payload.variacoes;
+        const r = await chamar(() => bling.put(`produtos/${id}`, payload));
+        if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
+        feitos.push({ sku, blingId: id, variacoes: (payload.variacoes || []).length });
+      } catch (e) { erros.push({ sku, erro: txt(e?.message || e, 300) }); }
+    }
+    return { ok: true, modo: 'completar', feitos, pulados, erros };
+  }
   async function forma(sku) {
     const [p] = await q('SELECT bling_id FROM products WHERE UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [txt(sku, 60)]);
     if (!p?.bling_id) return null;
@@ -110,6 +151,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
 
   async function preCadastro(body = {}) {
     if (body.modo === 'foto') return foto(body);
+    if (body.modo === 'completar') return completar(body);
     const modo = body.modo === 'criar' ? 'criar' : 'validar';
     if (!bling || typeof bling.get !== 'function' || typeof bling.post !== 'function') throw fail('Bling indisponível nesta API.', 503);
     const itens = (Array.isArray(body.itens) ? body.itens : []).slice(0, 40);

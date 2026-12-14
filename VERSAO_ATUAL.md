@@ -1,3 +1,10 @@
+# v1.2.1155-pre-cadastro-completar
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+Pré-cadastro completa produção, condição, mínimo, crossdocking e CEST. Registro: `docs/versoes/2026-12-13-v1.2.1155-pre-cadastro-completar.md`.
+
+---
+
 # v1.2.1154-shopee-sem-radio-3d
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).

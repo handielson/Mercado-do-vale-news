@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1154-shopee-sem-radio-3d",
+  "version": "v1.2.1155-pre-cadastro-completar",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1154-shopee-sem-radio-3d",
+  "tag": "v1.2.1155-pre-cadastro-completar",
   "release_vps": "/var/www/mdv-site/releases/20261213-160710-v1151-ordem-marcas",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: peças de impressora 3D (hotend, bico, extrusora, placa PEI, filamento) respondem \"Não\" em \"Contém Bluetooth/Wi-fi/Rádio?\" (Nº 1909, kit do hotend BLA1H01 travado). A impressora em si continua com o dono.",
+  "summary": "Pré-cadastro: modo completar (produção Terceiros, condição Novo, estoque mínimo 1, crossdocking 1 e CEST por SKU) só em produto inativo do Bling; família leva nas variações.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,14 +107,14 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/agentShopeeDraft.cjs",
-    "tmp-tests/agent-shopee.test.cjs",
+    "services/preCadastroBling.cjs",
+    "tmp-tests/pre-cadastro.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-13-v1.2.1154-shopee-sem-radio-3d.md"
+    "docs/versoes/2026-12-13-v1.2.1155-pre-cadastro-completar.md"
   ],
   "validations": [
-    "agent-shopee 24/24"
+    "pre-cadastro 12/12"
   ],
   "site_release": {
     "status": "publicada",
@@ -217,7 +217,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --agent-shopee-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --pre-cadastro-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -301,7 +301,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1153-visibilidade-familia publicada (API).",
+  "previous_release": "v1.2.1154-shopee-sem-radio-3d publicada (API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
