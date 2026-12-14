@@ -85,7 +85,7 @@ export default function TvLojaControlePage() {
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
-        <span>{naTv ? <>📺 Na TV agora: <b>{naTv.nome}</b> (volta ao catálogo em {resta}s)</> : nomesComparados ? <>📺 Na TV agora: comparativo <b>{nomesComparados}</b> (volta em {resta}s)</> : '📺 Na TV agora: catálogo girando pelas marcas'}</span>
+        <span>{naTv ? <>📺 Na TV agora: <b>{naTv.nome}</b> (volta ao catálogo em {resta}s)</> : nomesComparados ? <>📺 Na TV agora: comparativo <b>{nomesComparados}</b> (volta em {resta}s)</> : '📺 Na TV agora: aparelhos girando, marca por marca'}</span>
         <button type="button" disabled={ocupado || estado?.modo === 'catalogo' || !estado} onClick={() => { void mostrar(null); }} className="flex h-10 items-center gap-2 rounded-lg bg-slate-800 px-4 font-semibold text-white disabled:opacity-40"><RotateCcw size={16} /> Voltar ao catálogo</button>
       </div>
       {/* tv-loja-v8: comparar */}

@@ -156,12 +156,14 @@ function Catalogo({ cat, pagina, porTela, destaques }: { cat: TvCatalogo; pagina
 const FUNDO = '/tv-loja-arte/fundo-natal-modelo.webp';
 /** tv-loja-v10 (dono: "deixe fixo no canto inferior esquerdo no lugar da frase 'peça para ver o aparelho no balcão' coloque o instagram
  * com QR Code para ir ao instagram e no canto inferior direito o site"). */
-function Rodape({ instagram, site }: { instagram: string; site: string }) {
+type Faixa = { left: number; width: number };
+function Rodape({ instagram, site, esq, dir }: { instagram: string; site: string; esq?: Faixa; dir?: Faixa }) {
   const user = String(instagram || '').replace(/^@/, '').trim();
   return (
     <>
       {user && (
-        <div style={{ position: 'absolute', left: 36, bottom: 28, display: 'flex', alignItems: 'center', gap: 16, background: 'rgba(255,255,255,0.95)', borderRadius: 20, padding: '10px 22px 10px 10px', boxShadow: '0 8px 22px rgba(11,27,143,0.12)' }}>
+        // v13 (dono: "centralize esse texto"): com faixa, fica no meio da coluna
+        <div style={{ position: 'absolute', bottom: 28, ...(esq ? { left: esq.left + esq.width / 2, transform: 'translateX(-50%)' } : { left: 36 }), display: 'flex', alignItems: 'center', gap: 16, background: 'rgba(255,255,255,0.95)', borderRadius: 20, padding: '10px 22px 10px 10px', boxShadow: '0 8px 22px rgba(11,27,143,0.12)' }}>
           <QRCodeSVG value={`https://www.instagram.com/${user}/`} size={108} fgColor={AZUL} level="M" />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -173,7 +175,7 @@ function Rodape({ instagram, site }: { instagram: string; site: string }) {
         </div>
       )}
       {site && (
-        <div style={{ position: 'absolute', right: 36, bottom: 28, display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(255,255,255,0.95)', borderRadius: 18, padding: '12px 22px', boxShadow: '0 8px 22px rgba(11,27,143,0.12)' }}>
+        <div style={{ position: 'absolute', bottom: 28, ...(dir ? { left: dir.left + dir.width / 2, transform: 'translateX(-50%)' } : { right: 36 }), display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(255,255,255,0.95)', borderRadius: 18, padding: '12px 22px', boxShadow: '0 8px 22px rgba(11,27,143,0.12)' }}>
           <svg role="img" aria-label="Site" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke={AZUL} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" /></svg>
           <span style={{ fontSize: 30, fontWeight: 900 }}>{site}</span>
         </div>
@@ -251,7 +253,7 @@ function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[];
           </div>
         ))}
       </div>
-      <Rodape instagram={cat.instagram} site={cat.site} />
+      <Rodape instagram={cat.instagram} site={cat.site} esq={{ left: 0, width: 652 }} dir={{ left: 1316, width: 556 }} />
     </>
   );
 }
@@ -298,7 +300,7 @@ function Especificacoes({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
           </div>
         ))}
       </div>
-      <Rodape instagram={cat.instagram} site={cat.site} />
+      <Rodape instagram={cat.instagram} site={cat.site} esq={{ left: 120, width: 600 }} />
     </>
   );
 }

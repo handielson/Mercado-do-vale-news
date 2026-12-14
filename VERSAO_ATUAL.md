@@ -1,4 +1,7 @@
 
+## v1.2.1187-tv-rodape-centro — 2026-12-14
+- TV da loja: Instagram (QR) no centro da coluna da esquerda e o site no centro da coluna dos preços.
+
 ## v1.2.1186-tv-ficha-cabe — 2026-12-14
 - TV da loja (ficha): o texto cabe no card (fonte pela largura, até 3 linhas), sem repetir o número embaixo; nome com fundo claro; foto do produto pai (todas as cores).
 
