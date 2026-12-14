@@ -1,3 +1,10 @@
+# v1.2.1169-tv-cards
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
+TV: preço não corta mais nos cards grandes. Registro: `docs/versoes/2026-12-14-v1.2.1169-tv-cards.md`.
+
+---
+
 # v1.2.1168-tv-programacao
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (API + site).

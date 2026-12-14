@@ -72,18 +72,18 @@ function CardGrande({ m, altura }: { m: TvModelo; altura: number }) {
   const k = Math.min(1.25, Math.max(0.8, altura / 340));
   return (
     <div style={{ background: '#FFFFFF', borderRadius: 24, padding: 16, display: 'flex', gap: 16, boxSizing: 'border-box', height: altura, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', overflow: 'hidden' }}>
-      {m.foto ? <img src={m.foto} alt={m.nome} style={{ width: Math.round(190 * k), height: altura - 32, objectFit: 'contain', flex: 'none', mixBlendMode: 'multiply' }} /> : <div style={{ width: 190, flex: 'none' }} />}
+      {m.foto ? <img src={m.foto} alt={m.nome} style={{ width: Math.round(140 * k), height: altura - 32, objectFit: 'contain', flex: 'none', mixBlendMode: 'multiply' }} /> : <div style={{ width: 140, flex: 'none' }} />}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: Math.round(8 * k) }}>
         <div style={{ fontSize: Math.round(32 * k), fontWeight: 900, lineHeight: 1.05 }}>{m.nome}</div>
         {vars.map((v) => (
           <div key={v.curta} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: `${Math.round(6 * k)}px 14px`, background: '#F1F6FD', borderRadius: 14 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
-              <span style={{ fontSize: Math.round(22 * k), fontWeight: 800, whiteSpace: 'nowrap' }}>{v.curta}</span>
-              <span style={{ fontSize: Math.round(vars.length > 2 ? 28 : 34) * k, fontWeight: 900, whiteSpace: 'nowrap' }}>{real(v.pix)}</span>
+              <span style={{ fontSize: Math.round(20 * k), fontWeight: 800, whiteSpace: 'nowrap' }}>{v.curta}</span>
+              <span style={{ fontSize: Math.round((vars.length > 2 ? 24 : 28) * k), fontWeight: 900, whiteSpace: 'nowrap' }}>{real(v.pix)}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ display: 'flex', gap: 6 }}>{v.cores.map((c) => <span key={c.nome} title={c.nome} style={{ width: 22, height: 22, borderRadius: '50%', background: corHex(c), border: '3px solid #D5DDF0', boxSizing: 'border-box', display: 'inline-block' }} />)}</span>
-              {v.cartao && <span style={{ fontSize: Math.round(18 * k), fontWeight: 800, color: LARANJA, whiteSpace: 'nowrap' }}>{v.cartao.parcelas}x {real(v.cartao.parcela)} <span style={{ fontWeight: 600, color: CINZA }}>({real(v.cartao.total)})</span></span>}
+              {v.cartao && <span style={{ fontSize: Math.round(16 * k), fontWeight: 800, color: LARANJA, whiteSpace: 'nowrap' }}>{v.cartao.parcelas}x {real(v.cartao.parcela)} <span style={{ fontWeight: 600, color: CINZA }}>({real(v.cartao.total)})</span></span>}
             </div>
           </div>
         ))}
