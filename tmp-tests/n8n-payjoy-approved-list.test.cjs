@@ -8,6 +8,8 @@ const { patchWorkflow, MARK, NODES, ROUTER, BYPASS } = require('../scripts/n8n-p
 const snapshot = process.env.MDV_N8N_SALES_SNAPSHOT || process.env.MDV_PAYJOY_WORKFLOW_SNAPSHOT;
 assert.ok(snapshot, 'Snapshot ativo exato obrigatório');
 const original = JSON.parse(fs.readFileSync(snapshot, 'utf8'));
+// payjoy-fora-v1 (14/12/2026): com a PayJoy fora do ar o robô troca a resposta pelo aviso; volta a valer quando reativar.
+const payjoyForaV1 = JSON.stringify(original).includes('const PAYJOY_FORA_V1 = true') && 'PayJoy fora do ar (payjoy-fora-v1)';
 const workflow = patchWorkflow(original);
 const category = '8b7c4852-c195-4527-8fd7-c3cc2debda42';
 const jid = 'fixture@s.whatsapp.net';
@@ -79,7 +81,7 @@ test('patch puro, idempotente, credenciais preservadas e rotas de aprovação an
   assert.throws(() => patchWorkflow(partial), /parcialmente|Marcador/);
 });
 
-test('1400 a 30% mantém entrada 420, lista a configuração elegível e separa a pergunta final', async () => {
+test('1400 a 30% mantém entrada 420, lista a configuração elegível e separa a pergunta final', { skip: payjoyForaV1 }, async () => {
   const r = await list([product('redmi-white'), product('redmi-black', 'Redmi 15', 120000, 'Preto')]);
   assert.equal(r.prepared.payjoyApprovedListV1, true);
   assert.equal(r.prepared.productCategoryId, category);

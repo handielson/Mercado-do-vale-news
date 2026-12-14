@@ -11,7 +11,9 @@ const tests=['tmp-tests/n8n-sales-end-to-end.test.cjs','tmp-tests/n8n-sales-vari
   // llm-loop-guard-v1 (13/12/2026): IA em loop não chega ao cliente; lista prometida vai junto
   'tmp-tests/n8n-llm-loop-guard.test.cjs',
   // brand-order-v1 (13/12/2026): a lista do WhatsApp segue a ordem única das marcas (Samsung primeiro)
-  'tmp-tests/n8n-brand-order.test.cjs'];
+  'tmp-tests/n8n-brand-order.test.cjs',
+  // payjoy-fora-v1 (14/12/2026): PayJoy fora do ar → aviso no lugar do fluxo; boleto "fora do ar" na lista
+  'tmp-tests/n8n-payjoy-fora.test.cjs'];
 function fingerprint(workflow){return crypto.createHash('sha256').update(JSON.stringify({nodes:workflow.nodes,connections:workflow.connections})).digest('hex');}
 function runGate(snapshot,{stdio='inherit'}={}){
   if(!snapshot)throw new Error('Informe --snapshot com o candidato exato. A suite nao altera automaticamente o workflow nem ignora testes.');

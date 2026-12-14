@@ -6,6 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const snapshot = process.env.MDV_N8N_SALES_SNAPSHOT;
 const skip = !snapshot && 'sem snapshot do n8n';
+// payjoy-fora-v1 (14/12/2026): PayJoy fora do ar → casos da PayJoy pulam até reativar (o aviso tem teste próprio).
+const skipPayjoyFora = skip || (fs.readFileSync(snapshot, 'utf8').includes('const PAYJOY_FORA_V1 = true') && 'PayJoy fora do ar (payjoy-fora-v1)');
 const cases = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'n8n-real-cases.json'), 'utf8'));
 let wfCache;
 const wf = () => (wfCache ||= JSON.parse(fs.readFileSync(snapshot, 'utf8')));
@@ -182,7 +184,7 @@ function dividirTexto(output, conversation, { intencao = 'payjoy_duvida', settin
     .filter((m) => !/^(?:Bom dia|Boa tarde|Boa noite)! Tudo bem\? 😊$/.test(m));
 }
 
-test('defeito 3 (Vanusa): "Onde fica essa lojo" junto com dúvida da PayJoy → endereço real + link do Maps, sem "vou confirmar"', { skip }, () => {
+test('defeito 3 (Vanusa): "Onde fica essa lojo" junto com dúvida da PayJoy → endereço real + link do Maps, sem "vou confirmar"', { skip: skipPayjoyFora }, () => {
   const msgs = dividirTexto(sa.output, sa.conversation);
   const all = msgs.join('\n');
   assert.doesNotMatch(all, /vou confirmar|posso confirmar/i);
@@ -640,7 +642,7 @@ test('v1.2.952: modelo esgotado pedido de novo (resposta curta) → "O iPhone 15
 // ---------- v1.2.952: uma ideia por linha em toda resposta (short-lines-v1) ----------
 const twoSentencesInLine = (text) => String(text).split('\n').filter((line) => !/^\s*(?:📱|💰|💳|🎨|🏷️|⭐|📅|📲|✨|━|📍)/u.test(line))
   .filter((line) => /[.!?…]["”)]?(?:\s*\p{Extended_Pictographic})*\s+\p{Lu}/u.test(line));
-test('v1.2.952 (79178): resposta em parágrafo (texto fixo da PayJoy ou da IA) sai com uma frase por linha', { skip }, () => {
+test('v1.2.952 (79178): resposta em parágrafo (texto fixo da PayJoy ou da IA) sai com uma frase por linha', { skip: skipPayjoyFora }, () => {
   const payjoy = 'Sim! Temos financiamento de celulares pela PayJoy, com parcelas pagas por boleto ou Pix. 😊 A aprovação e as condições dependem da análise de crédito da PayJoy. Você faz a análise diretamente com a PayJoy pelo link abaixo: 👇';
   const out = dividirUsado('tem boleto?', payjoy);
   assert.deepEqual(twoSentencesInLine(out), [], 'parágrafo com 2+ frases numa linha: ' + out);
@@ -800,7 +802,7 @@ test('v1.2.960 / não quebrar: "Galaxy A17", "Redmi A7 Pró", "Redmi A5" não vi
 
 // ---------- v1.2.961: link novo da PayJoy (pedido do dono 04/12 11:26) — vem da configuração e sai inteiro, numa linha só ----------
 const PAYJOY_LINK_20261204 = 'https://www.payjoy.com/br/pfsh-valueprop?utm_source=admin_br&utm_medium=admin_link&utm_campaign=admin_br_admin_link&utm_content=27813';
-test('v1.2.961: pedido do link da PayJoy → o texto sai com o link novo completo, sem quebrar a URL (linhas curtas)', { skip }, () => {
+test('v1.2.961: pedido do link da PayJoy → o texto sai com o link novo completo, sem quebrar a URL (linhas curtas)', { skip: skipPayjoyFora }, () => {
   assert.equal(rep.config.payjoy_analysis_url, PAYJOY_LINK_20261204, 'fixture com o link atual');
   const out = pagamento('quero fazer pela payjoy, me manda o link', rep.recent.filter((r) => !/Imagem|PayJoy/.test(r.text))).output;
   assert.ok(out.includes(PAYJOY_LINK_20261204), out);
@@ -810,7 +812,7 @@ test('v1.2.961: pedido do link da PayJoy → o texto sai com o link novo complet
 });
 
 // ---------- v1.2.963: texto da PayJoy sem "Se a página mostrar outra loja..." (pedido do dono 04/12 17:08, payjoy-no-other-store-v1) ----------
-test('v1.2.963: link da PayJoy → sem "outra loja"; pedido do print e o cálculo em linhas separadas', { skip }, () => {
+test('v1.2.963: link da PayJoy → sem "outra loja"; pedido do print e o cálculo em linhas separadas', { skip: skipPayjoyFora }, () => {
   assert.doesNotMatch(code('Pagamento - Politica'), /outra loja|fale comigo antes de prosseguir/i, 'a frase não pode sobrar em nenhum caminho do nó');
   const out = pagamento('quero fazer pela payjoy, me manda o link', rep.recent.filter((r) => !/Imagem|PayJoy/.test(r.text))).output;
   assert.doesNotMatch(out, /outra loja/i, out);
@@ -820,7 +822,7 @@ test('v1.2.963: link da PayJoy → sem "outra loja"; pedido do print e o cálcul
 });
 
 // ---------- v1.2.964: link da PayJoy numa mensagem só dele (pedido do dono 04/12 17:39, caso 87 8809-7315, payjoy-link-own-message-v1) ----------
-test('v1.2.964: "Ss" depois da oferta do link → 1ª mensagem "Claro! 😊 / ...pelo link abaixo: 👇", 2ª mensagem só o link inteiro', { skip }, () => {
+test('v1.2.964: "Ss" depois da oferta do link → 1ª mensagem "Claro! 😊 / ...pelo link abaixo: 👇", 2ª mensagem só o link inteiro', { skip: skipPayjoyFora }, () => {
   const out = pagamento('quero fazer pela payjoy, me manda o link', rep.recent.filter((r) => !/Imagem|PayJoy/.test(r.text))).output;
   const msgs = dividirUsado('quero fazer pela payjoy, me manda o link', out).split(' | ').map((m) => m.trim());
   const at = msgs.indexOf(PAYJOY_LINK_20261204);

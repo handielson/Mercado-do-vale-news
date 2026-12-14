@@ -1,4 +1,7 @@
 
+## v1.2.1177-payjoy-fora — 2026-12-14
+- Robô n8n: PayJoy fora do ar — qualquer resposta da PayJoy vira o aviso "fora do ar, assim que voltar avisamos"; na lista de formas de pagamento o boleto aparece fora do ar; sem lembrete da PayJoy. Reativar: PAYJOY_FORA_V1 = false.
+
 ## v1.2.1176-tv-ajuste-ficha — 2026-12-14
 - TV da loja: foto do card grande maior (34% do card).
 - TV da loja: ficha com até 5 itens curtos, sem vazar do quadro.
