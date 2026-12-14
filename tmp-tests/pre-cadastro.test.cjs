@@ -93,6 +93,15 @@ test('completar: produção, condição, mínimo, crossdocking e CEST só em ina
   const s1 = puts[0][1]; assert.ok(!('midia' in s1), 'v4: completar não manda mídia'); assert.equal(s1.tipoProducao, 'T'); assert.equal(s1.condicao, 1); assert.deepEqual(s1.estoque, { minimo: 1, crossdocking: 1 }); assert.equal(s1.tributacao.cest, '12.007.00');
   const p2 = puts[1][1]; assert.equal(p2.variacoes[0].tipoProducao, 'T'); assert.equal(p2.variacoes[0].estoque.crossdocking, 1); assert.equal(p2.tributacao, undefined);
 });
+test('foto com forcar troca a foto mesmo se já tiver (só inativo)', async () => {
+  const puts = []; const pool = { async query() { return [[]]; } };
+  const p = { id: 7, codigo: 'F7', situacao: 'I', formato: 'S', midia: { imagens: { internas: [{ link: 'x' }] } } };
+  const cli = { async get(q) { return /codigos/.test(q) ? { status: 200, json: { data: [p] } } : { status: 200, json: { data: p } }; }, async post() {}, async put(q, b) { puts.push(b); return { status: 200, json: {} }; } };
+  const api = createPreCadastro({ pool, bling: cli, pausaMs: 0 });
+  assert.equal((await api.preCadastro({ modo: 'foto', fotos: [{ sku: 'F7', imagem: 'https://x/f.jpg' }] })).feitos.length, 0);
+  assert.equal((await api.preCadastro({ modo: 'foto', forcar: true, fotos: [{ sku: 'F7', imagem: 'https://x/f.jpg' }] })).feitos.length, 1);
+  assert.deepEqual(puts[0].midia.imagens, { imagensURL: [{ link: 'https://x/f.jpg' }] });
+});
 test('SKU repetido na lista é recusado', async () => {
   const { api } = fake();
   await assert.rejects(api.preCadastro({ modo: 'criar', itens: [SIMPLES, SIMPLES] }), /repetido/);
