@@ -1,3 +1,10 @@
+# v1.2.1171-tv-fundo
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
+TV: páginas por marca no fundo que o dono escolheu. Registro: `docs/versoes/2026-12-14-v1.2.1171-tv-fundo.md`.
+
+---
+
 # v1.2.1170-tv-poucos
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).

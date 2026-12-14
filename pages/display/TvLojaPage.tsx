@@ -97,23 +97,23 @@ function Catalogo({ cat, pagina, porTela }: { cat: TvCatalogo; pagina: { marca: 
   const n = Math.min(porTela, Math.max(1, pagina.modelos.length));
   const cols = n <= 2 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4;
   const linhas = Math.ceil(n / cols);
-  const altura = Math.floor((1080 - 312 - 36 - (linhas - 1) * 18) / linhas);
+  // tv-loja-v4 (dono: "pode colocar por cima do fundo, que coloquei"): mesmo fundo da tela do aparelho (logo no canto), sem o título; cards mais altos
+  const altura = Math.floor((1080 - 236 - 44 - (linhas - 1) * 18) / linhas);
   return (
     <>
-      <img src="/tv-loja-arte/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-      <div style={{ position: 'absolute', left: 150, top: 236, width: 1620, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
+      <img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <div style={{ position: 'absolute', left: 150, top: 150, width: 1380, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
-          <h1 style={{ margin: 0, fontSize: 42, fontWeight: 900, letterSpacing: '-0.01em' }}>Nossos smartphones</h1>
           <div style={{ display: 'flex', gap: 8 }}>
             {cat.marcas.filter((b) => b.modelos.length).map((b) => (
-              <span key={b.marca} style={{ fontSize: 20, fontWeight: 900, padding: '6px 16px', borderRadius: 10, ...(b.marca === pagina.marca ? { background: AZUL, color: '#FFFFFF' } : { color: AZUL, background: 'rgba(255,255,255,0.6)' }) }}>{b.marca}</span>
+              <span key={b.marca} style={{ fontSize: 26, fontWeight: 900, padding: '8px 22px', borderRadius: 12, ...(b.marca === pagina.marca ? { background: AZUL, color: '#FFFFFF' } : { color: AZUL, background: 'rgba(255,255,255,0.6)' }) }}>{b.marca}</span>
             ))}
           </div>
           {pagina.total > 1 && <span style={{ fontSize: 18, fontWeight: 800 }}>{pagina.n}/{pagina.total}</span>}
         </div>
-        <div style={{ fontSize: 18, fontWeight: 700, color: LARANJA, textAlign: 'right' }}>Preço no Pix · ou em 12x no cartão<br />Peça no balcão para ver em detalhes</div>
+        <div style={{ fontSize: 22, fontWeight: 800, color: LARANJA, textAlign: 'right' }}>Preço no Pix · ou em 12x no cartão<br />Peça no balcão para ver em detalhes</div>
       </div>
-      <div style={{ position: 'absolute', left: 150, top: 312, width: 1620, display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 18 }}>
+      <div style={{ position: 'absolute', left: 150, top: 236, width: 1620, display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 18 }}>
         {pagina.modelos.map((m) => (linhas <= 2 ? <CardGrande key={m.id} m={m} altura={altura} /> : <Card key={m.id} m={m} />))}
       </div>
     </>
@@ -296,10 +296,10 @@ export default function TvLojaPage() {
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }} data-tv-loja>
       <div style={{ width: 1920, height: 1080, flex: 'none', transform: `scale(${escala})`, position: 'relative', overflow: 'hidden', fontFamily: 'Inter, system-ui, sans-serif', color: AZUL, background: '#C6E4FA' }}>
-        {!token ? <><img src="/tv-loja-arte/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /><Parear onToken={trocarToken} /></>
+        {!token ? <><img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /><Parear onToken={trocarToken} /></>
           : cat && modelo ? <Modelo key={modelo.id} m={modelo} cat={cat} />
           : visivel && pagina ? <Catalogo cat={visivel} pagina={pagina} porTela={prog.cardsPorTela} />
-          : <img src="/tv-loja-arte/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+          : <img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       </div>
     </div>
   );
