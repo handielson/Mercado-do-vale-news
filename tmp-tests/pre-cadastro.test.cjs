@@ -79,7 +79,7 @@ test('foto no pai com variações: manda as variações como vieram (sem estoque
   const cli = { async get(p) { return /codigos/.test(p) ? { status: 200, json: { data: [pai] } } : { status: 200, json: { data: pai } }; }, async post() {}, async put(p, b) { puts.push(b); return { status: 200, json: {} }; } };
   const r = await createPreCadastro({ pool, bling: cli, pausaMs: 0 }).preCadastro({ modo: 'foto', fotos: [{ sku: 'P5', imagem: 'https://x/p.jpg' }] });
   assert.equal(r.feitos.length, 1);
-  assert.deepEqual(puts[0].variacoes, [{ id: 6, codigo: 'P5-1', midia: { imagens: { internas: [{ link: 'v' }] } } }]);
+  assert.deepEqual(puts[0].variacoes, [{ id: 6, codigo: 'P5-1' }]); // v4: sem estoque e sem mídia (o Bling mantém a foto da variação)
 });
 test('completar: produção, condição, mínimo, crossdocking e CEST só em inativo; família leva nas variações', async () => {
   const puts = []; const pool = { async query() { return [[]]; } };
@@ -90,7 +90,7 @@ test('completar: produção, condição, mínimo, crossdocking e CEST só em ina
     async post() {}, async put(p, b) { puts.push([p, b]); return { status: 200, json: {} }; } };
   const r = await createPreCadastro({ pool, bling: cli, pausaMs: 0 }).preCadastro({ modo: 'completar', skus: ['S1', 'P2', 'A3'], campos: { tipoProducao: 'T', condicao: 1, minimo: 1, crossdocking: 1 }, cest: { S1: '12.007.00' } });
   assert.deepEqual(r.feitos.map((x) => x.sku), ['S1', 'P2']); assert.deepEqual(r.pulados.map((x) => x.sku), ['A3']);
-  const s1 = puts[0][1]; assert.equal(s1.tipoProducao, 'T'); assert.equal(s1.condicao, 1); assert.deepEqual(s1.estoque, { minimo: 1, crossdocking: 1 }); assert.equal(s1.tributacao.cest, '12.007.00');
+  const s1 = puts[0][1]; assert.ok(!('midia' in s1), 'v4: completar não manda mídia'); assert.equal(s1.tipoProducao, 'T'); assert.equal(s1.condicao, 1); assert.deepEqual(s1.estoque, { minimo: 1, crossdocking: 1 }); assert.equal(s1.tributacao.cest, '12.007.00');
   const p2 = puts[1][1]; assert.equal(p2.variacoes[0].tipoProducao, 'T'); assert.equal(p2.variacoes[0].estoque.crossdocking, 1); assert.equal(p2.tributacao, undefined);
 });
 test('SKU repetido na lista é recusado', async () => {

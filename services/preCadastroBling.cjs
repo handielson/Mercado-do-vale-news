@@ -88,7 +88,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         const payload = { ...d, midia: { ...(d.midia || {}), imagens: { imagensURL: [{ link: u }] } } };
         delete payload.estoque;
         // produto com variações: o Bling exige as variações no PUT; vão como vieram do GET (sem estoque). Sem variações: só a foto deste.
-        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v }; delete c.estoque; return c; });
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v }; delete c.estoque; delete c.midia; return c; }); // v4: sem mídia (mantém a foto de cada variação)
         else delete payload.variacoes;
         const r = await chamar(() => bling.put(`produtos/${id}`, payload));
         if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
@@ -109,6 +109,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     const cest = body.cest && typeof body.cest === 'object' ? body.cest : {};
     const aplicar = (o, sku) => {
       const x = { ...o };
+      delete x.midia; // pre-cadastro-v4: o PUT com a mídia do GET (internas = links temporários do S3) apagava as fotos; sem 'midia' o Bling mantém
       if (c.tipoProducao === 'T' || c.tipoProducao === 'P') x.tipoProducao = c.tipoProducao;
       if ([0, 1, 2].includes(c.condicao)) x.condicao = c.condicao;
       if (c.minimo != null || c.crossdocking != null) {
