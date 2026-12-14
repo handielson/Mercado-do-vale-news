@@ -145,3 +145,30 @@ test('ler: devolve nome, marca, variações e se é pré-cadastro', async () => 
   const r = await api.preCadastro({ modo: 'ler', skus: ['CA15'] });
   assert.equal(r.itens[0].preCadastro, true); assert.equal(r.itens[0].marca, 'AGOLD'); assert.deepEqual(r.itens[0].variacoes, [{ sku: 'CA15-2', nome: 'Conector:Lightning' }]);
 });
+
+// pre-cadastro-v5: entradas (webhook do Bling, operação E) e backup da descrição completa
+test('entradas: soma por produto, liga ao MdV, novo x reposição; produto fora do MdV consulta o Bling', async () => {
+  const agora = Date.now();
+  const pool = { async query(sql) {
+    if (/bling_stock_webhook_inbox/.test(sql)) return [[{ bling_id: '11', qtd: 3, received_at: new Date(agora - 5000) }, { bling_id: '11', qtd: 2, received_at: new Date(agora - 4000) }, { bling_id: '22', qtd: 10, received_at: new Date(agora - 3000) }, { bling_id: '33', qtd: 1, received_at: new Date(agora - 2000) }]];
+    if (/FROM products p LEFT JOIN categories/.test(sql)) return [[{ id: 1, sku: 'A1', name: 'Capa X', bling_id: '11', stock_quantity: 9, status: 'active', created_at: new Date(agora - 30 * 864e5), description: '<p>Capa <b>boa</b></p>', categoria: 'Capas' },
+      { id: 2, sku: 'B2', name: 'Cabo Y', bling_id: '22', stock_quantity: 10, status: 'active', created_at: new Date(agora - 864e5), description: '', categoria: 'Cabos' }]];
+    return [[]]; } };
+  const api = createPreCadastro({ pool, bling: { async get(p) { return { status: 200, json: { data: { codigo: 'C3', nome: 'Novo Z', situacao: 'I', descricaoCurta: 'básica' } } }; } }, pausaMs: 0 });
+  const r = await api.preCadastro({ modo: 'entradas', desde: new Date(agora - 864e5).toISOString() });
+  const por = Object.fromEntries(r.itens.map((e) => [e.blingId, e]));
+  assert.equal(por['11'].quantidade, 5); assert.equal(por['11'].tipo, 'reposicao'); assert.equal(por['11'].mdv.descricao, 'Capa boa');
+  assert.equal(por['22'].tipo, 'novo'); assert.equal(por['33'].mdv, null); assert.equal(por['33'].bling.codigo, 'C3');
+});
+test('backup: só grava quando a nova é maior e ainda não está lá; ativo também; estoque fora do PUT', async () => {
+  const puts = [];
+  const atual = { a: 'curta', b: 'x'.repeat(500) };
+  const cli = { async get(path) { const c = decodeURIComponent((path.match(/codigos\[\]=([^&]+)/) || [])[1] || '');
+      if (c) return { status: 200, json: { data: [{ codigo: c, id: c === 'A' ? 1 : 2 }] } };
+      const id = path.split('/')[1]; return { status: 200, json: { data: { id, situacao: 'A', formato: 'S', estoque: { minimo: 1 }, descricaoCurta: id === '1' ? atual.a : atual.b } } }; },
+    async put(path, body) { puts.push({ path, body }); return { status: 200, json: {} }; } };
+  const api = createPreCadastro({ pool: { async query() { return [[]]; } }, bling: cli, pausaMs: 0 });
+  const r = await api.preCadastro({ modo: 'backup', itens: [{ sku: 'A', descricao: 'D'.repeat(200) }, { sku: 'B', descricao: 'E'.repeat(200) }, { sku: 'C', descricao: 'curta' }] });
+  assert.deepEqual(r.feitos.map((f) => f.sku), ['A']); assert.equal(puts.length, 1); assert.equal(puts[0].body.estoque, undefined);
+  assert.deepEqual(r.pulados.map((p) => p.motivo), ['a do Bling já é maior', 'descrição curta demais']);
+});

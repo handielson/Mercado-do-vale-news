@@ -1,4 +1,7 @@
 
+## v1.2.1190-bling-entradas-backup — 2026-12-14
+- API do pré-cadastro: modo 'entradas' (entradas de estoque do Bling por produto, para a Bia do Bling) e modo 'backup' (descrição completa no Bling, ativo ou inativo, só quando é maior).
+
 ## v1.2.1189-tv-ficha-fonte — 2026-12-14
 - Ficha da TV / blueprint: o valor de cada card usa a maior fonte que cabe na largura e na altura (processador e vídeo não cortam mais); layout tv-ficha-2 (a Bruna gera os blueprints de novo).
 

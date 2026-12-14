@@ -13,7 +13,7 @@
 //   'validar' não grava nada: devolve os payloads, os SKUs que já existem (MdV e Bling) e, com referenciaSku, a forma de um produto
 //   que já existe no Bling (para conferir os campos). 'criar' = POST /produtos no Bling, um por vez; SKU que já existe é pulado.
 // Nunca apaga nem altera produto que já existe.
-const MARK = 'pre-cadastro-v1'; // v4 (13/12): modos 'ler' e 'descricao' (Débora no Bling)
+const MARK = 'pre-cadastro-v1'; // v4 (13/12): modos 'ler' e 'descricao' (Débora no Bling); v5 (14/12): 'entradas' e 'backup' (Bia do Bling)
 const { midiaPreservada } = require('./blingMidia.cjs'); // bling-midia-v1
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const txt = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -187,6 +187,86 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     }
     return { ok: true, modo: 'descricao', feitos, pulados, erros };
   }
+  /**
+   * pre-cadastro-v5 (14/12/2026, dono: "precisamos que algum agente fique sempre pegando o que damos entrada no bling, de novas entradas
+   * até as reposições de estoque" / "a descrição que colocaram no bling foi bem básica, preciso da descrição completa, para termos como
+   * um backup" / "junta o que tiver dos marketplaces e coloca lá"). Para a 📥 Bia do Bling (painel do CCE):
+   *   {modo: 'entradas', desde: ISO, limite?}: entradas de estoque (webhook do Bling, operação E) desde a data, por produto, com o
+   *     produto do MdV (ou o do Bling, quando ainda não está no MdV) e a descrição do MdV.
+   *   {modo: 'backup', itens: [{sku, descricao}], forcar?}: grava a descrição completa no Bling (ativo ou inativo) só quando ela é
+   *     maior que a atual e ainda não está lá. Fotos voltam no PUT (bling-midia-v1); estoque nunca vai no PUT.
+   */
+  const limpaHtml = (v) => String(v || '').replace(/<br\s*\/?>(?!\n)/gi, '\n').replace(/<\/(p|li|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim();
+  async function entradas(body = {}) {
+    const desde = new Date(body.desde || Date.now() - 24 * 3600e3);
+    if (Number.isNaN(desde.getTime())) throw fail('desde inválido');
+    const limite = Math.min(200, Math.max(1, Number(body.limite) || 100));
+    const rows = await q(`SELECT JSON_UNQUOTE(JSON_EXTRACT(payload,'$.data.produto.id')) AS bling_id,
+        CAST(JSON_UNQUOTE(JSON_EXTRACT(payload,'$.data.quantidade')) AS DECIMAL(12,3)) AS qtd, received_at
+      FROM bling_stock_webhook_inbox
+      WHERE received_at > ? AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.event')) IN ('stock.created','stock.updated')
+        AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.data.operacao')) = 'E'
+      ORDER BY received_at LIMIT 2000`, [desde]);
+    const por = new Map(); let ate = desde.toISOString();
+    for (const r of rows) {
+      const id = txt(r.bling_id, 20); if (!/^\d+$/.test(id)) continue;
+      const e = por.get(id) || { blingId: id, quantidade: 0, eventos: 0, ultima: '' };
+      e.quantidade += Number(r.qtd) || 0; e.eventos += 1; e.ultima = new Date(r.received_at).toISOString(); por.set(id, e);
+      if (e.ultima > ate) ate = e.ultima;
+    }
+    const lista = [...por.values()].slice(0, limite);
+    const ids = lista.map((e) => e.blingId);
+    const prods = ids.length ? await q(`SELECT p.id, p.sku, p.name, p.bling_id, p.stock_quantity, p.status, p.created_at, p.description, p.parent_id, c.name AS categoria
+      FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE p.bling_id IN (${ids.map(() => '?').join(',')})`, ids) : [];
+    const porBling = new Map(prods.map((p) => [String(p.bling_id), p]));
+    let consultas = 0;
+    for (const e of lista) {
+      const p = porBling.get(e.blingId);
+      if (p) {
+        e.mdv = { id: String(p.id), sku: txt(p.sku, 60), nome: txt(p.name, 200), categoria: txt(p.categoria, 80), estoque: Number(p.stock_quantity) || 0,
+          status: txt(p.status, 20), criadoEm: p.created_at ? new Date(p.created_at).toISOString() : null, paiId: p.parent_id ? String(p.parent_id) : null,
+          descricao: limpaHtml(p.description).slice(0, 6000) };
+        e.tipo = e.mdv.criadoEm && Date.now() - new Date(e.mdv.criadoEm).getTime() < 7 * 24 * 3600e3 ? 'novo' : 'reposicao';
+      } else {
+        e.mdv = null; e.tipo = 'novo';
+        if (consultas < 10) {
+          consultas += 1;
+          const g = await chamar(() => bling.get(`produtos/${e.blingId}`));
+          const d = okBling(g) ? (g.json?.data || {}) : null;
+          e.bling = d ? { codigo: txt(d.codigo, 60), nome: txt(d.nome, 200), situacao: d.situacao, descricao: String(d.descricaoCurta || '').slice(0, 300) } : null;
+        }
+      }
+    }
+    return { ok: true, modo: 'entradas', desde: desde.toISOString(), ate, itens: lista };
+  }
+  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  async function backup(body = {}) {
+    if (typeof bling.put !== 'function') throw fail('Bling indisponível nesta API.', 503);
+    const lista = (Array.isArray(body.itens) ? body.itens : []).slice(0, 5);
+    const feitos = []; const pulados = []; const erros = [];
+    for (const it of lista) {
+      const sku = txt(it?.sku, 60); const texto = String(it?.descricao ?? '').replace(/\r/g, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 9000);
+      try {
+        if (!sku || texto.length < 80) { pulados.push({ sku, motivo: 'descrição curta demais' }); continue; }
+        const id = await idNoBling(sku); if (!id) { pulados.push({ sku, motivo: 'não está no Bling' }); continue; }
+        const g = await chamar(() => bling.get(`produtos/${id}`)); if (!okBling(g)) { erros.push({ sku, erro: erroBling(g) }); continue; }
+        const d = g.json?.data || {};
+        const atual = String(d.descricaoCurta || '');
+        if (norm(atual).includes(norm(texto))) { pulados.push({ sku, motivo: 'já está no Bling' }); continue; }
+        if (body.forcar !== true && norm(limpaHtml(atual)).length >= norm(texto).length) { pulados.push({ sku, motivo: 'a do Bling já é maior' }); continue; }
+        const payload = { ...d, descricaoCurta: texto, midia: midiaPreservada(d) };
+        delete payload.estoque;
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: texto, midia: midiaPreservada(v) }; delete c.estoque; return c; });
+        else delete payload.variacoes;
+        const r = await chamar(() => bling.put(`produtos/${id}`, payload));
+        if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
+        feitos.push({ sku, blingId: id, antes: atual.length, depois: texto.length });
+      } catch (e) { erros.push({ sku, erro: txt(e?.message || e, 300) }); }
+    }
+    return { ok: true, modo: 'backup', feitos, pulados, erros };
+  }
+
   async function forma(sku) {
     const [p] = await q('SELECT bling_id FROM products WHERE UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [txt(sku, 60)]);
     if (!p?.bling_id) return null;
@@ -203,6 +283,8 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     if (body.modo === 'completar') return completar(body);
     if (body.modo === 'ler') return ler(body); // pre-cadastro-v4
     if (body.modo === 'descricao') return descricao(body);
+    if (body.modo === 'entradas') return entradas(body); // pre-cadastro-v5
+    if (body.modo === 'backup') return backup(body); // pre-cadastro-v5
     const modo = body.modo === 'criar' ? 'criar' : 'validar';
     if (!bling || typeof bling.get !== 'function' || typeof bling.post !== 'function') throw fail('Bling indisponível nesta API.', 503);
     const itens = (Array.isArray(body.itens) ? body.itens : []).slice(0, 40);
