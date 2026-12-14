@@ -208,7 +208,7 @@ function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[];
   const principal = cores[ativa]?.foto || m.foto;
   const vars = m.variacoes.slice(0, 3);
   const nums = quatroDestaques(m);
-  const altVar = Math.floor((960 - 250 - 2 * 16) / 3); // tv-loja-v10: o rodapé (site) fica embaixo; v12: começa abaixo do logo
+  const altVar = vars.length >= 3 ? Math.floor((960 - 250 - 2 * 16) / 3) : 270; // tv-loja-v10/v12; v15: 1–2 memórias = card mais alto
   const nomeTam = m.nome.length > 16 ? 60 : 80;
   return (
     <>
@@ -245,11 +245,11 @@ function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[];
       <div style={{ position: 'absolute', left: 1316, top: 250, width: 556, height: 710, display: 'flex', flexDirection: 'column', justifyContent: vars.length < 3 ? 'center' : 'flex-start', gap: 16 }}>
         {vars.map((v) => (
           <div key={v.curta} style={{ height: altVar, background: '#FFFFFF', borderRadius: 26, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, boxSizing: 'border-box', padding: '8px 16px', textAlign: 'center' }}>
-            <div style={{ fontSize: 34, fontWeight: 800, color: '#14214D' }}>{v.longa.replace('GB + ', ' GB + ').replace(/(\d)(GB|TB)$/, '$1 $2')}</div>
-            <div style={{ fontSize: 24, color: '#14214D' }}>{v.cores.map((c) => c.nome).join(' • ')}</div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}><span style={{ fontSize: 58, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.05 }}>{real(v.pix)}</span><span style={{ fontSize: 26, fontWeight: 800 }}>no Pix</span></div>
-            {v.cartao && <div style={{ fontSize: 32, fontWeight: 900, color: LARANJA }}>{v.cartao.parcelas}x de {real(v.cartao.parcela)}</div>}
-            {v.cartao && <div style={{ fontSize: 23, color: CINZA }}>Total no cartão {real(v.cartao.total)}</div>}
+            <div style={{ fontSize: 34, fontWeight: 800, color: '#14214D', lineHeight: 1.15 }}>{v.longa.replace('GB + ', ' GB + ').replace(/(\d)(GB|TB)$/, '$1 $2')}</div>
+            <div style={{ fontSize: 24, color: '#14214D', lineHeight: 1.15 }}>{v.cores.map((c) => c.nome).join(' • ')}</div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 2, lineHeight: 1.05 }}><span style={{ fontSize: 58, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.05 }}>{real(v.pix)}</span><span style={{ fontSize: 26, fontWeight: 800 }}>no Pix</span></div>
+            {v.cartao && <div style={{ fontSize: 32, fontWeight: 900, color: LARANJA, lineHeight: 1.15 }}>{v.cartao.parcelas}x de {real(v.cartao.parcela)}</div>}
+            {v.cartao && <div style={{ fontSize: 23, color: CINZA, lineHeight: 1.15 }}>Total no cartão {real(v.cartao.total)}</div>}
           </div>
         ))}
       </div>

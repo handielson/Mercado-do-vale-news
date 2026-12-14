@@ -1,4 +1,7 @@
 
+## v1.2.1191-tv-preco-cabe — 2026-12-14
+- TV da loja: "Total no cartão" não sai mais do card de preço (altura das linhas fixa; com 1 ou 2 memórias o card fica mais alto).
+
 ## v1.2.1190-bling-entradas-backup — 2026-12-14
 - API do pré-cadastro: modo 'entradas' (entradas de estoque do Bling por produto, para a Bia do Bling) e modo 'backup' (descrição completa no Bling, ativo ou inativo, só quando é maior).
 
