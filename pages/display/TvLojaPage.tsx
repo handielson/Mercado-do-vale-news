@@ -190,10 +190,12 @@ const coresDe = (m: TvModelo) => {
 };
 /** Os 4 números grandes da tela do aparelho (tela, Hz, câmera, bateria; falta algum, entra o próximo da ficha). Pura. */
 export function quatroDestaques(m: TvModelo) {
-  const f = m.ficha || []; const pref = ['display', 'celular_fps_display', 'cam_principal_mpx', 'battery_mah', 'chipset', 'nfc', 'carregamento', 'rede_operadora'];
+  const f = m.ficha || []; const pref = ['display', 'celular_fps_display', 'cam_principal_mpx', 'battery_mah', 'chipset', 'carregamento', 'rede_operadora', 'cam_selfie_mpx']; // v16: NFC vira selo, não card
   const out = pref.map((k) => f.find((x) => x.chave === k)).filter((x): x is TvFichaItem => !!x && x.valor.length <= 16);
   return out.slice(0, 4);
 }
+/** Tem NFC pela ficha do cadastro ("Sim"). Pura. */
+export const temNfc = (m: TvModelo) => /^sim\b/i.test((m.ficha || []).find((f) => f.chave === 'nfc')?.valor || '');
 const ROTULO_CURTO: Record<string, string> = { display: 'Tela', celular_fps_display: 'Atualização da tela', cam_principal_mpx: 'Câmera principal', battery_mah: 'Bateria' };
 
 /** tv-loja-v8 (dono mandou a arte "Redmi 17 4G"): tela do aparelho em 3 colunas — nome, cores e 4 números | vídeo (ou foto) | memórias e preços. */
@@ -218,7 +220,8 @@ function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[];
         <div style={{ fontSize: nomeTam, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.02, textAlign: 'center', marginTop: 6 }}>{m.nome}</div>
         <div style={{ width: 78, height: 7, borderRadius: 4, background: '#F57C00', margin: '22px 0 14px' }} />
         {/* tv-loja-v9: destaque escolhido no admin (ex.: NFC) — antes ficava nos cards das páginas por marca */}
-        <div style={{ minHeight: 14, marginBottom: 12 }}><Chips itens={destaquesDe(m, destaques)} tam={24} /></div>
+        {/* v16 (dono: "troque esse NFC sim pelo ícone do NFC em outro local da tela"): NFC vira selo com ícone no canto do vídeo */}
+        <div style={{ minHeight: 14, marginBottom: 12 }}><Chips itens={destaquesDe(m, destaques.filter((k) => k !== 'nfc'))} tam={24} /></div>
         <div style={{ display: 'flex', gap: 22, justifyContent: 'center', height: 196 }}>
           {cores.slice(0, 3).map((c, i) => (
             <div key={c.nome} style={{ width: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
@@ -242,6 +245,12 @@ function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[];
         {comVideo ? <video key={m.video} src={m.video} autoPlay muted loop playsInline preload="auto" onPlaying={() => setVideoTocando(true)} onError={() => setVideoFalhou(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: videoTocando ? 1 : 0, transition: 'opacity 300ms' }} />
           : principal ? <img src={principal} alt={m.nome} style={{ width: 540, height: 900, objectFit: 'contain', mixBlendMode: 'multiply' }} /> : null}
       </div>
+      {destaques.includes('nfc') && temNfc(m) && (
+        <div style={{ position: 'absolute', left: 680, top: 28, display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(255,255,255,0.95)', borderRadius: 999, padding: '10px 22px 10px 14px', boxShadow: '0 8px 22px rgba(11,27,143,0.18)' }} data-tv-nfc>
+          <svg role="img" aria-label="NFC" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#F57C00" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8.32a7.43 7.43 0 0 1 0 7.36" /><path d="M9.46 6.21a11.76 11.76 0 0 1 0 11.58" /><path d="M12.91 4.1a15.91 15.91 0 0 1 .01 15.8" /><path d="M16.37 2a20.16 20.16 0 0 1 0 20" /></svg>
+          <span style={{ fontSize: 30, fontWeight: 900, color: AZUL, letterSpacing: '0.04em' }}>NFC</span>
+        </div>
+      )}
       <div style={{ position: 'absolute', left: 1316, top: 250, width: 556, height: 710, display: 'flex', flexDirection: 'column', justifyContent: vars.length < 3 ? 'center' : 'flex-start', gap: 16 }}>
         {vars.map((v) => (
           <div key={v.curta} style={{ height: altVar, background: '#FFFFFF', borderRadius: 26, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, boxSizing: 'border-box', padding: '8px 16px', textAlign: 'center' }}>

@@ -1,4 +1,7 @@
 
+## v1.2.1192-tv-selo-nfc — 2026-12-14
+- TV da loja: "NFC: Sim" embaixo do nome virou selo com o ícone do NFC no canto de cima do vídeo (só quando tem NFC); NFC não ocupa mais um dos 4 cards.
+
 ## v1.2.1191-tv-preco-cabe — 2026-12-14
 - TV da loja: "Total no cartão" não sai mais do card de preço (altura das linhas fixa; com 1 ou 2 memórias o card fica mais alto).
 
