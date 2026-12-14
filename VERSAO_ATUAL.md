@@ -1,4 +1,7 @@
 
+## v1.2.1181-tv-video-sem-capa — 2026-12-14
+- TV da loja: antes do vídeo não aparece mais a foto do produto pai esticada; o vídeo entra quando começa a tocar.
+
 ## v1.2.1180-tv-aparelho-ajuste — 2026-12-14
 - TV da loja (tela do aparelho): fundo claro na coluna do nome (a arte de Natal atrapalhava a leitura), preços abaixo do logo e centralizados, vídeo com link quebrado volta para a foto.
 

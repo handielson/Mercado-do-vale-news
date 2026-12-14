@@ -170,7 +170,8 @@ const ROTULO_CURTO: Record<string, string> = { display: 'Tela', celular_fps_disp
 function Modelo({ m }: { m: TvModelo }) {
   const cores = useMemo(() => coresDe(m), [m]);
   const [videoFalhou, setVideoFalhou] = useState(false);
-  useEffect(() => { setVideoFalhou(false); }, [m.video]);
+  const [videoTocando, setVideoTocando] = useState(false);
+  useEffect(() => { setVideoFalhou(false); setVideoTocando(false); }, [m.video]);
   const comVideo = !!m.video && !videoFalhou;
   const [ativa, setAtiva] = useState(0);
   useEffect(() => { setAtiva(0); if (cores.length < 2 || comVideo) return undefined; const t = setInterval(() => setAtiva((i) => (i + 1) % cores.length), 4000); return () => clearInterval(t); }, [cores, comVideo]);
@@ -206,7 +207,8 @@ function Modelo({ m }: { m: TvModelo }) {
         <div style={{ marginTop: 'auto', fontSize: 25, fontWeight: 800 }}>Peça para ver o aparelho no balcão.</div>
       </div>
       <div style={{ position: 'absolute', left: 656, top: 0, width: 608, height: 1080, background: comVideo ? '#000' : 'rgba(255,255,255,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {comVideo ? <video key={m.video} src={m.video} poster={principal || undefined} autoPlay muted loop playsInline onError={() => setVideoFalhou(true)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        {/* tv-loja-v8b (dono: "antes de mostrar o vídeo abre uma imagem fora do padrão, a foto do pai, fora da proporção"): sem poster; o vídeo só aparece quando começa a tocar */}
+        {comVideo ? <video key={m.video} src={m.video} autoPlay muted loop playsInline preload="auto" onPlaying={() => setVideoTocando(true)} onError={() => setVideoFalhou(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: videoTocando ? 1 : 0, transition: 'opacity 300ms' }} />
           : principal ? <img src={principal} alt={m.nome} style={{ width: 540, height: 900, objectFit: 'contain', mixBlendMode: 'multiply' }} /> : null}
       </div>
       <div style={{ position: 'absolute', left: 1316, top: 215, width: 556, height: 835, display: 'flex', flexDirection: 'column', justifyContent: vars.length < 3 ? 'center' : 'flex-start', gap: 16 }}>
