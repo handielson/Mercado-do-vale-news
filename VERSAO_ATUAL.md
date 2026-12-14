@@ -1,3 +1,10 @@
+# v1.2.1173-tv-marcas
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
+TV: cores das marcas, contraste, parcelamento 22 px; menu TV da loja no topo de Loja Online & Marketing. Registro: `docs/versoes/2026-12-14-v1.2.1173-tv-marcas.md`.
+
+---
+
 # v1.2.1172-tv-paginas
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).

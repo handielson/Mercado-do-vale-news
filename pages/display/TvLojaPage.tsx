@@ -19,6 +19,18 @@ export const TOKEN_TV = '@mdv_tv_display_token'; // tv-loja-v2: a TV pareia igua
 const lerToken = () => { try { return localStorage.getItem(TOKEN_TV) || ''; } catch { return ''; } };
 const gravarToken = (t: string) => { try { if (t) localStorage.setItem(TOKEN_TV, t); else localStorage.removeItem(TOKEN_TV); } catch { /* sem armazenamento */ } };
 const codigoNormal = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); return d.length <= 3 ? d : `${d.slice(0, 3)}-${d.slice(3)}`; };
+// tv-loja-v5 (dono: "coloque as cores que remeta a marca, por exemplo xiaomi é laranja, veja o contraste"): cor de cada marca nas abas
+export function corDaMarca(marca: string): { fundo: string; texto: string } {
+  const m = marca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/poco/.test(m)) return { fundo: '#FFD100', texto: '#111111' };
+  if (/xiaomi|redmi/.test(m)) return { fundo: '#FF6900', texto: '#FFFFFF' };
+  if (/realme/.test(m)) return { fundo: '#FFC915', texto: '#111111' };
+  if (/samsung|galaxy/.test(m)) return { fundo: '#1428A0', texto: '#FFFFFF' };
+  if (/motorola|moto/.test(m)) return { fundo: '#5C92FA', texto: '#FFFFFF' };
+  if (/apple|iphone/.test(m)) return { fundo: '#111111', texto: '#FFFFFF' };
+  if (/infinix/.test(m)) return { fundo: '#2BB673', texto: '#FFFFFF' };
+  return { fundo: '#0B1B8F', texto: '#FFFFFF' };
+}
 export const real = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const corHex = (c: TvCor) => c.hex || '#D5DDF0';
 
@@ -72,18 +84,18 @@ function CardGrande({ m, altura }: { m: TvModelo; altura: number }) {
   const k = Math.min(1.6, Math.max(0.8, altura / 340));
   return (
     <div style={{ background: '#FFFFFF', borderRadius: 24, padding: 16, display: 'flex', gap: 16, boxSizing: 'border-box', height: altura, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', overflow: 'hidden' }}>
-      {m.foto ? <img src={m.foto} alt={m.nome} style={{ width: Math.round(140 * k), height: altura - 32, objectFit: 'contain', flex: 'none', mixBlendMode: 'multiply' }} /> : <div style={{ width: 140, flex: 'none' }} />}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: Math.round(8 * k) }}>
-        <div style={{ fontSize: Math.round(32 * k), fontWeight: 900, lineHeight: 1.05 }}>{m.nome}</div>
+      {m.foto ? <img src={m.foto} alt={m.nome} style={{ width: Math.round(120 * k), height: altura - 32, objectFit: 'contain', flex: 'none', mixBlendMode: 'multiply' }} /> : <div style={{ width: 140, flex: 'none' }} />}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: vars.length > 2 ? 6 : Math.round(8 * k) }}>
+        <div style={{ fontSize: Math.round(28 * k), fontWeight: 900, lineHeight: 1.05 }}>{m.nome}</div>
         {vars.map((v) => (
-          <div key={v.curta} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: `${Math.round(6 * k)}px 14px`, background: '#F1F6FD', borderRadius: 14 }}>
+          <div key={v.curta} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: `${vars.length > 2 ? 4 : Math.round(6 * k)}px 12px`, background: '#F1F6FD', borderRadius: 14 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
-              <span style={{ fontSize: Math.round(20 * k), fontWeight: 800, whiteSpace: 'nowrap' }}>{v.curta}</span>
-              <span style={{ fontSize: Math.round((vars.length > 2 ? 24 : 28) * k), fontWeight: 900, whiteSpace: 'nowrap' }}>{real(v.pix)}</span>
+              <span style={{ fontSize: Math.round(18 * k), fontWeight: 800, whiteSpace: 'nowrap' }}>{v.curta}</span>
+              <span style={{ fontSize: Math.round((vars.length > 2 ? 22 : 25) * k), fontWeight: 900, whiteSpace: 'nowrap' }}>{real(v.pix)}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ display: 'flex', gap: 6 }}>{v.cores.map((c) => <span key={c.nome} title={c.nome} style={{ width: 22, height: 22, borderRadius: '50%', background: corHex(c), border: '3px solid #D5DDF0', boxSizing: 'border-box', display: 'inline-block' }} />)}</span>
-              {v.cartao && <span style={{ fontSize: Math.round(16 * k), fontWeight: 800, color: LARANJA, whiteSpace: 'nowrap' }}>{v.cartao.parcelas}x {real(v.cartao.parcela)} <span style={{ fontWeight: 600, color: CINZA }}>({real(v.cartao.total)})</span></span>}
+              <span style={{ display: 'flex', gap: 6 }}>{v.cores.map((c) => <span key={c.nome} title={c.nome} style={{ width: 20, height: 20, borderRadius: '50%', background: corHex(c), border: '3px solid #D5DDF0', boxSizing: 'border-box', display: 'inline-block' }} />)}</span>
+              {v.cartao && <span style={{ fontSize: 22, fontWeight: 800, color: LARANJA, whiteSpace: 'nowrap' }}>{v.cartao.parcelas}x {real(v.cartao.parcela)} <span style={{ fontWeight: 600, color: CINZA }}>({real(v.cartao.total)})</span></span>}
             </div>
           </div>
         ))}
@@ -106,12 +118,12 @@ function Catalogo({ cat, pagina, porTela }: { cat: TvCatalogo; pagina: { marca: 
         <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
           <div style={{ display: 'flex', gap: 8 }}>
             {cat.marcas.filter((b) => b.modelos.length).map((b) => (
-              <span key={b.marca} style={{ fontSize: 26, fontWeight: 900, padding: '8px 22px', borderRadius: 12, ...(b.marca === pagina.marca ? { background: AZUL, color: '#FFFFFF' } : { color: AZUL, background: 'rgba(255,255,255,0.6)' }) }}>{b.marca}</span>
+              <span key={b.marca} style={{ fontSize: 26, fontWeight: 900, padding: '8px 22px', borderRadius: 12, boxShadow: '0 4px 12px rgba(11,27,143,0.18)', ...(b.marca === pagina.marca ? { background: corDaMarca(b.marca).fundo, color: corDaMarca(b.marca).texto, transform: 'scale(1.12)' } : { color: AZUL, background: '#FFFFFF', border: `3px solid ${corDaMarca(b.marca).fundo}` }) }}>{b.marca}</span>
             ))}
           </div>
           {pagina.total > 1 && <span style={{ fontSize: 18, fontWeight: 800 }}>{pagina.n}/{pagina.total}</span>}
         </div>
-        <div style={{ fontSize: 22, fontWeight: 800, color: LARANJA, textAlign: 'right' }}>Preço no Pix · ou em 12x no cartão<br />Peça no balcão para ver em detalhes</div>
+        <div style={{ fontSize: 22, fontWeight: 800, color: AZUL, textAlign: 'right', background: 'rgba(255,255,255,0.88)', borderRadius: 14, padding: '8px 16px' }}>Preço no Pix · ou em 12x no cartão<br />Peça no balcão para ver em detalhes</div>
       </div>
       <div style={{ position: 'absolute', left: 150, top: 236, width: 1620, display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 18 }}>
         {pagina.modelos.map((m) => (linhas <= 2 ? <CardGrande key={m.id} m={m} altura={altura} /> : <Card key={m.id} m={m} />))}

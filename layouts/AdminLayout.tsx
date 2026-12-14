@@ -187,6 +187,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     {
       title: 'Loja Online & Marketing',
       items: [
+        { to: '/admin/tv-loja', icon: <Tv size={18} />, label: 'TV da loja (totem)', keywords: 'tv loja televisao totem catalogo celulares mostrar natal programacao operar' }, // tv-loja-v1; v5: no topo de Loja Online & Marketing (dono não achava em Integrações)
         { to: '/admin/promotions', icon: <Percent size={18} />, label: 'Promoções', keywords: 'desconto oferta' },
         { to: '/admin/coupons', icon: <Ticket size={18} />, label: 'Cupons', keywords: 'codigo desconto' },
         { to: '/admin/cashback', icon: <Coins size={18} />, label: 'Moedas do Vale', keywords: 'cashback pontos fidelidade' },
@@ -226,7 +227,6 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
         { to: '/admin/whatsapp/novo-bot', icon: <Bot size={18} />, label: 'Novo Bot', keywords: 'n8n novo bot reset bloquear cliente fluxo memoria contexto' },
         { to: '/admin/whatsapp/mensagens', icon: <MessageSquareDashed size={18} />, label: 'Mensagens WhatsApp', keywords: 'whatsapp conversas atendimento mensagens historico humano' },
         { to: '/admin/settings/telegram', icon: <Send size={18} />, label: 'Bot do Telegram', keywords: 'automacoes bot telegram robo respostas' },
-        { to: '/admin/tv-loja', icon: <Tv size={18} />, label: 'TV da loja', keywords: 'tv loja televisao totem catalogo celulares mostrar natal' }, // tv-loja-v1
         { to: '/admin/telegram-agentes', icon: <Send size={18} />, label: 'Telegram dos agentes', keywords: 'telegram agentes botoes aprovar recusar propostas avisos precisa de voce resultados' }, // telegram-agentes-v1
         { to: '/admin/settings/email', icon: <Mail size={18} />, label: 'E-mail', keywords: 'email templates html cadastro promocao compra' },
         { to: '/admin/settings/integrations', icon: <Landmark size={18} />, label: 'Gateways Pagamento', keywords: 'mercado pago pagar.me stripe' },
