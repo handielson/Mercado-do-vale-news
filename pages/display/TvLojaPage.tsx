@@ -61,7 +61,7 @@ function Card({ m }: { m: TvModelo }) {
 function Catalogo({ cat, pagina }: { cat: TvCatalogo; pagina: { marca: string; modelos: TvModelo[]; n: number; total: number } }) {
   return (
     <>
-      <img src="/tv/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <img src="/tv-loja-arte/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
       <div style={{ position: 'absolute', left: 150, top: 236, width: 1620, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
           <h1 style={{ margin: 0, fontSize: 42, fontWeight: 900, letterSpacing: '-0.01em' }}>Nossos smartphones</h1>
@@ -89,7 +89,7 @@ function Modelo({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
   const vars = m.variacoes.slice(0, 4);
   return (
     <>
-      <img src="/tv/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
       <div style={{ position: 'absolute', left: 146, top: 198, width: 1411, height: 705, display: 'flex', gap: 72 }}>
         <div style={{ width: 500, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
           <div style={{ width: 470, height: 470, borderRadius: '50%', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 16px 40px rgba(11,27,143,0.15)' }}>
@@ -190,7 +190,7 @@ export default function TvLojaPage() {
       <div style={{ width: 1920, height: 1080, flex: 'none', transform: `scale(${escala})`, position: 'relative', overflow: 'hidden', fontFamily: 'Inter, system-ui, sans-serif', color: AZUL, background: '#C6E4FA' }}>
         {cat && modelo ? <Modelo m={modelo} cat={cat} />
           : cat && pagina ? <Catalogo cat={cat} pagina={pagina} />
-          : <img src="/tv/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+          : <img src="/tv-loja-arte/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       </div>
     </div>
   );

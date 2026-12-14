@@ -1,3 +1,10 @@
+# v1.2.1162-tv-pasta
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
+TV: pasta das artes tinha o mesmo nome da página /tv. Registro: `docs/versoes/2026-12-14-v1.2.1162-tv-pasta.md`.
+
+---
+
 # v1.2.1161-tv-escala
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
