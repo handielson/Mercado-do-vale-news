@@ -556,3 +556,15 @@ test('shopee-inmetro-na-balanca-v1: só balança de cozinha vai com "N/A – NBR
   assert.equal(ag.opcaoInmetroNA(a, 'Kit 2 Balança Digital de Cozinha 10KG Alta Precisão')?.valueId, 17633);
   for (const n of ['Balança Comercial 40kg', 'Balança de Plataforma 150kg', 'Carregador USB-C 20W', 'Balança Corporal Digital']) assert.equal(ag.opcaoInmetroNA(a, n), null, n);
 });
+
+test('marca-bloqueada-v1: JBL não vai para as plataformas (nome ou marca)', () => {
+  const { marcaBloqueada, motivoMarca } = require('../services/agentMarcaProibida.cjs');
+  const { motivoExclusao } = require('../services/agentMercadoLivreDraft.cjs');
+  for (const n of ['Fone de Ouvido Bluetooth JBL Tune 700', 'Caixa de som jbl go 3', 'Fone JBL'])
+    assert.ok(marcaBloqueada(n), n);
+  for (const n of ['Fone de Ouvido Bluetooth In Ear', 'Caixa de Som Bluetooth 10W', 'Cabo JBLX-2 genérico'])
+    assert.equal(marcaBloqueada(n), '', n);
+  assert.match(motivoExclusao({ id: 'x', name: 'Fone de Ouvido Bluetooth JBL Tune 700 Cor:Verde', category_id: 'c' }), /marca bloqueada pelo dono \("JBL"\)/);
+  assert.match(motivoExclusao({ id: 'y', name: 'Fone sem fio', brand_name: 'JBL', category_id: 'c' }), /marca bloqueada/);
+  assert.match(motivoMarca('Controle Remoto Receptor Alphasat'), /receptor pirata/);
+});

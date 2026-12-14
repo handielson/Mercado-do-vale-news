@@ -136,7 +136,7 @@ function fotosDe(row) {
 /** Motivo para o produto NÃO virar anúncio (celular, tablet, IMEI...) ou '' se pode.
  *  ctx = {categorias: Map, unidades: Map, acessorios?: Set de ids de categoria de acessório}. */
 function motivoExclusao(row, { categorias = new Map(), unidades = new Map(), acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
-  { const m = require('./agentMarcaProibida.cjs').marcaProibida(row.name, row.brand_name); if (m) return `marca de receptor pirata proibida nas plataformas ("${m}")`; } // marca-proibida-v1
+  { const m = require('./agentMarcaProibida.cjs').motivoMarca(row.name, row.brand_name); if (m) return m; } // marca-proibida-v1 + marca-bloqueada-v1 (JBL)
   if (Number(unidades.get(String(row.id)) || 0) > 0) return 'unidade serializada (IMEI/serial)';
   const specs = json(row.specs, {}) || {};
   if (plain(specs) && SERIAL_SPECS.some((k) => String(specs[k] || '').trim())) return 'IMEI/serial no cadastro';

@@ -1,3 +1,10 @@
+# v1.2.1158-marca-jbl
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (API).
+JBL bloqueada nas plataformas (trava de marca). Registro: `docs/versoes/2026-12-14-v1.2.1158-marca-jbl.md`.
+
+---
+
 # v1.2.1157-pre-cadastro-descricao
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).

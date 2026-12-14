@@ -7,6 +7,16 @@
 const MARCA_PROIBIDA = /\b(alpha ?sat|aphasat|cine ?box|az ?america|tocom ?(?:sat|link|box)|free ?sky|athomics|duo ?sat|go ?sat|phantom|global ?sat|max ?fly|audisat|mibosat|meoflix|go ?box|nexum|blue ?tv|lexuz|naza ?box|btv|htv|red ?play|my ?tv ?box|iks|sks)\b/i;
 const sem = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 function marcaProibida(...textos) { const m = sem(textos.filter(Boolean).join(' · ')).match(MARCA_PROIBIDA); return m ? m[0] : ''; }
+// marca-bloqueada-v1 (14/12/2026, dono: "precisamos rodar uma exclusão e bloquear para novos envios o que tiver com o nome JBL"):
+// marca famosa que o dono não quer nas plataformas (risco de denúncia de marca/produto falsificado). Trava no nome ou na marca do cadastro.
+const MARCA_BLOQUEADA = /\b(jbl)\b/i;
+function marcaBloqueada(...textos) { const m = sem(textos.filter(Boolean).join(' · ')).match(MARCA_BLOQUEADA); return m ? m[0] : ''; }
+/** Motivo de marca para o produto não ir para as plataformas, ou ''. */
+function motivoMarca(nome, marca) {
+  const p = marcaProibida(nome, marca); if (p) return `marca de receptor pirata proibida nas plataformas ("${p}")`;
+  const b = marcaBloqueada(nome, marca); if (b) return `marca bloqueada pelo dono ("${b}"): não vai para as plataformas`;
+  return '';
+}
 
 function createMlPoliticas({ pool, request }) {
   const fail = (m, s = 400) => Object.assign(new Error(m), { statusCode: s });
@@ -40,4 +50,4 @@ function registerMlPoliticasRoutes(fastify, { pool, authorize, request }) {
   fastify.post('/agent/monitor/ml/item/excluir', rota(api.excluir, 'body'));
   return api;
 }
-module.exports = { MARCA_PROIBIDA, marcaProibida, createMlPoliticas, registerMlPoliticasRoutes };
+module.exports = { MARCA_PROIBIDA, marcaProibida, MARCA_BLOQUEADA, marcaBloqueada, motivoMarca, createMlPoliticas, registerMlPoliticasRoutes };
