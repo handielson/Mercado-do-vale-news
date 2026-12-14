@@ -1,4 +1,8 @@
 
+## v1.2.1185-atalho-tv-loja — 2026-12-14
+- Admin: atalho fixo "TV da loja" nos Mais usados do menu.
+- TV da loja: cards de preço começam abaixo do logo (o logo cobria o primeiro card).
+
 ## v1.2.1184-tv-tablets — 2026-12-14
 - TV da loja: tablets (categoria Tablet, com estoque e preço) entram na TV e no admin, junto da marca.
 

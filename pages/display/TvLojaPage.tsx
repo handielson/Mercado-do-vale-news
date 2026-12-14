@@ -206,7 +206,7 @@ function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[];
   const principal = cores[ativa]?.foto || m.foto;
   const vars = m.variacoes.slice(0, 3);
   const nums = quatroDestaques(m);
-  const altVar = Math.floor((960 - 215 - 2 * 16) / 3); // tv-loja-v10: o rodapé (site) fica embaixo
+  const altVar = Math.floor((960 - 250 - 2 * 16) / 3); // tv-loja-v10: o rodapé (site) fica embaixo; v12: começa abaixo do logo
   const nomeTam = m.nome.length > 16 ? 60 : 80;
   return (
     <>
@@ -240,7 +240,7 @@ function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[];
         {comVideo ? <video key={m.video} src={m.video} autoPlay muted loop playsInline preload="auto" onPlaying={() => setVideoTocando(true)} onError={() => setVideoFalhou(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: videoTocando ? 1 : 0, transition: 'opacity 300ms' }} />
           : principal ? <img src={principal} alt={m.nome} style={{ width: 540, height: 900, objectFit: 'contain', mixBlendMode: 'multiply' }} /> : null}
       </div>
-      <div style={{ position: 'absolute', left: 1316, top: 215, width: 556, height: 745, display: 'flex', flexDirection: 'column', justifyContent: vars.length < 3 ? 'center' : 'flex-start', gap: 16 }}>
+      <div style={{ position: 'absolute', left: 1316, top: 250, width: 556, height: 710, display: 'flex', flexDirection: 'column', justifyContent: vars.length < 3 ? 'center' : 'flex-start', gap: 16 }}>
         {vars.map((v) => (
           <div key={v.curta} style={{ height: altVar, background: '#FFFFFF', borderRadius: 26, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, boxSizing: 'border-box', padding: '8px 16px', textAlign: 'center' }}>
             <div style={{ fontSize: 34, fontWeight: 800, color: '#14214D' }}>{v.longa.replace('GB + ', ' GB + ').replace(/(\d)(GB|TB)$/, '$1 $2')}</div>

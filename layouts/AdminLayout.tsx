@@ -266,7 +266,11 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
   const frequentItems = useMemo(() => {
     const allowed = menuGroups.flatMap(group => group.items).filter(item => !item.adminOnly || customer?.customer_type === 'ADMIN');
-    return computeFrequentMenuItems(navigationLog, allowed, { customerId: customer?.id || null, userId: user?.id || null, limit: 6 });
+    // atalho-fixo-v1 (14/12/2026, dono: "coloque um atalho aqui do TV da Loja"): TV da loja fica sempre nos "Mais usados", no fim
+    const FIXOS = ['/admin/tv-loja'];
+    const fixos = FIXOS.map(to => allowed.find(item => item.to === to)).filter(Boolean) as typeof allowed;
+    const frequentes = computeFrequentMenuItems(navigationLog, allowed.filter(item => !FIXOS.includes(item.to)), { customerId: customer?.id || null, userId: user?.id || null, limit: 6 });
+    return [...frequentes, ...fixos];
   }, [navigationLog, menuGroups, customer?.id, customer?.customer_type, user?.id]);
 
   const filteredGroups = useMemo(() => {
