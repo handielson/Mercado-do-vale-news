@@ -1,4 +1,7 @@
 
+## v1.2.1183-tv-rodape-instagram — 2026-12-14
+- TV da loja: rodapé fixo — Instagram com QR Code no canto inferior esquerdo (no lugar de "Peça para ver o aparelho no balcão") e o site no canto inferior direito, na tela do aparelho e na ficha.
+
 ## v1.2.1182-tv-so-aparelhos — 2026-12-14
 - TV da loja: retiradas as páginas por marca com vários cards; a TV passa só a tela de cada aparelho. O destaque (ex.: NFC) vai para a tela do aparelho, embaixo do nome.
 

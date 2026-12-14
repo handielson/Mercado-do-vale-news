@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { vpsClient } from '@/services/vpsClient';
 import { pdvDisplayService } from '@/services/pdvDisplayService';
 
@@ -153,6 +154,33 @@ function Catalogo({ cat, pagina, porTela, destaques }: { cat: TvCatalogo; pagina
 }
 
 const FUNDO = '/tv-loja-arte/fundo-natal-modelo.webp';
+/** tv-loja-v10 (dono: "deixe fixo no canto inferior esquerdo no lugar da frase 'peça para ver o aparelho no balcão' coloque o instagram
+ * com QR Code para ir ao instagram e no canto inferior direito o site"). */
+function Rodape({ instagram, site }: { instagram: string; site: string }) {
+  const user = String(instagram || '').replace(/^@/, '').trim();
+  return (
+    <>
+      {user && (
+        <div style={{ position: 'absolute', left: 36, bottom: 28, display: 'flex', alignItems: 'center', gap: 16, background: 'rgba(255,255,255,0.95)', borderRadius: 20, padding: '10px 22px 10px 10px', boxShadow: '0 8px 22px rgba(11,27,143,0.12)' }}>
+          <QRCodeSVG value={`https://www.instagram.com/${user}/`} size={108} fgColor={AZUL} level="M" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <svg role="img" aria-label="Instagram" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke={AZUL} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill={AZUL} stroke="none" /></svg>
+              <span style={{ fontSize: 30, fontWeight: 900 }}>@{user}</span>
+            </div>
+            <span style={{ fontSize: 20, fontWeight: 600, color: CINZA }}>Aponte a câmera e siga a gente</span>
+          </div>
+        </div>
+      )}
+      {site && (
+        <div style={{ position: 'absolute', right: 36, bottom: 28, display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(255,255,255,0.95)', borderRadius: 18, padding: '12px 22px', boxShadow: '0 8px 22px rgba(11,27,143,0.12)' }}>
+          <svg role="img" aria-label="Site" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke={AZUL} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" /></svg>
+          <span style={{ fontSize: 30, fontWeight: 900 }}>{site}</span>
+        </div>
+      )}
+    </>
+  );
+}
 const coresDe = (m: TvModelo) => {
   const v = new Map<string, TvCor>(); m.variacoes.forEach((x) => x.cores.forEach((c) => { if (!v.has(c.nome)) v.set(c.nome, c); }));
   const l = [...v.values()]; const i = m.corDestaque ? l.findIndex((c) => c.nome === m.corDestaque) : -1;
@@ -167,7 +195,7 @@ export function quatroDestaques(m: TvModelo) {
 const ROTULO_CURTO: Record<string, string> = { display: 'Tela', celular_fps_display: 'Atualização da tela', cam_principal_mpx: 'Câmera principal', battery_mah: 'Bateria' };
 
 /** tv-loja-v8 (dono mandou a arte "Redmi 17 4G"): tela do aparelho em 3 colunas — nome, cores e 4 números | vídeo (ou foto) | memórias e preços. */
-function Modelo({ m, destaques = [] }: { m: TvModelo; destaques?: string[] }) {
+function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[]; cat: TvCatalogo }) {
   const cores = useMemo(() => coresDe(m), [m]);
   const [videoFalhou, setVideoFalhou] = useState(false);
   const [videoTocando, setVideoTocando] = useState(false);
@@ -178,7 +206,7 @@ function Modelo({ m, destaques = [] }: { m: TvModelo; destaques?: string[] }) {
   const principal = cores[ativa]?.foto || m.foto;
   const vars = m.variacoes.slice(0, 3);
   const nums = quatroDestaques(m);
-  const altVar = Math.floor((1080 - 215 - 30 - 2 * 16) / 3);
+  const altVar = Math.floor((960 - 215 - 2 * 16) / 3); // tv-loja-v10: o rodapé (site) fica embaixo
   const nomeTam = m.nome.length > 16 ? 60 : 80;
   return (
     <>
@@ -189,16 +217,16 @@ function Modelo({ m, destaques = [] }: { m: TvModelo; destaques?: string[] }) {
         <div style={{ width: 78, height: 7, borderRadius: 4, background: '#F57C00', margin: '22px 0 14px' }} />
         {/* tv-loja-v9: destaque escolhido no admin (ex.: NFC) — antes ficava nos cards das páginas por marca */}
         <div style={{ minHeight: 14, marginBottom: 12 }}><Chips itens={destaquesDe(m, destaques)} tam={24} /></div>
-        <div style={{ display: 'flex', gap: 22, justifyContent: 'center', height: 236 }}>
+        <div style={{ display: 'flex', gap: 22, justifyContent: 'center', height: 196 }}>
           {cores.slice(0, 3).map((c, i) => (
             <div key={c.nome} style={{ width: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-              {c.foto ? <img src={c.foto} alt="" style={{ width: 170, height: 190, objectFit: 'contain', mixBlendMode: 'multiply', opacity: !comVideo && i !== ativa && cores.length > 1 ? 0.75 : 1 }} />
-                : <span style={{ width: 120, height: 120, marginTop: 35, borderRadius: '50%', background: corHex(c), border: '6px solid #FFFFFF' }} />}
+              {c.foto ? <img src={c.foto} alt="" style={{ width: 170, height: 150, objectFit: 'contain', mixBlendMode: 'multiply', opacity: !comVideo && i !== ativa && cores.length > 1 ? 0.75 : 1 }} />
+                : <span style={{ width: 110, height: 110, marginTop: 20, borderRadius: '50%', background: corHex(c), border: '6px solid #FFFFFF' }} />}
               <span style={{ fontSize: 26, fontWeight: 800 }}>{c.nome}</span>
             </div>
           ))}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, width: '100%', marginTop: 34 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, width: '100%', marginTop: 20 }}>
           {nums.map((f) => (
             <div key={f.chave} style={{ background: 'rgba(255,255,255,0.92)', borderRadius: 18, padding: '16px 10px', textAlign: 'center', boxShadow: '0 6px 18px rgba(11,27,143,0.08)' }}>
               <div style={{ fontSize: 40, fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1 }}>{f.valor}</div>
@@ -206,14 +234,13 @@ function Modelo({ m, destaques = [] }: { m: TvModelo; destaques?: string[] }) {
             </div>
           ))}
         </div>
-        <div style={{ marginTop: 'auto', fontSize: 25, fontWeight: 800 }}>Peça para ver o aparelho no balcão.</div>
       </div>
       <div style={{ position: 'absolute', left: 656, top: 0, width: 608, height: 1080, background: comVideo ? '#000' : 'rgba(255,255,255,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         {/* tv-loja-v8b (dono: "antes de mostrar o vídeo abre uma imagem fora do padrão, a foto do pai, fora da proporção"): sem poster; o vídeo só aparece quando começa a tocar */}
         {comVideo ? <video key={m.video} src={m.video} autoPlay muted loop playsInline preload="auto" onPlaying={() => setVideoTocando(true)} onError={() => setVideoFalhou(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: videoTocando ? 1 : 0, transition: 'opacity 300ms' }} />
           : principal ? <img src={principal} alt={m.nome} style={{ width: 540, height: 900, objectFit: 'contain', mixBlendMode: 'multiply' }} /> : null}
       </div>
-      <div style={{ position: 'absolute', left: 1316, top: 215, width: 556, height: 835, display: 'flex', flexDirection: 'column', justifyContent: vars.length < 3 ? 'center' : 'flex-start', gap: 16 }}>
+      <div style={{ position: 'absolute', left: 1316, top: 215, width: 556, height: 745, display: 'flex', flexDirection: 'column', justifyContent: vars.length < 3 ? 'center' : 'flex-start', gap: 16 }}>
         {vars.map((v) => (
           <div key={v.curta} style={{ height: altVar, background: '#FFFFFF', borderRadius: 26, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, boxSizing: 'border-box', padding: '8px 16px', textAlign: 'center' }}>
             <div style={{ fontSize: 34, fontWeight: 800, color: '#14214D' }}>{v.longa.replace('GB + ', ' GB + ').replace(/(\d)(GB|TB)$/, '$1 $2')}</div>
@@ -224,6 +251,7 @@ function Modelo({ m, destaques = [] }: { m: TvModelo; destaques?: string[] }) {
           </div>
         ))}
       </div>
+      <Rodape instagram={cat.instagram} site={cat.site} />
     </>
   );
 }
@@ -236,10 +264,10 @@ export function gradeDaFicha(n: number, largura = 1060, altura = 720, gap = 16) 
 }
 
 /** tv-loja-v8 (arte "Galaxy A17 — ficha"): foto grande e todas as características do cadastro em cards. */
-function Especificacoes({ m }: { m: TvModelo }) {
+function Especificacoes({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
   const ficha = m.ficha || [];
   if (!ficha.length) return <EspecificacoesTexto m={m} />;
-  const g = gradeDaFicha(ficha.length);
+  const g = gradeDaFicha(ficha.length, 1060, 680);
   const k = Math.min(1.4, g.h / 150);
   const foto = coresDe(m)[0]?.foto || m.foto;
   return (
@@ -249,7 +277,7 @@ function Especificacoes({ m }: { m: TvModelo }) {
         <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.22em', textTransform: 'uppercase', color: CINZA }}>{m.marca}</div>
         <div style={{ fontSize: 84, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.05 }}>{m.nome}</div>
       </div>
-      {foto && <img src={foto} alt={m.nome} style={{ position: 'absolute', left: 120, top: 250, width: 600, height: 700, objectFit: 'contain', mixBlendMode: 'multiply' }} />}
+      {foto && <img src={foto} alt={m.nome} style={{ position: 'absolute', left: 120, top: 250, width: 600, height: 620, objectFit: 'contain', mixBlendMode: 'multiply' }} />}
       <div style={{ position: 'absolute', left: 790, top: 250, width: 1060, display: 'grid', gridTemplateColumns: `repeat(${g.cols}, ${g.w}px)`, gridAutoRows: `${g.h}px`, gap: 16 }}>
         {ficha.map((f) => (
           <div key={f.chave} style={{ background: 'rgba(255,255,255,0.94)', borderRadius: 22, boxShadow: '0 8px 22px rgba(11,27,143,0.08)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '6px 12px', boxSizing: 'border-box', overflow: 'hidden', gap: Math.round(4 * k) }}>
@@ -260,10 +288,7 @@ function Especificacoes({ m }: { m: TvModelo }) {
           </div>
         ))}
       </div>
-      <div style={{ position: 'absolute', left: 96, bottom: 34, display: 'flex', alignItems: 'center', gap: 14 }}>
-        <span style={{ width: 48, height: 6, borderRadius: 3, background: '#F57C00' }} />
-        <span style={{ fontSize: 26, fontWeight: 800 }}>Peça para ver o aparelho no balcão.</span>
-      </div>
+      <Rodape instagram={cat.instagram} site={cat.site} />
     </>
   );
 }
@@ -494,9 +519,9 @@ export default function TvLojaPage() {
       <div style={{ width: 1920, height: 1080, flex: 'none', transform: `scale(${escala})`, position: 'relative', overflow: 'hidden', fontFamily: 'Inter, system-ui, sans-serif', color: AZUL, background: '#C6E4FA' }}>
         {!token ? <><img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /><Parear onToken={trocarToken} /></>
           : cat && escolhido && estado?.exibir === 'video' && escolhido.video && videoVisto !== `${estado.modelo}:${estado.ate}` ? <VideoAparelho key={`v${estado.ate}`} m={escolhido} onFim={() => setVideoVisto(`${estado?.modelo}:${estado?.ate}`)} />
-          : cat && escolhido && estado?.exibir === 'specs' ? <Especificacoes key={`s${escolhido.id}`} m={escolhido} />
+          : cat && escolhido && estado?.exibir === 'specs' ? <Especificacoes key={`s${escolhido.id}`} m={escolhido} cat={cat} />
           : cat && comparados.length >= 2 ? <Comparar key={`c${estado?.ate}`} ms={comparados} />
-          : cat && modelo ? <Modelo key={modelo.id} m={modelo} destaques={prog.destaques || []} />
+          : cat && modelo ? <Modelo key={modelo.id} m={modelo} destaques={prog.destaques || []} cat={cat} />
           : visivel && pagina ? <Catalogo cat={visivel} pagina={pagina} porTela={prog.cardsPorTela} destaques={prog.destaques || []} />
           : <img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       </div>
