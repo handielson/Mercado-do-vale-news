@@ -142,7 +142,7 @@ export default function TvLojaControlePage() {
           <div className="flex flex-wrap gap-2">
             {(cat?.campos || []).map((c) => { const on = (prog.destaques || []).includes(c.chave); return <button key={c.chave} type="button" onClick={() => alternarDestaque(c.chave)} className={`h-8 rounded-lg px-3 text-xs font-semibold ${on ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>{c.rotulo}</button>; })}
           </div></div>
-        <p className="text-xs text-slate-500">Conteúdo: smartphones à venda (com estoque e preço). Tema: Natal azul. Para tirar um aparelho da rotação, use o olho no card dele abaixo.</p>
+        <p className="text-xs text-slate-500">Conteúdo: smartphones e tablets à venda (com estoque e preço). Tema: Natal azul. Para tirar um aparelho da rotação, use o olho no card dele abaixo.</p>
         <button type="button" disabled={ocupado || !mudou} onClick={() => { void salvarProg(); }} className="flex h-10 items-center gap-2 rounded-lg bg-sky-600 px-4 font-semibold text-white disabled:opacity-40"><Save size={16} /> Salvar programação</button>
       </div>
 

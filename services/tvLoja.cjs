@@ -172,6 +172,10 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
       LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN brands b ON b.id=p.brand LEFT JOIN models m ON m.id=p.model_id
       WHERE p.status='active' ORDER BY p.name,p.id`);
     let ordem = null; try { ordem = loadBrandOrder ? await loadBrandOrder() : null; } catch { ordem = null; }
+    // tv-loja-v11 (dono: "vamos colocar os tablets para mostrar também e na página do admin"): tablet entra na TV como celular
+    // (mesma regra de estoque e preço da lista); a lista de preços do WhatsApp continua só com celulares.
+    const tablet = (r) => /^tablets?\b/.test(norm(r.category_name));
+    for (const r of rows) if (tablet(r)) { r.tv_tablet = 1; r.category_name = 'Smartphones'; }
     const grupos = buildPriceListGroups(rows, null, null, 'cash', ordem);
     const usados = new Set(grupos.flatMap((g) => g.products.map((p) => String(p.id))));
     const comFoto = attachCatalogModelColorImages ? await attachCatalogModelColorImages(rows.filter((r) => usados.has(String(r.id))), 'https://mercadodovale.com.br') : rows;

@@ -1,4 +1,7 @@
 
+## v1.2.1184-tv-tablets — 2026-12-14
+- TV da loja: tablets (categoria Tablet, com estoque e preço) entram na TV e no admin, junto da marca.
+
 ## v1.2.1183-tv-rodape-instagram — 2026-12-14
 - TV da loja: rodapé fixo — Instagram com QR Code no canto inferior esquerdo (no lugar de "Peça para ver o aparelho no balcão") e o site no canto inferior direito, na tela do aparelho e na ficha.
 
