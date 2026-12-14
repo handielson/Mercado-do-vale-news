@@ -69,7 +69,7 @@ function Card({ m }: { m: TvModelo }) {
 /** Card grande (até 8 por tela): ocupa a altura da linha. tv-loja-v3 ("na tv ficou pequeno esses cards"). */
 function CardGrande({ m, altura }: { m: TvModelo; altura: number }) {
   const vars = m.variacoes.slice(0, 3);
-  const k = Math.min(1.25, Math.max(0.8, altura / 340));
+  const k = Math.min(1.6, Math.max(0.8, altura / 340));
   return (
     <div style={{ background: '#FFFFFF', borderRadius: 24, padding: 16, display: 'flex', gap: 16, boxSizing: 'border-box', height: altura, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', overflow: 'hidden' }}>
       {m.foto ? <img src={m.foto} alt={m.nome} style={{ width: Math.round(140 * k), height: altura - 32, objectFit: 'contain', flex: 'none', mixBlendMode: 'multiply' }} /> : <div style={{ width: 140, flex: 'none' }} />}
@@ -93,8 +93,10 @@ function CardGrande({ m, altura }: { m: TvModelo; altura: number }) {
 }
 
 function Catalogo({ cat, pagina, porTela }: { cat: TvCatalogo; pagina: { marca: string; modelos: TvModelo[]; n: number; total: number }; porTela: number }) {
-  const cols = porTela <= 4 ? 2 : porTela <= 6 ? 3 : 4;
-  const linhas = Math.ceil(porTela / cols);
+  // marca com poucos aparelhos: os cards crescem para ocupar a tela (2 = lado a lado, 3–4 = 2×2)
+  const n = Math.min(porTela, Math.max(1, pagina.modelos.length));
+  const cols = n <= 2 ? n : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+  const linhas = Math.ceil(n / cols);
   const altura = Math.floor((1080 - 312 - 36 - (linhas - 1) * 18) / linhas);
   return (
     <>

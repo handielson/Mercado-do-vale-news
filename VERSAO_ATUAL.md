@@ -1,3 +1,10 @@
+# v1.2.1170-tv-poucos
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
+TV: marca com poucos aparelhos ocupa a tela. Registro: `docs/versoes/2026-12-14-v1.2.1170-tv-poucos.md`.
+
+---
+
 # v1.2.1169-tv-cards
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
