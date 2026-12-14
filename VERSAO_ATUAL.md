@@ -1,3 +1,10 @@
+# v1.2.1159-cancelamento-via
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (API).
+Aviso de cancelamento sai também quando só a via de separação saiu. Registro: `docs/versoes/2026-12-14-v1.2.1159-cancelamento-via.md`.
+
+---
+
 # v1.2.1158-marca-jbl
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (API).

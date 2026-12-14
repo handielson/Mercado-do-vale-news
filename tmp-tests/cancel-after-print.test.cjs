@@ -186,3 +186,17 @@ test('deploy: só acrescenta o bloco depois das propostas de estoque, uma vez', 
   assert.throws(() => patch(src.replace('const stockProposalsVps = y;', '')), /stock-proposals/);
   assert.deepEqual(MODULES, ['services/marketplaceCancelAfterPrint.cjs', 'services/stockProposalsServer.cjs', 'services/stockProposalsCore.cjs']);
 });
+
+test('cancel-via-v1: etiqueta não saiu, mas a via de separação saiu (venda anunciada) → aviso de cancelamento sai igual', async () => {
+  const w = world(); const c = w.cap(); await c.tick();
+  w.sales.push({ channel: 'shopee', connection_id: 'primary', external_id: '261214UDFRRKGM', status: 'CANCELLED', changed_at: new Date(w.t), sale_json: JSON.stringify({ details: { items: [{ name: 'Capa', sku: 'AX900', quantity: 1 }] } }) });
+  w.groupSent.add('sale:shopee:primary:261214UDFRRKGM');
+  w.sales.push({ channel: 'shopee', connection_id: 'primary', external_id: 'NUNCAVIU', status: 'CANCELLED', changed_at: new Date(w.t), sale_json: '{}' });
+  assert.equal((await c.tick()).novos, 1);
+  const a = w.alerts.get('cancel:shopee:primary:261214UDFRRKGM');
+  assert.ok(a, 'entrou no aviso');
+  const info = typeof a.info === 'string' ? JSON.parse(a.info) : a.info;
+  assert.equal(info.so_via, true);
+  assert.match(mensagemCancelamento({ ...info, itens: [] }), /Via de separação impressa: .* \(etiqueta não saiu\)/);
+  assert.equal(w.alerts.has('cancel:shopee:primary:NUNCAVIU'), false, 'sem via nem etiqueta: ainda não avisa');
+});

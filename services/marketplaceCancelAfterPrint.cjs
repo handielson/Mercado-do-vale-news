@@ -51,7 +51,7 @@ function mensagemCancelamento(a) {
   if (a.codigo) linhas.push(`🏷️ Código: *${a.codigo}*`);
   linhas.push(`🧾 Pedido: ${a.pedido}`);
   if (a.envio && a.envio !== a.pedido) linhas.push(`📮 ${a.canal === 'tiktok' ? 'Pacote' : 'Envio'}: ${a.envio}`);
-  linhas.push(`🖨️ Etiqueta impressa: ${quando(a.etiqueta_em)}`, `🚫 Cancelado: ${quando(a.cancelado_em)}`, '');
+  linhas.push(a.so_via ? `🖨️ Via de separação impressa: ${quando(a.etiqueta_em)} (etiqueta não saiu)` : `🖨️ Etiqueta impressa: ${quando(a.etiqueta_em)}`, `🚫 Cancelado: ${quando(a.cancelado_em)}`, ''); // cancel-via-v1
   (a.itens || []).forEach((i, n) => {
     if (n) linhas.push('');
     linhas.push(`*${Number(i.qtd || 1)}x* ${i.nome || 'Produto'}${i.variacao ? ` (${i.variacao})` : ''}`);
@@ -82,6 +82,14 @@ function createCancelAfterPrint({ pool, notify = async () => false, now = () => 
       [refDe(r), r.channel, r.connection_id || '', r.external_id, estado, info ? JSON.stringify(info) : null, now()]);
   }
 
+  // cancel-via-v1 (14/12/2026, dono: "o comprovante de cancelamento não está saindo na impressora ZJ"): o pedido 261214UDFRRKGM
+  // teve a via de separação (ZJ/Comprovante) impressa, mas a etiqueta não saiu (NF-e não pronta) e foi cancelado: ninguém foi avisado.
+  // Sem etiqueta, vale a venda anunciada no grupo (a mesma que solta a via de separação): o aviso "CANCELADO — NÃO ENVIAR" sai igual.
+  async function soVia(r) {
+    const [rows] = await pool.query('SELECT sent_at FROM marketplace_group_sent WHERE ref = ? LIMIT 1', [`sale:${r.channel}:${r.connection_id || ''}:${r.external_id}`]);
+    if (!rows?.length) return null;
+    return { etiqueta_em: ms(rows[0].sent_at), envio: '', rastreio: '', codigo_base: r.external_id, pedido_codigo: r.external_id, enviado: false, so_via: true };
+  }
   // Etiqueta impressa? Devolve { etiqueta_em, envio, rastreio, codigo_base, pedido_codigo, enviado } ou null.
   async function etiqueta(r, sale) {
     if (r.channel === 'mercado_livre') {
@@ -183,7 +191,7 @@ function createCancelAfterPrint({ pool, notify = async () => false, now = () => 
         if (!CANCEL.test(String(r.status))) continue;
         try {
           const sale = json(r.sale_json);
-          const et = await etiqueta(r, sale);
+          const et = (await etiqueta(r, sale)) || (await soVia(r)); // cancel-via-v1
           if (!et) { if (now() - (ms(r.changed_at) || now()) > SEM_ETIQUETA_MS) await gravar(r, 'sem_etiqueta'); continue; }
           if (baseline) { await gravar(r, 'baseline'); out.baseline += 1; continue; }
           const [[mv]] = await pool.query('SELECT action FROM marketplace_cancel_moves WHERE channel = ? AND external_id = ? LIMIT 1', [r.channel, r.external_id]);
