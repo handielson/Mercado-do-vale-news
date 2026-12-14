@@ -1,3 +1,10 @@
+# v1.2.1164-app-lote-destino
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (app Android Gestão MDV 0.17.1).
+Transferência em lote: confirmar sem destino não fica mais calado; caixa de origem pode ser o destino. Registro: `docs/versoes/2026-12-14-v1.2.1164-app-lote-destino.md`.
+
+---
+
 # v1.2.1163-tv-rota-nginx
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (Nginx).

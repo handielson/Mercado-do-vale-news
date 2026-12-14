@@ -3194,7 +3194,13 @@ class MainActivity : Activity() {
         val reason = field("Motivo (opcional)").apply {
             setText("Movimentação pelo aplicativo Android")
         }
-        val status = text("Carregando caixas de destino…", 14, pal.muted)
+        val status = text("Carregando caixas de destino…", 16, pal.muted)
+        // lote-destino-v1 (14/12/2026, dono: "estou clicando no confirmar movimentação e não acontece nada"): o aviso saía
+        // cinza e pequeno, igual ao texto de ajuda; agora sai colorido, com Toast, e a tela sobe até o Destino.
+        val say: (String, MdvPalette.Tone) -> Unit = { message, tone ->
+            status.text = message
+            status.setTextColor(pal.accent(tone))
+        }
         val selectedTarget = text("Destino: selecione uma caixa", 16, pal.muted)
         val targetList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3203,14 +3209,19 @@ class MainActivity : Activity() {
         var targetLocationsLoaded = false
         var target: StockLocationBox? = null
         val selectTarget: (StockLocationBox) -> Unit = { location ->
-            if (location.id in sourceLocationIds) {
-                status.text = "O destino não pode ser uma das caixas de origem do lote."
+            val fromHere = lines.count { it.item.locationId == location.id }
+            if (fromHere == lines.size) {
+                say("Todos os itens já estão em ${location.displayName}. Escolha outra caixa.", MdvPalette.Tone.DANGER)
             } else {
                 target = location
                 currentTransferTargetId = location.id
                 selectedTarget.text = "Destino: ${location.displayName}"
                 selectedTarget.setTextColor(green)
-                status.text = "Destino selecionado. Confira a quantidade e confirme."
+                say(
+                    if (fromHere > 0) "Destino selecionado. $fromHere item(ns) já estão nela e ficam; os outros vão para ela."
+                    else "Destino selecionado. Confira a quantidade e confirme.",
+                    MdvPalette.Tone.SUCCESS,
+                )
             }
         }
         val targetQuery = field("Pesquisar caixa de destino")
@@ -3249,7 +3260,7 @@ class MainActivity : Activity() {
                     targetList.addView(
                         card(
                             location.displayName,
-                            location.description ?: "Usar como destino",
+                            if (location.id in sourceLocationIds) "Origem de item(ns) deste lote" else (location.description ?: "Usar como destino"),
                             R.drawable.ic_map_marker_outline,
                         ) { selectTarget.invoke(location) },
                     )
@@ -3330,18 +3341,27 @@ class MainActivity : Activity() {
                         validationError = "${line.item.productName} não possui depósito de origem válido."
                     line.item.locationId.isBlank() ->
                         validationError = "${line.item.productName} não possui caixa de origem válida."
-                    line.item.locationId == selected?.id ->
-                        validationError = "${line.item.productName} já está na caixa de destino."
+                    line.item.locationId == selected?.id -> Unit // lote-destino-v1: já está no destino, fica onde está
                     else -> prepared += StockTransferLine(line.item, amount)
                 }
             }
+            val fail: (String) -> Unit = { message ->
+                say(message, MdvPalette.Tone.DANGER)
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
             when {
-                selected == null ->
-                    status.text = "Selecione ou leia o QR da caixa de destino."
+                selected == null -> {
+                    fail("Falta escolher o destino: leia o QR da caixa ou toque em Todas as caixas de destino.")
+                    selectedTarget.text = "Destino: escolha a caixa aqui ⬇"
+                    selectedTarget.setTextColor(pal.accent(MdvPalette.Tone.DANGER))
+                    (root.parent as? ScrollView)?.smoothScrollTo(0, (targetCard.top - dp(12)).coerceAtLeast(0))
+                }
                 selected.depositId.isBlank() ->
-                    status.text = "A caixa de destino não possui depósito válido."
+                    fail("A caixa de destino não possui depósito válido.")
                 validationError != null ->
-                    status.text = validationError
+                    fail(validationError!!)
+                prepared.isEmpty() ->
+                    fail("Nada para movimentar: os itens já estão em ${selected.displayName}.")
                 else -> {
                     currentTransferLines = prepared
                     confirm.isEnabled = false
@@ -3417,7 +3437,7 @@ class MainActivity : Activity() {
                         onSuccess = { loaded ->
                             runOnUiThread {
                                 if (currentScreen != SCREEN_STOCK_TRANSFER) return@runOnUiThread
-                                locations = loaded.filter { it.id !in sourceLocationIds }
+                                locations = loaded // lote-destino-v1: caixa de origem também pode receber os outros itens
                                 targetLocationsLoaded = true
                                 renderTargetLocations()
                                 currentTransferTargetId
