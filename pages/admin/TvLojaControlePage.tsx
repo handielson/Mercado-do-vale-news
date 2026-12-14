@@ -10,6 +10,21 @@ type Estado = { modo: 'catalogo' | 'modelo'; modelo: string | null; ate: number;
 type TvCad = { id: string; nome: string; ip: string; pareada: boolean; status: { texto?: string; erro?: string } | null };
 const erroTexto = (e: unknown) => { const t = e instanceof Error ? e.message : String(e); const d = t.split(' — ').slice(1).join(' — '); try { return JSON.parse(d).error || d || t; } catch { return d || t; } };
 
+function PreviaTv({ tela }: { tela: string }) {
+  const caixa = React.useRef<HTMLDivElement>(null);
+  const [escala, setEscala] = useState(0.4);
+  useEffect(() => {
+    const el = caixa.current; if (!el) return undefined;
+    const f = () => setEscala(el.clientWidth / 1920);
+    f(); const ro = new ResizeObserver(f); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={caixa} className="relative w-full overflow-hidden rounded-xl border-4 border-slate-800 bg-black" style={{ aspectRatio: '16 / 9' }}>
+      <iframe title="Prévia da TV" src={`/tv?previa=1&tela=${encodeURIComponent(tela)}`} style={{ width: 1920, height: 1080, border: 0, transform: `scale(${escala})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0, pointerEvents: 'none' }} />
+    </div>
+  );
+}
+
 export default function TvLojaControlePage() {
   const [cat, setCat] = useState<TvCatalogo | null>(null);
   const [estado, setEstado] = useState<Estado | null>(null);
@@ -49,6 +64,11 @@ export default function TvLojaControlePage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2"><Tv className="text-sky-600" size={24} /><h1 className="text-xl font-bold">TV da loja</h1></div>
         <a href="/tv" target="_blank" rel="noreferrer" className="flex items-center gap-1 text-sm font-semibold text-sky-700 underline"><ExternalLink size={14} /> Ver a tela da TV</a>
+      </div>
+      {/* tv-loja-v6: prévia ao vivo — a mesma tela que está passando na TV agora (rotação pelo relógio) */}
+      <div className="space-y-2" data-tv-previa>
+        <p className="text-sm font-semibold">📺 Passando agora{alvo ? ` na ${tvs.find((t) => t.id === alvo)?.nome || 'TV'}` : ''} <span className="font-normal text-slate-500">(ao vivo, igual à TV)</span></p>
+        <PreviaTv tela={alvo || tvs[0]?.id || ''} />
       </div>
       {tvs.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 text-sm"><span className="font-semibold">Mostrar em:</span>

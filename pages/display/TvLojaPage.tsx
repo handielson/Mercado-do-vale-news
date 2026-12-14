@@ -252,9 +252,22 @@ function Parear({ onToken }: { onToken: (t: string) => void }) {
   );
 }
 
+/** Qual passo da sequência está no ar neste segundo (ciclo contínuo pelo relógio). Pura. */
+export function passoNoRelogio(seq: TvPasso[], segundos: number): TvPasso | null {
+  if (!seq.length) return null;
+  const ciclo = seq.reduce((t, p) => t + Math.max(1, p.seg), 0);
+  let r = ((segundos % ciclo) + ciclo) % ciclo;
+  for (const p of seq) { const d = Math.max(1, p.seg); if (r < d) return p; r -= d; }
+  return seq[0];
+}
+
 export default function TvLojaPage() {
   const escala = usePalco();
-  const [token, setToken] = useState(lerToken);
+  // tv-loja-v6 (dono: "no painel de admin, simule a tv para eu ver o que está passando lá"): /tv?previa=1&tela=<id> mostra o mesmo
+  // que a TV sem parear (o painel abre num quadro). A rotação é pelo relógio, então a prévia e as TVs mostram a mesma tela ao mesmo tempo.
+  const previa = new URLSearchParams(window.location.search).get('previa') === '1';
+  const telaPrevia = previa ? (new URLSearchParams(window.location.search).get('tela') || '') : '';
+  const [token, setToken] = useState(() => (previa ? 'previa' : lerToken()));
   const [telaId, setTelaId] = useState('');
   const trocarToken = (t: string) => { gravarToken(t); setToken(t); };
   // a Telma pareia sozinha abrindo /tv?parear=000-000
@@ -265,6 +278,7 @@ export default function TvLojaPage() {
     void pdvDisplayService.pairDisplay(codigoNormal(p)).then((r) => trocarToken(r.token)).catch(() => { /* fica na tela de parear */ });
   }, []);
   useEffect(() => {
+    if (previa) { setTelaId(telaPrevia); return undefined; }
     if (!token) { setTelaId(''); return undefined; }
     let vivo = true;
     const ler = async () => {
@@ -278,19 +292,19 @@ export default function TvLojaPage() {
   const [estado, setEstado] = useState<TvEstado | null>(null);
   const telaRef = React.useRef('');
   telaRef.current = telaId;
-  const [pag, setPag] = useState(0);
 
   useEffect(() => {
     document.title = 'TV da loja · Mercado do Vale';
     const link = document.createElement('link'); link.rel = 'stylesheet';
     link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap';
     document.head.appendChild(link);
-    document.body.style.margin = '0'; document.body.style.background = '#000'; document.body.style.overflow = 'hidden'; document.body.style.cursor = 'none'; // o controle remoto não usa mouse
+    document.body.style.margin = '0'; document.body.style.background = '#000'; document.body.style.overflow = 'hidden'; if (!previa) document.body.style.cursor = 'none'; // o controle remoto não usa mouse
     let vivo = true;
     const carregar = async () => { try { const c = await vpsClient.get<TvCatalogo>('/public/tv/catalogo', { timeoutMs: 30000 }); if (vivo) setCat(c); } catch { /* mantém o último */ } };
     const lerEstado = async () => { try { const e = await vpsClient.get<TvEstado>(`/public/tv/estado?tela=${encodeURIComponent(telaRef.current)}`, { timeoutMs: 8000 }); if (vivo) setEstado(e); } catch { /* mantém */ } };
     void carregar(); void lerEstado();
-    const a = setInterval(carregar, 2 * 60e3); // tv-loja-v3: programação nova chega em até 2 min const b = setInterval(lerEstado, 3000);
+    // tv-loja-v3: programação nova chega em até 2 min
+    const a = setInterval(carregar, 2 * 60e3); const b = setInterval(lerEstado, 3000);
     // recarrega a página 1x por dia de madrugada: pega versão nova do site sem mexer na TV
     const c = setInterval(() => { const h = new Date().getHours(); if (h === 4) window.location.reload(); }, 60 * 60e3);
     return () => { vivo = false; clearInterval(a); clearInterval(b); clearInterval(c); link.remove(); };
@@ -299,8 +313,10 @@ export default function TvLojaPage() {
   const prog = useMemo(() => ({ ...PROG_PADRAO, ...(cat?.programacao || {}) }), [cat]);
   const visivel = useMemo(() => filtrarCatalogo(cat, prog), [cat, prog]);
   const seq = useMemo(() => sequencia(visivel, prog), [visivel, prog]);
-  const passo = seq.length ? seq[pag % seq.length] : null;
-  useEffect(() => { if (seq.length < 2) return undefined; const t = setTimeout(() => setPag((p) => (p + 1) % seq.length), (passo?.seg || 12) * 1000); return () => clearTimeout(t); }, [seq.length, pag, passo?.seg]);
+  // rotação pelo relógio (igual em todas as TVs e na prévia do painel): posição = segundos desde 00:00 dentro do ciclo
+  const [agoraS, setAgoraS] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => { const t = setInterval(() => setAgoraS(Math.floor(Date.now() / 1000)), 1000); return () => clearInterval(t); }, []);
+  const passo = useMemo(() => passoNoRelogio(seq, agoraS), [seq, agoraS]);
 
   // o operador escolheu um aparelho no admin: mostra ele (mesmo escondido da rotação) até voltar ao catálogo
   const escolhido = estado?.modo === 'modelo' && cat ? cat.marcas.flatMap((b) => b.modelos).find((m) => m.id === estado.modelo) : undefined;

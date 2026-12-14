@@ -1,3 +1,10 @@
+# v1.2.1174-tv-previa
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
+TV: prévia ao vivo no painel; rotação pelo relógio; corrige "Mostrar na TV". Registro: `docs/versoes/2026-12-14-v1.2.1174-tv-previa.md`.
+
+---
+
 # v1.2.1173-tv-marcas
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
