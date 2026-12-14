@@ -84,7 +84,7 @@ function CardGrande({ m, altura, largura }: { m: TvModelo; altura: number; largu
   // tv-loja-v7 (dono: "quando o aparelho não tem variação ele fica meio perdido na tela branca enorme"): card grande cresce
   // pela largura e pela altura; a foto ocupa ~38% do card
   const k = Math.min(2.1, Math.max(0.8, Math.min(altura / 340, largura / 520) * (vars.length === 1 ? 1.15 : 1)));
-  const fotoL = Math.round(Math.min(largura * 0.38, Math.max(120 * k, 0)));
+  const fotoL = Math.round(Math.min(largura * 0.34, altura - 40)); // tv-loja-v7b: foto ocupa o card
   return (
     <div style={{ background: '#FFFFFF', borderRadius: 24, padding: 16, display: 'flex', gap: 16, boxSizing: 'border-box', height: altura, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', overflow: 'hidden' }}>
       {m.foto ? <img src={m.foto} alt={m.nome} style={{ width: fotoL, height: altura - 32, objectFit: 'contain', flex: 'none', mixBlendMode: 'multiply' }} /> : <div style={{ width: 140, flex: 'none' }} />}
@@ -205,7 +205,9 @@ function Modelo({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
 /** Aplica a programação: marcas escolhidas (vazio = todas) e aparelhos escondidos. Pura. */
 /** tv-loja-v7: ficha do aparelho na TV (o operador escolhe "Ficha" no painel). */
 function Especificacoes({ m }: { m: TvModelo }) {
-  const specs = m.especificacoes || [];
+  // tv-loja-v7b: até 5 itens curtos, para caber no quadro
+  const curto = (t: string) => (t.length > 118 ? `${t.slice(0, 118).replace(/\s+\S*$/, '')}…` : t);
+  const specs = (m.especificacoes || []).slice(0, 5).map((e) => ({ ...e, texto: curto(e.texto) }));
   const cores = [...new Map(m.variacoes.flatMap((v) => v.cores).map((c) => [c.nome, c])).values()];
   return (
     <>
@@ -220,10 +222,10 @@ function Especificacoes({ m }: { m: TvModelo }) {
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>{m.variacoes.map((v) => <span key={v.curta} style={{ fontSize: 24, fontWeight: 800, background: '#FFFFFF', borderRadius: 999, padding: '6px 16px' }}>{v.longa} · {real(v.pix)}</span>)}</div>
           <div style={{ display: 'flex', gap: 10 }}>{cores.map((c) => <span key={c.nome} title={c.nome} style={{ width: 30, height: 30, borderRadius: '50%', background: corHex(c), border: '4px solid #FFFFFF', boxSizing: 'border-box' }} />)}</div>
         </div>
-        <div style={{ flex: 1, minWidth: 0, background: 'rgba(255,255,255,0.94)', borderRadius: 28, padding: '32px 40px', boxSizing: 'border-box', boxShadow: '0 16px 40px rgba(11,27,143,0.12)', display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ flex: 1, minWidth: 0, background: 'rgba(255,255,255,0.94)', borderRadius: 28, padding: '32px 40px', boxSizing: 'border-box', boxShadow: '0 16px 40px rgba(11,27,143,0.12)', display: 'flex', flexDirection: 'column', gap: 18, overflow: 'hidden' }}>
           <div style={{ fontSize: 40, fontWeight: 900 }}>Especificações</div>
           {specs.length ? specs.map((e, i) => (
-            <div key={i} style={{ display: 'flex', gap: 16, alignItems: 'baseline', fontSize: 28, lineHeight: 1.25 }}>
+            <div key={i} style={{ display: 'flex', gap: 16, alignItems: 'baseline', fontSize: 27, lineHeight: 1.25 }}>
               <span style={{ color: '#F57C00', fontWeight: 900, flex: 'none' }}>✓</span>
               <span>{e.titulo ? <b>{e.titulo}: </b> : null}{e.texto}</span>
             </div>

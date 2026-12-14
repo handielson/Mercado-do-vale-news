@@ -1,4 +1,8 @@
 
+## v1.2.1176-tv-ajuste-ficha — 2026-12-14
+- TV da loja: foto do card grande maior (34% do card).
+- TV da loja: ficha com até 5 itens curtos, sem vazar do quadro.
+
 ## v1.2.1175-tv-ficha-video — 2026-12-14
 - TV da loja: card grande cresce pela largura (aparelho com 1 variação não fica perdido no branco).
 - TV da loja: tela de Ficha (especificações) e de Vídeo do aparelho, com botões 📋 Ficha e 🎬 Vídeo em /admin/tv-loja.
