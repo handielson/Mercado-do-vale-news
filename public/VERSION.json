@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1156-bling-midia",
+  "version": "v1.2.1157-pre-cadastro-descricao",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1156-bling-midia",
+  "tag": "v1.2.1157-pre-cadastro-descricao",
   "release_vps": "/var/www/mdv-site/releases/20261213-160710-v1151-ordem-marcas",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "PUT de produto no Bling não apaga mais as fotos (bling-midia-v1: internas voltam como imagensURL) na troca de NCM, no pré-cadastro e na família de combos; rota /agent/monitor/ncm/repor-fotos repõe 1 foto do MdV em quem ficou sem.",
+  "summary": "Pré-cadastro do Bling ganha os modos 'ler' e 'descricao' (pre-cadastro-v4): a Débora do painel escreve a descrição dos produtos novos (inativos) no Bling; produto ativo ou já com descrição não é tocado; as fotos voltam no PUT.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70

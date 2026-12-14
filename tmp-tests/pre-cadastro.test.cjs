@@ -112,3 +112,36 @@ test('deploy: entra antes do kits-auto-v2 e é idempotente', () => {
   const v1 = src.replace('// kits-auto-v2', "// pre-cadastro-v1: x\nrequire('a').b({ bling: { get } }).register(fastify, { authorize: (h) => botMonitorApiVps.authorize(h) });\n// kits-auto-v2");
   const b = patch(v1); assert.ok(!b.includes('pre-cadastro-v1:')); assert.equal((b.match(/pre-cadastro-v2/g) || []).length, 1); assert.match(b, /put: async/);
 });
+
+// pre-cadastro-v4: a Débora escreve a descrição do pré-cadastro no Bling
+function fakeDesc(prod) {
+  const puts = []; const pool = { async query() { return [[]]; } };
+  const cli = { async get(p) { if (/codigos/.test(p)) return { status: 200, json: { data: [{ id: 7, codigo: prod.codigo }] } }; return { status: 200, json: { data: prod } }; },
+    async post() { return { status: 201, json: {} }; }, async put(p, b) { puts.push(b); return { status: 200, json: {} }; } };
+  return { puts, api: createPreCadastro({ pool, bling: cli, logger: { info() {} }, pausaMs: 0 }) };
+}
+const TXT = 'Carregador turbo de parede.\nVantagens\n- Carrega rápido\n- Compacto';
+test('descricao: grava no pai e nas variações, mantém as fotos e não manda estoque', async () => {
+  const prod = { id: 7, codigo: 'CA15', situacao: 'I', formato: 'V', descricaoCurta: '', estoque: { minimo: 1 },
+    midia: { imagens: { internas: [{ link: 'https://s3/a.jpg' }] } }, variacoes: [{ codigo: 'CA15-2', estoque: {}, midia: { imagens: { internas: [{ link: 'https://s3/b.jpg' }] } } }] };
+  const { puts, api } = fakeDesc(prod);
+  const r = await api.preCadastro({ modo: 'descricao', itens: [{ sku: 'CA15', descricao: TXT }] });
+  assert.deepEqual(r.feitos.map((x) => x.sku), ['CA15']);
+  assert.equal(puts[0].descricaoCurta, TXT); assert.equal(puts[0].variacoes[0].descricaoCurta, TXT);
+  assert.equal(puts[0].midia.imagens.imagensURL[0].link, 'https://s3/a.jpg'); assert.equal(puts[0].variacoes[0].midia.imagens.imagensURL[0].link, 'https://s3/b.jpg');
+  assert.ok(!('estoque' in puts[0]) && !('estoque' in puts[0].variacoes[0]));
+});
+test('descricao: produto ativo ou já com descrição não é tocado (sem forcar)', async () => {
+  const a = fakeDesc({ id: 7, codigo: 'X1', situacao: 'A', formato: 'S' });
+  assert.equal((await a.api.preCadastro({ modo: 'descricao', itens: [{ sku: 'X1', descricao: TXT }] })).pulados[0].motivo, 'produto ativo: não mexo');
+  const b = fakeDesc({ id: 7, codigo: 'X2', situacao: 'I', formato: 'S', descricaoCurta: 'já tem' });
+  assert.equal((await b.api.preCadastro({ modo: 'descricao', itens: [{ sku: 'X2', descricao: TXT }] })).pulados[0].motivo, 'já tem descrição');
+  assert.equal(a.puts.length + b.puts.length, 0);
+  assert.equal((await b.api.preCadastro({ modo: 'descricao', forcar: true, itens: [{ sku: 'X2', descricao: TXT }] })).feitos.length, 1);
+});
+test('ler: devolve nome, marca, variações e se é pré-cadastro', async () => {
+  const { api } = fakeDesc({ id: 7, codigo: 'CA15', situacao: 'I', formato: 'V', nome: 'Carregador', marca: 'AGOLD', observacoes: 'Aguardando conferência (NF 1525)',
+    tributacao: { ncm: '8504.40.10' }, variacoes: [{ codigo: 'CA15-2', variacao: { nome: 'Conector:Lightning' } }] });
+  const r = await api.preCadastro({ modo: 'ler', skus: ['CA15'] });
+  assert.equal(r.itens[0].preCadastro, true); assert.equal(r.itens[0].marca, 'AGOLD'); assert.deepEqual(r.itens[0].variacoes, [{ sku: 'CA15-2', nome: 'Conector:Lightning' }]);
+});

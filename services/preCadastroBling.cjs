@@ -13,7 +13,7 @@
 //   'validar' não grava nada: devolve os payloads, os SKUs que já existem (MdV e Bling) e, com referenciaSku, a forma de um produto
 //   que já existe no Bling (para conferir os campos). 'criar' = POST /produtos no Bling, um por vez; SKU que já existe é pulado.
 // Nunca apaga nem altera produto que já existe.
-const MARK = 'pre-cadastro-v1';
+const MARK = 'pre-cadastro-v1'; // v4 (13/12): modos 'ler' e 'descricao' (Débora no Bling)
 const { midiaPreservada } = require('./blingMidia.cjs'); // bling-midia-v1
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const txt = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -140,6 +140,53 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     }
     return { ok: true, modo: 'completar', feitos, pulados, erros };
   }
+  /**
+   * pre-cadastro-v4 (13/12/2026, dono: "descrição, vamos colocar o agente que já ajusta as descrições para fazer neles"): a Débora
+   * escreve a descrição no Bling do pré-cadastro. Só produto INATIVO.
+   *   {modo: 'ler', skus}: o que a Débora usa (nome, marca, NCM, variações, descrição atual, se é pré-cadastro).
+   *   {modo: 'descricao', itens: [{sku, descricao}], forcar?}: grava a descrição (pai e variações, no mesmo PUT); com descrição já
+   *   escrita só troca com forcar. As fotos voltam no PUT (bling-midia-v1).
+   */
+  const variacaoNome = (v) => txt(v?.variacao?.nome || v?.nome, 120);
+  async function ler(body = {}) {
+    const skus = (Array.isArray(body.skus) ? body.skus : []).map((x) => txt(x, 60)).filter(Boolean).slice(0, 20);
+    const itens = []; const pulados = []; const erros = [];
+    for (const sku of skus) {
+      try {
+        const id = await idNoBling(sku); if (!id) { pulados.push({ sku, motivo: 'não está no Bling' }); continue; }
+        const g = await chamar(() => bling.get(`produtos/${id}`)); if (!okBling(g)) { erros.push({ sku, erro: erroBling(g) }); continue; }
+        const d = g.json?.data || {};
+        itens.push({ sku, blingId: id, situacao: d.situacao, preCadastro: /aguardando confer[eê]ncia/i.test(String(d.observacoes || '')),
+          nome: txt(d.nome, 200), marca: txt(d.marca, 80), ncm: txt(d.tributacao?.ncm, 12), unidade: txt(d.unidade, 10), formato: d.formato,
+          descricao: String(d.descricaoCurta || '').slice(0, 6000), fotos: ['internas', 'externas', 'imagensURL'].reduce((n, k) => n + ((d.midia?.imagens || {})[k] || []).length, 0), variacoes: (d.variacoes || []).map((v) => ({ sku: txt(v.codigo, 60), nome: variacaoNome(v) })).slice(0, 40) });
+      } catch (e) { erros.push({ sku, erro: txt(e?.message || e, 300) }); }
+    }
+    return { ok: true, modo: 'ler', itens, pulados, erros };
+  }
+  async function descricao(body = {}) {
+    if (typeof bling.put !== 'function') throw fail('Bling indisponível nesta API.', 503);
+    const lista = (Array.isArray(body.itens) ? body.itens : []).slice(0, 10);
+    const feitos = []; const pulados = []; const erros = [];
+    for (const it of lista) {
+      const sku = txt(it?.sku, 60); const texto = String(it?.descricao ?? '').replace(/\r/g, '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 6000);
+      try {
+        if (!sku || texto.length < 30) { pulados.push({ sku, motivo: 'descrição vazia ou curta demais' }); continue; }
+        const id = await idNoBling(sku); if (!id) { pulados.push({ sku, motivo: 'não está no Bling' }); continue; }
+        const g = await chamar(() => bling.get(`produtos/${id}`)); if (!okBling(g)) { erros.push({ sku, erro: erroBling(g) }); continue; }
+        const d = g.json?.data || {};
+        if (d.situacao !== 'I') { pulados.push({ sku, motivo: 'produto ativo: não mexo' }); continue; }
+        if (body.forcar !== true && String(d.descricaoCurta || '').trim()) { pulados.push({ sku, motivo: 'já tem descrição' }); continue; }
+        const payload = { ...d, descricaoCurta: texto, midia: midiaPreservada(d) };
+        delete payload.estoque;
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: texto, midia: midiaPreservada(v) }; delete c.estoque; return c; });
+        else delete payload.variacoes;
+        const r = await chamar(() => bling.put(`produtos/${id}`, payload));
+        if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
+        feitos.push({ sku, blingId: id, variacoes: (payload.variacoes || []).length });
+      } catch (e) { erros.push({ sku, erro: txt(e?.message || e, 300) }); }
+    }
+    return { ok: true, modo: 'descricao', feitos, pulados, erros };
+  }
   async function forma(sku) {
     const [p] = await q('SELECT bling_id FROM products WHERE UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [txt(sku, 60)]);
     if (!p?.bling_id) return null;
@@ -154,6 +201,8 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
   async function preCadastro(body = {}) {
     if (body.modo === 'foto') return foto(body);
     if (body.modo === 'completar') return completar(body);
+    if (body.modo === 'ler') return ler(body); // pre-cadastro-v4
+    if (body.modo === 'descricao') return descricao(body);
     const modo = body.modo === 'criar' ? 'criar' : 'validar';
     if (!bling || typeof bling.get !== 'function' || typeof bling.post !== 'function') throw fail('Bling indisponível nesta API.', 503);
     const itens = (Array.isArray(body.itens) ? body.itens : []).slice(0, 40);

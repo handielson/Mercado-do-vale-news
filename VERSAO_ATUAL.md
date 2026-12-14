@@ -1,3 +1,10 @@
+# v1.2.1157-pre-cadastro-descricao
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+A Débora escreve a descrição do pré-cadastro no Bling. Registro: `docs/versoes/2026-12-13-v1.2.1157-pre-cadastro-descricao.md`.
+
+---
+
 # v1.2.1156-bling-midia
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
