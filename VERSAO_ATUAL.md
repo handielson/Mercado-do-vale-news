@@ -1,4 +1,7 @@
 
+## v1.2.1180-tv-aparelho-ajuste — 2026-12-14
+- TV da loja (tela do aparelho): fundo claro na coluna do nome (a arte de Natal atrapalhava a leitura), preços abaixo do logo e centralizados, vídeo com link quebrado volta para a foto.
+
 ## v1.2.1179-tv-ficha-comparar — 2026-12-14
 - TV da loja: tela do aparelho em 3 colunas (nome, cores e 4 números | vídeo ou foto | memórias e preços), igual à arte do dono.
 - TV da loja: Ficha com todas as características do cadastro do modelo (template) em cards que cabem numa tela.

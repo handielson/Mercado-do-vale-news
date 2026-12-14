@@ -169,24 +169,27 @@ const ROTULO_CURTO: Record<string, string> = { display: 'Tela', celular_fps_disp
 /** tv-loja-v8 (dono mandou a arte "Redmi 17 4G"): tela do aparelho em 3 colunas — nome, cores e 4 números | vídeo (ou foto) | memórias e preços. */
 function Modelo({ m }: { m: TvModelo }) {
   const cores = useMemo(() => coresDe(m), [m]);
+  const [videoFalhou, setVideoFalhou] = useState(false);
+  useEffect(() => { setVideoFalhou(false); }, [m.video]);
+  const comVideo = !!m.video && !videoFalhou;
   const [ativa, setAtiva] = useState(0);
-  useEffect(() => { setAtiva(0); if (cores.length < 2 || m.video) return undefined; const t = setInterval(() => setAtiva((i) => (i + 1) % cores.length), 4000); return () => clearInterval(t); }, [cores, m.video]);
+  useEffect(() => { setAtiva(0); if (cores.length < 2 || comVideo) return undefined; const t = setInterval(() => setAtiva((i) => (i + 1) % cores.length), 4000); return () => clearInterval(t); }, [cores, comVideo]);
   const principal = cores[ativa]?.foto || m.foto;
   const vars = m.variacoes.slice(0, 3);
   const nums = quatroDestaques(m);
-  const altVar = Math.floor((1080 - 190 - 30 - (vars.length - 1) * 16) / Math.max(3, vars.length));
+  const altVar = Math.floor((1080 - 215 - 30 - 2 * 16) / 3);
   const nomeTam = m.nome.length > 16 ? 60 : 80;
   return (
     <>
       <img src={FUNDO} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-      <div style={{ position: 'absolute', left: 0, top: 0, width: 652, height: 1080, display: 'flex', flexDirection: 'column', alignItems: 'center', boxSizing: 'border-box', padding: '170px 38px 40px' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: 652, height: 1080, display: 'flex', flexDirection: 'column', alignItems: 'center', boxSizing: 'border-box', padding: '150px 38px 40px', background: 'linear-gradient(180deg, rgba(232,243,253,0.80) 0%, rgba(232,243,253,0.94) 22%, rgba(232,243,253,0.94) 100%)' }}>
         <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.22em', textTransform: 'uppercase', color: CINZA }}>{m.marca}</div>
         <div style={{ fontSize: nomeTam, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.02, textAlign: 'center', marginTop: 6 }}>{m.nome}</div>
         <div style={{ width: 78, height: 7, borderRadius: 4, background: '#F57C00', margin: '26px 0 28px' }} />
         <div style={{ display: 'flex', gap: 22, justifyContent: 'center', height: 236 }}>
           {cores.slice(0, 3).map((c, i) => (
             <div key={c.nome} style={{ width: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-              {c.foto ? <img src={c.foto} alt="" style={{ width: 170, height: 190, objectFit: 'contain', mixBlendMode: 'multiply', opacity: !m.video && i !== ativa && cores.length > 1 ? 0.75 : 1 }} />
+              {c.foto ? <img src={c.foto} alt="" style={{ width: 170, height: 190, objectFit: 'contain', mixBlendMode: 'multiply', opacity: !comVideo && i !== ativa && cores.length > 1 ? 0.75 : 1 }} />
                 : <span style={{ width: 120, height: 120, marginTop: 35, borderRadius: '50%', background: corHex(c), border: '6px solid #FFFFFF' }} />}
               <span style={{ fontSize: 26, fontWeight: 800 }}>{c.nome}</span>
             </div>
@@ -202,11 +205,11 @@ function Modelo({ m }: { m: TvModelo }) {
         </div>
         <div style={{ marginTop: 'auto', fontSize: 25, fontWeight: 800 }}>Peça para ver o aparelho no balcão.</div>
       </div>
-      <div style={{ position: 'absolute', left: 656, top: 0, width: 608, height: 1080, background: m.video ? '#000' : 'rgba(255,255,255,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {m.video ? <video key={m.video} src={m.video} autoPlay muted loop playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      <div style={{ position: 'absolute', left: 656, top: 0, width: 608, height: 1080, background: comVideo ? '#000' : 'rgba(255,255,255,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        {comVideo ? <video key={m.video} src={m.video} poster={principal || undefined} autoPlay muted loop playsInline onError={() => setVideoFalhou(true)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : principal ? <img src={principal} alt={m.nome} style={{ width: 540, height: 900, objectFit: 'contain', mixBlendMode: 'multiply' }} /> : null}
       </div>
-      <div style={{ position: 'absolute', left: 1316, top: 190, width: 556, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ position: 'absolute', left: 1316, top: 215, width: 556, height: 835, display: 'flex', flexDirection: 'column', justifyContent: vars.length < 3 ? 'center' : 'flex-start', gap: 16 }}>
         {vars.map((v) => (
           <div key={v.curta} style={{ height: altVar, background: '#FFFFFF', borderRadius: 26, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, boxSizing: 'border-box', padding: '8px 16px', textAlign: 'center' }}>
             <div style={{ fontSize: 34, fontWeight: 800, color: '#14214D' }}>{v.longa.replace('GB + ', ' GB + ').replace(/(\d)(GB|TB)$/, '$1 $2')}</div>
