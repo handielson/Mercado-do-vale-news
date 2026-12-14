@@ -148,6 +148,8 @@ const InsumosPage = lazy(() => import('../pages/admin/settings/InsumosPage')); /
 const ImagensComplementaresPage = lazy(() => import('../pages/admin/settings/ImagensComplementaresPage')); // imagens-complementares-v1
 const LeitorPcPage = lazy(() => import('../pages/admin/LeitorPcPage')); // leitor-pc-v1
 const TelegramAgentesPage = lazy(() => import('../pages/admin/TelegramAgentesPage')); // telegram-agentes-v1
+const TvLojaPage = lazy(() => import('../pages/display/TvLojaPage')); // tv-loja-v1
+const TvLojaControlePage = lazy(() => import('../pages/admin/TvLojaControlePage')); // tv-loja-v1
 const BlingPage = lazy(() => import('../pages/admin/settings/BlingPage'));
 const ShopeePage = lazy(() => import('../pages/admin/settings/ShopeePage'));
 const ShopeeTemplatesPage = lazy(() => import('../pages/admin/settings/ShopeeTemplatesPage'));
@@ -263,6 +265,10 @@ export const router = createBrowserRouter([
     element: <DisplayPage />
   },
   {
+    path: "/tv", // tv-loja-v1: tela da TV da loja (app MdV TV)
+    element: <TvLojaPage />
+  },
+  {
     path: "/totem-pix/atualizar",
     element: <TotemPixUpdatePage />
   },
@@ -355,6 +361,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute requireAdmin={true}>
         <AdminLayout><MarketplaceReturnsPage /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/admin/tv-loja", // tv-loja-v1: controle da TV da loja
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><TvLojaControlePage /></AdminLayout>
       </ProtectedRoute>
     )
   },

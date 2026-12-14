@@ -1354,6 +1354,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // tv-loja-v1: dados e controle da TV da loja (módulo novo, registrado pela lista de preços)
+  if (process.argv.includes('--tv-loja-only') || process.argv.includes('--tv-loja-check')) {
+    await require('./scripts/deploy-tv-loja.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--tv-loja-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // telegram-agentes-v1: avisos dos agentes no bot do Telegram com botões (módulo novo + 1 linha depois da Clara)
   if (process.argv.includes('--telegram-agentes-only') || process.argv.includes('--telegram-agentes-check')) {
     await require('./scripts/deploy-telegram-agentes.cjs').deploy({appDir,apiProc,exec,root:__dirname,

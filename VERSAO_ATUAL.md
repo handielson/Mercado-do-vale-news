@@ -1,3 +1,10 @@
+# v1.2.1160-tv-loja
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (API + site).
+TV da loja: página /tv, controle em Admin > TV da loja. Registro: `docs/versoes/2026-12-14-v1.2.1160-tv-loja.md`.
+
+---
+
 # v1.2.1159-cancelamento-via
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (API).

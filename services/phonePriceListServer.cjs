@@ -258,6 +258,7 @@ function registerPhonePriceListRoutes(fastify, dependencies) {
   const generate = createPhonePriceListGenerator(dependencies);
   const promoCampaign = registerPromoCampaignRoutes(fastify, { ...dependencies, readImage: dependencies.readImage || readPublicImage });
   // Agendamentos dinâmicos: { kind: 'promo' } gera os stories da campanha de promoção na hora da entrega.
+  require('./tvLoja.cjs').registerTvLojaRoutes(fastify, dependencies); // tv-loja-v1: dados e controle da TV da loja (página /tv)
   dependencies.generatePhonePriceList = (input) => (input?.kind === 'promo' ? promoCampaign.generateStories() : generate(input));
   fastify.post('/admin/marketing/phone-price-list/preview', {
     preHandler: dependencies.requireSyncKeyOrAdmin,

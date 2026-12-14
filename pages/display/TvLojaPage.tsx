@@ -1,0 +1,189 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { vpsClient } from '@/services/vpsClient';
+
+// tv-loja-v1 (14/12/2026): página da TV da loja (app MdV TV). Catálogo por marca girando sozinho e a tela de um celular
+// quando o operador escolhe no admin (Admin > TV da loja); volta sozinha ao catálogo em 2 min. Tema Natal azul aprovado.
+export type TvCor = { nome: string; hex: string; foto: string };
+export type TvVariacao = { curta: string; longa: string; pix: number; cartao: { parcelas: number; parcela: number; total: number } | null; cores: TvCor[] };
+export type TvModelo = { id: string; marca: string; nome: string; foto: string; variacoes: TvVariacao[] };
+export type TvCatalogo = { atualizadoEm: string; tema: string; instagram: string; site: string; marcas: Array<{ marca: string; modelos: TvModelo[] }> };
+type TvEstado = { modo: 'catalogo' | 'modelo'; modelo: string | null; ate: number; agora: number };
+
+const AZUL = '#0B1B8F'; const LARANJA = '#C25A00'; const CINZA = '#3A4580';
+const POR_PAGINA = 12; const GIRO_MS = 15000;
+export const real = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const corHex = (c: TvCor) => c.hex || '#D5DDF0';
+
+function usePalco() {
+  const [escala, setEscala] = useState(1);
+  useEffect(() => {
+    const f = () => setEscala(Math.min(window.innerWidth / 1920, window.innerHeight / 1080));
+    f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f);
+  }, []);
+  return escala;
+}
+
+function Bolinha({ c }: { c: TvCor }) {
+  return <span title={c.nome} style={{ width: 14, height: 14, borderRadius: '50%', background: corHex(c), border: '2px solid #D5DDF0', boxSizing: 'border-box', display: 'inline-block' }} />;
+}
+
+function Card({ m }: { m: TvModelo }) {
+  return (
+    <div style={{ background: '#FFFFFF', borderRadius: 18, padding: '10px 12px 10px 8px', display: 'flex', gap: 10, boxSizing: 'border-box', height: 232, boxShadow: '0 8px 22px rgba(11,27,143,0.10)', overflow: 'hidden' }}>
+      {m.foto ? <img src={m.foto} alt={m.nome} style={{ width: 112, height: 212, objectFit: 'contain', flex: 'none', mixBlendMode: 'multiply' }} /> : <div style={{ width: 112, flex: 'none' }} />}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div style={{ fontSize: 20, fontWeight: 900, lineHeight: 1.1 }}>{m.nome}</div>
+        {m.variacoes.slice(0, 3).map((v) => (
+          <div key={v.curta} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '4px 10px', background: '#F1F6FD', borderRadius: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+              <span style={{ fontSize: 14, fontWeight: 800, whiteSpace: 'nowrap' }}>{v.curta}</span>
+              <span style={{ fontSize: 19, fontWeight: 900, whiteSpace: 'nowrap' }}>{real(v.pix)}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ display: 'flex', gap: 4 }}>{v.cores.map((c) => <Bolinha key={c.nome} c={c} />)}</span>
+              {v.cartao && <span style={{ fontSize: 12, fontWeight: 800, color: LARANJA, whiteSpace: 'nowrap' }}>{v.cartao.parcelas}x {real(v.cartao.parcela)} <span style={{ fontWeight: 600, color: CINZA }}>({real(v.cartao.total)})</span></span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Catalogo({ cat, pagina }: { cat: TvCatalogo; pagina: { marca: string; modelos: TvModelo[]; n: number; total: number } }) {
+  return (
+    <>
+      <img src="/tv/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <div style={{ position: 'absolute', left: 150, top: 236, width: 1620, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
+          <h1 style={{ margin: 0, fontSize: 42, fontWeight: 900, letterSpacing: '-0.01em' }}>Nossos smartphones</h1>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {cat.marcas.map((b) => (
+              <span key={b.marca} style={{ fontSize: 20, fontWeight: 900, padding: '6px 16px', borderRadius: 10, ...(b.marca === pagina.marca ? { background: AZUL, color: '#FFFFFF' } : { color: AZUL, background: 'rgba(255,255,255,0.6)' }) }}>{b.marca}</span>
+            ))}
+          </div>
+          {pagina.total > 1 && <span style={{ fontSize: 18, fontWeight: 800 }}>{pagina.n}/{pagina.total}</span>}
+        </div>
+        <div style={{ fontSize: 18, fontWeight: 700, color: LARANJA, textAlign: 'right' }}>Preço no Pix · ou em 12x no cartão<br />Peça no balcão para ver em detalhes</div>
+      </div>
+      <div style={{ position: 'absolute', left: 150, top: 312, width: 1620, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14 }}>
+        {pagina.modelos.map((m) => <Card key={m.id} m={m} />)}
+      </div>
+    </>
+  );
+}
+
+function Modelo({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
+  const cores = useMemo(() => { const v = new Map<string, TvCor>(); m.variacoes.forEach((x) => x.cores.forEach((c) => { if (!v.has(c.nome)) v.set(c.nome, c); })); return [...v.values()]; }, [m]);
+  const [ativa, setAtiva] = useState(0);
+  useEffect(() => { setAtiva(0); if (cores.length < 2) return undefined; const t = setInterval(() => setAtiva((i) => (i + 1) % cores.length), 5000); return () => clearInterval(t); }, [cores]);
+  const principal = cores[ativa]?.foto || m.foto;
+  const vars = m.variacoes.slice(0, 4);
+  return (
+    <>
+      <img src="/tv/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <div style={{ position: 'absolute', left: 146, top: 198, width: 1411, height: 705, display: 'flex', gap: 72 }}>
+        <div style={{ width: 500, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
+          <div style={{ width: 470, height: 470, borderRadius: '50%', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 16px 40px rgba(11,27,143,0.15)' }}>
+            {principal && <img src={principal} alt={m.nome} style={{ width: 350, height: 350, objectFit: 'contain', mixBlendMode: 'multiply' }} />}
+          </div>
+          {cores.length > 0 && <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Cores</div>}
+          <div style={{ display: 'flex', gap: 36, justifyContent: 'center' }}>
+            {cores.slice(0, 4).map((c, i) => (
+              <div key={c.nome} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                {c.foto ? <img src={c.foto} alt="" style={{ width: 112, height: 112, borderRadius: '50%', objectFit: 'contain', padding: 14, background: '#FFFFFF', border: `5px solid ${i === ativa ? '#F57C00' : '#FFFFFF'}`, boxSizing: 'border-box' }} />
+                  : <span style={{ width: 112, height: 112, borderRadius: '50%', background: corHex(c), border: `5px solid ${i === ativa ? '#F57C00' : '#FFFFFF'}`, boxSizing: 'border-box' }} />}
+                <span style={{ fontSize: 24, fontWeight: 800 }}>{c.nome}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
+          <div style={{ display: 'inline-flex', alignSelf: 'flex-start', color: '#FFFFFF', fontSize: 22, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', padding: '9px 20px', borderRadius: 12, backgroundColor: '#F50400' }}>Oferta de Natal</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div style={{ fontSize: 28, fontWeight: 600, color: LARANJA }}>{m.marca}</div>
+            <h1 style={{ margin: 0, fontWeight: 900, fontSize: 76, lineHeight: 1.02, letterSpacing: '-0.02em' }}>{m.nome}</h1>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {vars.map((v, i) => (
+              <div key={v.curta} style={{ background: '#FFFFFF', borderRadius: 18, padding: '10px 24px', display: 'flex', flexDirection: 'column', gap: 6, border: i === vars.length - 1 && vars.length > 1 ? '3px solid #F57C00' : '3px solid transparent' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
+                  <span style={{ fontSize: 32, fontWeight: 800 }}>{v.longa}</span>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}><span style={{ fontSize: 18, color: CINZA }}>no Pix</span><span style={{ fontSize: 46, fontWeight: 900, lineHeight: 1 }}>{real(v.pix)}</span></div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  {v.cores.map((c) => (
+                    <span key={c.nome} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#EAF4FD', borderRadius: 999, padding: '4px 14px 4px 4px' }}>
+                      {c.foto ? <img src={c.foto} alt="" style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'contain', padding: 4, boxSizing: 'border-box', background: '#FFFFFF' }} /> : <Bolinha c={c} />}
+                      <span style={{ fontSize: 19, fontWeight: 700 }}>{c.nome}</span>
+                    </span>
+                  ))}
+                  {v.cartao && <div style={{ fontSize: 22, fontWeight: 800, color: LARANJA, flex: 1, textAlign: 'end' }}>ou {v.cartao.parcelas}x de {real(v.cartao.parcela)} no cartão <span style={{ color: CINZA }}>(total {real(v.cartao.total)})</span></div>}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontSize: 20, fontWeight: 600 }}>Garantia da loja · Homologado Anatel</div>
+        </div>
+      </div>
+      <div style={{ position: 'absolute', left: 64, bottom: 44, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <svg role="img" aria-label="Instagram" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke={AZUL} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill={AZUL} stroke="none" /></svg>
+          <span style={{ fontSize: 30, fontWeight: 800 }}>{cat.instagram}</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <svg role="img" aria-label="Site" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke={AZUL} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" /></svg>
+          <span style={{ fontSize: 30, fontWeight: 800 }}>{cat.site}</span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function paginasDoCatalogo(cat: TvCatalogo | null) {
+  const out: Array<{ marca: string; modelos: TvModelo[]; n: number; total: number }> = [];
+  for (const b of cat?.marcas || []) {
+    const total = Math.max(1, Math.ceil(b.modelos.length / POR_PAGINA));
+    for (let i = 0; i < total; i += 1) out.push({ marca: b.marca, modelos: b.modelos.slice(i * POR_PAGINA, (i + 1) * POR_PAGINA), n: i + 1, total });
+  }
+  return out;
+}
+
+export default function TvLojaPage() {
+  const escala = usePalco();
+  const [cat, setCat] = useState<TvCatalogo | null>(null);
+  const [estado, setEstado] = useState<TvEstado | null>(null);
+  const [pag, setPag] = useState(0);
+
+  useEffect(() => {
+    document.title = 'TV da loja · Mercado do Vale';
+    const link = document.createElement('link'); link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap';
+    document.head.appendChild(link);
+    document.body.style.margin = '0'; document.body.style.background = '#000'; document.body.style.overflow = 'hidden'; document.body.style.cursor = 'none';
+    let vivo = true;
+    const carregar = async () => { try { const c = await vpsClient.get<TvCatalogo>('/public/tv/catalogo', { timeoutMs: 30000 }); if (vivo) setCat(c); } catch { /* mantém o último */ } };
+    const lerEstado = async () => { try { const e = await vpsClient.get<TvEstado>('/public/tv/estado', { timeoutMs: 8000 }); if (vivo) setEstado(e); } catch { /* mantém */ } };
+    void carregar(); void lerEstado();
+    const a = setInterval(carregar, 5 * 60e3); const b = setInterval(lerEstado, 3000);
+    // recarrega a página 1x por dia de madrugada: pega versão nova do site sem mexer na TV
+    const c = setInterval(() => { const h = new Date().getHours(); if (h === 4) window.location.reload(); }, 60 * 60e3);
+    return () => { vivo = false; clearInterval(a); clearInterval(b); clearInterval(c); link.remove(); };
+  }, []);
+
+  const paginas = useMemo(() => paginasDoCatalogo(cat), [cat]);
+  useEffect(() => { if (paginas.length < 2) return undefined; const t = setInterval(() => setPag((p) => (p + 1) % paginas.length), GIRO_MS); return () => clearInterval(t); }, [paginas.length]);
+
+  const modelo = estado?.modo === 'modelo' && cat ? cat.marcas.flatMap((b) => b.modelos).find((m) => m.id === estado.modelo) : undefined;
+  const pagina = paginas[pag % Math.max(1, paginas.length)];
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }} data-tv-loja>
+      <div style={{ width: 1920, height: 1080, flex: 'none', transform: `scale(${escala})`, position: 'relative', overflow: 'hidden', fontFamily: 'Inter, system-ui, sans-serif', color: AZUL, background: '#C6E4FA' }}>
+        {cat && modelo ? <Modelo m={modelo} cat={cat} />
+          : cat && pagina ? <Catalogo cat={cat} pagina={pagina} />
+          : <img src="/tv/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
+      </div>
+    </div>
+  );
+}
