@@ -67,3 +67,21 @@ test('tv-loja-v3: validarProg — padrão 6 cards intercalado; limites e listas'
   assert.deepEqual([v.modo, v.segModelo, v.segCatalogo, v.cardsPorTela, v.marcas, v.ocultos], ['aparelhos', 5, 120, 6, ['Xiaomi'], ['a']]);
   assert.equal(validarProg({ modo: 'xx' }).modo, 'intercalado');
 });
+
+test('tv-loja-v7: especificacoesDe — ficha do modelo (objeto/lista) ou frases da descrição', () => {
+  const { especificacoesDe } = require('../services/tvLoja.cjs');
+  assert.deepEqual(especificacoesDe({ model_custom_specs: JSON.stringify({ Tela: '6,99" AMOLED 120 Hz', Bateria: '' }) }), [{ titulo: 'Tela', texto: '6,99" AMOLED 120 Hz' }]);
+  assert.deepEqual(especificacoesDe({ model_custom_specs: [{ label: 'Câmera', value: '108 MP' }] }), [{ titulo: 'Câmera', texto: '108 MP' }]);
+  const d = especificacoesDe({ model_description: 'O Redmi Note 17 é focado em autonomia. Tela AMOLED de 6,99 polegadas com 120 Hz. Ok.' });
+  assert.deepEqual(d.map((x) => x.texto), ['O Redmi Note 17 é focado em autonomia.', 'Tela AMOLED de 6,99 polegadas com 120 Hz.']);
+  assert.deepEqual(especificacoesDe({}), []);
+});
+
+test('tv-loja-v7: mostrar com exibir = specs | video; vídeo fica até 5 min', async () => {
+  let t = 1000;
+  const tv = createTvLoja({ pool: null, agora: () => t, gerarCatalogo: async () => ({ marcas: [{ marca: 'X', modelos: [{ id: 'm1' }] }] }) });
+  assert.equal((await tv.mostrar({ modelo: 'm1', exibir: 'specs' })).exibir, 'specs');
+  const v = await tv.mostrar({ modelo: 'm1', exibir: 'video' });
+  assert.equal(v.exibir, 'video'); assert.equal(v.ate - t, 5 * 60e3);
+  assert.equal((await tv.mostrar({ modelo: 'm1', exibir: 'xx' })).exibir, 'aparelho');
+});

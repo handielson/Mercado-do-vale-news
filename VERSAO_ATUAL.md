@@ -1,3 +1,8 @@
+
+## v1.2.1175-tv-ficha-video — 2026-12-14
+- TV da loja: card grande cresce pela largura (aparelho com 1 variação não fica perdido no branco).
+- TV da loja: tela de Ficha (especificações) e de Vídeo do aparelho, com botões 📋 Ficha e 🎬 Vídeo em /admin/tv-loja.
+- API /admin/tv/mostrar aceita exibir=aparelho|specs|video; catálogo da TV traz video e especificacoes.
 # v1.2.1174-tv-previa
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).

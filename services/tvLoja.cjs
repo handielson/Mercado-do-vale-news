@@ -27,6 +27,17 @@ function memorias(texto) {
 }
 const corDe = (p) => { const s = normalizeProductSpecsRam(p.specs) || {}; const c = parse(p.custom_fields, {}) || {}; return String(s.color || s.cor || c.color || c.cor || '').trim(); };
 
+/** Ficha do aparelho: specs do modelo (objeto ou lista {label,value}) ou, sem ficha, as frases da descrição do modelo. Pura. */
+function especificacoesDe(p) {
+  const cs = parse(p.model_custom_specs, null);
+  const lista = [];
+  if (Array.isArray(cs)) for (const x of cs) { const l = String(x?.label || x?.nome || '').trim(); const v = String(x?.value || x?.valor || '').trim(); if (l && v) lista.push({ titulo: l.slice(0, 40), texto: v.slice(0, 120) }); }
+  else if (cs && typeof cs === 'object') for (const [k, v] of Object.entries(cs)) { const t = String(v ?? '').trim(); if (t) lista.push({ titulo: String(k).slice(0, 40), texto: t.slice(0, 120) }); }
+  if (lista.length) return lista.slice(0, 10);
+  const desc = String(p.model_description || '').replace(/\s+/g, ' ').trim();
+  return desc ? desc.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9])/).map((f) => f.trim()).filter((f) => f.length > 12).slice(0, 7).map((f) => ({ titulo: '', texto: f.slice(0, 220) })) : [];
+}
+
 /**
  * Agrupa os cards da lista de preços (modelo+memória) em modelos com as memórias dentro. Pura.
  * grupos: saída de buildPriceListGroups; hex: Map(nome normalizado → #hex); cartao: Map(preço → {installments,value,total}).
@@ -35,7 +46,7 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
   const modelos = new Map();
   for (const g of grupos) {
     const chave = String(g.id).split('|').slice(0, 2).join('|');
-    if (!modelos.has(chave)) modelos.set(chave, { id: Buffer.from(chave).toString('base64url'), marca: g.brand, nome: g.name, foto: '', variacoes: [] });
+    if (!modelos.has(chave)) modelos.set(chave, { id: Buffer.from(chave).toString('base64url'), marca: g.brand, nome: g.name, foto: '', variacoes: [], video: '', especificacoes: [] });
     const mod = modelos.get(chave);
     const cores = new Map();
     for (const p of g.products) {
@@ -43,6 +54,10 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
       const foto = [...lista(p.model_color_images), ...lista(p.resolved_images), ...lista(p.images)][0] || '';
       if (!cores.has(norm(nome))) cores.set(norm(nome), { nome, hex: hex.get(norm(nome)) || '', foto });
       if (!mod.foto && foto) mod.foto = foto;
+      // tv-loja-v7: vídeo (o de marketing ou o do produto) e ficha do modelo para a tela de especificações
+      const video = [p.marketing_video_url, p.video_url].map((u) => String(u || '').trim()).find((u) => /^https:\/\/.+\.(mp4|webm)(\?|$)/i.test(u));
+      if (!mod.video && video) mod.video = video;
+      if (!mod.especificacoes.length) mod.especificacoes = especificacoesDe(p);
     }
     const c = cartao.get(g.priceCents) || null;
     mod.variacoes.push({ ...memorias(g.memory), pix: g.priceCents,
@@ -77,7 +92,7 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
   const estados = new Map(); // tela ('' = todas) → estado
 
   async function gerar() {
-    const [rows] = await pool.query(`SELECT p.id,p.name,p.brand,p.model_id,p.specs,p.custom_fields,p.images,
+    const [rows] = await pool.query(`SELECT p.id,p.name,p.brand,p.model_id,p.specs,p.custom_fields,p.images,p.video_url,p.marketing_video_url,m.description AS model_description,m.custom_specs AS model_custom_specs,
       p.price_retail,p.price_promo,p.promo_start,p.promo_end,p.stock_quantity,p.status,p.hide_from_catalog,p.offer_visibility,p.is_parent,p.is_combo,
       (SELECT COUNT(*) FROM units u1 WHERE u1.product_id=p.id) AS serialized_unit_count,
       (SELECT COUNT(*) FROM units u2 WHERE u2.product_id=p.id AND u2.status='available') AS available_serialized_units,
@@ -122,7 +137,8 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
     if (!id) { estados.set(t, CATALOGO()); return lerEstado(t); }
     const cat = await catalogo();
     if (!cat.marcas.some((b) => b.modelos.some((m) => m.id === id))) throw Object.assign(new Error('Esse celular não está mais à venda. Atualize a lista.'), { statusCode: 404 });
-    estados.set(t, { modo: 'modelo', modelo: id, ate: agora() + VOLTA_MS, em: agora() });
+    const exibir = ['specs', 'video'].includes(body.exibir) ? body.exibir : 'aparelho'; // tv-loja-v7: aparelho | specs | video
+    estados.set(t, { modo: 'modelo', modelo: id, exibir, ate: agora() + (exibir === 'video' ? 5 * 60e3 : VOLTA_MS), em: agora() });
     return lerEstado(t);
   }
 
@@ -243,4 +259,4 @@ function registerTvLojaRoutes(fastify, deps) {
   return tv;
 }
 
-module.exports = { registerTvLojaRoutes, createTvLoja, createTvCadastro, tvDoDisplay, validarProg, PADRAO_PROG, montarCatalogo, memorias, VOLTA_MS };
+module.exports = { especificacoesDe, registerTvLojaRoutes, createTvLoja, createTvCadastro, tvDoDisplay, validarProg, PADRAO_PROG, montarCatalogo, memorias, VOLTA_MS };

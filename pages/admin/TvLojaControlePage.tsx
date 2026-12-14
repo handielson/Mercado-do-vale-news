@@ -50,9 +50,9 @@ export default function TvLojaControlePage() {
   }, []);
   useEffect(() => { void lerEstado(); const t = setInterval(lerEstado, 3000); return () => clearInterval(t); }, [lerEstado]);
 
-  const mostrar = async (modelo: string | null) => {
+  const mostrar = async (modelo: string | null, exibir: 'aparelho' | 'specs' | 'video' = 'aparelho') => { // tv-loja-v7: ficha e vídeo
     setOcupado(true); setMsg('');
-    try { setEstado(await vpsClient.post<Estado>('/admin/tv/mostrar', { modelo, tela: alvo }, { timeoutMs: 20000 })); } catch (e) { setMsg(erroTexto(e)); }
+    try { setEstado(await vpsClient.post<Estado>('/admin/tv/mostrar', { modelo, tela: alvo, exibir }, { timeoutMs: 20000 })); } catch (e) { setMsg(erroTexto(e)); }
     setOcupado(false);
   };
   const modelos = useMemo(() => cat?.marcas.find((b) => b.marca === marca)?.modelos || [], [cat, marca]);
@@ -95,6 +95,10 @@ export default function TvLojaControlePage() {
               {m.variacoes.map((v) => <p key={v.curta} className="text-xs text-slate-600 dark:text-slate-300">{v.curta} · <b>{real(v.pix)}</b> · {v.cores.map((c) => c.nome).join(', ')}</p>)}
               <button type="button" disabled={ocupado} onClick={() => alternarOculto(m.id)} className={`mt-1 flex h-8 w-full items-center justify-center gap-1 rounded-lg text-xs font-semibold ${prog.ocultos.includes(m.id) ? 'bg-slate-200 text-slate-500 dark:bg-slate-700' : 'bg-emerald-50 text-emerald-700'}`}>{prog.ocultos.includes(m.id) ? <><EyeOff size={14} /> Fora da rotação</> : <><Eye size={14} /> Na rotação</>}</button>
               <button type="button" disabled={ocupado} onClick={() => { void mostrar(m.id); }} className="mt-1 flex h-9 w-full items-center justify-center gap-1 rounded-lg bg-orange-500 text-sm font-semibold text-white disabled:opacity-50"><MonitorPlay size={16} /> Mostrar na TV</button>
+              <div className="mt-1 grid grid-cols-2 gap-1">
+                <button type="button" disabled={ocupado} onClick={() => { void mostrar(m.id, 'specs'); }} className="h-8 rounded-lg bg-sky-100 text-xs font-semibold text-sky-800 disabled:opacity-50">📋 Ficha</button>
+                <button type="button" disabled={ocupado || !m.video} title={m.video ? '' : 'Sem vídeo: cadastre o vídeo no produto (campo vídeo)'} onClick={() => { void mostrar(m.id, 'video'); }} className="h-8 rounded-lg bg-sky-100 text-xs font-semibold text-sky-800 disabled:opacity-40">{m.video ? '🎬 Vídeo' : '🎬 Sem vídeo'}</button>
+              </div>
             </div>
           </div>
         ))}

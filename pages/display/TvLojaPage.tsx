@@ -6,12 +6,12 @@ import { pdvDisplayService } from '@/services/pdvDisplayService';
 // quando o operador escolhe no admin (Admin > TV da loja); volta sozinha ao catálogo em 2 min. Tema Natal azul aprovado.
 export type TvCor = { nome: string; hex: string; foto: string };
 export type TvVariacao = { curta: string; longa: string; pix: number; cartao: { parcelas: number; parcela: number; total: number } | null; cores: TvCor[] };
-export type TvModelo = { id: string; marca: string; nome: string; foto: string; variacoes: TvVariacao[] };
+export type TvModelo = { id: string; marca: string; nome: string; foto: string; variacoes: TvVariacao[]; video?: string; especificacoes?: Array<{ titulo: string; texto: string }> };
 // tv-loja-v3: programação (Admin → TV da loja)
 export type TvProgramacao = { modo: 'intercalado' | 'aparelhos' | 'paginas'; segModelo: number; segCatalogo: number; cardsPorTela: number; marcas: string[]; ocultos: string[]; tema: string };
 export const PROG_PADRAO: TvProgramacao = { modo: 'intercalado', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul' };
 export type TvCatalogo = { atualizadoEm: string; tema: string; instagram: string; site: string; marcas: Array<{ marca: string; modelos: TvModelo[] }>; programacao?: TvProgramacao };
-type TvEstado = { modo: 'catalogo' | 'modelo'; modelo: string | null; ate: number; agora: number };
+type TvEstado = { modo: 'catalogo' | 'modelo'; modelo: string | null; exibir?: 'aparelho' | 'specs' | 'video'; ate: number; agora: number };
 
 const AZUL = '#0B1B8F'; const LARANJA = '#C25A00'; const CINZA = '#3A4580';
 
@@ -79,12 +79,15 @@ function Card({ m }: { m: TvModelo }) {
 }
 
 /** Card grande (até 8 por tela): ocupa a altura da linha. tv-loja-v3 ("na tv ficou pequeno esses cards"). */
-function CardGrande({ m, altura }: { m: TvModelo; altura: number }) {
+function CardGrande({ m, altura, largura }: { m: TvModelo; altura: number; largura: number }) {
   const vars = m.variacoes.slice(0, 3);
-  const k = Math.min(1.6, Math.max(0.8, altura / 340));
+  // tv-loja-v7 (dono: "quando o aparelho não tem variação ele fica meio perdido na tela branca enorme"): card grande cresce
+  // pela largura e pela altura; a foto ocupa ~38% do card
+  const k = Math.min(2.1, Math.max(0.8, Math.min(altura / 340, largura / 520) * (vars.length === 1 ? 1.15 : 1)));
+  const fotoL = Math.round(Math.min(largura * 0.38, Math.max(120 * k, 0)));
   return (
     <div style={{ background: '#FFFFFF', borderRadius: 24, padding: 16, display: 'flex', gap: 16, boxSizing: 'border-box', height: altura, boxShadow: '0 10px 28px rgba(11,27,143,0.12)', overflow: 'hidden' }}>
-      {m.foto ? <img src={m.foto} alt={m.nome} style={{ width: Math.round(120 * k), height: altura - 32, objectFit: 'contain', flex: 'none', mixBlendMode: 'multiply' }} /> : <div style={{ width: 140, flex: 'none' }} />}
+      {m.foto ? <img src={m.foto} alt={m.nome} style={{ width: fotoL, height: altura - 32, objectFit: 'contain', flex: 'none', mixBlendMode: 'multiply' }} /> : <div style={{ width: 140, flex: 'none' }} />}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: vars.length > 2 ? 6 : Math.round(8 * k) }}>
         <div style={{ fontSize: Math.round(28 * k), fontWeight: 900, lineHeight: 1.05 }}>{m.nome}</div>
         {vars.map((v) => (
@@ -94,8 +97,8 @@ function CardGrande({ m, altura }: { m: TvModelo; altura: number }) {
               <span style={{ fontSize: Math.round((vars.length > 2 ? 22 : 25) * k), fontWeight: 900, whiteSpace: 'nowrap' }}>{real(v.pix)}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ display: 'flex', gap: 6 }}>{v.cores.map((c) => <span key={c.nome} title={c.nome} style={{ width: 20, height: 20, borderRadius: '50%', background: corHex(c), border: '3px solid #D5DDF0', boxSizing: 'border-box', display: 'inline-block' }} />)}</span>
-              {v.cartao && <span style={{ fontSize: 22, fontWeight: 800, color: LARANJA, whiteSpace: 'nowrap' }}>{v.cartao.parcelas}x {real(v.cartao.parcela)} <span style={{ fontWeight: 600, color: CINZA }}>({real(v.cartao.total)})</span></span>}
+              <span style={{ display: 'flex', gap: 6 }}>{v.cores.map((c) => <span key={c.nome} title={c.nome} style={{ width: Math.round(18 * k), height: Math.round(18 * k), borderRadius: '50%', background: corHex(c), border: '3px solid #D5DDF0', boxSizing: 'border-box', display: 'inline-block' }} />)}</span>
+              {v.cartao && <span style={{ fontSize: Math.max(22, Math.round(14 * k)), fontWeight: 800, color: LARANJA, whiteSpace: 'nowrap' }}>{v.cartao.parcelas}x {real(v.cartao.parcela)} <span style={{ fontWeight: 600, color: CINZA }}>({real(v.cartao.total)})</span></span>}
             </div>
           </div>
         ))}
@@ -126,7 +129,7 @@ function Catalogo({ cat, pagina, porTela }: { cat: TvCatalogo; pagina: { marca: 
         <div style={{ fontSize: 22, fontWeight: 800, color: AZUL, textAlign: 'right', background: 'rgba(255,255,255,0.88)', borderRadius: 14, padding: '8px 16px' }}>Preço no Pix · ou em 12x no cartão<br />Peça no balcão para ver em detalhes</div>
       </div>
       <div style={{ position: 'absolute', left: 150, top: 236, width: 1620, display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: 18 }}>
-        {pagina.modelos.map((m) => (linhas <= 2 ? <CardGrande key={m.id} m={m} altura={altura} /> : <Card key={m.id} m={m} />))}
+        {pagina.modelos.map((m) => (linhas <= 2 ? <CardGrande key={m.id} m={m} altura={altura} largura={Math.floor((1620 - (cols - 1) * 18) / cols)} /> : <Card key={m.id} m={m} />))}
       </div>
     </>
   );
@@ -200,6 +203,51 @@ function Modelo({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
 }
 
 /** Aplica a programação: marcas escolhidas (vazio = todas) e aparelhos escondidos. Pura. */
+/** tv-loja-v7: ficha do aparelho na TV (o operador escolhe "Ficha" no painel). */
+function Especificacoes({ m }: { m: TvModelo }) {
+  const specs = m.especificacoes || [];
+  const cores = [...new Map(m.variacoes.flatMap((v) => v.cores).map((c) => [c.nome, c])).values()];
+  return (
+    <>
+      <img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <div style={{ position: 'absolute', left: 146, top: 200, width: 1500, height: 760, display: 'flex', gap: 56 }}>
+        <div style={{ width: 420, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
+          <div style={{ width: 400, height: 400, borderRadius: '50%', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 16px 40px rgba(11,27,143,0.15)' }}>
+            {m.foto && <img src={m.foto} alt={m.nome} style={{ width: 300, height: 300, objectFit: 'contain', mixBlendMode: 'multiply' }} />}
+          </div>
+          <div style={{ fontSize: 26, fontWeight: 600, color: LARANJA }}>{m.marca}</div>
+          <div style={{ fontSize: 54, fontWeight: 900, lineHeight: 1.02, textAlign: 'center' }}>{m.nome}</div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>{m.variacoes.map((v) => <span key={v.curta} style={{ fontSize: 24, fontWeight: 800, background: '#FFFFFF', borderRadius: 999, padding: '6px 16px' }}>{v.longa} · {real(v.pix)}</span>)}</div>
+          <div style={{ display: 'flex', gap: 10 }}>{cores.map((c) => <span key={c.nome} title={c.nome} style={{ width: 30, height: 30, borderRadius: '50%', background: corHex(c), border: '4px solid #FFFFFF', boxSizing: 'border-box' }} />)}</div>
+        </div>
+        <div style={{ flex: 1, minWidth: 0, background: 'rgba(255,255,255,0.94)', borderRadius: 28, padding: '32px 40px', boxSizing: 'border-box', boxShadow: '0 16px 40px rgba(11,27,143,0.12)', display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ fontSize: 40, fontWeight: 900 }}>Especificações</div>
+          {specs.length ? specs.map((e, i) => (
+            <div key={i} style={{ display: 'flex', gap: 16, alignItems: 'baseline', fontSize: 28, lineHeight: 1.25 }}>
+              <span style={{ color: '#F57C00', fontWeight: 900, flex: 'none' }}>✓</span>
+              <span>{e.titulo ? <b>{e.titulo}: </b> : null}{e.texto}</span>
+            </div>
+          )) : <div style={{ fontSize: 28, color: CINZA }}>Peça ao vendedor os detalhes deste aparelho.</div>}
+          <div style={{ marginTop: 'auto', fontSize: 22, fontWeight: 600 }}>Garantia da loja · Homologado Anatel</div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** tv-loja-v7: vídeo do aparelho em tela cheia; acabou, volta para a tela do aparelho. */
+function VideoAparelho({ m, onFim }: { m: TvModelo; onFim: () => void }) {
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: '#000' }}>
+      <video src={m.video} autoPlay playsInline onEnded={onFim} onError={onFim} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+      <div style={{ position: 'absolute', left: 40, bottom: 36, background: 'rgba(255,255,255,0.92)', borderRadius: 18, padding: '12px 24px', display: 'flex', gap: 18, alignItems: 'baseline', color: AZUL }}>
+        <span style={{ fontSize: 34, fontWeight: 900 }}>{m.nome}</span>
+        {m.variacoes[0] && <span style={{ fontSize: 30, fontWeight: 900 }}>a partir de {real(Math.min(...m.variacoes.map((v) => v.pix)))} no Pix</span>}
+      </div>
+    </div>
+  );
+}
+
 export function filtrarCatalogo(cat: TvCatalogo | null, prog: TvProgramacao): TvCatalogo | null {
   if (!cat) return null;
   const ocultos = new Set(prog.ocultos || []);
@@ -319,6 +367,7 @@ export default function TvLojaPage() {
   const passo = useMemo(() => passoNoRelogio(seq, agoraS), [seq, agoraS]);
 
   // o operador escolheu um aparelho no admin: mostra ele (mesmo escondido da rotação) até voltar ao catálogo
+  const [videoVisto, setVideoVisto] = useState('');
   const escolhido = estado?.modo === 'modelo' && cat ? cat.marcas.flatMap((b) => b.modelos).find((m) => m.id === estado.modelo) : undefined;
   const modelo = escolhido || (passo?.tipo === 'modelo' ? passo.m : undefined);
   const pagina = passo?.tipo === 'pagina' ? passo.pagina : undefined;
@@ -327,6 +376,8 @@ export default function TvLojaPage() {
     <div style={{ position: 'fixed', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }} data-tv-loja>
       <div style={{ width: 1920, height: 1080, flex: 'none', transform: `scale(${escala})`, position: 'relative', overflow: 'hidden', fontFamily: 'Inter, system-ui, sans-serif', color: AZUL, background: '#C6E4FA' }}>
         {!token ? <><img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /><Parear onToken={trocarToken} /></>
+          : cat && escolhido && estado?.exibir === 'video' && escolhido.video && videoVisto !== `${estado.modelo}:${estado.ate}` ? <VideoAparelho key={`v${estado.ate}`} m={escolhido} onFim={() => setVideoVisto(`${estado?.modelo}:${estado?.ate}`)} />
+          : cat && escolhido && estado?.exibir === 'specs' ? <Especificacoes key={`s${escolhido.id}`} m={escolhido} />
           : cat && modelo ? <Modelo key={modelo.id} m={modelo} cat={cat} />
           : visivel && pagina ? <Catalogo cat={visivel} pagina={pagina} porTela={prog.cardsPorTela} />
           : <img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
