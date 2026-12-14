@@ -1,4 +1,7 @@
 
+## v1.2.1188-blueprint-ficha-tv — 2026-12-14
+- Blueprint dos celulares = a ficha da TV, gerado sozinho: página /tv?ficha=<modelo>&render=1, hash do que aparece, rota da Telma para gravar o JPEG no modelo.
+
 ## v1.2.1187-tv-rodape-centro — 2026-12-14
 - TV da loja: Instagram (QR) no centro da coluna da esquerda e o site no centro da coluna dos preços.
 

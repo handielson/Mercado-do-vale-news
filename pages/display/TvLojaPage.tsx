@@ -9,7 +9,7 @@ export type TvCor = { nome: string; hex: string; foto: string };
 export type TvVariacao = { curta: string; longa: string; pix: number; cartao: { parcelas: number; parcela: number; total: number } | null; cores: TvCor[] };
 // tv-loja-v8: ficha técnica do cadastro do modelo (fonte da verdade); corDestaque = cor escolhida no admin
 export type TvFichaItem = { chave: string; rotulo: string; valor: string; detalhe: string };
-export type TvModelo = { id: string; marca: string; nome: string; foto: string; variacoes: TvVariacao[]; video?: string; especificacoes?: Array<{ titulo: string; texto: string }>; ficha?: TvFichaItem[]; corDestaque?: string; fotoPai?: string };
+export type TvModelo = { id: string; marca: string; nome: string; foto: string; variacoes: TvVariacao[]; video?: string; especificacoes?: Array<{ titulo: string; texto: string }>; ficha?: TvFichaItem[]; corDestaque?: string; fotoPai?: string; modeloDbId?: string; blueprintHash?: string; blueprintAtual?: string };
 // tv-loja-v3: programação (Admin → TV da loja)
 export type TvProgramacao = { modo: 'intercalado' | 'aparelhos' | 'paginas'; segModelo: number; segCatalogo: number; cardsPorTela: number; marcas: string[]; ocultos: string[]; tema: string; destaques: string[]; corFoto: Record<string, string> };
 export const PROG_PADRAO: TvProgramacao = { modo: 'aparelhos', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul', destaques: ['nfc'], corFoto: {} };
@@ -466,7 +466,9 @@ export default function TvLojaPage() {
   const escala = usePalco();
   // tv-loja-v6 (dono: "no painel de admin, simule a tv para eu ver o que está passando lá"): /tv?previa=1&tela=<id> mostra o mesmo
   // que a TV sem parear (o painel abre num quadro). A rotação é pelo relógio, então a prévia e as TVs mostram a mesma tela ao mesmo tempo.
-  const previa = new URLSearchParams(window.location.search).get('previa') === '1';
+  // tv-loja-v13: /tv?ficha=<id do modelo>&render=1 → só a ficha desse modelo (o servidor da loja tira a foto e vira o blueprint)
+  const fichaRender = new URLSearchParams(window.location.search).get('ficha') || '';
+  const previa = new URLSearchParams(window.location.search).get('previa') === '1' || !!fichaRender;
   const telaPrevia = previa ? (new URLSearchParams(window.location.search).get('tela') || '') : '';
   const [token, setToken] = useState(() => (previa ? 'previa' : lerToken()));
   const [telaId, setTelaId] = useState('');
@@ -525,6 +527,17 @@ export default function TvLojaPage() {
   const modelo = escolhido || (passo?.tipo === 'modelo' ? passo.m : undefined);
   const comparados = estado?.modo === 'comparar' && cat ? (estado.modelos || []).map((id) => cat.marcas.flatMap((b) => b.modelos).find((m) => m.id === id)).filter((m): m is TvModelo => !!m) : [];
   const pagina = passo?.tipo === 'pagina' ? passo.pagina : undefined;
+
+  const modeloFicha = fichaRender && cat ? cat.marcas.flatMap((b) => b.modelos).find((m) => m.modeloDbId === fichaRender) : undefined;
+  if (fichaRender) {
+    return (
+      <div style={{ position: 'fixed', inset: 0, background: '#000' }} data-tv-loja data-tv-pronto={modeloFicha ? '1' : cat ? 'sem-modelo' : ''} data-tv-hash={modeloFicha?.blueprintHash || ''}>
+        <div style={{ width: 1920, height: 1080, position: 'relative', overflow: 'hidden', fontFamily: 'Inter, system-ui, sans-serif', color: AZUL, background: '#C6E4FA' }}>
+          {cat && modeloFicha ? <Especificacoes m={modeloFicha} cat={cat} /> : null}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }} data-tv-loja>

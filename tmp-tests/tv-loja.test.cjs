@@ -116,3 +116,22 @@ test('mostrar comparar: 2 a 4 aparelhos à venda, volta ao catálogo em 3 min', 
   assert.equal(e.modo, 'comparar'); assert.deepEqual(e.modelos, ['a', 'b', 'c']);
   t += 3 * 60e3 + 1; assert.equal(tv.lerEstado().modo, 'catalogo');
 });
+
+// tv-loja-v13: blueprint automático = ficha da TV; só grava com o hash atual
+test('salvarBlueprint: confere hash, JPEG e grava no modelo', async () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { hashBlueprint } = require('../services/tvLoja.cjs');
+  const m = { id: 'x', marca: 'Xiaomi', nome: 'Redmi 17 4G', foto: 'https://f', fotoPai: 'https://pai', variacoes: [], ficha: [{ chave: 'nfc', rotulo: 'NFC', valor: 'Sim', detalhe: '' }], especificacoes: [], modeloDbId: 'mod-1' };
+  m.blueprintHash = hashBlueprint(m);
+  assert.notEqual(hashBlueprint({ ...m, fotoPai: 'https://outra' }), m.blueprintHash);
+  const sql = []; const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-'));
+  const tv = createTvLoja({ pool: { query: async (q, p) => { sql.push([q, p]); return [[]]; } }, uploadsDir: dir, gerarCatalogo: async () => ({ marcas: [{ marca: 'Xiaomi', modelos: [m] }] }) });
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(30000)]).toString('base64');
+  await assert.rejects(tv.salvarBlueprint({ modeloDbId: 'mod-1', hash: 'a'.repeat(64), jpeg }), /mudou/);
+  await assert.rejects(tv.salvarBlueprint({ modeloDbId: 'mod-1', hash: m.blueprintHash, jpeg: 'abc' }), /inválida/);
+  const r = await tv.salvarBlueprint({ modeloDbId: 'mod-1', hash: m.blueprintHash, jpeg });
+  assert.match(r.url, /\/images\/products\/blueprints\/blueprint-redmi-17-4g-[a-f0-9]{12}\.jpg\?v=/);
+  assert.ok(fs.existsSync(path.join(dir, 'products/blueprints')));
+  assert.match(sql[0][0], /UPDATE models SET blueprint_image_url/); assert.equal(sql[0][1][2], 'mod-1');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

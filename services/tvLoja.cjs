@@ -99,7 +99,7 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map(), fotoPai =
   const modelos = new Map();
   for (const g of grupos) {
     const chave = String(g.id).split('|').slice(0, 2).join('|');
-    if (!modelos.has(chave)) modelos.set(chave, { id: Buffer.from(chave).toString('base64url'), marca: g.brand, nome: g.name, foto: '', fotoPai: '', variacoes: [], video: '', especificacoes: [], ficha: [] });
+    if (!modelos.has(chave)) modelos.set(chave, { id: Buffer.from(chave).toString('base64url'), marca: g.brand, nome: g.name, foto: '', fotoPai: '', variacoes: [], video: '', especificacoes: [], ficha: [], modeloDbId: '', blueprintAtual: '' });
     const mod = modelos.get(chave);
     const cores = new Map();
     for (const p of g.products) {
@@ -112,6 +112,7 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map(), fotoPai =
       if (!mod.video && video) mod.video = video;
       if (!mod.especificacoes.length) mod.especificacoes = especificacoesDe(p);
       if (!mod.ficha.length) mod.ficha = fichaDe(p);
+      if (!mod.modeloDbId && p.model_id) { mod.modeloDbId = String(p.model_id); mod.blueprintAtual = String(p.model_blueprint_hash || ''); }
       // tv-loja-v12 (dono: "na foto da descrição do aparelho vamos usar a foto do pai, que pega todas as cores")
       if (!mod.fotoPai && p.model_id && fotoPai.get(String(p.model_id))) mod.fotoPai = fotoPai.get(String(p.model_id));
     }
@@ -160,6 +161,22 @@ function aplicarCorFoto(marcas, corFoto = {}) {
   }) }));
 }
 
+// tv-loja-v13 (dono: "temos uma foto cadastrada no sistema chamada de blueprint, quero substituir de todos os celulares por essa que
+// fizemos agora com uma melhoria; no blueprint temos que gerar manualmente, quero que gere automaticamente"): o blueprint do modelo
+// passa a ser a FICHA da TV (/tv?ficha=<id>&render=1). blueprintHash = o que aparece na ficha; a Telma (servidor da loja) tira a foto
+// da página quando o hash muda e manda para POST /agent/monitor/tv/blueprint.
+const BLUEPRINT_LAYOUT = 'tv-ficha-1';
+/** Hash do que aparece na ficha (muda → gera de novo). Pura. */
+function hashBlueprint(m, tema = 'natal-azul') {
+  const fotoCor = (m.variacoes.flatMap((v) => v.cores).find((c) => c.foto) || {}).foto || '';
+  return crypto.createHash('sha256').update(JSON.stringify({ v: BLUEPRINT_LAYOUT, tema, marca: m.marca, nome: m.nome, ficha: m.ficha,
+    foto: m.fotoPai || fotoCor || m.foto, esp: m.ficha && m.ficha.length ? [] : m.especificacoes })).digest('hex');
+}
+function comBlueprint(marcas) {
+  for (const b of marcas) for (const m of b.modelos) m.blueprintHash = m.modeloDbId ? hashBlueprint(m) : '';
+  return marcas;
+}
+
 /** Foto do produto pai de cada modelo (a que mostra todas as cores): Map(model_id → url). */
 async function fotosDosPais(pool, grupos) {
   const ids = [...new Set(grupos.flatMap((g) => g.products.map((p) => String(p.model_id || ''))).filter(Boolean))];
@@ -171,12 +188,13 @@ async function fotosDosPais(pool, grupos) {
   return out;
 }
 
-function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorImages, loadBrandOrder, agora = () => Date.now(), gerarCatalogo = null }) {
+function createTvLoja(deps) {
+  const { pool, calculateCardInstallment, attachCatalogModelColorImages, loadBrandOrder, agora = () => Date.now(), gerarCatalogo = null } = deps;
   let cache = null; let cacheEm = 0; let carregando = null;
   const estados = new Map(); // tela ('' = todas) → estado
 
   async function gerar() {
-    const [rows] = await pool.query(`SELECT p.id,p.name,p.brand,p.model_id,p.specs,p.custom_fields,p.images,p.video_url,p.marketing_video_url,m.description AS model_description,m.custom_specs AS model_custom_specs,m.template_values AS model_template_values,
+    const [rows] = await pool.query(`SELECT p.id,p.name,p.brand,p.model_id,p.specs,p.custom_fields,p.images,p.video_url,p.marketing_video_url,m.description AS model_description,m.custom_specs AS model_custom_specs,m.template_values AS model_template_values,m.blueprint_source_hash AS model_blueprint_hash,
       m.display AS model_display,m.battery_mah AS model_battery_mah,m.main_camera_mpx AS model_main_camera_mpx,m.selfie_camera_mpx AS model_selfie_camera_mpx,m.chipset AS model_chipset,m.nfc AS model_nfc,m.network AS model_network,m.resistencia AS model_resistencia,m.antutu AS model_antutu,
       p.price_retail,p.price_promo,p.promo_start,p.promo_end,p.stock_quantity,p.status,p.hide_from_catalog,p.offer_visibility,p.is_parent,p.is_combo,
       (SELECT COUNT(*) FROM units u1 WHERE u1.product_id=p.id) AS serialized_unit_count,
@@ -199,7 +217,7 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
     const cartao = new Map();
     for (const p of new Set(grupos.map((g) => g.priceCents))) { try { const c = calculateCardInstallment ? await calculateCardInstallment(p, 12) : null; if (c) cartao.set(p, c); } catch { /* sem taxa: só Pix */ } }
     return { atualizadoEm: new Date(agora()).toISOString(), tema: 'natal-azul', instagram: '@mercadodovale_', site: 'www.mercadodovale.com.br',
-      marcas: montarCatalogo(grupos, { hex, cartao, fotoPai: await fotosDosPais(pool, grupos) }) };
+      marcas: comBlueprint(montarCatalogo(grupos, { hex, cartao, fotoPai: await fotosDosPais(pool, grupos) })) };
   }
 
   async function catalogo() {
@@ -265,7 +283,29 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
     return { ...c, marcas: aplicarCorFoto(c.marcas, programacao.corFoto), programacao, campos: CAMPOS_FICHA };
   }
 
-  return { catalogo, catalogoComProg, lerEstado, mostrar, lerProg, salvarProg };
+  /** tv-loja-v13: grava o blueprint (JPEG da ficha) no modelo. Só aceita o hash que o catálogo calcula agora. */
+  async function salvarBlueprint(b = {}) {
+    const id = String(b.modeloDbId || '').trim(); const hash = String(b.hash || '').toLowerCase();
+    if (!/^[\w-]{1,64}$/.test(id) || !/^[a-f0-9]{64}$/.test(hash)) throw Object.assign(new Error('modelo ou hash inválido'), { statusCode: 400 });
+    const cat = await catalogo();
+    const m = cat.marcas.flatMap((x) => x.modelos).find((x) => x.modeloDbId === id);
+    if (!m) throw Object.assign(new Error('modelo fora da TV'), { statusCode: 404 });
+    if (m.blueprintHash !== hash) throw Object.assign(new Error('a ficha mudou: gere de novo'), { statusCode: 409 });
+    const buf = Buffer.from(String(b.jpeg || ''), 'base64');
+    if (buf.length < 20000 || buf.length > 6e6 || buf[0] !== 0xff || buf[1] !== 0xd8) throw Object.assign(new Error('imagem inválida (JPEG de 20 KB a 6 MB)'), { statusCode: 400 });
+    const nome = `blueprint-${m.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || id}-${hash.slice(0, 12)}.jpg`;
+    const dir = (deps.uploadsDir) || require('node:path').join(__dirname, '..', 'uploads');
+    const rel = `products/blueprints/${nome}`;
+    const fs = require('node:fs'); const pth = require('node:path');
+    fs.mkdirSync(pth.join(dir, 'products/blueprints'), { recursive: true });
+    fs.writeFileSync(pth.join(dir, rel), buf);
+    const url = `${process.env.API_BASE_URL || 'https://api.xiaomipetrolina.com.br'}/images/${rel}?v=${hash.slice(0, 12)}`;
+    await pool.query('UPDATE models SET blueprint_image_url = ?, blueprint_source_hash = ?, blueprint_generated_at = NOW() WHERE id = ?', [url, hash, id]);
+    cache = null;
+    return { ok: true, url };
+  }
+
+  return { catalogo, catalogoComProg, lerEstado, mostrar, lerProg, salvarProg, salvarBlueprint };
 }
 
 const IP = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
@@ -355,7 +395,8 @@ function registerTvLojaRoutes(fastify, deps) {
   fastify.get('/agent/monitor/tv/lista', monitor(cad.listar, 'q'));
   fastify.post('/agent/monitor/tv/status', monitor(cad.status));
   fastify.post('/agent/monitor/tv/codigo', monitor(cad.codigo));
+  fastify.post('/agent/monitor/tv/blueprint', monitor((b) => tv.salvarBlueprint(b))); // tv-loja-v13
   return tv;
 }
 
-module.exports = { fichaDe, aplicarCorFoto, FICHA_CAMPOS, CAMPOS_FICHA, especificacoesDe, registerTvLojaRoutes, createTvLoja, createTvCadastro, tvDoDisplay, validarProg, PADRAO_PROG, montarCatalogo, memorias, VOLTA_MS };
+module.exports = { hashBlueprint, comBlueprint, fichaDe, aplicarCorFoto, FICHA_CAMPOS, CAMPOS_FICHA, especificacoesDe, registerTvLojaRoutes, createTvLoja, createTvCadastro, tvDoDisplay, validarProg, PADRAO_PROG, montarCatalogo, memorias, VOLTA_MS };
