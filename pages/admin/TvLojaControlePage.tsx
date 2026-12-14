@@ -130,26 +130,15 @@ export default function TvLojaControlePage() {
 
       <div className="space-y-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700" data-tv-programacao>
         <h2 className="text-lg font-bold">O que passa na TV</h2>
+        <p className="text-xs text-slate-500">A TV passa um aparelho por vez, marca por marca (as páginas com vários cards foram retiradas).</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block"><span className="font-semibold">Sequência</span>
-            <select value={prog.modo} onChange={(e) => setProg({ ...prog, modo: e.target.value as TvProgramacao['modo'] })} className="mt-1 h-10 w-full rounded-lg border px-2 text-slate-900">
-              <option value="intercalado">Página da marca + cada aparelho</option>
-              <option value="aparelhos">Só um aparelho por vez</option>
-              <option value="paginas">Só as páginas por marca</option>
-            </select></label>
-          <label className="block"><span className="font-semibold">Cards por página</span>
-            <select value={prog.cardsPorTela} onChange={(e) => setProg({ ...prog, cardsPorTela: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-lg border px-2 text-slate-900">
-              {[4, 6, 8, 12].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select></label>
           <label className="block"><span className="font-semibold">Segundos por aparelho</span>
             <input type="number" min={5} max={120} value={prog.segModelo} onChange={(e) => setProg({ ...prog, segModelo: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-lg border px-2 text-slate-900" /></label>
-          <label className="block"><span className="font-semibold">Segundos por página</span>
-            <input type="number" min={5} max={120} value={prog.segCatalogo} onChange={(e) => setProg({ ...prog, segCatalogo: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-lg border px-2 text-slate-900" /></label>
         </div>
         <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">Marcas na TV:</span>
           {cat?.marcas.map((b) => { const on = !prog.marcas.length || prog.marcas.includes(b.marca); return <button key={b.marca} type="button" onClick={() => alternarMarca(b.marca)} className={`h-9 rounded-lg px-3 font-semibold ${on ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500 line-through dark:bg-slate-700'}`}>{b.marca}</button>; })}
         </div>
-        <div className="space-y-1"><span className="font-semibold">Destaque nos cards (junto com os valores, até 3):</span>
+        <div className="space-y-1"><span className="font-semibold">Destaque na tela do aparelho (embaixo do nome, até 3):</span>
           <div className="flex flex-wrap gap-2">
             {(cat?.campos || []).map((c) => { const on = (prog.destaques || []).includes(c.chave); return <button key={c.chave} type="button" onClick={() => alternarDestaque(c.chave)} className={`h-8 rounded-lg px-3 text-xs font-semibold ${on ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>{c.rotulo}</button>; })}
           </div></div>

@@ -133,12 +133,14 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
 // tv-loja-v8: destaques = campos da ficha que aparecem nos cards do catálogo junto com os valores (dono: "hoje quero colocar o NFC,
 // mais depois quero mudar para outra função, então deve ser selecionável"); corFoto = { idDoModelo: nomeDaCor } (dono: "no admin
 // você coloca a opção de mudar a cor da variação que vai passar").
-const PADRAO_PROG = Object.freeze({ modo: 'intercalado', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul', destaques: ['nfc'], corFoto: {} });
+// tv-loja-v9 (dono, 14/12 15:09, sobre as páginas por marca: "esse estilo aqui pode retirar, não quero mais nesse formato, vamos
+// padronizar da outra forma"): a TV passa só a tela de cada aparelho; o modo fica sempre 'aparelhos'.
+const PADRAO_PROG = Object.freeze({ modo: 'aparelhos', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul', destaques: ['nfc'], corFoto: {} });
 /** Valida a programação vinda do admin (o que faltar vem do padrão). Pura. */
 function validarProg(b = {}) {
   const n = (v, d, lo, hi) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d);
   const lista = (v, max) => (Array.isArray(v) ? [...new Set(v.map((x) => String(x).trim().slice(0, 300)).filter(Boolean))].slice(0, max) : []);
-  return { modo: ['intercalado', 'aparelhos', 'paginas'].includes(b.modo) ? b.modo : PADRAO_PROG.modo,
+  return { modo: 'aparelhos',
     segModelo: n(b.segModelo, PADRAO_PROG.segModelo, 5, 120), segCatalogo: n(b.segCatalogo, PADRAO_PROG.segCatalogo, 5, 120),
     cardsPorTela: [4, 6, 8, 12].includes(Number(b.cardsPorTela)) ? Number(b.cardsPorTela) : PADRAO_PROG.cardsPorTela,
     marcas: lista(b.marcas, 40), ocultos: lista(b.ocultos, 500), tema: ['natal-azul'].includes(b.tema) ? b.tema : PADRAO_PROG.tema,

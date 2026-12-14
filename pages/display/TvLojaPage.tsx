@@ -11,7 +11,7 @@ export type TvFichaItem = { chave: string; rotulo: string; valor: string; detalh
 export type TvModelo = { id: string; marca: string; nome: string; foto: string; variacoes: TvVariacao[]; video?: string; especificacoes?: Array<{ titulo: string; texto: string }>; ficha?: TvFichaItem[]; corDestaque?: string };
 // tv-loja-v3: programação (Admin → TV da loja)
 export type TvProgramacao = { modo: 'intercalado' | 'aparelhos' | 'paginas'; segModelo: number; segCatalogo: number; cardsPorTela: number; marcas: string[]; ocultos: string[]; tema: string; destaques: string[]; corFoto: Record<string, string> };
-export const PROG_PADRAO: TvProgramacao = { modo: 'intercalado', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul', destaques: ['nfc'], corFoto: {} };
+export const PROG_PADRAO: TvProgramacao = { modo: 'aparelhos', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul', destaques: ['nfc'], corFoto: {} };
 export type TvCatalogo = { atualizadoEm: string; tema: string; instagram: string; site: string; marcas: Array<{ marca: string; modelos: TvModelo[] }>; programacao?: TvProgramacao; campos?: Array<{ chave: string; rotulo: string }> };
 type TvEstado = { modo: 'catalogo' | 'modelo' | 'comparar'; modelo: string | null; modelos?: string[]; exibir?: 'aparelho' | 'specs' | 'video' | 'comparar'; ate: number; agora: number };
 
@@ -167,7 +167,7 @@ export function quatroDestaques(m: TvModelo) {
 const ROTULO_CURTO: Record<string, string> = { display: 'Tela', celular_fps_display: 'Atualização da tela', cam_principal_mpx: 'Câmera principal', battery_mah: 'Bateria' };
 
 /** tv-loja-v8 (dono mandou a arte "Redmi 17 4G"): tela do aparelho em 3 colunas — nome, cores e 4 números | vídeo (ou foto) | memórias e preços. */
-function Modelo({ m }: { m: TvModelo }) {
+function Modelo({ m, destaques = [] }: { m: TvModelo; destaques?: string[] }) {
   const cores = useMemo(() => coresDe(m), [m]);
   const [videoFalhou, setVideoFalhou] = useState(false);
   const [videoTocando, setVideoTocando] = useState(false);
@@ -186,7 +186,9 @@ function Modelo({ m }: { m: TvModelo }) {
       <div style={{ position: 'absolute', left: 0, top: 0, width: 652, height: 1080, display: 'flex', flexDirection: 'column', alignItems: 'center', boxSizing: 'border-box', padding: '150px 38px 40px', background: 'linear-gradient(180deg, rgba(232,243,253,0.80) 0%, rgba(232,243,253,0.94) 22%, rgba(232,243,253,0.94) 100%)' }}>
         <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.22em', textTransform: 'uppercase', color: CINZA }}>{m.marca}</div>
         <div style={{ fontSize: nomeTam, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.02, textAlign: 'center', marginTop: 6 }}>{m.nome}</div>
-        <div style={{ width: 78, height: 7, borderRadius: 4, background: '#F57C00', margin: '26px 0 28px' }} />
+        <div style={{ width: 78, height: 7, borderRadius: 4, background: '#F57C00', margin: '22px 0 14px' }} />
+        {/* tv-loja-v9: destaque escolhido no admin (ex.: NFC) — antes ficava nos cards das páginas por marca */}
+        <div style={{ minHeight: 14, marginBottom: 12 }}><Chips itens={destaquesDe(m, destaques)} tam={24} /></div>
         <div style={{ display: 'flex', gap: 22, justifyContent: 'center', height: 236 }}>
           {cores.slice(0, 3).map((c, i) => (
             <div key={c.nome} style={{ width: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
@@ -385,8 +387,8 @@ export type TvPasso = { tipo: 'pagina'; pagina: ReturnType<typeof paginasDoCatal
 export function sequencia(cat: TvCatalogo | null, prog: TvProgramacao): TvPasso[] {
   const out: TvPasso[] = [];
   for (const p of paginasDoCatalogo(cat, prog.cardsPorTela)) {
-    if (prog.modo !== 'aparelhos') out.push({ tipo: 'pagina', pagina: p, seg: prog.segCatalogo });
-    if (prog.modo !== 'paginas') for (const m of p.modelos) out.push({ tipo: 'modelo', m, seg: prog.segModelo });
+    // tv-loja-v9: sem as páginas por marca (dono: "esse estilo aqui pode retirar"); só a tela de cada aparelho
+    for (const m of p.modelos) out.push({ tipo: 'modelo', m, seg: prog.segModelo });
   }
   return out;
 }
@@ -494,7 +496,7 @@ export default function TvLojaPage() {
           : cat && escolhido && estado?.exibir === 'video' && escolhido.video && videoVisto !== `${estado.modelo}:${estado.ate}` ? <VideoAparelho key={`v${estado.ate}`} m={escolhido} onFim={() => setVideoVisto(`${estado?.modelo}:${estado?.ate}`)} />
           : cat && escolhido && estado?.exibir === 'specs' ? <Especificacoes key={`s${escolhido.id}`} m={escolhido} />
           : cat && comparados.length >= 2 ? <Comparar key={`c${estado?.ate}`} ms={comparados} />
-          : cat && modelo ? <Modelo key={modelo.id} m={modelo} />
+          : cat && modelo ? <Modelo key={modelo.id} m={modelo} destaques={prog.destaques || []} />
           : visivel && pagina ? <Catalogo cat={visivel} pagina={pagina} porTela={prog.cardsPorTela} destaques={prog.destaques || []} />
           : <img src="/tv-loja-arte/fundo-natal-modelo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       </div>

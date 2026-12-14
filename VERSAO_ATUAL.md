@@ -1,4 +1,7 @@
 
+## v1.2.1182-tv-so-aparelhos — 2026-12-14
+- TV da loja: retiradas as páginas por marca com vários cards; a TV passa só a tela de cada aparelho. O destaque (ex.: NFC) vai para a tela do aparelho, embaixo do nome.
+
 ## v1.2.1181-tv-video-sem-capa — 2026-12-14
 - TV da loja: antes do vídeo não aparece mais a foto do produto pai esticada; o vídeo entra quando começa a tocar.
 
