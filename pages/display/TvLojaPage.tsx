@@ -198,8 +198,10 @@ export function filtrarCatalogo(cat: TvCatalogo | null, prog: TvProgramacao): Tv
 export function paginasDoCatalogo(cat: TvCatalogo | null, porTela = 6) {
   const out: Array<{ marca: string; modelos: TvModelo[]; n: number; total: number }> = [];
   for (const b of cat?.marcas || []) {
+    // tv-loja-v4: divide igual entre as páginas (7 → 4+3, 9 → 5+4), sem página com 1 aparelho sobrando
     const total = Math.max(1, Math.ceil(b.modelos.length / porTela));
-    for (let i = 0; i < total; i += 1) out.push({ marca: b.marca, modelos: b.modelos.slice(i * porTela, (i + 1) * porTela), n: i + 1, total });
+    const tam = Math.max(1, Math.ceil(b.modelos.length / total));
+    for (let i = 0; i < total; i += 1) out.push({ marca: b.marca, modelos: b.modelos.slice(i * tam, (i + 1) * tam), n: i + 1, total });
   }
   return out;
 }

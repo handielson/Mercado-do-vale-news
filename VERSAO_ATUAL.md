@@ -1,3 +1,10 @@
+# v1.2.1172-tv-paginas
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
+TV: páginas da marca divididas igual. Registro: `docs/versoes/2026-12-14-v1.2.1172-tv-paginas.md`.
+
+---
+
 # v1.2.1171-tv-fundo
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
