@@ -1,4 +1,7 @@
 
+## v1.2.1193-entrada-custo-medio — 2026-12-14
+- Entrada (Bipar): embaixo do Custo aparecem o custo médio em estoque, o custo médio móvel e o último custo de compra da configuração, com "Usar" para preencher.
+
 ## v1.2.1192-tv-selo-nfc — 2026-12-14
 - TV da loja: "NFC: Sim" embaixo do nome virou selo com o ícone do NFC no canto de cima do vídeo (só quando tem NFC); NFC não ocupa mais um dos 4 cards.
 

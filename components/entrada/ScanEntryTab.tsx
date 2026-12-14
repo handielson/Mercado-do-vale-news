@@ -10,6 +10,7 @@ import { FixedVariationCard, type FixedVariation } from './FixedVariationCard';
 import { EntryFamilyPicker } from './VariationFamilyPicker';
 import type { EntryLine, EntryState } from './EntryListPanel';
 import { EVENTO_ETIQUETA, type PacoteEtiqueta } from '../../services/leitorTela'; // leitor-pc-campos-v1
+import { CustoReferencia } from './CustoReferencia'; // entrada-custo-medio-v1
 
 export interface ScanEntryTabProps {
     onAddLines: (lines: EntryLine[]) => void;
@@ -396,7 +397,11 @@ export const ScanEntryTab: React.FC<ScanEntryTabProps> = ({ onAddLines, existing
 
             {canRead && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <CurrencyInput value={cost} onChange={setCost} label="Custo" />
+                    <div>
+                        <CurrencyInput value={cost} onChange={setCost} label="Custo" />
+                        <CustoReferencia modelId={fixed ? fixed.modelId : locked?.model_id} productId={fixed ? fixed.id : null}
+                            ram={fixed ? fixed.specs?.ram : locked?.ram} storage={fixed ? fixed.specs?.storage : locked?.storage} onUsar={setCost} />
+                    </div>
                     <div>
                         <label htmlFor="scan-location" className={labelCls}>Local</label>
                         <select id="scan-location" className={fieldCls} value={locationId} onChange={e => setLocationId(e.target.value)}>
