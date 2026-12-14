@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, ExternalLink, Loader2, MonitorPlay, RotateCcw, Tv } from 'lucide-react';
+import { Download, Eye, EyeOff, ExternalLink, Loader2, MonitorPlay, RotateCcw, Save, Tv } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
-import { real, type TvCatalogo } from '../display/TvLojaPage';
+import { real, PROG_PADRAO, type TvCatalogo, type TvProgramacao } from '../display/TvLojaPage';
 
 // tv-loja-v1 (14/12/2026): controle da TV da loja. O operador escolhe um celular e a TV abre a tela dele;
 // "Voltar ao catálogo" ou 2 min sem mexer: a TV volta a girar as marcas.
@@ -18,6 +18,14 @@ export default function TvLojaControlePage() {
   const [ocupado, setOcupado] = useState(false);
   const [tvs, setTvs] = useState<TvCad[]>([]);
   const [alvo, setAlvo] = useState('');
+  // tv-loja-v3: programação da TV (vale para todas)
+  const [prog, setProg] = useState<TvProgramacao>(PROG_PADRAO);
+  const [progSalva, setProgSalva] = useState<TvProgramacao>(PROG_PADRAO);
+  useEffect(() => { void (async () => { try { const p = await vpsClient.get<TvProgramacao>('/admin/tv/programacao', { timeoutMs: 15000 }); setProg(p); setProgSalva(p); } catch { /* fica o padrão */ } })(); }, []);
+  const mudou = JSON.stringify(prog) !== JSON.stringify(progSalva);
+  const salvarProg = async (p = prog) => { setOcupado(true); setMsg(''); try { const r = await vpsClient.post<TvProgramacao>('/admin/tv/programacao', p, { timeoutMs: 15000 }); setProg(r); setProgSalva(r); setMsg('✅ Programação salva. As TVs pegam em até 2 min.'); } catch (e) { setMsg(erroTexto(e)); } setOcupado(false); };
+  const alternarOculto = (id: string) => { const ocultos = prog.ocultos.includes(id) ? prog.ocultos.filter((x) => x !== id) : [...prog.ocultos, id]; const p = { ...prog, ocultos }; setProg(p); void salvarProg(p); };
+  const alternarMarca = (marca: string) => { const todas = cat?.marcas.map((b) => b.marca) || []; const atuais = prog.marcas.length ? prog.marcas : todas; const marcas = atuais.includes(marca) ? atuais.filter((x) => x !== marca) : [...atuais, marca]; setProg({ ...prog, marcas: marcas.length === todas.length ? [] : marcas }); };
   const carregarTvs = useCallback(async () => { try { setTvs((await vpsClient.get<{ tvs: TvCad[] }>('/admin/tv/tvs', { timeoutMs: 15000 })).tvs); } catch { /* tenta de novo */ } }, []);
   useEffect(() => { void carregarTvs(); const t = setInterval(carregarTvs, 15000); return () => clearInterval(t); }, [carregarTvs]);
 
@@ -65,12 +73,38 @@ export default function TvLojaControlePage() {
             <div className="min-w-0 flex-1 space-y-1">
               <p className="font-bold leading-tight">{m.nome}</p>
               {m.variacoes.map((v) => <p key={v.curta} className="text-xs text-slate-600 dark:text-slate-300">{v.curta} · <b>{real(v.pix)}</b> · {v.cores.map((c) => c.nome).join(', ')}</p>)}
+              <button type="button" disabled={ocupado} onClick={() => alternarOculto(m.id)} className={`mt-1 flex h-8 w-full items-center justify-center gap-1 rounded-lg text-xs font-semibold ${prog.ocultos.includes(m.id) ? 'bg-slate-200 text-slate-500 dark:bg-slate-700' : 'bg-emerald-50 text-emerald-700'}`}>{prog.ocultos.includes(m.id) ? <><EyeOff size={14} /> Fora da rotação</> : <><Eye size={14} /> Na rotação</>}</button>
               <button type="button" disabled={ocupado} onClick={() => { void mostrar(m.id); }} className="mt-1 flex h-9 w-full items-center justify-center gap-1 rounded-lg bg-orange-500 text-sm font-semibold text-white disabled:opacity-50"><MonitorPlay size={16} /> Mostrar na TV</button>
             </div>
           </div>
         ))}
       </div>
       {msg && <p className="text-sm text-amber-700 dark:text-amber-300" role="status">{msg}</p>}
+
+      <div className="space-y-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700" data-tv-programacao>
+        <h2 className="text-lg font-bold">O que passa na TV</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="block"><span className="font-semibold">Sequência</span>
+            <select value={prog.modo} onChange={(e) => setProg({ ...prog, modo: e.target.value as TvProgramacao['modo'] })} className="mt-1 h-10 w-full rounded-lg border px-2 text-slate-900">
+              <option value="intercalado">Página da marca + cada aparelho</option>
+              <option value="aparelhos">Só um aparelho por vez</option>
+              <option value="paginas">Só as páginas por marca</option>
+            </select></label>
+          <label className="block"><span className="font-semibold">Cards por página</span>
+            <select value={prog.cardsPorTela} onChange={(e) => setProg({ ...prog, cardsPorTela: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-lg border px-2 text-slate-900">
+              {[4, 6, 8, 12].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select></label>
+          <label className="block"><span className="font-semibold">Segundos por aparelho</span>
+            <input type="number" min={5} max={120} value={prog.segModelo} onChange={(e) => setProg({ ...prog, segModelo: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-lg border px-2 text-slate-900" /></label>
+          <label className="block"><span className="font-semibold">Segundos por página</span>
+            <input type="number" min={5} max={120} value={prog.segCatalogo} onChange={(e) => setProg({ ...prog, segCatalogo: Number(e.target.value) })} className="mt-1 h-10 w-full rounded-lg border px-2 text-slate-900" /></label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">Marcas na TV:</span>
+          {cat?.marcas.map((b) => { const on = !prog.marcas.length || prog.marcas.includes(b.marca); return <button key={b.marca} type="button" onClick={() => alternarMarca(b.marca)} className={`h-9 rounded-lg px-3 font-semibold ${on ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500 line-through dark:bg-slate-700'}`}>{b.marca}</button>; })}
+        </div>
+        <p className="text-xs text-slate-500">Conteúdo: smartphones à venda (com estoque e preço). Tema: Natal azul. Para tirar um aparelho da rotação, use o olho no card dele abaixo.</p>
+        <button type="button" disabled={ocupado || !mudou} onClick={() => { void salvarProg(); }} className="flex h-10 items-center gap-2 rounded-lg bg-sky-600 px-4 font-semibold text-white disabled:opacity-40"><Save size={16} /> Salvar programação</button>
+      </div>
 
       <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700" data-tv-cadastro>
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">TVs da loja</h2>

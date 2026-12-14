@@ -59,3 +59,11 @@ test('tv-loja-v2: estado por TV — "todas" vale para todas; uma TV escolhida s�
   assert.equal(tv.lerEstado('tv-b').modo, 'catalogo');
   await assert.rejects(tv.mostrar({ modelo: 'zz', tela: 'tv-a' }), /não está mais à venda/);
 });
+
+test('tv-loja-v3: validarProg — padrão 6 cards intercalado; limites e listas', () => {
+  const { validarProg, PADRAO_PROG } = require('../services/tvLoja.cjs');
+  assert.deepEqual(validarProg({}), { ...PADRAO_PROG });
+  const v = validarProg({ modo: 'aparelhos', segModelo: 2, segCatalogo: 999, cardsPorTela: 7, marcas: ['Xiaomi', 'Xiaomi', ''], ocultos: ['a'] });
+  assert.deepEqual([v.modo, v.segModelo, v.segCatalogo, v.cardsPorTela, v.marcas, v.ocultos], ['aparelhos', 5, 120, 6, ['Xiaomi'], ['a']]);
+  assert.equal(validarProg({ modo: 'xx' }).modo, 'intercalado');
+});

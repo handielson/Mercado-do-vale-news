@@ -1,3 +1,10 @@
+# v1.2.1168-tv-programacao
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (API + site).
+TV: cards grandes (6 por tela), um aparelho por vez e programação no admin. Registro: `docs/versoes/2026-12-14-v1.2.1168-tv-programacao.md`.
+
+---
+
 # v1.2.1167-tv-sintaxe
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (API).

@@ -57,6 +57,21 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
   return marcas;
 }
 
+// tv-loja-v3 (14/12/2026, dono: "na tv ficou pequeno esses cards" / "quero 1 aparelho com suas variações rotativo" / "só colocar 6 cards
+// por tela quando for agrupar e tentar ocupar o máximo da tela" / "já criou o painel para alimentar esse aplicativo?"): programação da TV
+// (Admin → TV da loja): modo (intercalado = página da marca e depois cada aparelho dela; só aparelhos; só páginas), tempos, cards por tela,
+// marcas e aparelhos escondidos. Vale para todas as TVs. GET /admin/tv/programacao, POST /admin/tv/programacao; vai junto no catálogo.
+const PADRAO_PROG = Object.freeze({ modo: 'intercalado', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul' });
+/** Valida a programação vinda do admin (o que faltar vem do padrão). Pura. */
+function validarProg(b = {}) {
+  const n = (v, d, lo, hi) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d);
+  const lista = (v, max) => (Array.isArray(v) ? [...new Set(v.map((x) => String(x).trim().slice(0, 300)).filter(Boolean))].slice(0, max) : []);
+  return { modo: ['intercalado', 'aparelhos', 'paginas'].includes(b.modo) ? b.modo : PADRAO_PROG.modo,
+    segModelo: n(b.segModelo, PADRAO_PROG.segModelo, 5, 120), segCatalogo: n(b.segCatalogo, PADRAO_PROG.segCatalogo, 5, 120),
+    cardsPorTela: [4, 6, 8, 12].includes(Number(b.cardsPorTela)) ? Number(b.cardsPorTela) : PADRAO_PROG.cardsPorTela,
+    marcas: lista(b.marcas, 40), ocultos: lista(b.ocultos, 500), tema: ['natal-azul'].includes(b.tema) ? b.tema : PADRAO_PROG.tema };
+}
+
 function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorImages, loadBrandOrder, agora = () => Date.now(), gerarCatalogo = null }) {
   let cache = null; let cacheEm = 0; let carregando = null;
   const estados = new Map(); // tela ('' = todas) → estado
@@ -111,7 +126,31 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
     return lerEstado(t);
   }
 
-  return { catalogo, lerEstado, mostrar };
+  // tv-loja-v3: programação (uma linha em tv_loja_config)
+  let progPronto = null;
+  const ensureProg = () => (progPronto ||= pool.query(`CREATE TABLE IF NOT EXISTS tv_loja_config (k VARCHAR(40) PRIMARY KEY, v TEXT NOT NULL)
+    DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`).catch((e) => { progPronto = null; throw e; }));
+  async function lerProg() {
+    await ensureProg();
+    const [[r]] = await pool.query("SELECT v FROM tv_loja_config WHERE k = 'programacao'");
+    let v = {}; try { v = JSON.parse(r?.v || '{}'); } catch { v = {}; }
+    return validarProg(v);
+  }
+  async function salvarProg(b = {}) {
+    const v = validarProg(b);
+    await ensureProg();
+    await pool.query("INSERT INTO tv_loja_config (k, v) VALUES ('programacao', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [JSON.stringify(v)]);
+    cache = null; // a TV pega na próxima leitura do catálogo
+    return v;
+  }
+  async function catalogoComProg() {
+    const c = await catalogo();
+    let programacao = { ...PADRAO_PROG };
+    try { programacao = await lerProg(); } catch { /* sem a tabela: padrão */ }
+    return { ...c, programacao };
+  }
+
+  return { catalogo, catalogoComProg, lerEstado, mostrar, lerProg, salvarProg };
 }
 
 const IP = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
@@ -182,7 +221,7 @@ function createTvCadastro({ pool, agora = () => Date.now() }) {
 function registerTvLojaRoutes(fastify, deps) {
   const tv = createTvLoja({ ...deps, loadBrandOrder: deps.loadBrandOrder || (deps.pool ? require('./brandOrder.cjs').createBrandOrder({ pool: deps.pool }).ler : null) });
   const erro = (reply, e) => reply.code(e?.statusCode || 500).send({ error: e?.statusCode ? e.message : 'TV indisponível agora.' });
-  fastify.get('/public/tv/catalogo', async (req, reply) => { try { reply.header('Cache-Control', 'no-store'); return await tv.catalogo(); } catch (e) { return erro(reply, e); } });
+  fastify.get('/public/tv/catalogo', async (req, reply) => { try { reply.header('Cache-Control', 'no-store'); return await tv.catalogoComProg(); } catch (e) { return erro(reply, e); } });
   fastify.get('/public/tv/estado', async (req, reply) => { reply.header('Cache-Control', 'no-store'); return tv.lerEstado(req.query?.tela); });
   if (typeof deps.requireAdminBearerToken === 'function') fastify.post('/admin/tv/mostrar', { preHandler: deps.requireAdminBearerToken }, async (req, reply) => { try { reply.header('Cache-Control', 'no-store'); return await tv.mostrar(req.body || {}); } catch (e) { return erro(reply, e); } });
   // tv-loja-v2: cadastro das TVs
@@ -194,6 +233,8 @@ function registerTvLojaRoutes(fastify, deps) {
     const admin = { preHandler: deps.requireAdminBearerToken };
     fastify.get('/admin/tv/tvs', admin, rota(cad.listar, 'q'));
     fastify.post('/admin/tv/instalar', admin, rota(cad.instalar));
+    fastify.get('/admin/tv/programacao', admin, rota(() => tv.lerProg(), 'q'));
+    fastify.post('/admin/tv/programacao', admin, rota((b) => tv.salvarProg(b)));
   }
   const monitor = (fn, de) => async (req, reply) => (monitorOk(req.headers) ? rota(fn, de)(req, reply) : reply.code(401).send({ error: 'Chave do monitor inválida.' }));
   fastify.get('/agent/monitor/tv/lista', monitor(cad.listar, 'q'));
@@ -202,4 +243,4 @@ function registerTvLojaRoutes(fastify, deps) {
   return tv;
 }
 
-module.exports = { registerTvLojaRoutes, createTvLoja, createTvCadastro, tvDoDisplay, montarCatalogo, memorias, VOLTA_MS };
+module.exports = { registerTvLojaRoutes, createTvLoja, createTvCadastro, tvDoDisplay, validarProg, PADRAO_PROG, montarCatalogo, memorias, VOLTA_MS };
