@@ -134,9 +134,10 @@ function tvDoDisplay(d, st = null) {
 // tv-loja-v2: as TVs são Displays Android (Admin → Displays Android, igual ao totem) marcados como "TV da loja".
 function createTvCadastro({ pool, agora = () => Date.now() }) {
   let pronto = null;
+  // collation igual à do pdv_displays: com a padrão o JOIN quebrava ("Illegal mix of collations")
   const ensure = () => (pronto ||= pool.query(`CREATE TABLE IF NOT EXISTS tv_loja_status (
     display_id CHAR(36) PRIMARY KEY, instalar VARCHAR(20) NULL, mac VARCHAR(20) NULL, status_json TEXT NULL,
-    atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`) // mesma do pdv_displays (o JOIN quebrava com a padrão).catch((e) => { pronto = null; throw e; }));
+    atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`).catch((e) => { pronto = null; throw e; }));
   async function listar() {
     await ensure();
     const [rows] = await pool.query(`SELECT d.id, d.name, d.is_active, d.settings_json, d.paired_at,

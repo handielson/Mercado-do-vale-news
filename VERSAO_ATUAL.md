@@ -1,3 +1,10 @@
+# v1.2.1167-tv-sintaxe
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (API).
+Corrige a sintaxe da v1.2.1166 (comentário cortava o .catch). Registro: `docs/versoes/2026-12-14-v1.2.1167-tv-sintaxe.md`.
+
+---
+
 # v1.2.1166-tv-collation
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (API).
