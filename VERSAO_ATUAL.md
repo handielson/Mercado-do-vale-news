@@ -1,3 +1,10 @@
+# v1.2.1161-tv-escala
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
+TV: tela preta no WebView (escala 0). Registro: `docs/versoes/2026-12-14-v1.2.1161-tv-escala.md`.
+
+---
+
 # v1.2.1160-tv-loja
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (API + site).

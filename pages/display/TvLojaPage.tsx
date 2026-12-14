@@ -17,8 +17,16 @@ const corHex = (c: TvCor) => c.hex || '#D5DDF0';
 function usePalco() {
   const [escala, setEscala] = useState(1);
   useEffect(() => {
-    const f = () => setEscala(Math.min(window.innerWidth / 1920, window.innerHeight / 1080));
-    f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f);
+    // tv-loja-v2: no WebView da TV a largura vem 0 no primeiro instante e o resize nem sempre chega (escala 0 = tela preta).
+    // Usa a maior medida disponível e confere de novo a cada 2 s.
+    const f = () => {
+      const w = window.innerWidth || document.documentElement.clientWidth || window.screen.width || 1920;
+      const h = window.innerHeight || document.documentElement.clientHeight || window.screen.height || 1080;
+      const e = Math.min(w / 1920, h / 1080);
+      setEscala(e > 0.05 ? e : 1);
+    };
+    f(); window.addEventListener('resize', f); const t = setInterval(f, 2000);
+    return () => { window.removeEventListener('resize', f); clearInterval(t); };
   }, []);
   return escala;
 }
