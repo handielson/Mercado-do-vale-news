@@ -1,3 +1,10 @@
+# v1.2.1165-tv-displays
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (API + site).
+TVs da loja como Displays Android (igual ao totem). Registro: `docs/versoes/2026-12-14-v1.2.1165-tv-displays.md`.
+
+---
+
 # v1.2.1164-app-lote-destino
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (app Android Gestão MDV 0.17.1).

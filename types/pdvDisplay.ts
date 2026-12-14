@@ -11,6 +11,9 @@ export interface PdvDisplaySettings {
     showInstructions: boolean;
     showAdsDuringPix: boolean;
     adRotationSeconds: number;
+    // tv-loja-v2 (14/12/2026): este display é uma TV da loja (catálogo de celulares em /tv). IP e MAC servem para a Telma
+    // (servidor da loja) ligar/desligar pelo horário e instalar o app MdV TV pela rede; o MAC ela lê sozinha na instalação.
+    tvLoja?: { ativa: boolean; ip?: string; mac?: string; horarioAuto?: boolean };
 }
 
 export interface PdvDisplayIdleContent {

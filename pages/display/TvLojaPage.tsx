@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { vpsClient } from '@/services/vpsClient';
+import { pdvDisplayService } from '@/services/pdvDisplayService';
 
 // tv-loja-v1 (14/12/2026): página da TV da loja (app MdV TV). Catálogo por marca girando sozinho e a tela de um celular
 // quando o operador escolhe no admin (Admin > TV da loja); volta sozinha ao catálogo em 2 min. Tema Natal azul aprovado.
@@ -11,6 +12,10 @@ type TvEstado = { modo: 'catalogo' | 'modelo'; modelo: string | null; ate: numbe
 
 const AZUL = '#0B1B8F'; const LARANJA = '#C25A00'; const CINZA = '#3A4580';
 const POR_PAGINA = 12; const GIRO_MS = 15000;
+export const TOKEN_TV = '@mdv_tv_display_token'; // tv-loja-v2: a TV pareia igual ao totem (Displays Android)
+const lerToken = () => { try { return localStorage.getItem(TOKEN_TV) || ''; } catch { return ''; } };
+const gravarToken = (t: string) => { try { if (t) localStorage.setItem(TOKEN_TV, t); else localStorage.removeItem(TOKEN_TV); } catch { /* sem armazenamento */ } };
+const codigoNormal = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); return d.length <= 3 ? d : `${d.slice(0, 3)}-${d.slice(3)}`; };
 export const real = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const corHex = (c: TvCor) => c.hex || '#D5DDF0';
 
@@ -157,10 +162,55 @@ export function paginasDoCatalogo(cat: TvCatalogo | null) {
   return out;
 }
 
+function Parear({ onToken }: { onToken: (t: string) => void }) {
+  const [codigo, setCodigo] = useState('');
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const parear = async (c = codigo) => {
+    const code = codigoNormal(c);
+    if (code.length !== 7) { setErro('O código tem 6 números.'); return; }
+    setOcupado(true); setErro('');
+    try { const r = await pdvDisplayService.pairDisplay(code); onToken(r.token); } catch { setErro('Código expirado ou inválido. Gere outro em Admin → Displays Android.'); }
+    setOcupado(false);
+  };
+  return (
+    <div style={{ position: 'absolute', left: 560, top: 300, width: 800, background: '#FFFFFF', borderRadius: 28, padding: 48, boxSizing: 'border-box', textAlign: 'center', boxShadow: '0 16px 40px rgba(11,27,143,0.15)' }}>
+      <div style={{ fontSize: 46, fontWeight: 900 }}>📺 Parear esta TV</div>
+      <div style={{ fontSize: 24, marginTop: 12, color: CINZA }}>No sistema: Admin → Displays Android → esta TV → Gerar código</div>
+      <input autoFocus inputMode="numeric" value={codigo} onChange={(e) => setCodigo(codigoNormal(e.target.value))} onKeyDown={(e) => { if (e.key === 'Enter') void parear(); }}
+        placeholder="000-000" style={{ marginTop: 32, width: 420, fontSize: 72, fontWeight: 900, textAlign: 'center', letterSpacing: '0.12em', border: `4px solid ${AZUL}`, borderRadius: 20, padding: '12px 0', color: AZUL }} />
+      <div><button type="button" disabled={ocupado} onClick={() => { void parear(); }} style={{ marginTop: 28, fontSize: 34, fontWeight: 900, color: '#FFFFFF', background: '#F57C00', border: 0, borderRadius: 18, padding: '16px 56px' }}>{ocupado ? 'Pareando…' : 'Parear'}</button></div>
+      {erro && <div style={{ marginTop: 20, fontSize: 24, fontWeight: 800, color: '#C62828' }}>{erro}</div>}
+    </div>
+  );
+}
+
 export default function TvLojaPage() {
   const escala = usePalco();
+  const [token, setToken] = useState(lerToken);
+  const [telaId, setTelaId] = useState('');
+  const trocarToken = (t: string) => { gravarToken(t); setToken(t); };
+  // a Telma pareia sozinha abrindo /tv?parear=000-000
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get('parear');
+    if (!p) return;
+    window.history.replaceState(null, '', '/tv');
+    void pdvDisplayService.pairDisplay(codigoNormal(p)).then((r) => trocarToken(r.token)).catch(() => { /* fica na tela de parear */ });
+  }, []);
+  useEffect(() => {
+    if (!token) { setTelaId(''); return undefined; }
+    let vivo = true;
+    const ler = async () => {
+      try { const st = await pdvDisplayService.getDisplayState(token); if (vivo) setTelaId(String(st.display?.id || '')); }
+      catch (e) { const t = String(e instanceof Error ? e.message : e).toLowerCase(); if (vivo && /(401|403|404|revogad|invalid|inválid)/.test(t)) trocarToken(''); }
+    };
+    void ler(); const t = setInterval(ler, 60000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [token]);
   const [cat, setCat] = useState<TvCatalogo | null>(null);
   const [estado, setEstado] = useState<TvEstado | null>(null);
+  const telaRef = React.useRef('');
+  telaRef.current = telaId;
   const [pag, setPag] = useState(0);
 
   useEffect(() => {
@@ -168,10 +218,10 @@ export default function TvLojaPage() {
     const link = document.createElement('link'); link.rel = 'stylesheet';
     link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap';
     document.head.appendChild(link);
-    document.body.style.margin = '0'; document.body.style.background = '#000'; document.body.style.overflow = 'hidden'; document.body.style.cursor = 'none';
+    document.body.style.margin = '0'; document.body.style.background = '#000'; document.body.style.overflow = 'hidden'; document.body.style.cursor = 'none'; // o controle remoto não usa mouse
     let vivo = true;
     const carregar = async () => { try { const c = await vpsClient.get<TvCatalogo>('/public/tv/catalogo', { timeoutMs: 30000 }); if (vivo) setCat(c); } catch { /* mantém o último */ } };
-    const lerEstado = async () => { try { const e = await vpsClient.get<TvEstado>('/public/tv/estado', { timeoutMs: 8000 }); if (vivo) setEstado(e); } catch { /* mantém */ } };
+    const lerEstado = async () => { try { const e = await vpsClient.get<TvEstado>(`/public/tv/estado?tela=${encodeURIComponent(telaRef.current)}`, { timeoutMs: 8000 }); if (vivo) setEstado(e); } catch { /* mantém */ } };
     void carregar(); void lerEstado();
     const a = setInterval(carregar, 5 * 60e3); const b = setInterval(lerEstado, 3000);
     // recarrega a página 1x por dia de madrugada: pega versão nova do site sem mexer na TV
@@ -188,7 +238,8 @@ export default function TvLojaPage() {
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }} data-tv-loja>
       <div style={{ width: 1920, height: 1080, flex: 'none', transform: `scale(${escala})`, position: 'relative', overflow: 'hidden', fontFamily: 'Inter, system-ui, sans-serif', color: AZUL, background: '#C6E4FA' }}>
-        {cat && modelo ? <Modelo m={modelo} cat={cat} />
+        {!token ? <><img src="/tv-loja-arte/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /><Parear onToken={trocarToken} /></>
+          : cat && modelo ? <Modelo m={modelo} cat={cat} />
           : cat && pagina ? <Catalogo cat={cat} pagina={pagina} />
           : <img src="/tv-loja-arte/fundo-natal-catalogo.webp" alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
       </div>

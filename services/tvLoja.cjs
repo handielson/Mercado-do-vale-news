@@ -8,6 +8,11 @@
 const { buildPriceListGroups, resolveBrand } = require('./phonePriceListServer.cjs');
 const { normalizeProductSpecsRam } = require('./physicalRamCore.cjs');
 
+// tv-loja-v2 (14/12/2026, dono: "preciso disso direto no sistema, para quando colocar outra tv"): cadastro das TVs no sistema
+// e depois "veja como funciona o totem que temos hoje, quero da mesma forma"): cada TV é um Display Android (como o totem), marcado
+// "TV da loja" com IP/MAC; a página /tv pareia com o código de 6 dígitos (ou a Telma pareia sozinha) e o controle escolhe a TV pelo id.
+// - GET /admin/tv/tvs, POST /admin/tv/instalar (admin) · GET /agent/monitor/tv/lista, POST /agent/monitor/tv/status e /codigo (Telma)
+const crypto = require('node:crypto');
 const VOLTA_MS = 2 * 60e3;
 const CACHE_MS = 60e3;
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -52,9 +57,9 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
   return marcas;
 }
 
-function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorImages, loadBrandOrder, agora = () => Date.now() }) {
+function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorImages, loadBrandOrder, agora = () => Date.now(), gerarCatalogo = null }) {
   let cache = null; let cacheEm = 0; let carregando = null;
-  let estado = { modo: 'catalogo', modelo: null, ate: 0, em: 0 };
+  const estados = new Map(); // tela ('' = todas) → estado
 
   async function gerar() {
     const [rows] = await pool.query(`SELECT p.id,p.name,p.brand,p.model_id,p.specs,p.custom_fields,p.images,
@@ -80,34 +85,120 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
 
   async function catalogo() {
     if (cache && agora() - cacheEm < CACHE_MS) return cache;
-    if (!carregando) carregando = gerar().then((c) => { cache = c; cacheEm = agora(); return c; }).finally(() => { carregando = null; });
+    if (!carregando) carregando = (gerarCatalogo || gerar)().then((c) => { cache = c; cacheEm = agora(); return c; }).finally(() => { carregando = null; });
     try { return await carregando; } catch (e) { if (cache) return cache; throw e; }
   }
 
-  function lerEstado() {
-    if (estado.modo === 'modelo' && agora() > estado.ate) estado = { modo: 'catalogo', modelo: null, ate: 0, em: agora() };
-    return { ...estado, agora: agora() };
+  const CATALOGO = () => ({ modo: 'catalogo', modelo: null, ate: 0, em: agora() });
+  const telaDe = (t) => String(t ?? '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+  /** Estado de uma TV: o dela se o operador escolheu ela; senão o de "todas". Modelo volta ao catálogo em 2 min. */
+  function lerEstado(tela = '') {
+    const t = telaDe(tela);
+    for (const [k, e] of estados) if (e.modo === 'modelo' && agora() > e.ate) estados.set(k, CATALOGO());
+    const propria = t ? estados.get(t) : null; const geral = estados.get('') || CATALOGO();
+    const e = propria && propria.em >= geral.em ? propria : geral;
+    return { ...e, tela: t, agora: agora() };
   }
 
   async function mostrar(body = {}) {
+    const t = telaDe(body.tela);
     const id = body.modelo == null || body.modelo === '' ? null : String(body.modelo).slice(0, 300);
-    if (!id) { estado = { modo: 'catalogo', modelo: null, ate: 0, em: agora() }; return lerEstado(); }
+    if (!t) estados.clear(); // "todas": vale para todas as TVs
+    if (!id) { estados.set(t, CATALOGO()); return lerEstado(t); }
     const cat = await catalogo();
     if (!cat.marcas.some((b) => b.modelos.some((m) => m.id === id))) throw Object.assign(new Error('Esse celular não está mais à venda. Atualize a lista.'), { statusCode: 404 });
-    estado = { modo: 'modelo', modelo: id, ate: agora() + VOLTA_MS, em: agora() };
-    return lerEstado();
+    estados.set(t, { modo: 'modelo', modelo: id, ate: agora() + VOLTA_MS, em: agora() });
+    return lerEstado(t);
   }
 
   return { catalogo, lerEstado, mostrar };
+}
+
+const IP = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+const MAC = /^[0-9a-f]{2}(?::[0-9a-f]{2}){5}$/;
+const falha = (m, c = 400) => Object.assign(new Error(m), { statusCode: c });
+const json = (v) => { if (v && typeof v === 'object') return v; try { return JSON.parse(v || 'null'); } catch { return null; } };
+
+/** Display do PDV → TV da loja (ou null se não é TV). Pura. */
+function tvDoDisplay(d, st = null) {
+  const cfg = (json(d.settings_json) || {}).tvLoja;
+  if (!cfg || cfg.ativa !== true) return null;
+  const ip = IP.test(String(cfg.ip || '').trim()) ? String(cfg.ip).trim() : '';
+  const macCad = String(cfg.mac || '').trim().toLowerCase().replace(/-/g, ':');
+  const mac = MAC.test(macCad) ? macCad : (MAC.test(String(st?.mac || '')) ? st.mac : '');
+  return { id: String(d.id), nome: String(d.name || ''), ip, mac, porta: 5555, ligado: !!Number(d.is_active) && cfg.horarioAuto !== false,
+    ativo: !!Number(d.is_active), pareada: !!d.paired_at, vistaEm: d.visto_em ? new Date(d.visto_em).getTime() : null,
+    instalar: st?.instalar || null, status: json(st?.status_json), url: 'https://www.mercadodovale.com.br/tv' };
+}
+
+// tv-loja-v2: as TVs são Displays Android (Admin → Displays Android, igual ao totem) marcados como "TV da loja".
+function createTvCadastro({ pool, agora = () => Date.now() }) {
+  let pronto = null;
+  const ensure = () => (pronto ||= pool.query(`CREATE TABLE IF NOT EXISTS tv_loja_status (
+    display_id CHAR(36) PRIMARY KEY, instalar VARCHAR(20) NULL, mac VARCHAR(20) NULL, status_json TEXT NULL,
+    atualizado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`).catch((e) => { pronto = null; throw e; }));
+  async function listar() {
+    await ensure();
+    const [rows] = await pool.query(`SELECT d.id, d.name, d.is_active, d.settings_json, d.paired_at,
+        (SELECT MAX(t.last_seen_at) FROM pdv_display_tokens t WHERE t.display_id = d.id AND t.revoked_at IS NULL) AS visto_em,
+        s.instalar, s.mac, s.status_json
+      FROM pdv_displays d LEFT JOIN tv_loja_status s ON s.display_id = d.id ORDER BY d.created_at, d.id`);
+    return { tvs: rows.map((r) => tvDoDisplay(r, r)).filter(Boolean) };
+  }
+  async function existe(id) {
+    const { tvs } = await listar(); const tv = tvs.find((t) => t.id === String(id || ''));
+    if (!tv) throw falha('TV não encontrada (o display precisa estar marcado como TV da loja).', 404);
+    return tv;
+  }
+  async function instalar(b = {}) {
+    const tv = await existe(b.id);
+    if (!tv.ip) throw falha('Informe o IP da TV no display (Editar → TV da loja).');
+    await pool.query(`INSERT INTO tv_loja_status (display_id, instalar) VALUES (?, 'pendente') ON DUPLICATE KEY UPDATE instalar = 'pendente'`, [tv.id]);
+    return listar();
+  }
+  /** A Telma conta como foi: { id, instalar?: 'ok'|'erro'|'aceitar'|'instalando', mac?, status: {texto, erro, ligada} }. */
+  async function status(b = {}) {
+    const tv = await existe(b.id);
+    const st = { ...(b.status && typeof b.status === 'object' ? b.status : {}), em: agora() };
+    const mac = MAC.test(String(b.mac || '').toLowerCase()) ? String(b.mac).toLowerCase() : null;
+    const inst = ['ok', 'erro', 'aceitar', 'instalando'].includes(b.instalar) ? (b.instalar === 'ok' ? null : b.instalar) : undefined;
+    await pool.query(`INSERT INTO tv_loja_status (display_id, instalar, mac, status_json) VALUES (?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE status_json = VALUES(status_json), mac = COALESCE(VALUES(mac), mac)${inst !== undefined ? ', instalar = VALUES(instalar)' : ''}`,
+    [tv.id, inst ?? null, mac, JSON.stringify(st).slice(0, 4000)]);
+    return { ok: true };
+  }
+  /** Código de pareamento (o mesmo do totem: tabela pdv_display_pairing_codes) para a Telma parear a TV sozinha. */
+  async function codigo(b = {}) {
+    const tv = await existe(b.id);
+    const code = `${String(crypto.randomInt(0, 1000)).padStart(3, '0')}-${String(crypto.randomInt(0, 1000)).padStart(3, '0')}`;
+    await pool.query(`INSERT INTO pdv_display_pairing_codes (id, display_id, code_hash, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))`,
+      [crypto.randomUUID(), tv.id, crypto.createHash('sha256').update(code).digest('hex')]);
+    return { code, url: `${tv.url}?parear=${code}` };
+  }
+  return { listar, instalar, status, codigo };
 }
 
 function registerTvLojaRoutes(fastify, deps) {
   const tv = createTvLoja({ ...deps, loadBrandOrder: deps.loadBrandOrder || (deps.pool ? require('./brandOrder.cjs').createBrandOrder({ pool: deps.pool }).ler : null) });
   const erro = (reply, e) => reply.code(e?.statusCode || 500).send({ error: e?.statusCode ? e.message : 'TV indisponível agora.' });
   fastify.get('/public/tv/catalogo', async (req, reply) => { try { reply.header('Cache-Control', 'no-store'); return await tv.catalogo(); } catch (e) { return erro(reply, e); } });
-  fastify.get('/public/tv/estado', async (req, reply) => { reply.header('Cache-Control', 'no-store'); return tv.lerEstado(); });
+  fastify.get('/public/tv/estado', async (req, reply) => { reply.header('Cache-Control', 'no-store'); return tv.lerEstado(req.query?.tela); });
   if (typeof deps.requireAdminBearerToken === 'function') fastify.post('/admin/tv/mostrar', { preHandler: deps.requireAdminBearerToken }, async (req, reply) => { try { reply.header('Cache-Control', 'no-store'); return await tv.mostrar(req.body || {}); } catch (e) { return erro(reply, e); } });
+  // tv-loja-v2: cadastro das TVs
+  const cad = createTvCadastro({ pool: deps.pool });
+  const chave = Buffer.from(String(deps.monitorKey ?? process.env.MDV_MONITOR_KEY ?? ''));
+  const monitorOk = (h = {}) => { const g = Buffer.from(String(h['x-agent-key'] || '')); return chave.length >= 32 && g.length === chave.length && crypto.timingSafeEqual(g, chave); };
+  const rota = (fn, de) => async (req, reply) => { try { reply.header('Cache-Control', 'no-store'); return await fn(de === 'q' ? (req.query || {}) : (req.body || {})); } catch (e) { return erro(reply, e); } };
+  if (typeof deps.requireAdminBearerToken === 'function') {
+    const admin = { preHandler: deps.requireAdminBearerToken };
+    fastify.get('/admin/tv/tvs', admin, rota(cad.listar, 'q'));
+    fastify.post('/admin/tv/instalar', admin, rota(cad.instalar));
+  }
+  const monitor = (fn, de) => async (req, reply) => (monitorOk(req.headers) ? rota(fn, de)(req, reply) : reply.code(401).send({ error: 'Chave do monitor inválida.' }));
+  fastify.get('/agent/monitor/tv/lista', monitor(cad.listar, 'q'));
+  fastify.post('/agent/monitor/tv/status', monitor(cad.status));
+  fastify.post('/agent/monitor/tv/codigo', monitor(cad.codigo));
   return tv;
 }
 
-module.exports = { registerTvLojaRoutes, createTvLoja, montarCatalogo, memorias, VOLTA_MS };
+module.exports = { registerTvLojaRoutes, createTvLoja, createTvCadastro, tvDoDisplay, montarCatalogo, memorias, VOLTA_MS };

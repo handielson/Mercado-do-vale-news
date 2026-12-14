@@ -35,3 +35,27 @@ test('estado: mostrar um modelo e voltar sozinho ao catálogo em 2 min; modelo f
   assert.equal((await real.mostrar({ modelo: null })).modo, 'catalogo');
   assert.ok(VOLTA_MS === 120000);
 });
+
+test('tv-loja-v2: tvDoDisplay — só display marcado como TV; IP/MAC validados; MAC lido pela Telma vale se faltar', () => {
+  const { tvDoDisplay } = require('../services/tvLoja.cjs');
+  assert.equal(tvDoDisplay({ id: 'a', name: 'Caixa', is_active: 1, settings_json: '{}' }), null);
+  const tv = tvDoDisplay({ id: 'b', name: 'TV balcão', is_active: 1, paired_at: '2026-12-14', settings_json: JSON.stringify({ tvLoja: { ativa: true, ip: '192.168.1.100', mac: '' } }) }, { mac: '26:5d:c9:82:fd:6a', instalar: 'pendente' });
+  assert.deepEqual([tv.ip, tv.mac, tv.ligado, tv.pareada, tv.instalar], ['192.168.1.100', '26:5d:c9:82:fd:6a', true, true, 'pendente']);
+  const pausada = tvDoDisplay({ id: 'c', name: 'X', is_active: 1, settings_json: { tvLoja: { ativa: true, ip: '999.1.1.1', horarioAuto: false } } });
+  assert.deepEqual([pausada.ip, pausada.ligado], ['', false]);
+});
+
+test('tv-loja-v2: estado por TV — "todas" vale para todas; uma TV escolhida só muda ela; volta em 2 min', async () => {
+  let t = 1000;
+  const tv = createTvLoja({ pool: null, agora: () => t, gerarCatalogo: async () => ({ marcas: [{ marca: 'X', modelos: [{ id: 'm1' }, { id: 'm2' }] }] }) });
+  await tv.mostrar({ modelo: 'm1' }); // todas
+  assert.equal(tv.lerEstado('tv-a').modelo, 'm1');
+  assert.equal(tv.lerEstado('tv-b').modelo, 'm1');
+  t += 10; await tv.mostrar({ modelo: 'm2', tela: 'tv-a' });
+  assert.equal(tv.lerEstado('tv-a').modelo, 'm2');
+  assert.equal(tv.lerEstado('tv-b').modelo, 'm1');
+  t += VOLTA_MS + 1;
+  assert.equal(tv.lerEstado('tv-a').modo, 'catalogo');
+  assert.equal(tv.lerEstado('tv-b').modo, 'catalogo');
+  await assert.rejects(tv.mostrar({ modelo: 'zz', tela: 'tv-a' }), /não está mais à venda/);
+});

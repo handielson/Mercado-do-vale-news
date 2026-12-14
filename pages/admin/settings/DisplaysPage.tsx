@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { pdvDisplayService } from '../../../services/pdvDisplayService';
+import { vpsClient } from '../../../services/vpsClient';
 import { productService } from '../../../services/products';
 import { categoryService } from '../../../services/categories';
 import type { PdvDisplay, PdvDisplayIdleContent, PdvDisplayInput, PdvDisplaySettings, PdvDisplayType, PdvDisplayOrientation } from '../../../types/pdvDisplay';
@@ -94,6 +95,19 @@ export default function DisplaysPage() {
     const [idleProductResults, setIdleProductResults] = useState<Record<number, Product[]>>({});
     const [idleCategories, setIdleCategories] = useState<Category[]>([]);
     const [showWifiPassword, setShowWifiPassword] = useState(false);
+    // tv-loja-v2: situação das TVs da loja (instalação e liga/desliga pela Telma)
+    const [tvStatusPorId, setTvStatusPorId] = useState<Record<string, { instalar: string | null; texto: string; mac: string }>>({});
+    const carregarTvs = async () => {
+        try {
+            const r = await vpsClient.get<{ tvs: Array<{ id: string; instalar: string | null; mac: string; status: { texto?: string; erro?: string } | null }> }>('/admin/tv/tvs', { timeoutMs: 15000 });
+            setTvStatusPorId(Object.fromEntries(r.tvs.map((t) => [t.id, { instalar: t.instalar, mac: t.mac, texto: t.status?.erro || t.status?.texto || '' }])));
+        } catch { /* sem a rota: só não mostra a situação */ }
+    };
+    useEffect(() => { void carregarTvs(); const t = setInterval(() => { void carregarTvs(); }, 10000); return () => clearInterval(t); }, []);
+    async function instalarTv(display: PdvDisplay) {
+        if (!display.settings?.tvLoja?.ip) { setError('Informe o IP da TV (Editar → TV da loja) antes de instalar.'); return; }
+        try { await vpsClient.post('/admin/tv/instalar', { id: display.id }, { timeoutMs: 15000 }); await carregarTvs(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    }
 
     useEffect(() => {
         loadDisplays();
@@ -542,6 +556,7 @@ export default function DisplaysPage() {
                         const settings = normalizeDisplaySettings(display);
                         const isBusy = busyId === display.id;
                         const codeForDisplay = pairingCode?.displayId === display.id ? pairingCode : null;
+                        const tvStatus = tvStatusPorId[display.id];
                         return (
                             <article key={display.id} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
                                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -549,7 +564,7 @@ export default function DisplaysPage() {
                                         <div className="flex flex-wrap items-center gap-2">
                                             <h2 className="truncate text-lg font-bold text-slate-900">{display.name}</h2>
                                             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                                                {displayTypeLabel(display.type)}
+                                                {display.settings?.tvLoja?.ativa ? '📺 TV da loja' : displayTypeLabel(display.type)}
                                             </span>
                                             <span className={display.is_active ? 'rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700' : 'rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500'}>
                                                 {display.is_active ? 'Ativo' : 'Inativo'}
@@ -562,6 +577,9 @@ export default function DisplaysPage() {
                                         <p className="mt-1 text-xs text-slate-400">Slug: {display.slug}</p>
                                     </div>
                                     <div className="flex flex-wrap gap-2">
+                                        {display.settings?.tvLoja?.ativa && (
+                                            <button type="button" onClick={() => { void instalarTv(display); }} disabled={isBusy} className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800" data-instalar-tv>📺 Instalar na TV</button>
+                                        )}
                                         <button type="button" onClick={() => openEditForm(display)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                                             Editar
                                         </button>
@@ -580,6 +598,9 @@ export default function DisplaysPage() {
                                     </div>
                                 </div>
 
+                                {tvStatus && (tvStatus.instalar || tvStatus.texto) && (
+                                    <p className="px-4 pb-2 text-xs text-sky-800" data-tv-status>📺 {tvStatus.instalar === 'pendente' ? 'Instalação na fila (a Telma faz em até 1 min)' : tvStatus.instalar === 'aceitar' ? 'Na TV, marque "Sempre permitir" e toque em Permitir' : tvStatus.instalar === 'instalando' ? 'Instalando…' : tvStatus.instalar === 'erro' ? `Instalação falhou: ${tvStatus.texto}` : tvStatus.texto}{tvStatus.mac ? ` · MAC ${tvStatus.mac}` : ''}</p>
+                                )}
                                 {codeForDisplay && (
                                     <div className="mt-4 flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
                                         <div>
@@ -673,6 +694,31 @@ export default function DisplaysPage() {
                                         className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
                                     />
                                 </label>
+                                <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 md:col-span-2" data-tv-loja-form>
+                                    <label className="flex items-center gap-3">
+                                        <input type="checkbox" checked={Boolean(formData.settings?.tvLoja?.ativa)}
+                                            onChange={(event) => setFormData({ ...formData, type: event.target.checked ? 'ads' : formData.type, orientation: event.target.checked ? 'landscape' : formData.orientation, settings: { ...DEFAULT_SETTINGS, ...formData.settings, tvLoja: { horarioAuto: true, ...(formData.settings?.tvLoja || {}), ativa: event.target.checked } } })}
+                                            className="h-4 w-4 rounded border-slate-300 text-blue-600" />
+                                        <span className="text-sm font-semibold text-slate-700">📺 TV da loja (catálogo de celulares, app MdV TV)</span>
+                                    </label>
+                                    {formData.settings?.tvLoja?.ativa && (
+                                        <div className="grid gap-2 md:grid-cols-3">
+                                            <input value={formData.settings.tvLoja.ip || ''} placeholder="IP da TV (ex.: 192.168.1.100)" inputMode="decimal"
+                                                onChange={(event) => setFormData({ ...formData, settings: { ...DEFAULT_SETTINGS, ...formData.settings, tvLoja: { ativa: true, ...formData.settings?.tvLoja, ip: event.target.value.trim() } } })}
+                                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+                                            <input value={formData.settings.tvLoja.mac || ''} placeholder="MAC (opcional: a Telma lê sozinha)"
+                                                onChange={(event) => setFormData({ ...formData, settings: { ...DEFAULT_SETTINGS, ...formData.settings, tvLoja: { ativa: true, ...formData.settings?.tvLoja, mac: event.target.value.trim().toLowerCase() } } })}
+                                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+                                            <label className="flex items-center gap-2 text-sm">
+                                                <input type="checkbox" checked={formData.settings.tvLoja.horarioAuto !== false}
+                                                    onChange={(event) => setFormData({ ...formData, settings: { ...DEFAULT_SETTINGS, ...formData.settings, tvLoja: { ativa: true, ...formData.settings?.tvLoja, horarioAuto: event.target.checked } } })}
+                                                    className="h-4 w-4 rounded border-slate-300" />
+                                                Liga e desliga pelo horário da loja
+                                            </label>
+                                            <p className="text-xs text-slate-600 md:col-span-3">Na TV: ligue as Opções do desenvolvedor (7 toques em Build) e a Depuração pela rede, e veja o IP em Configurações → Rede. Depois de salvar, toque em "Instalar na TV": a Telma instala o app, pareia sozinha e a TV pede "Permitir depuração?" uma vez.</p>
+                                        </div>
+                                    )}
+                                </div>
                                 <label className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2">
                                     <input
                                         type="checkbox"
