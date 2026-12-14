@@ -38,6 +38,59 @@ function especificacoesDe(p) {
   return desc ? desc.split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9])/).map((f) => f.trim()).filter((f) => f.length > 12).slice(0, 7).map((f) => ({ titulo: '', texto: f.slice(0, 220) })) : [];
 }
 
+// tv-loja-v8 (14/12/2026, dono: "coloca as características dele em formato de card, e vai pegar todas as informações do próprio
+// sistema que é a fonte da verdade, se mudar algo, muda aí também"): ficha técnica do cadastro do modelo (Configurações → Modelos,
+// campos do template: models.template_values). Ordem e rótulos da TV; valor curto em cima, detalhe embaixo.
+const mp = (v) => { const m = String(v).match(/(\d+(?:[.,]\d+)?)\s*MP/i) || String(v).match(/^\s*(\d+(?:[.,]\d+)?)\s*$/); return m ? `${m[1].replace('.', ',')} MP` : ''; };
+const FICHA_CAMPOS = Object.freeze([
+  ['display', 'Tela', (v) => (/^\d+(?:[.,]\d+)?$/.test(v) ? `${v.replace('.', ',')}"` : '')],
+  ['celular_fps_display', 'Atualização da tela', (v) => (/^\d+$/.test(v) ? `${v} Hz` : '')],
+  ['tipo_de_display', 'Tipo de tela'],
+  ['cam_principal_mpx', 'Câmera principal', mp],
+  ['cam_selfie_mpx', 'Câmera frontal', mp],
+  ['battery_mah', 'Bateria', (v) => (/^\d+$/.test(v) ? `${Number(v).toLocaleString('pt-BR')} mAh` : '')],
+  ['carregamento', 'Carregamento', (v) => v.replace(/(\d)\s*w\b/i, '$1W')],
+  ['chipset', 'Processador'],
+  ['antutu', 'AnTuTu'],
+  ['memoria_ram_virtual', 'RAM virtual'],
+  ['nfc', 'NFC'],
+  ['rede_operadora', 'Rede'],
+  ['resistencia', 'Resistência'],
+  ['celular_biometria', 'Biometria'],
+  ['celular_tipo_de_protecao_de_tela', 'Proteção da tela'],
+  ['celular_slot_para_cartao', 'Chip e cartão'],
+  ['entrada_fone_de_ouvido', 'Entrada de fone'],
+  ['tipo_bluetooth_celular', 'Bluetooth'],
+  ['wifi_celulares', 'Wi-Fi'],
+  ['irda', 'Controle remoto (IR)'],
+  ['resolucao_video_celular', 'Gravação de vídeo'],
+  ['flash_camera_celular', 'Flash'],
+  ['gpu', 'Placa de vídeo (GPU)'],
+  ['peso_g', 'Peso', (v) => (/^\d+(?:[.,]\d+)?$/.test(v) ? `${v.replace('.', ',')} g` : '')],
+  ['conteudo_da_caixa', 'Na caixa'],
+]);
+const CAMPOS_FICHA = FICHA_CAMPOS.map(([k, r]) => ({ chave: k, rotulo: r }));
+// colunas antigas do modelo, usadas só quando o template não tem o campo
+const COLUNAS_MODELO = { display: 'model_display', battery_mah: 'model_battery_mah', cam_principal_mpx: 'model_main_camera_mpx', cam_selfie_mpx: 'model_selfie_camera_mpx', chipset: 'model_chipset', nfc: 'model_nfc', rede_operadora: 'model_network', resistencia: 'model_resistencia', antutu: 'model_antutu' };
+const traduz = (v) => ({ yes: 'Sim', no: 'Não', nao: 'Não', true: 'Sim', false: 'Não', sim: 'Sim' }[norm(v)] || v);
+/** Ficha do modelo para a TV: [{ chave, rotulo, valor, detalhe }] na ordem da FICHA_CAMPOS. Pura. */
+function fichaDe(p) {
+  const tv = parse(p.model_template_values, {}) || {};
+  const out = [];
+  for (const [chave, rotulo, curto] of FICHA_CAMPOS) {
+    let bruto = tv[chave];
+    if ((bruto == null || bruto === '') && COLUNAS_MODELO[chave]) bruto = p[COLUNAS_MODELO[chave]];
+    if (bruto == null || typeof bruto === 'object') continue;
+    const texto = traduz(String(bruto).replace(/\s+/g, ' ').trim());
+    if (!texto || /^(?:-|n\/a|null|undefined)$/i.test(texto)) continue;
+    let valor = (curto && curto(texto)) || texto; let detalhe = valor === texto ? '' : texto;
+    if (!detalhe && valor.length > 26 && /\(/.test(valor)) { detalhe = valor.slice(valor.indexOf('(')).replace(/^\(|\)$/g, ''); valor = valor.slice(0, valor.indexOf('(')).trim(); }
+    if (valor.length > 60) valor = `${valor.slice(0, 58).replace(/\s+\S*$/, '')}…`;
+    out.push({ chave, rotulo, valor, detalhe: detalhe.slice(0, 90) });
+  }
+  return out;
+}
+
 /**
  * Agrupa os cards da lista de preços (modelo+memória) em modelos com as memórias dentro. Pura.
  * grupos: saída de buildPriceListGroups; hex: Map(nome normalizado → #hex); cartao: Map(preço → {installments,value,total}).
@@ -46,7 +99,7 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
   const modelos = new Map();
   for (const g of grupos) {
     const chave = String(g.id).split('|').slice(0, 2).join('|');
-    if (!modelos.has(chave)) modelos.set(chave, { id: Buffer.from(chave).toString('base64url'), marca: g.brand, nome: g.name, foto: '', variacoes: [], video: '', especificacoes: [] });
+    if (!modelos.has(chave)) modelos.set(chave, { id: Buffer.from(chave).toString('base64url'), marca: g.brand, nome: g.name, foto: '', variacoes: [], video: '', especificacoes: [], ficha: [] });
     const mod = modelos.get(chave);
     const cores = new Map();
     for (const p of g.products) {
@@ -58,6 +111,7 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
       const video = [p.marketing_video_url, p.video_url].map((u) => String(u || '').trim()).find((u) => /^https:\/\/.+\.(mp4|webm)(\?|$)/i.test(u));
       if (!mod.video && video) mod.video = video;
       if (!mod.especificacoes.length) mod.especificacoes = especificacoesDe(p);
+      if (!mod.ficha.length) mod.ficha = fichaDe(p);
     }
     const c = cartao.get(g.priceCents) || null;
     mod.variacoes.push({ ...memorias(g.memory), pix: g.priceCents,
@@ -76,7 +130,10 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
 // por tela quando for agrupar e tentar ocupar o máximo da tela" / "já criou o painel para alimentar esse aplicativo?"): programação da TV
 // (Admin → TV da loja): modo (intercalado = página da marca e depois cada aparelho dela; só aparelhos; só páginas), tempos, cards por tela,
 // marcas e aparelhos escondidos. Vale para todas as TVs. GET /admin/tv/programacao, POST /admin/tv/programacao; vai junto no catálogo.
-const PADRAO_PROG = Object.freeze({ modo: 'intercalado', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul' });
+// tv-loja-v8: destaques = campos da ficha que aparecem nos cards do catálogo junto com os valores (dono: "hoje quero colocar o NFC,
+// mais depois quero mudar para outra função, então deve ser selecionável"); corFoto = { idDoModelo: nomeDaCor } (dono: "no admin
+// você coloca a opção de mudar a cor da variação que vai passar").
+const PADRAO_PROG = Object.freeze({ modo: 'intercalado', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul', destaques: ['nfc'], corFoto: {} });
 /** Valida a programação vinda do admin (o que faltar vem do padrão). Pura. */
 function validarProg(b = {}) {
   const n = (v, d, lo, hi) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d);
@@ -84,7 +141,19 @@ function validarProg(b = {}) {
   return { modo: ['intercalado', 'aparelhos', 'paginas'].includes(b.modo) ? b.modo : PADRAO_PROG.modo,
     segModelo: n(b.segModelo, PADRAO_PROG.segModelo, 5, 120), segCatalogo: n(b.segCatalogo, PADRAO_PROG.segCatalogo, 5, 120),
     cardsPorTela: [4, 6, 8, 12].includes(Number(b.cardsPorTela)) ? Number(b.cardsPorTela) : PADRAO_PROG.cardsPorTela,
-    marcas: lista(b.marcas, 40), ocultos: lista(b.ocultos, 500), tema: ['natal-azul'].includes(b.tema) ? b.tema : PADRAO_PROG.tema };
+    marcas: lista(b.marcas, 40), ocultos: lista(b.ocultos, 500), tema: ['natal-azul'].includes(b.tema) ? b.tema : PADRAO_PROG.tema,
+    destaques: Array.isArray(b.destaques) ? [...new Set(b.destaques.map(String))].filter((k) => FICHA_CAMPOS.some(([c]) => c === k)).slice(0, 3) : [...PADRAO_PROG.destaques],
+    corFoto: Object.fromEntries(Object.entries(b.corFoto && typeof b.corFoto === 'object' && !Array.isArray(b.corFoto) ? b.corFoto : {})
+      .map(([k, v]) => [String(k).slice(0, 300), String(v ?? '').trim().slice(0, 60)]).filter(([k, v]) => k && v).slice(0, 500)) };
+}
+
+/** Cor escolhida no admin vira a foto do card e a primeira cor da tela do aparelho. Pura. */
+function aplicarCorFoto(marcas, corFoto = {}) {
+  return marcas.map((b) => ({ ...b, modelos: b.modelos.map((m) => {
+    const nome = corFoto[m.id]; if (!nome) return m;
+    const cor = m.variacoes.flatMap((v) => v.cores).find((c) => norm(c.nome) === norm(nome));
+    return cor ? { ...m, foto: cor.foto || m.foto, corDestaque: cor.nome } : m;
+  }) }));
 }
 
 function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorImages, loadBrandOrder, agora = () => Date.now(), gerarCatalogo = null }) {
@@ -92,7 +161,8 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
   const estados = new Map(); // tela ('' = todas) → estado
 
   async function gerar() {
-    const [rows] = await pool.query(`SELECT p.id,p.name,p.brand,p.model_id,p.specs,p.custom_fields,p.images,p.video_url,p.marketing_video_url,m.description AS model_description,m.custom_specs AS model_custom_specs,
+    const [rows] = await pool.query(`SELECT p.id,p.name,p.brand,p.model_id,p.specs,p.custom_fields,p.images,p.video_url,p.marketing_video_url,m.description AS model_description,m.custom_specs AS model_custom_specs,m.template_values AS model_template_values,
+      m.display AS model_display,m.battery_mah AS model_battery_mah,m.main_camera_mpx AS model_main_camera_mpx,m.selfie_camera_mpx AS model_selfie_camera_mpx,m.chipset AS model_chipset,m.nfc AS model_nfc,m.network AS model_network,m.resistencia AS model_resistencia,m.antutu AS model_antutu,
       p.price_retail,p.price_promo,p.promo_start,p.promo_end,p.stock_quantity,p.status,p.hide_from_catalog,p.offer_visibility,p.is_parent,p.is_combo,
       (SELECT COUNT(*) FROM units u1 WHERE u1.product_id=p.id) AS serialized_unit_count,
       (SELECT COUNT(*) FROM units u2 WHERE u2.product_id=p.id AND u2.status='available') AS available_serialized_units,
@@ -124,7 +194,7 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
   /** Estado de uma TV: o dela se o operador escolheu ela; senão o de "todas". Modelo volta ao catálogo em 2 min. */
   function lerEstado(tela = '') {
     const t = telaDe(tela);
-    for (const [k, e] of estados) if (e.modo === 'modelo' && agora() > e.ate) estados.set(k, CATALOGO());
+    for (const [k, e] of estados) if (e.modo !== 'catalogo' && agora() > e.ate) estados.set(k, CATALOGO());
     const propria = t ? estados.get(t) : null; const geral = estados.get('') || CATALOGO();
     const e = propria && propria.em >= geral.em ? propria : geral;
     return { ...e, tela: t, agora: agora() };
@@ -134,6 +204,16 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
     const t = telaDe(body.tela);
     const id = body.modelo == null || body.modelo === '' ? null : String(body.modelo).slice(0, 300);
     if (!t) estados.clear(); // "todas": vale para todas as TVs
+    // tv-loja-v8 (dono: "criar a opção de comparar ... para até 4 aparelhos como se fosse uma tabela do excel sem linhas e com a
+    // foto principal em cima"): { exibir: 'comparar', modelos: [2 a 4 ids] } → tabela na TV por 3 min
+    if (body.exibir === 'comparar') {
+      const ids = [...new Set((Array.isArray(body.modelos) ? body.modelos : []).map((x) => String(x).slice(0, 300)))];
+      if (ids.length < 2 || ids.length > 4) throw Object.assign(new Error('Escolha de 2 a 4 celulares para comparar.'), { statusCode: 400 });
+      const cat = await catalogo(); const todos = new Set(cat.marcas.flatMap((b) => b.modelos.map((m) => m.id)));
+      if (!ids.every((x) => todos.has(x))) throw Object.assign(new Error('Algum celular não está mais à venda. Atualize a lista.'), { statusCode: 404 });
+      estados.set(t, { modo: 'comparar', modelo: null, modelos: ids, exibir: 'comparar', ate: agora() + 3 * 60e3, em: agora() });
+      return lerEstado(t);
+    }
     if (!id) { estados.set(t, CATALOGO()); return lerEstado(t); }
     const cat = await catalogo();
     if (!cat.marcas.some((b) => b.modelos.some((m) => m.id === id))) throw Object.assign(new Error('Esse celular não está mais à venda. Atualize a lista.'), { statusCode: 404 });
@@ -163,7 +243,7 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
     const c = await catalogo();
     let programacao = { ...PADRAO_PROG };
     try { programacao = await lerProg(); } catch { /* sem a tabela: padrão */ }
-    return { ...c, programacao };
+    return { ...c, marcas: aplicarCorFoto(c.marcas, programacao.corFoto), programacao, campos: CAMPOS_FICHA };
   }
 
   return { catalogo, catalogoComProg, lerEstado, mostrar, lerProg, salvarProg };
@@ -259,4 +339,4 @@ function registerTvLojaRoutes(fastify, deps) {
   return tv;
 }
 
-module.exports = { especificacoesDe, registerTvLojaRoutes, createTvLoja, createTvCadastro, tvDoDisplay, validarProg, PADRAO_PROG, montarCatalogo, memorias, VOLTA_MS };
+module.exports = { fichaDe, aplicarCorFoto, FICHA_CAMPOS, CAMPOS_FICHA, especificacoesDe, registerTvLojaRoutes, createTvLoja, createTvCadastro, tvDoDisplay, validarProg, PADRAO_PROG, montarCatalogo, memorias, VOLTA_MS };

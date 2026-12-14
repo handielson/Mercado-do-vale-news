@@ -85,3 +85,32 @@ test('tv-loja-v7: mostrar com exibir = specs | video; vídeo fica até 5 min', a
   assert.equal(v.exibir, 'video'); assert.equal(v.ate - t, 5 * 60e3);
   assert.equal((await tv.mostrar({ modelo: 'm1', exibir: 'xx' })).exibir, 'aparelho');
 });
+
+// tv-loja-v8: ficha do cadastro (template_values), cor escolhida no admin, destaques e comparar
+const { fichaDe, aplicarCorFoto, validarProg } = require('../services/tvLoja.cjs');
+test('fichaDe: campos do template na ordem da TV, valor curto e detalhe', () => {
+  const f = fichaDe({ model_template_values: JSON.stringify({ nfc: 'Sim', display: 6.7, celular_fps_display: '90', battery_mah: 5000, cam_principal_mpx: '50 MP (principal) + 5 MP (ultrawide)', celular_biometria: 'Lateral (Integrado ao botão liga/desliga)', irda: 'no', mercado_livre: { a: 1 } }) });
+  assert.deepEqual(f.map((x) => x.chave), ['display', 'celular_fps_display', 'cam_principal_mpx', 'battery_mah', 'nfc', 'celular_biometria', 'irda']);
+  assert.equal(f[0].valor, '6,7"'); assert.equal(f[1].valor, '90 Hz'); assert.equal(f[2].valor, '50 MP'); assert.match(f[2].detalhe, /ultrawide/);
+  assert.equal(f[3].valor, '5.000 mAh'); assert.equal(f.find((x) => x.chave === 'irda').valor, 'Não');
+  const bio = f.find((x) => x.chave === 'celular_biometria'); assert.equal(bio.valor, 'Lateral'); assert.equal(bio.detalhe, 'Integrado ao botão liga/desliga');
+  assert.deepEqual(fichaDe({ model_template_values: null, model_nfc: 'yes' }).map((x) => [x.chave, x.valor]), [['nfc', 'Sim']]);
+});
+test('aplicarCorFoto e validarProg (destaques e corFoto)', () => {
+  const marcas = [{ marca: 'X', modelos: [{ id: 'm1', foto: 'https://a', variacoes: [{ cores: [{ nome: 'Verde', foto: 'https://v' }, { nome: 'Azul', foto: 'https://z' }] }] }] }];
+  assert.equal(aplicarCorFoto(marcas, { m1: 'azul' })[0].modelos[0].foto, 'https://z');
+  assert.equal(aplicarCorFoto(marcas, { m1: 'Roxo' })[0].modelos[0].foto, 'https://a');
+  const v = validarProg({ destaques: ['nfc', 'xpto', 'battery_mah', 'display', 'antutu'], corFoto: { m1: 'Azul', m2: '' } });
+  assert.deepEqual(v.destaques, ['nfc', 'battery_mah', 'display']); assert.deepEqual(v.corFoto, { m1: 'Azul' });
+  assert.deepEqual(validarProg({}).destaques, ['nfc']);
+});
+test('mostrar comparar: 2 a 4 aparelhos à venda, volta ao catálogo em 3 min', async () => {
+  let t = 1000;
+  const cat = { marcas: [{ marca: 'X', modelos: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }] };
+  const tv = createTvLoja({ pool: null, agora: () => t, gerarCatalogo: async () => cat });
+  await assert.rejects(tv.mostrar({ exibir: 'comparar', modelos: ['a'] }), /2 a 4/);
+  await assert.rejects(tv.mostrar({ exibir: 'comparar', modelos: ['a', 'z'] }), /não está mais à venda/);
+  const e = await tv.mostrar({ exibir: 'comparar', modelos: ['a', 'b', 'c'] });
+  assert.equal(e.modo, 'comparar'); assert.deepEqual(e.modelos, ['a', 'b', 'c']);
+  t += 3 * 60e3 + 1; assert.equal(tv.lerEstado().modo, 'catalogo');
+});

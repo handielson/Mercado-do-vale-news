@@ -1,4 +1,9 @@
 
+## v1.2.1179-tv-ficha-comparar — 2026-12-14
+- TV da loja: tela do aparelho em 3 colunas (nome, cores e 4 números | vídeo ou foto | memórias e preços), igual à arte do dono.
+- TV da loja: Ficha com todas as características do cadastro do modelo (template) em cards que cabem numa tela.
+- TV da loja: destaque selecionável nos cards do catálogo (padrão NFC), cor da foto por aparelho e comparativo de 2 a 4 aparelhos.
+
 ## v1.2.1177-payjoy-fora — 2026-12-14
 - Robô n8n: PayJoy fora do ar — qualquer resposta da PayJoy vira o aviso "fora do ar, assim que voltar avisamos"; na lista de formas de pagamento o boleto aparece fora do ar; sem lembrete da PayJoy. Reativar: PAYJOY_FORA_V1 = false.
 
