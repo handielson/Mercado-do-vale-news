@@ -1,4 +1,7 @@
 
+## v1.2.1186-tv-ficha-cabe — 2026-12-14
+- TV da loja (ficha): o texto cabe no card (fonte pela largura, até 3 linhas), sem repetir o número embaixo; nome com fundo claro; foto do produto pai (todas as cores).
+
 ## v1.2.1185-atalho-tv-loja — 2026-12-14
 - Admin: atalho fixo "TV da loja" nos Mais usados do menu.
 - TV da loja: cards de preço começam abaixo do logo (o logo cobria o primeiro card).

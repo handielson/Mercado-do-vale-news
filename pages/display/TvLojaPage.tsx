@@ -9,7 +9,7 @@ export type TvCor = { nome: string; hex: string; foto: string };
 export type TvVariacao = { curta: string; longa: string; pix: number; cartao: { parcelas: number; parcela: number; total: number } | null; cores: TvCor[] };
 // tv-loja-v8: ficha técnica do cadastro do modelo (fonte da verdade); corDestaque = cor escolhida no admin
 export type TvFichaItem = { chave: string; rotulo: string; valor: string; detalhe: string };
-export type TvModelo = { id: string; marca: string; nome: string; foto: string; variacoes: TvVariacao[]; video?: string; especificacoes?: Array<{ titulo: string; texto: string }>; ficha?: TvFichaItem[]; corDestaque?: string };
+export type TvModelo = { id: string; marca: string; nome: string; foto: string; variacoes: TvVariacao[]; video?: string; especificacoes?: Array<{ titulo: string; texto: string }>; ficha?: TvFichaItem[]; corDestaque?: string; fotoPai?: string };
 // tv-loja-v3: programação (Admin → TV da loja)
 export type TvProgramacao = { modo: 'intercalado' | 'aparelhos' | 'paginas'; segModelo: number; segCatalogo: number; cardsPorTela: number; marcas: string[]; ocultos: string[]; tema: string; destaques: string[]; corFoto: Record<string, string> };
 export const PROG_PADRAO: TvProgramacao = { modo: 'aparelhos', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul', destaques: ['nfc'], corFoto: {} };
@@ -263,28 +263,38 @@ export function gradeDaFicha(n: number, largura = 1060, altura = 720, gap = 16) 
   return { cols, linhas, w: Math.floor((largura - (cols - 1) * gap) / cols), h: Math.floor((altura - (linhas - 1) * gap) / linhas) };
 }
 
+/** v12 (dono: "ajuste o que não cabe"): a fonte do valor cabe na largura do card; texto longo quebra em até 3 linhas. Pura. */
+export function tamValor(valor: string, largura: number, k = 1) {
+  const max = Math.round(44 * k); const util = largura - 28;
+  const maiorPalavra = Math.max(...valor.split(/\s+/).map((p) => p.length), 1);
+  const porLinha = valor.length <= 14 ? valor.length : Math.max(maiorPalavra, Math.ceil(valor.length / 3));
+  return Math.max(15, Math.min(max, Math.floor(util / (Math.max(3, porLinha) * 0.6))));
+}
+
 /** tv-loja-v8 (arte "Galaxy A17 — ficha"): foto grande e todas as características do cadastro em cards. */
 function Especificacoes({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
   const ficha = m.ficha || [];
   if (!ficha.length) return <EspecificacoesTexto m={m} />;
   const g = gradeDaFicha(ficha.length, 1060, 680);
   const k = Math.min(1.4, g.h / 150);
-  const foto = coresDe(m)[0]?.foto || m.foto;
+  const foto = m.fotoPai || coresDe(m)[0]?.foto || m.foto; // v12: a foto do pai (todas as cores)
   return (
     <>
       <img src={FUNDO} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-      <div style={{ position: 'absolute', left: 0, top: 50, width: 1920, textAlign: 'center' }}>
-        <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: '0.22em', textTransform: 'uppercase', color: CINZA }}>{m.marca}</div>
-        <div style={{ fontSize: 84, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.05 }}>{m.nome}</div>
+      <div style={{ position: 'absolute', left: 790, top: 60, width: 700, display: 'flex' }}>
+        <div style={{ background: 'rgba(255,255,255,0.9)', borderRadius: 24, padding: '10px 30px', boxShadow: '0 8px 22px rgba(11,27,143,0.10)' }}>
+          <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: '0.22em', textTransform: 'uppercase', color: CINZA }}>{m.marca}</div>
+          <div style={{ fontSize: m.nome.length > 18 ? 58 : 76, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 1.05 }}>{m.nome}</div>
+        </div>
       </div>
       {foto && <img src={foto} alt={m.nome} style={{ position: 'absolute', left: 120, top: 250, width: 600, height: 620, objectFit: 'contain', mixBlendMode: 'multiply' }} />}
       <div style={{ position: 'absolute', left: 790, top: 250, width: 1060, display: 'grid', gridTemplateColumns: `repeat(${g.cols}, ${g.w}px)`, gridAutoRows: `${g.h}px`, gap: 16 }}>
         {ficha.map((f) => (
           <div key={f.chave} style={{ background: 'rgba(255,255,255,0.94)', borderRadius: 22, boxShadow: '0 8px 22px rgba(11,27,143,0.08)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '6px 12px', boxSizing: 'border-box', overflow: 'hidden', gap: Math.round(4 * k) }}>
             <div style={{ width: Math.round(40 * k), height: Math.round(5 * k), borderRadius: 3, background: '#F57C00' }} />
-            <div style={{ fontSize: Math.round((f.valor.length > 18 ? 24 : f.valor.length > 10 ? 32 : 44) * k), fontWeight: 900, letterSpacing: '-0.02em', lineHeight: 1.08 }}>{f.valor}</div>
+            <div style={{ fontSize: tamValor(f.valor, g.w, k), fontWeight: 900, letterSpacing: '-0.02em', lineHeight: 1.1, maxWidth: '100%', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{f.valor}</div>
             <div style={{ fontSize: Math.round(19 * k), color: CINZA, fontWeight: 600 }}>{f.rotulo}</div>
-            {f.detalhe && g.h >= 120 && <div style={{ fontSize: Math.round(14 * k), color: CINZA, lineHeight: 1.15 }}>{f.detalhe}</div>}
+            {f.detalhe && g.h >= 120 && f.valor.length <= 22 && <div style={{ fontSize: Math.round(14 * k), color: CINZA, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{f.detalhe}</div>}
           </div>
         ))}
       </div>

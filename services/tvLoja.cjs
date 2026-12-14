@@ -83,7 +83,7 @@ function fichaDe(p) {
     if (bruto == null || typeof bruto === 'object') continue;
     const texto = traduz(String(bruto).replace(/\s+/g, ' ').trim());
     if (!texto || /^(?:-|n\/a|null|undefined)$/i.test(texto)) continue;
-    let valor = (curto && curto(texto)) || texto; let detalhe = valor === texto ? '' : texto;
+    let valor = (curto && curto(texto)) || texto; let detalhe = valor === texto || /^\d+(?:[.,]\d+)?$/.test(texto) ? '' : texto; // v12: sem repetir o número
     if (!detalhe && valor.length > 26 && /\(/.test(valor)) { detalhe = valor.slice(valor.indexOf('(')).replace(/^\(|\)$/g, ''); valor = valor.slice(0, valor.indexOf('(')).trim(); }
     if (valor.length > 60) valor = `${valor.slice(0, 58).replace(/\s+\S*$/, '')}…`;
     out.push({ chave, rotulo, valor, detalhe: detalhe.slice(0, 90) });
@@ -95,11 +95,11 @@ function fichaDe(p) {
  * Agrupa os cards da lista de preços (modelo+memória) em modelos com as memórias dentro. Pura.
  * grupos: saída de buildPriceListGroups; hex: Map(nome normalizado → #hex); cartao: Map(preço → {installments,value,total}).
  */
-function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
+function montarCatalogo(grupos, { hex = new Map(), cartao = new Map(), fotoPai = new Map() } = {}) {
   const modelos = new Map();
   for (const g of grupos) {
     const chave = String(g.id).split('|').slice(0, 2).join('|');
-    if (!modelos.has(chave)) modelos.set(chave, { id: Buffer.from(chave).toString('base64url'), marca: g.brand, nome: g.name, foto: '', variacoes: [], video: '', especificacoes: [], ficha: [] });
+    if (!modelos.has(chave)) modelos.set(chave, { id: Buffer.from(chave).toString('base64url'), marca: g.brand, nome: g.name, foto: '', fotoPai: '', variacoes: [], video: '', especificacoes: [], ficha: [] });
     const mod = modelos.get(chave);
     const cores = new Map();
     for (const p of g.products) {
@@ -112,6 +112,8 @@ function montarCatalogo(grupos, { hex = new Map(), cartao = new Map() } = {}) {
       if (!mod.video && video) mod.video = video;
       if (!mod.especificacoes.length) mod.especificacoes = especificacoesDe(p);
       if (!mod.ficha.length) mod.ficha = fichaDe(p);
+      // tv-loja-v12 (dono: "na foto da descrição do aparelho vamos usar a foto do pai, que pega todas as cores")
+      if (!mod.fotoPai && p.model_id && fotoPai.get(String(p.model_id))) mod.fotoPai = fotoPai.get(String(p.model_id));
     }
     const c = cartao.get(g.priceCents) || null;
     mod.variacoes.push({ ...memorias(g.memory), pix: g.priceCents,
@@ -158,6 +160,17 @@ function aplicarCorFoto(marcas, corFoto = {}) {
   }) }));
 }
 
+/** Foto do produto pai de cada modelo (a que mostra todas as cores): Map(model_id → url). */
+async function fotosDosPais(pool, grupos) {
+  const ids = [...new Set(grupos.flatMap((g) => g.products.map((p) => String(p.model_id || ''))).filter(Boolean))];
+  const out = new Map(); if (!ids.length) return out;
+  try {
+    const [rs] = await pool.query("SELECT model_id, images FROM products WHERE is_parent = 1 AND status = 'active' AND model_id IN (?) ORDER BY updated_at DESC", [ids]);
+    for (const r of rs) { const u = lista(r.images)[0]; if (u && !out.has(String(r.model_id))) out.set(String(r.model_id), u); }
+  } catch { /* sem pai: usa a foto da cor */ }
+  return out;
+}
+
 function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorImages, loadBrandOrder, agora = () => Date.now(), gerarCatalogo = null }) {
   let cache = null; let cacheEm = 0; let carregando = null;
   const estados = new Map(); // tela ('' = todas) → estado
@@ -186,7 +199,7 @@ function createTvLoja({ pool, calculateCardInstallment, attachCatalogModelColorI
     const cartao = new Map();
     for (const p of new Set(grupos.map((g) => g.priceCents))) { try { const c = calculateCardInstallment ? await calculateCardInstallment(p, 12) : null; if (c) cartao.set(p, c); } catch { /* sem taxa: só Pix */ } }
     return { atualizadoEm: new Date(agora()).toISOString(), tema: 'natal-azul', instagram: '@mercadodovale_', site: 'www.mercadodovale.com.br',
-      marcas: montarCatalogo(grupos, { hex, cartao }) };
+      marcas: montarCatalogo(grupos, { hex, cartao, fotoPai: await fotosDosPais(pool, grupos) }) };
   }
 
   async function catalogo() {
