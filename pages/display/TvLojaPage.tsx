@@ -266,11 +266,15 @@ export function gradeDaFicha(n: number, largura = 1060, altura = 720, gap = 16) 
 }
 
 /** v12 (dono: "ajuste o que não cabe"): a fonte do valor cabe na largura do card; texto longo quebra em até 3 linhas. Pura. */
-export function tamValor(valor: string, largura: number, k = 1) {
-  const max = Math.round(44 * k); const util = largura - 28;
+export function tamValor(valor: string, largura: number, k = 1, altura = 150) {
+  // v14: a maior fonte em que o texto cabe na largura (palavra inteira numa linha) e na altura do card (sobra ~60 px para o rótulo)
+  const util = largura - 28; const alto = Math.max(24, altura - 62);
   const maiorPalavra = Math.max(...valor.split(/\s+/).map((p) => p.length), 1);
-  const porLinha = valor.length <= 14 ? valor.length : Math.max(maiorPalavra, Math.ceil(valor.length / 3));
-  return Math.max(15, Math.min(max, Math.floor(util / (Math.max(3, porLinha) * 0.6))));
+  for (let fs = Math.round(44 * k); fs > 15; fs -= 1) {
+    const linhas = Math.ceil((valor.length * 0.6 * fs) / util);
+    if (maiorPalavra * 0.64 * fs <= util && linhas <= 3 && linhas * fs * 1.12 <= alto) return fs;
+  }
+  return 15;
 }
 
 /** tv-loja-v8 (arte "Galaxy A17 — ficha"): foto grande e todas as características do cadastro em cards. */
@@ -294,7 +298,7 @@ function Especificacoes({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
         {ficha.map((f) => (
           <div key={f.chave} style={{ background: 'rgba(255,255,255,0.94)', borderRadius: 22, boxShadow: '0 8px 22px rgba(11,27,143,0.08)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '6px 12px', boxSizing: 'border-box', overflow: 'hidden', gap: Math.round(4 * k) }}>
             <div style={{ width: Math.round(40 * k), height: Math.round(5 * k), borderRadius: 3, background: '#F57C00' }} />
-            <div style={{ fontSize: tamValor(f.valor, g.w, k), fontWeight: 900, letterSpacing: '-0.02em', lineHeight: 1.1, maxWidth: '100%', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{f.valor}</div>
+            <div style={{ fontSize: tamValor(f.valor, g.w, k, g.h), fontWeight: 900, letterSpacing: '-0.02em', lineHeight: 1.1, maxWidth: '100%', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{f.valor}</div>
             <div style={{ fontSize: Math.round(19 * k), color: CINZA, fontWeight: 600 }}>{f.rotulo}</div>
             {f.detalhe && g.h >= 120 && f.valor.length <= 22 && <div style={{ fontSize: Math.round(14 * k), color: CINZA, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{f.detalhe}</div>}
           </div>

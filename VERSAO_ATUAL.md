@@ -1,4 +1,7 @@
 
+## v1.2.1189-tv-ficha-fonte — 2026-12-14
+- Ficha da TV / blueprint: o valor de cada card usa a maior fonte que cabe na largura e na altura (processador e vídeo não cortam mais); layout tv-ficha-2 (a Bruna gera os blueprints de novo).
+
 ## v1.2.1188-blueprint-ficha-tv — 2026-12-14
 - Blueprint dos celulares = a ficha da TV, gerado sozinho: página /tv?ficha=<modelo>&render=1, hash do que aparece, rota da Telma para gravar o JPEG no modelo.
 

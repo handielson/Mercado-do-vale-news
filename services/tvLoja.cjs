@@ -165,7 +165,7 @@ function aplicarCorFoto(marcas, corFoto = {}) {
 // fizemos agora com uma melhoria; no blueprint temos que gerar manualmente, quero que gere automaticamente"): o blueprint do modelo
 // passa a ser a FICHA da TV (/tv?ficha=<id>&render=1). blueprintHash = o que aparece na ficha; a Telma (servidor da loja) tira a foto
 // da página quando o hash muda e manda para POST /agent/monitor/tv/blueprint.
-const BLUEPRINT_LAYOUT = 'tv-ficha-1';
+const BLUEPRINT_LAYOUT = 'tv-ficha-2'; // v14: fonte da ficha cabe no card (mudou o desenho → gera de novo)
 /** Hash do que aparece na ficha (muda → gera de novo). Pura. */
 function hashBlueprint(m, tema = 'natal-azul') {
   const fotoCor = (m.variacoes.flatMap((v) => v.cores).find((c) => c.foto) || {}).foto || '';
