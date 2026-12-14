@@ -1,3 +1,10 @@
+# v1.2.1163-tv-rota-nginx
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (Nginx).
+Rotas /tv e /admin/tv-loja no Nginx. Registro: `docs/versoes/2026-12-14-v1.2.1163-tv-rota-nginx.md`.
+
+---
+
 # v1.2.1162-tv-pasta
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (site).
