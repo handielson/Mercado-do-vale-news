@@ -8,7 +8,7 @@ const MARK_V1 = '// pre-cadastro-v1:';
 const FIM = '}).register(fastify, { authorize: (h) => botMonitorApiVps.authorize(h) });\n';
 const ANCHOR = '// kits-auto-v2: kit aprovado pelo dono';
 const NEEDS = ['async function getBlingProductDetailAuthHeaderVps', 'async function readBlingProxyResponse', 'botMonitorApiVps'];
-const MODULES = ['services/preCadastroBling.cjs'];
+const MODULES = ['services/preCadastroBling.cjs', 'services/blingMidia.cjs']; // bling-midia-v1
 const BLOCO = `// ${MARK}: produto novo de nota de compra → Bling inativo, sem estoque (aguardando conferência).
 require('./services/preCadastroBling.cjs').createPreCadastro({ pool, logger: console, bling: {
   get: async (path) => { const auth = await getBlingProductDetailAuthHeaderVps({ headers: {} }); if (!auth) return { status: 401 };

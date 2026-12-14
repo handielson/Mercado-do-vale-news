@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1155-pre-cadastro-completar",
+  "version": "v1.2.1156-bling-midia",
   "date": "2026-12-13",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1155-pre-cadastro-completar",
+  "tag": "v1.2.1156-bling-midia",
   "release_vps": "/var/www/mdv-site/releases/20261213-160710-v1151-ordem-marcas",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Pré-cadastro: modo completar (produção Terceiros, condição Novo, estoque mínimo 1, crossdocking 1 e CEST por SKU) só em produto inativo do Bling; família leva nas variações.",
+  "summary": "PUT de produto no Bling não apaga mais as fotos (bling-midia-v1: internas voltam como imagensURL) na troca de NCM, no pré-cadastro e na família de combos; rota /agent/monitor/ncm/repor-fotos repõe 1 foto do MdV em quem ficou sem.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,14 +107,26 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
+    "services/blingMidia.cjs",
+    "services/ncmAuto.cjs",
     "services/preCadastroBling.cjs",
+    "services/comboAuto.cjs",
+    "scripts/deploy-ncm-auto.cjs",
+    "scripts/deploy-pre-cadastro.cjs",
+    "scripts/deploy-combos-auto.cjs",
+    "scripts/deploy-combos-familia.cjs",
+    "tmp-tests/bling-midia.test.cjs",
+    "tmp-tests/ncm-auto.test.cjs",
     "tmp-tests/pre-cadastro.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-13-v1.2.1155-pre-cadastro-completar.md"
+    "docs/versoes/2026-12-13-v1.2.1156-bling-midia.md"
   ],
   "validations": [
-    "pre-cadastro 13/13"
+    "bling-midia 4/4",
+    "ncm-auto 4/4",
+    "pre-cadastro 13/13",
+    "combo-auto 12/12"
   ],
   "site_release": {
     "status": "publicada",
@@ -217,7 +229,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --pre-cadastro-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --ncm-auto-only e --pre-cadastro-only (pm2 restart com aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -301,7 +313,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1154-shopee-sem-radio-3d publicada (API).",
+  "previous_release": "v1.2.1155-pre-cadastro-completar publicada (API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

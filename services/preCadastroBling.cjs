@@ -14,6 +14,7 @@
 //   que já existe no Bling (para conferir os campos). 'criar' = POST /produtos no Bling, um por vez; SKU que já existe é pulado.
 // Nunca apaga nem altera produto que já existe.
 const MARK = 'pre-cadastro-v1';
+const { midiaPreservada } = require('./blingMidia.cjs'); // bling-midia-v1
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const txt = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const digitos = (v) => String(v || '').replace(/\D/g, '');
@@ -88,7 +89,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         const payload = { ...d, midia: { ...(d.midia || {}), imagens: { imagensURL: [{ link: u }] } } };
         delete payload.estoque;
         // produto com variações: o Bling exige as variações no PUT; vão como vieram do GET (sem estoque). Sem variações: só a foto deste.
-        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v }; delete c.estoque; delete c.midia; return c; }); // v4: sem mídia (mantém a foto de cada variação)
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, midia: midiaPreservada(v) }; delete c.estoque; return c; }); // bling-midia-v1: cada variação leva a própria foto
         else delete payload.variacoes;
         const r = await chamar(() => bling.put(`produtos/${id}`, payload));
         if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
@@ -109,7 +110,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     const cest = body.cest && typeof body.cest === 'object' ? body.cest : {};
     const aplicar = (o, sku) => {
       const x = { ...o };
-      delete x.midia; // pre-cadastro-v4: o PUT do Bling troca as fotos (com ou sem 'midia' as internas somem): depois do completar, rode o modo foto com forcar
+      x.midia = midiaPreservada(o); // bling-midia-v1: o PUT do Bling troca as fotos; as internas voltam como imagensURL
       if (c.tipoProducao === 'T' || c.tipoProducao === 'P') x.tipoProducao = c.tipoProducao;
       if ([0, 1, 2].includes(c.condicao)) x.condicao = c.condicao;
       if (c.minimo != null || c.crossdocking != null) {

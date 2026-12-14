@@ -12,6 +12,7 @@
 //   o combo (offer_type 'product_combo', o mesmo da importação de kit de vários produtos do Bling; product_combos com cada item × 1).
 //   Estoque do combo = o menor dos itens (comboStockSql do server). Só com a aprovação do dono registrada; trava de segurança de 50 por
 //   dia; repetir não duplica (adota o do Bling com a mesma composição); nunca apaga nada no Bling.
+const { midiaPreservada } = require('./blingMidia.cjs'); // bling-midia-v1
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -270,7 +271,8 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
       const d = await blingGet(`produtos/${encodeURIComponent(x.bling_id)}`);
       if (d.status !== 200 || !d.json?.data?.id) throw new Error(`não li ${x.sku} no Bling: ${motivoBling(d)}`);
       const { variacoes, ...dd } = d.json.data;
-      filhos.push({ ...dd, variacao: { nome: `Cor:${cor(x)}`, ordem: i + 1 } });
+      const { estoque: _es, ...semEstoque } = dd;
+      filhos.push({ ...semEstoque, midia: midiaPreservada(dd), variacao: { nome: `Cor:${cor(x)}`, ordem: i + 1 } }); // bling-midia-v1: o PUT do pai não apaga a foto de cada cor
     }
     const { id: _i, variacoes: _v, variacao: _va, estrutura: _e, codigo: _c, ...corpoBase } = filhos[0];
     const corpoPai = { ...corpoBase, nome: base, formato: 'V', tipo: 'P', situacao: 'A' };

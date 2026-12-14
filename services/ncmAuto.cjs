@@ -12,6 +12,7 @@
 // Rotas da chave do monitor:
 //   POST /agent/monitor/ncm/ajustar {modo: 'simular'|'aplicar', limite?}
 //   GET  /agent/monitor/ncm/ajustes?limite=50   (histórico)
+const { paraPut, temFoto } = require('./blingMidia.cjs'); // bling-midia-v1: o PUT não apaga mais as fotos
 const NCM_PELICULA = '7003.20.00';
 const NCM_CAPA = '3926.90.90';
 const OK = { pel: ['7003', '7007', '3919', '3920', '3921'], capa: ['3926', '4202', '3920', '3919', '3921', '4016'] };
@@ -78,8 +79,8 @@ function createNcmAuto({ pool, bling = null, logger = console, now = () => Date.
     const g = await bling.get(`produtos/${id}`);
     if (!g || g.status !== 200 || !g.json?.data?.id) throw new Error(`não li o produto no Bling (${g?.status})`);
     const produto = g.json.data;
-    const payload = { ...produto, tributacao: { ...(produto.tributacao || {}), ncm: ncmNovo } };
-    delete payload.estoque; // igual à rota product-update-fiscal: o PUT não mexe no estoque
+    // bling-midia-v1: payload com as fotos preservadas (no pai e nas variações) e sem estoque
+    const payload = paraPut(produto, { tributacao: { ...(produto.tributacao || {}), ncm: ncmNovo } });
     const r = await bling.put(`produtos/${id}`, payload);
     if (!r || r.status < 200 || r.status >= 300) {
       const e = r?.json?.error || {};
@@ -157,6 +158,38 @@ function createNcmAuto({ pool, bling = null, logger = console, now = () => Date.
     return { ok: true, itens: out };
   }
 
+  /**
+   * ncm-auto-v3 (13/12/2026, dono: "quero e corrija"): repõe no Bling 1 foto (a principal do MdV) dos produtos que ficaram SEM foto
+   * depois da troca de NCM (o PUT antigo apagava as internas). Só mexe em quem está sem nenhuma foto no Bling. Pais antes das variações.
+   * POST /agent/monitor/ncm/repor-fotos {skus: [...], modo: 'simular'|'aplicar'}
+   */
+  async function reporFotos(body = {}) {
+    const modo = body.modo === 'aplicar' ? 'aplicar' : 'simular';
+    if (!bling || typeof bling.get !== 'function' || typeof bling.put !== 'function') throw fail('Bling indisponível nesta API.', 503);
+    const skus = (Array.isArray(body.skus) ? body.skus : []).map((x) => txt(x, 100)).filter(Boolean).slice(0, 80);
+    if (!skus.length) throw fail('Mande skus.');
+    const rows = await q(`SELECT sku, bling_id, is_parent, images FROM products WHERE UPPER(TRIM(sku)) IN (${skus.map(() => 'UPPER(?)').join(',')})`, skus);
+    rows.sort((a, b) => Number(b.is_parent || 0) - Number(a.is_parent || 0));
+    const out = [];
+    for (const [k, r] of rows.entries()) {
+      if (k && pausaMs > 0) await new Promise((res) => setTimeout(res, pausaMs));
+      let imgs = []; try { imgs = Array.isArray(r.images) ? r.images : JSON.parse(r.images || '[]'); } catch {}
+      const foto = imgs.map((x) => (typeof x === 'string' ? x : x?.url)).find((u) => /^https:\/\//i.test(String(u || '')));
+      if (!/^\d+$/.test(String(r.bling_id || ''))) { out.push({ sku: r.sku, pulado: 'sem ligação com o Bling' }); continue; }
+      if (!foto) { out.push({ sku: r.sku, pulado: 'sem foto no MdV' }); continue; }
+      try {
+        const g = await bling.get(`produtos/${encodeURIComponent(String(r.bling_id))}`);
+        const d = g?.json?.data; if (!d?.id) { out.push({ sku: r.sku, erro: `não li no Bling (${g?.status})` }); continue; }
+        if (temFoto(d)) { out.push({ sku: r.sku, pulado: 'já tem foto no Bling' }); continue; }
+        if (modo === 'simular') { out.push({ sku: r.sku, repor: foto }); continue; }
+        const p = await bling.put(`produtos/${d.id}`, paraPut(d, { midia: { imagens: { imagensURL: [{ link: foto }] } } }));
+        if (!p || p.status < 200 || p.status >= 300) { const e = p?.json?.error || {}; out.push({ sku: r.sku, erro: txt(e.description || e.message || `Bling ${p?.status}`, 200) }); continue; }
+        out.push({ sku: r.sku, reposta: foto });
+      } catch (e) { out.push({ sku: r.sku, erro: txt(e?.message || e, 200) }); }
+    }
+    return { ok: true, modo, itens: out };
+  }
+
   async function historico(query = {}) {
     await ensure();
     const n = Math.min(500, Math.max(1, Number.parseInt(query.limite, 10) || 50));
@@ -176,8 +209,9 @@ function createNcmAuto({ pool, bling = null, logger = console, now = () => Date.
     fastify.post('/agent/monitor/ncm/ajustar', rota(ajustar, 'body'));
     fastify.get('/agent/monitor/ncm/ajustes', rota(historico, 'query'));
     fastify.post('/agent/monitor/ncm/definir', rota(definir, 'body')); // ncm-auto-v2
+    fastify.post('/agent/monitor/ncm/repor-fotos', rota(reporFotos, 'body')); // ncm-auto-v3
   }
-  return { ajustar, definir, historico, candidatos, register, ensure };
+  return { ajustar, definir, reporFotos, historico, candidatos, register, ensure };
 }
 
 module.exports = { createNcmAuto, tipoDaPeca, ncmCoerente, ncmSugerido, NCM_PELICULA, NCM_CAPA };

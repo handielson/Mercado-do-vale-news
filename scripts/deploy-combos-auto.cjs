@@ -7,7 +7,7 @@ const openAiFinance = require('./deploy-openai-finance.cjs');
 const MARK = 'combos-auto-v1';
 const ANCHOR = '// kits-auto-v2: kit aprovado pelo dono';
 const NEEDS = ['async function getBlingProductDetailAuthHeaderVps', 'async function readBlingProxyResponse', 'const UPLOADS_DIR', 'botMonitorApiVps'];
-const MODULES = ['services/comboAuto.cjs'];
+const MODULES = ['services/comboAuto.cjs', 'services/blingMidia.cjs']; // bling-midia-v1
 const BLOCO = `// ${MARK}: Cora dos Combos — película + capa do mesmo celular: sugestões, foto principal (montada ou do dono) e composição no Bling.
 { let sharpCombos = null; try { sharpCombos = require('sharp'); } catch { sharpCombos = null; }
   require('./services/comboAuto.cjs').createComboAuto({ pool, logger: console, sharp: sharpCombos, uploadsDir: UPLOADS_DIR, bling: {

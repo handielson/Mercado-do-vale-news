@@ -6,7 +6,7 @@ const openAiFinance = require('./deploy-openai-finance.cjs');
 const MARK = 'ncm-auto-v1';
 const ANCHOR = '// kits-auto-v2: kit aprovado pelo dono';
 const NEEDS = ['async function getBlingProductDetailAuthHeaderVps', 'async function readBlingProxyResponse', 'botMonitorApiVps'];
-const MODULES = ['services/ncmAuto.cjs', 'services/comboAuto.cjs'];
+const MODULES = ['services/ncmAuto.cjs', 'services/comboAuto.cjs', 'services/blingMidia.cjs']; // bling-midia-v1
 const BLOCO = `// ${MARK}: NCM de película/capa fora do tipo → corrigido no Bling (GET + PUT só da tributação) e no MdV; chamado pela Cora.
 require('./services/ncmAuto.cjs').createNcmAuto({ pool, logger: console, bling: {
   get: async (path) => { const auth = await getBlingProductDetailAuthHeaderVps({ headers: {} }); if (!auth) return { status: 401 };

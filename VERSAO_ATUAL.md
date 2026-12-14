@@ -1,3 +1,10 @@
+# v1.2.1156-bling-midia
+
+Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
+PUT no Bling não apaga mais as fotos + reposição de fotos. Registro: `docs/versoes/2026-12-13-v1.2.1156-bling-midia.md`.
+
+---
+
 # v1.2.1155-pre-cadastro-completar
 
 Data: 13/12/2026. Branch: `main`. Status: **publicada** (API).
