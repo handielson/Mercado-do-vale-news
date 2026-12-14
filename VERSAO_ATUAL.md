@@ -1,3 +1,10 @@
+# v1.2.1166-tv-collation
+
+Data: 14/12/2026. Branch: `main`. Status: **publicada** (API).
+Tabela tv_loja_status na mesma collation do pdv_displays. Registro: `docs/versoes/2026-12-14-v1.2.1166-tv-collation.md`.
+
+---
+
 # v1.2.1165-tv-displays
 
 Data: 14/12/2026. Branch: `main`. Status: **publicada** (API + site).
