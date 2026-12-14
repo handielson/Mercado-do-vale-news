@@ -1,4 +1,8 @@
 
+## v1.2.1194-imei-15-digitos — 2026-12-14
+- Entrada (Bipar): campos de IMEI 1 e IMEI 2 aceitam só números e no máximo 15 dígitos.
+- Dados: IMEI 2 do A07 Verde serial TGSA582G8000 corrigido (estava com o IMEI 2 de outro aparelho).
+
 ## v1.2.1193-entrada-custo-medio — 2026-12-14
 - Entrada (Bipar): embaixo do Custo aparecem o custo médio em estoque, o custo médio móvel e o último custo de compra da configuração, com "Usar" para preencher.
 

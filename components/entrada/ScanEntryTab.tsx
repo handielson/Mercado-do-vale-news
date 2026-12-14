@@ -305,7 +305,9 @@ export const ScanEntryTab: React.FC<ScanEntryTabProps> = ({ onAddLines, existing
                                     id={`scan-read-${field.step}`} ref={fieldRefs[field.step]} autoFocus={field.step === step}
                                     type="text" inputMode={field.scanKind === 'imei' ? 'numeric' : 'text'} autoComplete="off" disabled={busy}
                                     value={device[field.step]} onFocus={() => setStep(field.step)}
-                                    onChange={e => setDevice({ ...deviceRef.current, [field.step]: e.target.value })}
+                                    // imei-15-v1 (dono, 14/12: "na caixa de digitação está aceitando mais de 15 dígitos no IMEI"): IMEI só números, no máximo 15
+                                    maxLength={field.scanKind === 'imei' ? 15 : undefined}
+                                    onChange={e => setDevice({ ...deviceRef.current, [field.step]: field.scanKind === 'imei' ? e.target.value.replace(/\D/g, '').slice(0, 15) : e.target.value })}
                                     onKeyDown={onFieldKey(field.step)}
                                     className={`flex h-11 w-full min-w-0 rounded-md border bg-white px-3 py-2 text-base tracking-wider ${step === field.step ? 'border-blue-500 ring-2 ring-blue-200' : 'border-slate-300'}`}
                                 />
