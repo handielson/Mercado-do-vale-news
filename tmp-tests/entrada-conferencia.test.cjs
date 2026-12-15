@@ -32,14 +32,16 @@ function montar({ produto, mdv = [], saldo = 7 } = {}) {
   const tabelas = { lotes: [], conf: [] }; const puts = []; const custos = [];
   const pool = { async query(sql, p = []) {
     if (/^CREATE TABLE/.test(sql)) return [{}];
+    if (/information_schema/.test(sql)) return [[{ c: 'itens' }]];
     if (/FROM entrada_lotes/.test(sql)) return [tabelas.lotes];
-    if (/^INSERT INTO entrada_lotes/.test(sql)) { tabelas.lotes.push({ id: p[0], nome: p[1], frete_cents: p[2], valor_cents: p[3], nfs: p[4] }); return [{}]; }
+    if (/^INSERT INTO entrada_lotes/.test(sql)) { tabelas.lotes.push({ id: p[0], nome: p[1], frete_cents: p[2], valor_cents: p[3], nfs: p[4], itens: p[5] }); return [{}]; }
     if (/^INSERT INTO entrada_conferencias/.test(sql)) { tabelas.conf.push({ id: tabelas.conf.length + 1, sku: p[0], preco_site_cents: p[2], taxa_frete: p[3], custo_cents: p[4] }); return [{}]; }
     if (/FROM entrada_conferencias/.test(sql)) return [tabelas.conf.filter((c) => c.sku === p[0]).slice(-1)];
     if (/UPDATE entrada_conferencias/.test(sql)) return [{}];
     if (/SELECT id,sku,price_cost FROM products/.test(sql)) return [mdv.filter((x) => x.id === p[0])];
-    if (/SELECT id,sku,name FROM products/.test(sql) || /SELECT id FROM products WHERE UPPER/.test(sql)) return [mdv.filter((x) => x.sku.toUpperCase() === String(p[0]).toUpperCase() || x.ean === p[1])];
+    if (/SELECT id,sku,name[ ,]/.test(sql) || /SELECT id FROM products WHERE UPPER/.test(sql)) return [mdv.filter((x) => x.sku.toUpperCase() === String(p[0]).toUpperCase() || x.ean === p[1])];
     if (/SELECT sku FROM products WHERE TRIM\(ean\)/.test(sql)) return [mdv.filter((x) => x.ean === p[0])];
+    if (/SELECT sku FROM products WHERE UPPER\(TRIM\(sku\)\) IN/.test(sql)) return [mdv.filter((x) => p.map((y) => String(y).toUpperCase()).includes(x.sku.toUpperCase()))];
     if (/SELECT name,category_id FROM products/.test(sql)) return [[]];
     if (/FROM categories/.test(sql)) return [[]];
     throw new Error(`sql? ${sql.slice(0, 60)}`);
@@ -94,8 +96,43 @@ test('concluir: ativa no Bling com preço, peso e GTIN, sem mandar estoque; guar
 
 test('concluir recusa: ativo no Bling, variação, EAN inválido ou repetido, sem preço do site', async () => {
   await assert.rejects(montar({ produto: { ...LEY, situacao: 'A' } }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, semEan: true }), /ativo no Bling/);
-  await assert.rejects(montar({ produto: { ...LEY, formato: 'V' } }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, semEan: true }), /variação/);
+  await assert.rejects(montar({ produto: { ...LEY, formato: 'V' } }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, semEan: true }), /Preencha as variações/);
   await assert.rejects(montar({ produto: LEY }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, ean: '123' }), /EAN inválido/);
   await assert.rejects(montar({ produto: LEY, mdv: [{ id: 'x', sku: 'OUTRO', ean: '7891234567895' }] }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, ean: '7891234567895' }), /já está no produto OUTRO/);
   await assert.rejects(montar({ produto: LEY }).api.concluir({ blingId: 1, precoSiteCents: 0, precoVendaCents: 1, pesoKg: 1, semEan: true }), /preço do site/);
+});
+
+// entrada-conferencia-v2: custo médio da reposição, variação e categoria
+const { custoMedioCents } = require('../services/entradaConferenciaServer.cjs');
+test('custo médio: entrada do Bling já no estoque (antes = atual − qtd); sem custo ou estoque zerado vale o novo', () => {
+  // 10 no estoque (4 antigos a R$10 + 6 novos a R$8,50) → R$ 9,10
+  assert.deepEqual(custoMedioCents({ estoqueAtual: 10, custoAtualCents: 1000, quantidade: 6, custoNovoCents: 850, jaEntrou: true }), { antes: 4, custoMedioCents: 910, base: 'média ponderada' });
+  assert.equal(custoMedioCents({ estoqueAtual: 4, custoAtualCents: 1000, quantidade: 6, custoNovoCents: 850, jaEntrou: false }).custoMedioCents, 910);
+  assert.equal(custoMedioCents({ estoqueAtual: 6, custoAtualCents: 1000, quantidade: 6, custoNovoCents: 850, jaEntrou: true }).custoMedioCents, 850);
+  assert.equal(custoMedioCents({ estoqueAtual: 10, custoAtualCents: null, quantidade: 6, custoNovoCents: 850, jaEntrou: true }).custoMedioCents, 850);
+  assert.throws(() => custoMedioCents({ estoqueAtual: 1, custoAtualCents: 1, quantidade: 0, custoNovoCents: 1 }), /quantidade/);
+});
+
+test('variação: pai e variações ativam juntos, cada uma com preço, peso e GTIN; custo por variação', async () => {
+  const CA = { ...LEY, id: 50, codigo: 'CA15', formato: 'V', variacoes: [
+    { id: 51, codigo: 'CA15-2', nome: 'CA15 Conector:Lightning', situacao: 'I', estoque: { x: 1 }, midia: {} },
+    { id: 52, codigo: 'CA15-3', nome: 'CA15 Conector:Tipo-C', situacao: 'I', midia: {} }] };
+  const m = montar({ produto: CA });
+  await assert.rejects(m.api.concluir({ blingId: 50, variacoes: [{ blingId: 51, precoSiteCents: 1000, precoVendaCents: 3990, pesoKg: 0.1, semEan: true }] }), /Falta preencher a variação CA15-3/);
+  const r = await m.api.concluir({ blingId: 50, variacoes: [
+    { blingId: 51, precoSiteCents: 1000, precoVendaCents: 3990, pesoKg: 0.1, semEan: true },
+    { blingId: 52, precoSiteCents: 1200, precoVendaCents: 4290, pesoKg: 0.1, ean: '7891234567895' }] });
+  assert.deepEqual(r.variacoes, [{ sku: 'CA15-2', custoCents: 1100 }, { sku: 'CA15-3', custoCents: 1320 }]);
+  const b = m.puts[0].body;
+  assert.equal(b.situacao, 'A'); assert.equal(b.variacoes[0].situacao, 'A'); assert.equal(b.variacoes[1].gtin, '7891234567895');
+  assert.equal(b.variacoes[0].preco, 39.9); assert.equal('estoque' in b.variacoes[0], false);
+});
+
+test('preço do site vem do pedido do lote (SKU igual ou nome começando com o SKU)', () => {
+  const { precoSiteDoLote } = require('../services/entradaConferenciaServer.cjs');
+  const lote = { itens: [{ sku: '2.1.058.2C', nome: 'LEY-28 - Mouse Com Fio', unitCents: 366 }, { sku: 'D-TF16', nome: 'Cartão', unitCents: 2900 }, { sku: 'x', nome: 'LEY-280 - outro', unitCents: 1 }] };
+  assert.equal(precoSiteDoLote(lote, 'LEY-28'), 366);
+  assert.equal(precoSiteDoLote(lote, 'd-tf16'), 2900);
+  assert.equal(precoSiteDoLote(lote, 'LEY-2'), null, 'LEY-2 não pega o LEY-28');
+  assert.equal(precoSiteDoLote(null, 'LEY-28'), null);
 });

@@ -8,7 +8,11 @@
 //   GET/POST /admin/entrada/conferencia/lotes → lotes de frete (frete do lote diluído pelo valor de cada item)
 // Custo (dono, 15/12): "tem que vim do pedido do site e colocar 10% de imposto e frete em cima do valor do site";
 //   frete diluído pelo valor: custo = site × (1 + 10% + frete_lote ÷ valor_lote).
-// Regras: nunca mexe em produto ATIVO no Bling nem em EAN que já existe; EAN repetido bloqueia; variação fica para a v2.
+// Regras: nunca mexe em produto ATIVO no Bling nem em EAN que já existe; EAN repetido bloqueia.
+// entrada-conferencia-v2 (15/12/2026, dono: "faça a outra parte para testar tudo"):
+//   - produto com variação: cada variação com quantidade, preço do site, venda, peso e EAN; o pai e as variações ativam juntos;
+//   - reposição (já no MdV): custo médio = (estoque antes × custo atual + quantidade × custo novo) ÷ total; etiquetas na hora;
+//   - categoria: a do Bling entra na sugestão; sem igual no MdV → sugere categoria nova; aprovada → cria no MdV (tela) e no Bling (aqui).
 const crypto = require('node:crypto');
 const { midiaPreservada } = require('./blingMidia.cjs');
 
@@ -36,6 +40,24 @@ function custoCents(precoSiteCents, taxa = 0) {
   const s = Number(precoSiteCents);
   if (!(s > 0)) throw fail('Informe o preço do site.');
   return Math.round(s * (1 + IMPOSTO + (Number(taxa) || 0)));
+}
+/** Custo médio da reposição. A entrada do Bling já pode ter entrado no estoque do MdV (o webhook é na hora):
+ *  jaEntrou=true → estoque antes = atual − quantidade. Puro (testado). */
+function custoMedioCents({ estoqueAtual, custoAtualCents, quantidade, custoNovoCents, jaEntrou }) {
+  const q = Math.max(0, Math.floor(Number(quantidade) || 0)); const atual = Math.max(0, Math.floor(Number(estoqueAtual) || 0));
+  if (!(q > 0)) throw fail('Informe a quantidade que chegou.');
+  if (!(Number(custoNovoCents) > 0)) throw fail('Informe o preço do site.');
+  const antes = jaEntrou ? Math.max(0, atual - q) : atual;
+  const ca = Number(custoAtualCents) > 0 ? Number(custoAtualCents) : null;
+  if (!ca || antes === 0) return { antes, custoMedioCents: Math.round(Number(custoNovoCents)), base: ca ? 'estoque zerado: vale o custo novo' : 'sem custo anterior: vale o custo novo' };
+  return { antes, custoMedioCents: Math.round((antes * ca + q * Number(custoNovoCents)) / (antes + q)), base: 'média ponderada' };
+}
+/** Preço do site do item do pedido: mesmo SKU, ou o nome do item começa com o SKU ("LEY-28 - Mouse…"). Puro (testado). */
+function precoSiteDoLote(lote, sku) {
+  const s = String(sku || '').trim().toUpperCase(); if (!s || !lote?.itens?.length) return null;
+  const re = new RegExp(`^${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|-|$)`, 'i');
+  const it = lote.itens.find((x) => String(x.sku || '').trim().toUpperCase() === s) || lote.itens.find((x) => re.test(String(x.nome || '').trim()));
+  return it ? it.unitCents : null;
 }
 const origemDe = (obs) => { const m = /\(([^)]*)\)/.exec(String(obs || '')); return m ? txt(m[1], 80) : null; };
 const nfsDe = (origem) => [...String(origem || '').matchAll(/NF\s*(\d{3,9})/gi)].map((m) => m[1]);
@@ -73,6 +95,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
   if (!bling || typeof bling.get !== 'function' || typeof bling.put !== 'function') throw new Error(`${MARK}: falta o cliente do Bling`);
   const q = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
+  const bling_ = bling;
   const espera = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
   const limite = (r) => r?.status === 429 || /limite de requisi/i.test(JSON.stringify(r?.json || ''));
   const chamar = async (fn) => { let r; for (let t = 0; t < 4; t++) { await espera(t ? pausaMs * 2 * t : 0); r = await fn(); if (!limite(r)) return r; } return r; };
@@ -87,13 +110,18 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       product_id CHAR(36) NULL, preco_site_cents INT NOT NULL, taxa_frete DECIMAL(10,6) NOT NULL DEFAULT 0, custo_cents INT NOT NULL,
       preco_venda_cents INT NOT NULL, peso_kg DECIMAL(10,4) NOT NULL, ean VARCHAR(20) NULL, lote_id CHAR(36) NULL, por VARCHAR(120) NULL,
       criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, custo_gravado_em DATETIME NULL, KEY idx_sku (sku)) DEFAULT CHARSET=utf8mb4`);
+    // v2: itens dos pedidos do site no lote (preço do site já preenchido na tela)
+    const [cols] = await pool.query("SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='entrada_lotes' AND COLUMN_NAME='itens'");
+    if (!cols?.length) await pool.query('ALTER TABLE entrada_lotes ADD COLUMN itens JSON NULL');
   })().catch((e) => { pronto = null; throw e; }));
 
   async function lotes() {
     await ensure();
-    const rows = await q('SELECT id,nome,frete_cents,valor_cents,nfs,criado_em FROM entrada_lotes ORDER BY criado_em DESC LIMIT 50');
-    return rows.map((r) => { let nfs = r.nfs; if (typeof nfs === 'string') { try { nfs = JSON.parse(nfs); } catch { nfs = []; } }
-      return { id: r.id, nome: r.nome, freteCents: Number(r.frete_cents), valorCents: Number(r.valor_cents), nfs: Array.isArray(nfs) ? nfs.map(String) : [], taxaFrete: taxaFrete(r) }; });
+    const rows = await q('SELECT id,nome,frete_cents,valor_cents,nfs,itens,criado_em FROM entrada_lotes ORDER BY criado_em DESC LIMIT 50');
+    const js = (v, def) => { if (typeof v === 'string') { try { return JSON.parse(v); } catch { return def; } } return v ?? def; };
+    return rows.map((r) => { const nfs = js(r.nfs, []); const itens = js(r.itens, []);
+      return { id: r.id, nome: r.nome, freteCents: Number(r.frete_cents), valorCents: Number(r.valor_cents), nfs: Array.isArray(nfs) ? nfs.map(String) : [],
+        taxaFrete: taxaFrete(r), itens: Array.isArray(itens) ? itens : [] }; });
   }
   async function criarLote(b = {}) {
     const nome = txt(b.nome, 120); const frete = inteiro(b.freteCents); const valor = inteiro(b.valorCents);
@@ -102,7 +130,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const nfs = (Array.isArray(b.nfs) ? b.nfs : []).map((x) => String(x).replace(/\D/g, '')).filter(Boolean).slice(0, 20);
     await ensure();
     const id = crypto.randomUUID();
-    await pool.query('INSERT INTO entrada_lotes (id,nome,frete_cents,valor_cents,nfs) VALUES (?,?,?,?,?)', [id, nome, frete, valor, JSON.stringify(nfs)]);
+    const itens = (Array.isArray(b.itens) ? b.itens : []).slice(0, 500).map((x) => ({ sku: txt(x?.sku, 60), nome: txt(x?.nome, 160), unitCents: inteiro(x?.unitCents) || 0, qtd: inteiro(x?.qtd) || 0 })).filter((x) => x.unitCents > 0);
+    await pool.query('INSERT INTO entrada_lotes (id,nome,frete_cents,valor_cents,nfs,itens) VALUES (?,?,?,?,?,?)', [id, nome, frete, valor, JSON.stringify(nfs), JSON.stringify(itens)]);
     return (await lotes()).find((l) => l.id === id);
   }
 
@@ -123,8 +152,11 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   async function buscar(b = {}) {
     const codigo = txt(b.codigo, 60);
     if (!codigo) throw fail('Bipe ou digite o código.');
-    const mdv = await q('SELECT id,sku,name FROM products WHERE UPPER(TRIM(sku))=UPPER(?) OR TRIM(ean)=? LIMIT 1', [codigo, codigo]);
-    if (mdv[0]) return { existe: 'mdv', produto: { id: mdv[0].id, sku: mdv[0].sku, nome: mdv[0].name } };
+    const mdv = await q('SELECT id,sku,name,stock_quantity,price_cost,ean FROM products WHERE UPPER(TRIM(sku))=UPPER(?) OR TRIM(ean)=? LIMIT 1', [codigo, codigo]);
+    if (mdv[0]) {
+      return { existe: 'mdv', produto: { id: mdv[0].id, sku: mdv[0].sku, nome: mdv[0].name, estoqueMdv: Number(mdv[0].stock_quantity) || 0,
+        custoAtualCents: mdv[0].price_cost == null ? null : Math.round(Number(mdv[0].price_cost)), ean: mdv[0].ean || null } };
+    }
     const d = (await produtoBling(codigo)) || (codigo !== codigo.toUpperCase() ? await produtoBling(codigo.toUpperCase()) : null);
     if (!d) return { existe: 'nenhum' };
     const origem = origemDe(d.observacoes);
@@ -135,6 +167,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       q('SELECT id,name,parent_id FROM categories'),
     ]);
     const cats = new Map(catsRows.map((c) => [c.id, c]));
+    const categoria = await categoriaSugerida(d, prods, cats);
     const imgs = d.midia?.imagens || {};
     const foto = [...(imgs.internas || []), ...(imgs.imagensURL || []), ...(imgs.externas || [])].map((x) => (typeof x === 'string' ? x : x?.link)).find(Boolean) || null;
     return {
@@ -142,13 +175,80 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       produto: {
         blingId: d.id, sku: d.codigo, nome: d.nome, marca: txt(d.marca, 60) || null, ncm: d.tributacao?.ncm || null, foto,
         situacao: d.situacao, preCadastro: /aguardando confer[eê]ncia/i.test(String(d.observacoes || '')), origem,
-        formato: d.formato, variacoes: (d.variacoes || []).map((v) => ({ blingId: v.id, sku: v.codigo, nome: v.nome })),
+        formato: d.formato, variacoes: (d.variacoes || []).map((v) => ({ blingId: v.id, sku: v.codigo, nome: v.nome, precoSiteCents: precoSiteDoLote(lote, v.codigo) })),
         precoVendaCents: Math.round(Number(d.preco || 0) * 100) || null, pesoKg: Number(d.pesoBruto) || null, ean: d.gtin || null,
+        precoSiteCents: precoSiteDoLote(lote, d.codigo),
         estoqueBling: await saldoBling(d.id),
       },
       lote,
-      categoria: { sugerida: sugerirCategoria(d.nome, prods, cats), blingId: d.categoria?.id || null },
+      categoria,
     };
+  }
+
+  /** Bling × MdV: a do Bling (pelo nome) e a dos produtos parecidos; sem nenhuma no MdV → sugere uma nova (nome da do Bling). */
+  async function categoriaSugerida(d, prods, cats) {
+    const porNome = (nome) => [...cats.values()].find((c) => sem(c.name).trim() === sem(nome).trim());
+    let bling = null;
+    if (d.categoria?.id) {
+      const r = await chamar(() => bling_.get(`categorias/produtos/${d.categoria.id}`));
+      const c = ok(r) ? r.json?.data : null;
+      if (c?.descricao) {
+        let pai = null;
+        if (c.categoriaPai?.id) { const rp = await chamar(() => bling_.get(`categorias/produtos/${c.categoriaPai.id}`)); pai = ok(rp) ? txt(rp.json?.data?.descricao, 80) || null : null; }
+        bling = { id: d.categoria.id, nome: txt(c.descricao, 80), pai };
+      }
+    }
+    const parecidos = sugerirCategoria(d.nome, prods, cats);
+    const igualBling = bling ? porNome(bling.nome) : null;
+    let sugerida = parecidos;
+    if (igualBling && (!parecidos || parecidos.id === igualBling.id)) sugerida = { id: igualBling.id, caminho: caminho(cats, igualBling.id), motivo: parecidos ? `${parecidos.motivo} e é a mesma do Bling` : 'é a mesma categoria do Bling' };
+    const diferente = !!(igualBling && parecidos && igualBling.id !== parecidos.id);
+    let nova = null;
+    if (!sugerida && bling) {
+      const paiMdv = bling.pai ? porNome(bling.pai) : null;
+      nova = { nome: bling.nome, parentId: paiMdv?.id || null, caminho: [paiMdv ? caminho(cats, paiMdv.id) : bling.pai, bling.nome].filter(Boolean).join(' › '), motivo: 'não existe no MdV uma categoria parecida; esta é a do Bling' };
+    }
+    return { sugerida, blingId: d.categoria?.id || null, bling: bling ? { ...bling, mdvId: igualBling?.id || null, caminho: igualBling ? caminho(cats, igualBling.id) : null } : null, diferente, nova };
+  }
+
+  /** Categoria aprovada na tela: a tela cria no MdV; aqui cria a mesma no Bling (sob o pai de mesmo nome, se existir). Não duplica. */
+  async function criarCategoriaBling(b = {}) {
+    const nome = txt(b.nome, 80); const paiNome = txt(b.paiNome, 80);
+    if (!nome) throw fail('Falta o nome da categoria.');
+    const todas = [];
+    for (let pg = 1; pg <= 10; pg++) {
+      const r = await chamar(() => bling_.get(`categorias/produtos?pagina=${pg}&limite=100`));
+      if (!ok(r)) throw fail(`Bling: ${erroBling(r)}`, 502);
+      const l = r.json?.data || []; todas.push(...l); if (l.length < 100) break;
+    }
+    const pai = paiNome ? todas.find((c) => sem(c.descricao).trim() === sem(paiNome).trim()) : null;
+    const existe = todas.find((c) => sem(c.descricao).trim() === sem(nome).trim() && (!pai || Number(c.categoriaPai?.id || 0) === Number(pai.id)));
+    if (existe) return { ok: true, blingId: existe.id, jaExistia: true };
+    const r = await chamar(() => bling_.post('categorias/produtos', { descricao: nome, ...(pai ? { categoriaPai: { id: pai.id } } : {}) }));
+    if (!ok(r)) throw fail(`Bling não criou a categoria: ${erroBling(r)}`, 502);
+    return { ok: true, blingId: r.json?.data?.id || null, jaExistia: false };
+  }
+
+  async function reposicaoPrevia(b = {}) {
+    const productId = txt(b.productId, 36);
+    const [p] = await q('SELECT id,sku,name,stock_quantity,price_cost FROM products WHERE id=? LIMIT 1', [productId]);
+    if (!p) throw fail('Produto não encontrado.', 404);
+    const lote = b.loteId ? (await lotes()).find((l) => l.id === b.loteId) : null;
+    const custoNovo = custoCents(inteiro(b.precoSiteCents), lote ? lote.taxaFrete : 0);
+    const cAtual = p.price_cost == null ? null : Math.round(Number(p.price_cost));
+    const m = custoMedioCents({ estoqueAtual: p.stock_quantity, custoAtualCents: cAtual, quantidade: b.quantidade, custoNovoCents: custoNovo, jaEntrou: b.jaEntrou !== false });
+    return { produto: { id: p.id, sku: p.sku, nome: p.name }, estoqueAtual: Number(p.stock_quantity) || 0, custoAtualCents: cAtual, custoNovoCents: custoNovo,
+      taxaFrete: lote ? lote.taxaFrete : 0, ...m };
+  }
+  async function reposicao(b = {}, por = '') {
+    if (!manualCost || typeof manualCost.updateCost !== 'function') throw fail('Serviço de custo indisponível.', 503);
+    await ensure();
+    const v = await reposicaoPrevia(b);
+    const note = `Reposição: ${Math.floor(Number(b.quantidade))} un. a R$ ${(v.custoNovoCents / 100).toFixed(2)} (site + 10% + frete ${(v.taxaFrete * 100).toFixed(2)}%) · ${v.base}`;
+    await manualCost.updateCost(v.produto.id, { cost_cents: v.custoMedioCents, expected_cost_cents: v.custoAtualCents, note }, { customerId: null, context: 'entrada_reposicao' });
+    await pool.query(`INSERT INTO entrada_conferencias (sku,bling_id,product_id,preco_site_cents,taxa_frete,custo_cents,preco_venda_cents,peso_kg,ean,lote_id,por,custo_gravado_em)
+      VALUES (?,?,?,?,?,?,0,0,NULL,?,?,NOW())`, [v.produto.sku, '', v.produto.id, inteiro(b.precoSiteCents), v.taxaFrete, v.custoMedioCents, b.loteId || null, txt(`reposição ${por}`, 120)]);
+    return { ok: true, ...v };
   }
 
   async function concluir(b = {}, por = '') {
@@ -156,16 +256,16 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const precoSite = inteiro(b.precoSiteCents); const precoVenda = inteiro(b.precoVendaCents);
     const pesoKg = Number(b.pesoKg); const semEan = b.semEan === true; const ean = semEan ? '' : String(b.ean || '').trim();
     if (!(blingId > 0)) throw fail('Produto do Bling inválido.');
-    if (!(precoSite > 0)) throw fail('Informe o preço do site (pedido do fornecedor).');
-    if (!(precoVenda > 0)) throw fail('Informe o preço de venda.');
-    if (!(pesoKg > 0 && pesoKg < 100)) throw fail('Informe o peso (com embalagem).');
-    if (!semEan && !gtinValido(ean)) throw fail('EAN inválido: confira o código da caixa ou marque "sem EAN".');
     await ensure();
     const r0 = await chamar(() => bling.get(`produtos/${blingId}`));
     if (!ok(r0) || !r0.json?.data) throw fail(`Bling: ${erroBling(r0)}`, 502);
     const d = r0.json.data;
     if (d.situacao !== 'I') throw fail('Este produto já está ativo no Bling: use a reposição.', 409);
-    if (d.formato === 'V') throw fail('Produto com variação: a conferência por aqui chega na próxima versão.', 409);
+    if (d.formato === 'V') return concluirVariacoes(d, b, por);
+    if (!(precoSite > 0)) throw fail('Informe o preço do site (pedido do fornecedor).');
+    if (!(precoVenda > 0)) throw fail('Informe o preço de venda.');
+    if (!(pesoKg > 0 && pesoKg < 100)) throw fail('Informe o peso (com embalagem).');
+    if (!semEan && !gtinValido(ean)) throw fail('EAN inválido: confira o código da caixa ou marque "sem EAN".');
     const sku = String(d.codigo || '').trim();
     if ((await q('SELECT id FROM products WHERE UPPER(TRIM(sku))=UPPER(?) LIMIT 1', [sku]))[0]) throw fail(`O SKU ${sku} já existe no MdV.`, 409);
     if (ean) {
@@ -186,6 +286,46 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       VALUES (?,?,?,?,?,?,?,?,?,?)`, [sku, String(blingId), precoSite, taxa, custo, precoVenda, pesoKg, ean || null, lote?.id || null, txt(por, 120) || null]);
     logger.info?.(`[${MARK}] ${sku} conferido e ativado no Bling (custo ${custo})`);
     return { ok: true, sku, blingId, custoCents: custo, taxaFrete: taxa, estoqueBling: await saldoBling(blingId) };
+  }
+
+  /** Produto com variação (v2): cada variação {blingId, precoSiteCents, precoVendaCents, pesoKg, ean|semEan, quantidade}; pai e variações ativam juntos. */
+  async function concluirVariacoes(d, b, por) {
+    const lista = Array.isArray(b.variacoes) ? b.variacoes : [];
+    const vars = Array.isArray(d.variacoes) ? d.variacoes : [];
+    if (!lista.length) throw fail('Preencha as variações.');
+    const lote = b.loteId ? (await lotes()).find((l) => l.id === b.loteId) : null;
+    if (b.loteId && !lote) throw fail('Lote de frete não encontrado.');
+    const taxa = lote ? lote.taxaFrete : 0;
+    const skus = [String(d.codigo || '').trim(), ...vars.map((v) => String(v.codigo || '').trim())];
+    const ja = await q(`SELECT sku FROM products WHERE UPPER(TRIM(sku)) IN (${skus.map(() => 'UPPER(?)').join(',')})`, skus);
+    if (ja.length) throw fail(`Já existe no MdV: ${ja.map((x) => x.sku).join(', ')}.`, 409);
+    const porId = new Map(lista.map((x) => [Number(x.blingId), x]));
+    const eans = [];
+    const linhas = vars.map((v) => {
+      const x = porId.get(Number(v.id));
+      if (!x) throw fail(`Falta preencher a variação ${v.codigo}.`);
+      const site = inteiro(x.precoSiteCents), venda = inteiro(x.precoVendaCents), peso = Number(x.pesoKg), ean = x.semEan === true ? '' : String(x.ean || '').trim();
+      if (!(site > 0) || !(venda > 0)) throw fail(`${v.codigo}: informe o preço do site e o de venda.`);
+      if (!(peso > 0 && peso < 100)) throw fail(`${v.codigo}: informe o peso.`);
+      if (x.semEan !== true && !gtinValido(ean)) throw fail(`${v.codigo}: EAN inválido (ou marque "sem EAN").`);
+      if (ean) { if (eans.includes(ean)) throw fail(`O EAN ${ean} está em duas variações.`); eans.push(ean); }
+      return { v, site, venda, peso, ean, custo: custoCents(site, taxa) };
+    });
+    for (const ean of eans) {
+      const dup = await q("SELECT sku FROM products WHERE TRIM(ean)=? OR JSON_CONTAINS(COALESCE(alternative_eans,JSON_ARRAY()),JSON_QUOTE(?)) LIMIT 1", [ean, ean]);
+      if (dup[0]) throw fail(`O EAN ${ean} já está no produto ${dup[0].sku}.`, 409);
+    }
+    const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+    const obs = `Conferido na Entrada do MdV em ${hoje}${lote ? ` (lote ${lote.nome})` : ''}: custo = site + 10% imposto + frete ${(taxa * 100).toFixed(2).replace('.', ',')}%.`;
+    const payload = { ...d, situacao: 'A', observacoes: obs, midia: midiaPreservada(d), preco: Math.max(...linhas.map((l) => l.venda)) / 100,
+      variacoes: linhas.map((l) => { const c = { ...l.v, preco: l.venda / 100, pesoBruto: l.peso, pesoLiquido: l.peso, gtin: l.ean, situacao: 'A', midia: midiaPreservada(l.v) }; delete c.estoque; return c; }) };
+    delete payload.estoque;
+    const r = await chamar(() => bling.put(`produtos/${d.id}`, payload));
+    if (!ok(r)) throw fail(`Bling não aceitou: ${erroBling(r)}`, 502);
+    for (const l of linhas) await pool.query(`INSERT INTO entrada_conferencias (sku,bling_id,preco_site_cents,taxa_frete,custo_cents,preco_venda_cents,peso_kg,ean,lote_id,por)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`, [String(l.v.codigo).trim(), String(l.v.id), l.site, taxa, l.custo, l.venda, l.peso, l.ean || null, lote?.id || null, txt(por, 120) || null]);
+    logger.info?.(`[${MARK}] ${d.codigo} (${linhas.length} variações) conferido e ativado no Bling`);
+    return { ok: true, sku: d.codigo, blingId: d.id, variacoes: linhas.map((l) => ({ sku: String(l.v.codigo).trim(), custoCents: l.custo })), taxaFrete: taxa };
   }
 
   async function gravarCusto(b = {}) {
@@ -214,11 +354,14 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/admin/entrada/conferencia/buscar', opts, responder((req) => buscar(req.body || {})));
     fastify.post('/admin/entrada/conferencia/concluir', opts, responder(async (req) => concluir(req.body || {}, await quem(req))));
     fastify.post('/admin/entrada/conferencia/custo', opts, responder((req) => gravarCusto(req.body || {})));
+    fastify.post('/admin/entrada/conferencia/reposicao/previa', opts, responder((req) => reposicaoPrevia(req.body || {})));
+    fastify.post('/admin/entrada/conferencia/reposicao', opts, responder(async (req) => reposicao(req.body || {}, await quem(req))));
+    fastify.post('/admin/entrada/conferencia/categoria-bling', opts, responder((req) => criarCategoriaBling(req.body || {})));
     fastify.get('/admin/entrada/conferencia/lotes', opts, responder(async () => ({ lotes: await lotes() })));
     fastify.post('/admin/entrada/conferencia/lotes', opts, responder(async (req) => ({ lote: await criarLote(req.body || {}) })));
   }
 
-  return { buscar, concluir, gravarCusto, lotes, criarLote, register };
+  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, register };
 }
 
-module.exports = { MARK, createEntradaConferencia, custoCents, taxaFrete, gtinValido, sugerirCategoria, tokens, origemDe, nfsDe, IMPOSTO };
+module.exports = { MARK, createEntradaConferencia, precoSiteDoLote, custoCents, custoMedioCents, taxaFrete, gtinValido, sugerirCategoria, tokens, origemDe, nfsDe, IMPOSTO };

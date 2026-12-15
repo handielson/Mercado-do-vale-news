@@ -1,3 +1,9 @@
+## v1.2.1196-entrada-variacao-reposicao — 2026-12-15
+- Entrada: produto com variação do pré-cadastro do Bling — uma linha por variação (quantidade, preço do site, preço de venda, peso, EAN); pai e variações ativam juntos e cada variação ganha o seu custo e as suas etiquetas.
+- Entrada: reposição de produto que já está no MdV — "Ver custo médio" mostra o custo novo (site + 10% + frete do lote) e o médio com o estoque; "Confirmar" grava o custo médio e manda as etiquetas para a P50.
+- Entrada: categoria nova sugerida ("Criar e usar") cria a categoria no MdV (herda config e margens do pai) e no Bling.
+- Lotes de frete guardam os itens do pedido do site: o preço do site já vem preenchido quando o SKU bate.
+
 
 ## v1.2.1195-entrada-conferencia — 2026-12-15
 - Entrada: painel "Conferência da chegada" — produto do pré-cadastro do Bling (inativo) é completado na tela (quantidade, preço do site, preço de venda, peso, EAN ou sem EAN, categoria sugerida) e, ao concluir, é ativado no Bling, importado no MdV e recebe o custo = site + 10% de imposto + frete do lote diluído pelo valor.

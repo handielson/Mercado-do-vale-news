@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1195-entrada-conferencia",
+  "version": "v1.2.1196-entrada-variacao-reposicao",
   "date": "2026-12-15",
-  "status": "publicada",
+  "status": "pendente",
   "branch": "main",
-  "tag": "v1.2.1195-entrada-conferencia",
-  "release_vps": "/var/www/mdv-site/releases/20261215-180159-v1195-entrada-conferencia",
+  "tag": "v1.2.1196-entrada-variacao-reposicao",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada: conferência da chegada do pré-cadastro do Bling (entrada-conferencia-v1) — bipa o SKU, completa quantidade, preço do site, preço de venda, peso, EAN e categoria sugerida; ativa no Bling, importa no MdV, grava o custo (site + 10% imposto + frete do lote) e manda as etiquetas para a P50.",
+  "summary": "Entrada (entrada-conferencia-v2): pré-cadastro com variação (uma linha por variação), reposição de produto que já está no MdV (custo médio com o preço do site + 10% + frete do lote, etiquetas na hora), categoria nova sugerida que vira categoria no MdV e no Bling ao aprovar, e preço do site preenchido pelos itens do pedido guardados no lote.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -107,26 +107,20 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/blingMidia.cjs",
-    "services/ncmAuto.cjs",
-    "services/preCadastroBling.cjs",
-    "services/comboAuto.cjs",
-    "scripts/deploy-ncm-auto.cjs",
-    "scripts/deploy-pre-cadastro.cjs",
-    "scripts/deploy-combos-auto.cjs",
-    "scripts/deploy-combos-familia.cjs",
-    "tmp-tests/bling-midia.test.cjs",
-    "tmp-tests/ncm-auto.test.cjs",
-    "tmp-tests/pre-cadastro.test.cjs",
+    "services/entradaConferenciaServer.cjs",
+    "services/entradaConferencia.ts",
+    "components/entrada/ConferenciaBlingPanel.tsx",
+    "scripts/deploy-entrada-conferencia.cjs",
+    "tmp-tests/entrada-conferencia.test.cjs",
+    "tmp-tests/entrada-conferencia-site-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-13-v1.2.1156-bling-midia.md"
+    "docs/versoes/2026-12-15-v1.2.1196-entrada-variacao-reposicao.md"
   ],
   "validations": [
-    "bling-midia 4/4",
-    "ncm-auto 4/4",
-    "pre-cadastro 13/13",
-    "combo-auto 12/12"
+    "entrada-conferencia 9/9",
+    "entrada-conferencia-site-static 6/6",
+    "tsc sem erro nos arquivos da entrada"
   ],
   "site_release": {
     "status": "publicada",
@@ -313,7 +307,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1155-pre-cadastro-completar publicada (API).",
+  "previous_release": "v1.2.1195-entrada-conferencia publicada (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

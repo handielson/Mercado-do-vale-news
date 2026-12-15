@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Loader2, PackageCheck, Printer, ScanLine } from 'lucide-react';
-import { entradaConferencia, ConferenciaBusca, LoteFrete, reaisParaCents, centsParaReais, custoPrevisto } from '../../services/entradaConferencia';
+import { entradaConferencia, ConferenciaBusca, LoteFrete, ReposicaoPrevia, reaisParaCents, centsParaReais, custoPrevisto, precoSiteNoLote } from '../../services/entradaConferencia';
 import { categoryService } from '../../services/categories';
 import { productService } from '../../services/products';
 import { findBlingProductByExactSku, importBlingProducts, DEFAULT_ENABLED_FIELDS } from '../../services/blingService';
@@ -10,14 +10,18 @@ import type { Product } from '../../types/product';
 // entrada-conferencia-v1 (15/12/2026). Dono: "não quero fazer por aqui, temos que fazer por lá".
 // Bipar/digitar → produto do pré-cadastro do Bling (inativo) → completar quantidade, preço do site, preço de venda, peso, EAN e
 // categoria → Concluir: ativa no Bling, importa no MdV pelo caminho de sempre, grava o custo (site + 10% + frete do lote) e
-// imprime as etiquetas na P50. Produto que já existe no MdV: a entrada é no Bling (o estoque vem sozinho) e aqui saem as etiquetas.
-type Cat = { id: string; name: string; parent_id?: string | null };
+// imprime as etiquetas na P50.
+// entrada-conferencia-v2 (dono: "faça a outra parte para testar tudo"): variações (uma linha por variação), reposição de produto que já
+// está no MdV (custo médio + etiquetas na hora) e categoria nova sugerida (aprovada → criada no MdV e no Bling).
+type Cat = { id: string; name: string; parent_id?: string | null; config?: any; warranty_days?: number; margin_wholesale?: number | null; margin_reseller?: number | null };
+type Linha = { blingId: number; sku: string; nome: string; quantidade: string; precoSite: string; precoVenda: string; pesoG: string; ean: string; semEan: boolean };
 const caminhoDe = (cats: Cat[], id: string) => {
     const byId = new Map(cats.map(c => [c.id, c])); const partes: string[] = []; let c = byId.get(id); let n = 0;
     while (c && n++ < 5) { partes.unshift(c.name); c = c.parent_id ? byId.get(c.parent_id) : undefined; }
     return partes.join(' › ');
 };
 const erroTexto = (e: unknown) => { const t = e instanceof Error ? e.message : String(e); const d = t.split(' — ').slice(1).join(' — '); try { return JSON.parse(d).error || d || t; } catch { return d || t; } };
+const reais = (c?: number | null) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
 
 export const ConferenciaBlingPanel: React.FC = () => {
     const [codigo, setCodigo] = useState('');
@@ -25,82 +29,122 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const [buscando, setBuscando] = useState(false);
     const [cats, setCats] = useState<Cat[]>([]);
     const [lotes, setLotes] = useState<LoteFrete[]>([]);
-    const [f, setF] = useState({ quantidade: '', precoSite: '', precoVenda: '', pesoG: '', ean: '', semEan: false, categoryId: '', loteId: '' });
+    const [linhas, setLinhas] = useState<Linha[]>([]);
+    const [categoryId, setCategoryId] = useState('');
+    const [loteId, setLoteId] = useState('');
+    const [rep, setRep] = useState({ quantidade: '', precoSite: '', jaEntrou: true });
+    const [previa, setPrevia] = useState<ReposicaoPrevia | null>(null);
     const [etapa, setEtapa] = useState('');
     const [erro, setErro] = useState('');
-    const [pendenteImport, setPendenteImport] = useState<{ sku: string; categoryId: string; quantidade: number } | null>(null);
+    const [pendenteImport, setPendenteImport] = useState<{ sku: string; skus: string[]; categoryId: string; quantidades: Record<string, number> } | null>(null);
     const [feito, setFeito] = useState('');
+    const [fila, setFila] = useState<{ product: Product; copias: number }[]>([]);
     const [etiqueta, setEtiqueta] = useState<{ product: Product; copias: number; auto: boolean } | null>(null);
     const [novoLote, setNovoLote] = useState<{ nome: string; frete: string; valor: string; nfs: string } | null>(null);
 
-    useEffect(() => {
-        categoryService.list().then(l => setCats((l || []) as Cat[])).catch(() => {});
-        entradaConferencia.lotes().then(r => setLotes(r.lotes || [])).catch(() => {});
-    }, []);
+    const carregarCats = () => categoryService.list(true).then(l => setCats((l || []) as Cat[])).catch(() => {});
+    useEffect(() => { void carregarCats(); entradaConferencia.lotes().then(r => setLotes(r.lotes || [])).catch(() => {}); }, []);
+    // etiquetas de várias variações: uma por vez, cada uma com a sua quantidade
+    useEffect(() => { if (!etiqueta && fila.length) { setEtiqueta({ ...fila[0], auto: true }); setFila(f => f.slice(1)); } }, [etiqueta, fila]);
     const catsOrdenadas = useMemo(() => cats.map(c => ({ id: c.id, caminho: caminhoDe(cats, c.id) })).sort((a, b) => a.caminho.localeCompare(b.caminho)), [cats]);
-    const lote = lotes.find(l => l.id === f.loteId) || null;
-    const siteCents = reaisParaCents(f.precoSite); const vendaCents = reaisParaCents(f.precoVenda);
-    const custo = siteCents > 0 ? custoPrevisto(siteCents, lote?.taxaFrete || 0) : 0;
-    const margem = custo > 0 && vendaCents > 0 ? (vendaCents - custo) / vendaCents : null;
+    const lote = lotes.find(l => l.id === loteId) || null;
     const p = busca?.produto;
+    const ehPre = busca?.existe === 'bling' && p && p.preCadastro && p.situacao === 'I';
 
     const buscar = async (e?: React.FormEvent) => {
         e?.preventDefault();
         const c = codigo.trim(); if (!c || buscando) return;
-        setBuscando(true); setErro(''); setFeito(''); setBusca(null); setPendenteImport(null);
+        setBuscando(true); setErro(''); setFeito(''); setBusca(null); setPendenteImport(null); setPrevia(null);
         try {
             const r = await entradaConferencia.buscar(c);
             setBusca(r);
+            setLoteId(r.lote?.id || (lotes[0]?.id ?? ''));
+            setCategoryId(r.categoria?.sugerida?.id || '');
             if (r.existe === 'bling' && r.produto) {
-                setF({ quantidade: r.produto.estoqueBling ? String(r.produto.estoqueBling) : '', precoSite: '',
-                    precoVenda: r.produto.precoVendaCents ? (r.produto.precoVendaCents / 100).toFixed(2).replace('.', ',') : '',
-                    pesoG: r.produto.pesoKg ? String(Math.round(r.produto.pesoKg * 1000)) : '', ean: r.produto.ean || '', semEan: false,
-                    categoryId: r.categoria?.sugerida?.id || '', loteId: r.lote?.id || '' });
+                const base = { quantidade: '', precoVenda: reais(r.produto.precoVendaCents), pesoG: r.produto.pesoKg ? String(Math.round(r.produto.pesoKg * 1000)) : '', ean: '', semEan: false };
+                setLinhas(r.produto.formato === 'V' && r.produto.variacoes?.length
+                    ? r.produto.variacoes.map(v => ({ ...base, blingId: v.blingId, sku: v.sku, nome: v.nome, precoSite: reais(v.precoSiteCents) }))
+                    : [{ ...base, blingId: r.produto.blingId!, sku: r.produto.sku, nome: r.produto.nome, precoSite: reais(r.produto.precoSiteCents), quantidade: r.produto.estoqueBling ? String(r.produto.estoqueBling) : '', ean: r.produto.ean || '' }]);
+            }
+            if (r.existe === 'mdv' && r.produto) {
+                const achado = lotes.map(l => ({ l, c: precoSiteNoLote(l, r.produto!.sku) })).find(x => x.c);
+                if (achado) setLoteId(achado.l.id);
+                setRep({ quantidade: '', precoSite: reais(achado?.c), jaEntrou: true });
             }
         } catch (err) { setErro(erroTexto(err)); } finally { setBuscando(false); }
     };
+    const mudar = (i: number, campo: keyof Linha, v: string | boolean) => setLinhas(ls => ls.map((l, k) => (k === i ? { ...l, [campo]: v } : l)));
 
-    const importarEImprimir = async (sku: string, categoryId: string, quantidade: number) => {
+    const importarEImprimir = async (sku: string, skus: string[], catId: string, quantidades: Record<string, number>) => {
         setEtapa('Trazendo para o MdV…');
         const bp = await findBlingProductByExactSku(sku);
         if (!bp) throw new Error('O Bling ainda não devolveu o produto ativo. Tente "Importar de novo" em alguns segundos.');
-        const res = await importBlingProducts([bp], DEFAULT_ENABLED_FIELDS, categoryId, () => {});
+        const res = await importBlingProducts([bp], DEFAULT_ENABLED_FIELDS, catId, () => {});
         if (res.errors?.length) throw new Error(`Importação: ${res.errors.map((x) => `${x.sku || x.name}: ${x.reason}`).join('; ')}`);
-        const prod = await productService.getBySku(sku);
-        if (!prod) throw new Error('O produto não apareceu no MdV depois da importação.');
         setEtapa('Gravando o custo…');
-        await entradaConferencia.gravarCusto(sku, prod.id);
+        const prontos: { product: Product; copias: number }[] = [];
+        for (const s of skus) {
+            const prod = await productService.getBySku(s);
+            if (!prod) throw new Error(`${s} não apareceu no MdV depois da importação.`);
+            await entradaConferencia.gravarCusto(s, prod.id);
+            prontos.push({ product: prod, copias: Math.max(1, quantidades[s] || 1) });
+        }
         setPendenteImport(null);
-        setFeito(`${sku} conferido: ativo no Bling, no MdV com o custo calculado. Etiquetas indo para a P50.`);
-        setEtiqueta({ product: prod, copias: Math.max(1, quantidade), auto: true });
-        setBusca(null); setCodigo('');
+        setFeito(`${sku} conferido: ativo no Bling e no MdV com o custo calculado. Etiquetas indo para a P50.`);
+        setFila(prontos); setBusca(null); setCodigo('');
     };
 
     const concluir = async () => {
         if (!p?.blingId || etapa) return;
-        const quantidade = Number(f.quantidade);
-        if (!(quantidade > 0)) return setErro('Informe a quantidade que chegou.');
-        if (!f.categoryId) return setErro('Escolha a categoria.');
+        if (!categoryId) return setErro('Escolha (ou crie) a categoria.');
+        for (const l of linhas) if (!(Number(l.quantidade) > 0)) return setErro(`Informe a quantidade de ${l.sku}.`);
         setErro(''); setEtapa('Ativando no Bling…');
+        const quantidades = Object.fromEntries(linhas.map(l => [l.sku, Number(l.quantidade)]));
+        const corpo = (l: Linha) => ({ blingId: l.blingId, precoSiteCents: reaisParaCents(l.precoSite), precoVendaCents: reaisParaCents(l.precoVenda),
+            pesoKg: Number(l.pesoG) / 1000, ean: l.semEan ? undefined : l.ean.trim(), semEan: l.semEan });
         try {
-            await entradaConferencia.concluir({ blingId: p.blingId, precoSiteCents: siteCents, precoVendaCents: vendaCents,
-                pesoKg: Number(f.pesoG) / 1000, ean: f.semEan ? undefined : f.ean.trim(), semEan: f.semEan, loteId: f.loteId || null });
-            setPendenteImport({ sku: p.sku, categoryId: f.categoryId, quantidade });
-            await importarEImprimir(p.sku, f.categoryId, quantidade);
+            const variacao = p.formato === 'V';
+            await entradaConferencia.concluir(variacao ? { blingId: p.blingId, loteId: loteId || null, variacoes: linhas.map(corpo) } : { ...corpo(linhas[0]), loteId: loteId || null });
+            const skus = linhas.map(l => l.sku);
+            setPendenteImport({ sku: p.sku, skus, categoryId, quantidades });
+            await importarEImprimir(p.sku, skus, categoryId, quantidades);
         } catch (err) { setErro(erroTexto(err)); } finally { setEtapa(''); }
     };
-
     const tentarImportar = async () => {
         if (!pendenteImport || etapa) return;
         setErro('');
-        try { await importarEImprimir(pendenteImport.sku, pendenteImport.categoryId, pendenteImport.quantidade); }
+        try { await importarEImprimir(pendenteImport.sku, pendenteImport.skus, pendenteImport.categoryId, pendenteImport.quantidades); }
         catch (err) { setErro(erroTexto(err)); } finally { setEtapa(''); }
     };
 
-    const etiquetasExistente = async () => {
-        if (!p?.id) return;
-        try { const prod = await productService.getById(p.id); if (prod) setEtiqueta({ product: prod as Product, copias: 1, auto: false }); }
-        catch (err) { setErro(erroTexto(err)); }
+    const criarCategoria = async () => {
+        const nova = busca?.categoria?.nova; if (!nova || etapa) return;
+        setEtapa('Criando a categoria…'); setErro('');
+        try {
+            const pai = nova.parentId ? cats.find(c => c.id === nova.parentId) : undefined;
+            const igual = cats.find(c => c.name.trim().toLowerCase() === nova.nome.trim().toLowerCase() && (c.parent_id || null) === (nova.parentId || null));
+            const criada = igual || await categoryService.create({ name: nova.nome, parent_id: nova.parentId, config: pai?.config || {}, warranty_days: pai?.warranty_days || 90,
+                margin_wholesale: pai?.margin_wholesale ?? undefined, margin_reseller: pai?.margin_reseller ?? undefined } as any);
+            await entradaConferencia.criarCategoriaBling(nova.nome, pai?.name || busca?.categoria?.bling?.pai || null).catch(() => null);
+            await carregarCats(); setCategoryId(criada.id);
+            setFeito(`Categoria ${nova.caminho} ${igual ? 'já existia: usando' : 'criada no MdV e no Bling'}.`);
+        } catch (err) { setErro(erroTexto(err)); } finally { setEtapa(''); }
+    };
+
+    const reposicaoBody = () => ({ productId: p!.id!, quantidade: Number(rep.quantidade), precoSiteCents: reaisParaCents(rep.precoSite), loteId: loteId || null, jaEntrou: rep.jaEntrou });
+    const verPrevia = async () => {
+        if (!p?.id) return; setErro('');
+        try { setPrevia(await entradaConferencia.reposicaoPrevia(reposicaoBody())); } catch (err) { setPrevia(null); setErro(erroTexto(err)); }
+    };
+    const confirmarReposicao = async () => {
+        if (!p?.id || etapa) return; setErro(''); setEtapa('Gravando o custo médio…');
+        try {
+            const r = await entradaConferencia.reposicao(reposicaoBody());
+            const prod = await productService.getById(p.id);
+            setFeito(`${p.sku}: custo médio ${centsParaReais(r.custoMedioCents)} gravado. Etiquetas indo para a P50.`);
+            if (prod) setFila([{ product: prod as Product, copias: Math.max(1, Number(rep.quantidade)) }]);
+            setBusca(null); setCodigo(''); setPrevia(null);
+        } catch (err) { setErro(erroTexto(err)); } finally { setEtapa(''); }
     };
 
     const salvarLote = async () => {
@@ -108,14 +152,35 @@ export const ConferenciaBlingPanel: React.FC = () => {
         try {
             const r = await entradaConferencia.criarLote({ nome: novoLote.nome, freteCents: reaisParaCents(novoLote.frete), valorCents: reaisParaCents(novoLote.valor),
                 nfs: novoLote.nfs.split(/[\s,;]+/).filter(Boolean) });
-            setLotes(l => [r.lote, ...l]); setF(x => ({ ...x, loteId: r.lote.id })); setNovoLote(null);
+            setLotes(l => [r.lote, ...l]); setLoteId(r.lote.id); setNovoLote(null);
         } catch (err) { setErro(erroTexto(err)); }
     };
 
     const campo = 'w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm';
+    const loteSelect = (
+        <div className="text-sm space-y-1">
+            <label className="block">Lote de frete
+                <select value={loteId} onChange={e => setLoteId(e.target.value)} className={campo}>
+                    <option value="">Sem frete (só os 10% de imposto)</option>
+                    {lotes.map(l => <option key={l.id} value={l.id}>{l.nome} · frete {centsParaReais(l.freteCents)} ({(l.taxaFrete * 100).toFixed(2)}%)</option>)}
+                </select>
+            </label>
+            {!novoLote ? <button type="button" className="text-emerald-700 underline" onClick={() => setNovoLote({ nome: '', frete: '', valor: '', nfs: '' })}>+ Novo lote de frete</button> : (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 border rounded p-2">
+                    <input placeholder="Nome (ex.: Lote 15/12)" value={novoLote.nome} onChange={e => setNovoLote({ ...novoLote, nome: e.target.value })} className={campo} />
+                    <input placeholder="Frete pago R$" value={novoLote.frete} onChange={e => setNovoLote({ ...novoLote, frete: e.target.value })} className={campo} />
+                    <input placeholder="Valor dos produtos R$" value={novoLote.valor} onChange={e => setNovoLote({ ...novoLote, valor: e.target.value })} className={campo} />
+                    <input placeholder="NFs (1343, 1647…)" value={novoLote.nfs} onChange={e => setNovoLote({ ...novoLote, nfs: e.target.value })} className={campo} />
+                    <button type="button" onClick={salvarLote} className="px-3 py-1.5 rounded-md bg-emerald-600 text-white">Salvar lote</button>
+                    <button type="button" onClick={() => setNovoLote(null)} className="px-3 py-1.5 rounded-md border">Cancelar</button>
+                </div>
+            )}
+        </div>
+    );
+
     return (
         <div className="bg-white border border-emerald-200 rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 text-emerald-800 font-semibold"><PackageCheck size={18} /> Conferência da chegada (pré-cadastro do Bling)</div>
+            <div className="flex items-center gap-2 text-emerald-800 font-semibold"><PackageCheck size={18} /> Conferência da chegada</div>
             <form onSubmit={buscar} className="flex gap-2">
                 <input value={codigo} onChange={e => setCodigo(e.target.value)} placeholder="Bipe a caixa ou digite o SKU (ex.: LEY-28)" className={campo} autoComplete="off" />
                 <button type="submit" disabled={buscando || !codigo.trim()} className="px-3 py-1.5 rounded-md bg-emerald-600 text-white text-sm disabled:opacity-50 flex items-center gap-1">
@@ -124,68 +189,73 @@ export const ConferenciaBlingPanel: React.FC = () => {
             </form>
 
             {busca?.existe === 'nenhum' && <p className="text-sm text-slate-600">Não achei esse código no MdV nem no Bling.</p>}
+
             {busca?.existe === 'mdv' && p && (
                 <div className="rounded-md bg-slate-50 border border-slate-200 p-3 text-sm space-y-2">
-                    <p><b>{p.sku}</b> · {p.nome} já está no MdV.</p>
-                    <p className="text-slate-600">Dê a entrada no Bling: o estoque vem sozinho para o MdV, a Shopee e o Mercado Livre.</p>
-                    <button type="button" onClick={etiquetasExistente} className="px-3 py-1.5 rounded-md border border-slate-300 bg-white flex items-center gap-1"><Printer size={16} /> Imprimir etiquetas</button>
+                    <p><b>{p.sku}</b> · {p.nome} — reposição. Estoque no MdV: {p.estoqueMdv ?? '—'} · custo atual: {p.custoAtualCents ? centsParaReais(p.custoAtualCents) : 'sem custo'}</p>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                        <label>Quantidade que chegou<input inputMode="numeric" value={rep.quantidade} onChange={e => { setRep({ ...rep, quantidade: e.target.value.replace(/\D/g, '') }); setPrevia(null); }} className={campo} /></label>
+                        <label>Preço no site (pedido)<input inputMode="decimal" value={rep.precoSite} onChange={e => { setRep({ ...rep, precoSite: e.target.value }); setPrevia(null); }} placeholder="R$" className={campo} /></label>
+                        <label className="flex items-center gap-2 mt-5"><input type="checkbox" checked={rep.jaEntrou} onChange={e => { setRep({ ...rep, jaEntrou: e.target.checked }); setPrevia(null); }} /> A entrada já foi feita no Bling</label>
+                    </div>
+                    {loteSelect}
+                    {previa && <p className="rounded bg-white border p-2">Custo novo {centsParaReais(previa.custoNovoCents)} · estoque antes {previa.antes} a {previa.custoAtualCents ? centsParaReais(previa.custoAtualCents) : '—'} → <b>custo médio {centsParaReais(previa.custoMedioCents)}</b> ({previa.base})</p>}
+                    <div className="flex gap-2 flex-wrap">
+                        <button type="button" onClick={verPrevia} className="px-3 py-1.5 rounded-md border border-slate-300 bg-white">Ver custo médio</button>
+                        <button type="button" onClick={confirmarReposicao} disabled={!previa || !!etapa} className="px-3 py-1.5 rounded-md bg-emerald-600 text-white disabled:opacity-50">{etapa || 'Confirmar reposição e imprimir'}</button>
+                        <button type="button" onClick={async () => { const prod = await productService.getById(p.id!); if (prod) setEtiqueta({ product: prod as Product, copias: 1, auto: false }); }} className="px-3 py-1.5 rounded-md border border-slate-300 bg-white flex items-center gap-1"><Printer size={16} /> Só etiquetas</button>
+                    </div>
                 </div>
             )}
-            {busca?.existe === 'bling' && p && (!p.preCadastro || p.situacao !== 'I') && (
+
+            {busca?.existe === 'bling' && p && !ehPre && (
                 <p className="text-sm text-amber-800">{p.sku} está no Bling {p.situacao === 'A' ? 'ativo' : ''}, mas não é um pré-cadastro aguardando conferência. Importe pela página do Bling.</p>
             )}
-            {busca?.existe === 'bling' && p && p.preCadastro && p.situacao === 'I' && p.formato === 'V' && (
-                <p className="text-sm text-amber-800">{p.sku} tem variações ({p.variacoes?.map(v => v.sku).join(', ')}): a conferência de produto com variação chega na próxima versão.</p>
-            )}
-            {busca?.existe === 'bling' && p && p.preCadastro && p.situacao === 'I' && p.formato !== 'V' && (
+
+            {ehPre && p && (
                 <div className="space-y-3">
                     <div className="flex gap-3 items-start">
                         {p.foto && <img src={p.foto} alt="" className="w-16 h-16 object-cover rounded border" />}
                         <div className="text-sm">
                             <p className="font-medium">{p.nome}</p>
-                            <p className="text-slate-600">{p.sku} · {p.marca || 'sem marca'} · NCM {p.ncm || '—'}{p.origem ? ` · ${p.origem}` : ''}</p>
-                            <p className="text-slate-600">Estoque no Bling: {p.estoqueBling ?? '—'}</p>
+                            <p className="text-slate-600">{p.sku} · {p.marca || 'sem marca'} · NCM {p.ncm || '—'}{p.origem ? ` · ${p.origem}` : ''}{p.formato === 'V' ? ` · ${linhas.length} variações` : ''}</p>
                         </div>
                     </div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-sm">
-                        <label>Quantidade que chegou<input inputMode="numeric" value={f.quantidade} onChange={e => setF({ ...f, quantidade: e.target.value.replace(/\D/g, '') })} className={campo} /></label>
-                        <label>Preço no site (pedido)<input inputMode="decimal" value={f.precoSite} onChange={e => setF({ ...f, precoSite: e.target.value })} placeholder="R$" className={campo} /></label>
-                        <label>Preço de venda<input inputMode="decimal" value={f.precoVenda} onChange={e => setF({ ...f, precoVenda: e.target.value })} placeholder="R$" className={campo} /></label>
-                        <label>Peso com embalagem (g)<input inputMode="numeric" value={f.pesoG} onChange={e => setF({ ...f, pesoG: e.target.value.replace(/\D/g, '') })} className={campo} /></label>
-                        <label>EAN da caixa<input value={f.ean} disabled={f.semEan} onChange={e => setF({ ...f, ean: e.target.value.replace(/\D/g, '') })} className={campo} /></label>
-                        <label className="flex items-center gap-2 mt-5"><input type="checkbox" checked={f.semEan} onChange={e => setF({ ...f, semEan: e.target.checked })} /> Sem EAN</label>
-                    </div>
+                    {loteSelect}
+                    {linhas.map((l, i) => {
+                        const site = reaisParaCents(l.precoSite); const venda = reaisParaCents(l.precoVenda);
+                        const custo = site > 0 ? custoPrevisto(site, lote?.taxaFrete || 0) : 0; const margem = custo > 0 && venda > 0 ? (venda - custo) / venda : null;
+                        return (
+                            <div key={l.sku} className="border rounded-md p-2 space-y-2">
+                                {p.formato === 'V' && <p className="text-sm font-medium">{l.sku} · {l.nome}</p>}
+                                <div className="grid grid-cols-2 md:grid-cols-6 gap-2 text-sm">
+                                    <label>Quantidade<input inputMode="numeric" value={l.quantidade} onChange={e => mudar(i, 'quantidade', e.target.value.replace(/\D/g, ''))} className={campo} /></label>
+                                    <label>Preço no site<input inputMode="decimal" value={l.precoSite} onChange={e => mudar(i, 'precoSite', e.target.value)} placeholder="R$" className={campo} /></label>
+                                    <label>Preço de venda<input inputMode="decimal" value={l.precoVenda} onChange={e => mudar(i, 'precoVenda', e.target.value)} placeholder="R$" className={campo} /></label>
+                                    <label>Peso (g)<input inputMode="numeric" value={l.pesoG} onChange={e => mudar(i, 'pesoG', e.target.value.replace(/\D/g, ''))} className={campo} /></label>
+                                    <label>EAN da caixa<input value={l.ean} disabled={l.semEan} onChange={e => mudar(i, 'ean', e.target.value.replace(/\D/g, ''))} className={campo} /></label>
+                                    <label className="flex items-center gap-2 mt-5"><input type="checkbox" checked={l.semEan} onChange={e => mudar(i, 'semEan', e.target.checked)} /> Sem EAN</label>
+                                </div>
+                                <p className="text-xs text-slate-600">{custo > 0 ? <>Custo <b>{centsParaReais(custo)}</b> (site + 10% + frete {((lote?.taxaFrete || 0) * 100).toFixed(2)}%){margem !== null && <> · margem <b className={margem < 0.2 ? 'text-red-600' : 'text-emerald-700'}>{(margem * 100).toFixed(1)}%</b></>}</> : 'Informe o preço do site para ver o custo.'}</p>
+                            </div>
+                        );
+                    })}
                     <div className="text-sm space-y-1">
-                        <label className="block">Categoria
-                            <select value={f.categoryId} onChange={e => setF({ ...f, categoryId: e.target.value })} className={campo}>
+                        <label className="block">Categoria no MdV
+                            <select value={categoryId} onChange={e => setCategoryId(e.target.value)} className={campo}>
                                 <option value="">Escolha…</option>
                                 {catsOrdenadas.map(c => <option key={c.id} value={c.id}>{c.caminho}</option>)}
                             </select>
                         </label>
-                        {busca.categoria?.sugerida ? <p className="text-emerald-700">Sugerida: {busca.categoria.sugerida.caminho} ({busca.categoria.sugerida.motivo})</p>
-                            : <p className="text-amber-700">Sem sugestão: nenhum produto parecido no MdV. Escolha a categoria.</p>}
-                    </div>
-                    <div className="text-sm space-y-1">
-                        <label className="block">Lote de frete
-                            <select value={f.loteId} onChange={e => setF({ ...f, loteId: e.target.value })} className={campo}>
-                                <option value="">Sem frete (só os 10% de imposto)</option>
-                                {lotes.map(l => <option key={l.id} value={l.id}>{l.nome} · frete {centsParaReais(l.freteCents)} ({(l.taxaFrete * 100).toFixed(2)}%)</option>)}
-                            </select>
-                        </label>
-                        {!novoLote ? <button type="button" className="text-emerald-700 underline" onClick={() => setNovoLote({ nome: '', frete: '', valor: '', nfs: '' })}>+ Novo lote de frete</button> : (
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 border rounded p-2">
-                                <input placeholder="Nome (ex.: Lote 15/12)" value={novoLote.nome} onChange={e => setNovoLote({ ...novoLote, nome: e.target.value })} className={campo} />
-                                <input placeholder="Frete pago R$" value={novoLote.frete} onChange={e => setNovoLote({ ...novoLote, frete: e.target.value })} className={campo} />
-                                <input placeholder="Valor dos produtos R$" value={novoLote.valor} onChange={e => setNovoLote({ ...novoLote, valor: e.target.value })} className={campo} />
-                                <input placeholder="NFs (1343, 1647…)" value={novoLote.nfs} onChange={e => setNovoLote({ ...novoLote, nfs: e.target.value })} className={campo} />
-                                <button type="button" onClick={salvarLote} className="px-3 py-1.5 rounded-md bg-emerald-600 text-white">Salvar lote</button>
-                                <button type="button" onClick={() => setNovoLote(null)} className="px-3 py-1.5 rounded-md border">Cancelar</button>
+                        {busca?.categoria?.sugerida && <p className="text-emerald-700">Sugerida: {busca.categoria.sugerida.caminho} ({busca.categoria.sugerida.motivo})</p>}
+                        {busca?.categoria?.diferente && busca.categoria.bling && <p className="text-amber-700">⚠️ No Bling está em "{busca.categoria.bling.pai ? `${busca.categoria.bling.pai} › ` : ''}{busca.categoria.bling.nome}" ({busca.categoria.bling.caminho} no MdV). A sugestão segue os produtos parecidos; escolha a que fica.</p>}
+                        {busca?.categoria?.nova && (
+                            <div className="rounded border border-amber-300 bg-amber-50 p-2">
+                                <p>🆕 Sugestão de categoria nova: <b>{busca.categoria.nova.caminho}</b> — {busca.categoria.nova.motivo}</p>
+                                <button type="button" onClick={criarCategoria} disabled={!!etapa} className="mt-1 px-3 py-1.5 rounded-md bg-amber-600 text-white disabled:opacity-50">Criar e usar</button>
                             </div>
                         )}
-                    </div>
-                    <div className="rounded-md bg-slate-50 border p-2 text-sm">
-                        {custo > 0 ? <>Custo: <b>{centsParaReais(custo)}</b> = site {centsParaReais(siteCents)} + 10% imposto + frete {((lote?.taxaFrete || 0) * 100).toFixed(2)}%
-                            {margem !== null && <> · Margem: <b className={margem < 0.2 ? 'text-red-600' : 'text-emerald-700'}>{(margem * 100).toFixed(1)}%</b></>}</> : 'Informe o preço do site para ver o custo e a margem.'}
+                        {!busca?.categoria?.sugerida && !busca?.categoria?.nova && <p className="text-amber-700">Sem sugestão: escolha a categoria.</p>}
                     </div>
                     <button type="button" onClick={concluir} disabled={!!etapa} className="px-4 py-2 rounded-md bg-emerald-600 text-white font-medium disabled:opacity-50 flex items-center gap-2">
                         {etapa ? <><Loader2 size={16} className="animate-spin" /> {etapa}</> : 'Concluir conferência'}

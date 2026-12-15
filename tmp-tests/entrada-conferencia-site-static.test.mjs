@@ -23,3 +23,19 @@ test('etiqueta: cópias iniciais e impressão automática só com a central (P50
   assert.match(m, /printDestination === 'local'\) return;/);
   assert.match(m, /handlePrintRef\.current = handlePrint;/);
 });
+
+// entrada-conferencia-v2
+test('v2: variações uma linha por variação, reposição com custo médio e categoria nova aprovada', () => {
+  const p = ler('components/entrada/ConferenciaBlingPanel.tsx');
+  for (const t of ["p.formato === 'V'", 'variacoes: linhas.map(corpo)', 'entradaConferencia.reposicaoPrevia', 'entradaConferencia.reposicao(', 'Ver custo médio',
+    'Confirmar reposição e imprimir', 'categoryService.create(', 'entradaConferencia.criarCategoriaBling', 'Criar e usar', 'setFila(prontos)', 'precoSiteNoLote('])
+    assert.ok(p.includes(t), t);
+  assert.match(p, /margin_wholesale: pai\?\.margin_wholesale/, 'categoria nova herda as margens do pai');
+});
+test('v2: preço do site do lote na tela = mesma regra da API', async () => {
+  const { precoSiteNoLote } = await import('../services/entradaConferencia.ts').catch(() => ({}));
+  const s = ler('services/entradaConferencia.ts');
+  assert.match(s, /export function precoSiteNoLote/);
+  assert.match(s, /\(\\\\s\|-\|\$\)/);
+  void precoSiteNoLote;
+});
