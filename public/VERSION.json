@@ -4,7 +4,7 @@
   "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1195-entrada-conferencia",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261215-180159-v1195-entrada-conferencia",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Entrada: conferência da chegada do pré-cadastro do Bling (entrada-conferencia-v1) — bipa o SKU, completa quantidade, preço do site, preço de venda, peso, EAN e categoria sugerida; ativa no Bling, importa no MdV, grava o custo (site + 10% imposto + frete do lote) e manda as etiquetas para a P50.",
   "gestao_mdv_android": {
