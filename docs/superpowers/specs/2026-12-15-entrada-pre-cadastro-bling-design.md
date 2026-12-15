@@ -35,3 +35,12 @@ Hoje não existe o passo "conferi → aparece no MdV e ativa no Bling". 98 produ
   e a mesma no Bling (mesmo nome e hierarquia), liga uma na outra e já põe o produto nela.
 - Antes de criar, confere se já existe uma igual (nome sem acento/maiúscula, ou sinônimo); se existir, usa a existente.
 - Recusou → não cria nada; o agente guarda a recusa para não sugerir a mesma de novo.
+
+## Custo — dono, 15/12
+- Custo NÃO vem da nota: vem do PEDIDO no site do fornecedor (cotação) + 10% de imposto + frete diluído.
+- Frete diluído pelo VALOR de cada item no total do lote. Lote de 15/12: NF 1343 (Xnamai), NF 1647 (MX pedido 53990)
+  e NF 1525 (99graus pedido 114894) = R$ 600,00 de frete no total ("esses 3, pode implantar tudo").
+- custo = preço_site × 1,10 + preço_site × (frete_lote ÷ valor_total_lote).
+- Reposição: custo médio ponderado (estoque atual × custo atual + entrada × custo novo) ÷ total.
+- Sem pedido na cotação → a tela pede o preço do site e aplica a mesma conta.
+- O dono dá entrada no Bling e só ativa os produtos depois que a Entrada nova estiver pronta.
