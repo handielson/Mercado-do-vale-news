@@ -107,7 +107,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     await pool.query(`CREATE TABLE IF NOT EXISTS entrada_lotes (id CHAR(36) PRIMARY KEY, nome VARCHAR(120) NOT NULL,
       frete_cents INT NOT NULL DEFAULT 0, valor_cents INT NOT NULL DEFAULT 0, nfs JSON NULL, criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`);
     await pool.query(`CREATE TABLE IF NOT EXISTS entrada_conferencias (id BIGINT AUTO_INCREMENT PRIMARY KEY, sku VARCHAR(80) NOT NULL, bling_id VARCHAR(30) NOT NULL,
-      product_id CHAR(36) NULL, preco_site_cents INT NOT NULL, taxa_frete DECIMAL(10,6) NOT NULL DEFAULT 0, custo_cents INT NOT NULL,
+      product_id CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL, preco_site_cents INT NOT NULL, taxa_frete DECIMAL(10,6) NOT NULL DEFAULT 0, custo_cents INT NOT NULL,
       preco_venda_cents INT NOT NULL, peso_kg DECIMAL(10,4) NOT NULL, ean VARCHAR(20) NULL, lote_id CHAR(36) NULL, por VARCHAR(120) NULL,
       criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, custo_gravado_em DATETIME NULL, KEY idx_sku (sku)) DEFAULT CHARSET=utf8mb4`);
     // v2: itens dos pedidos do site no lote (preço do site já preenchido na tela)
@@ -115,6 +115,9 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     if (!cols?.length) await pool.query('ALTER TABLE entrada_lotes ADD COLUMN itens JSON NULL');
     // v3 (entrada-descricao-v1): a Débora reescreve a descrição do MdV depois da conferência (antes de ir para os marketplaces)
     const [c2] = await pool.query("SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='entrada_conferencias' AND COLUMN_NAME='descricao_mdv_em'");
+    // a junção com products.id (utf8mb4_unicode_ci) precisa da mesma collation (15/12: "Illegal mix of collations" derrubou os candidatos)
+    const [c3] = await pool.query("SELECT COLLATION_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='entrada_conferencias' AND COLUMN_NAME='product_id'");
+    if (c3?.[0]?.c && c3[0].c !== 'utf8mb4_unicode_ci') await pool.query('ALTER TABLE entrada_conferencias MODIFY product_id CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL');
     if (!c2?.length) await pool.query('ALTER TABLE entrada_conferencias ADD COLUMN descricao_mdv_em DATETIME NULL, ADD COLUMN descricao_antes MEDIUMTEXT NULL, ADD COLUMN descricao_nota VARCHAR(160) NULL');
   })().catch((e) => { pronto = null; throw e; }));
 

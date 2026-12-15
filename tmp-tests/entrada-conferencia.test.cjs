@@ -31,7 +31,7 @@ test('categoria sugerida pelos produtos parecidos do MdV', () => {
 function montar({ produto, mdv = [], saldo = 7 } = {}) {
   const tabelas = { lotes: [], conf: [] }; const puts = []; const custos = [];
   const pool = { async query(sql, p = []) {
-    if (/^CREATE TABLE/.test(sql)) return [{}];
+    if (/^CREATE TABLE|^ALTER/.test(sql)) return [{}];
     if (/information_schema/.test(sql)) return [[{ c: 'itens' }]];
     if (/FROM entrada_lotes/.test(sql)) return [tabelas.lotes];
     if (/^INSERT INTO entrada_lotes/.test(sql)) { tabelas.lotes.push({ id: p[0], nome: p[1], frete_cents: p[2], valor_cents: p[3], nfs: p[4], itens: p[5] }); return [{}]; }
@@ -211,4 +211,10 @@ test('entrada-midia-v1: fotos do Canva viram as fotos do produto (na ordem) e o 
   assert.deepEqual(JSON.parse(ups[0][0]), ['https://img/1.png', 'https://img/2.png']); assert.equal(ups[0][1], 'https://img/1.png', 'página 1 = principal');
   comVideo = false;
   assert.equal((await api.midiaCanva({ productId: 'p1' })).video, 'nao-encontrado');
+});
+
+test('collation: product_id da conferência casa com products.id (a falta derrubou os candidatos em 15/12)', () => {
+  const s = require('node:fs').readFileSync('services/entradaConferenciaServer.cjs', 'utf8');
+  assert.match(s, /product_id CHAR\(36\) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL, preco_site_cents/);
+  assert.match(s, /MODIFY product_id CHAR\(36\) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL/);
 });
