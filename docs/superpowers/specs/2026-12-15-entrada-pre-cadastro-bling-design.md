@@ -24,3 +24,14 @@ Hoje não existe o passo "conferi → aparece no MdV e ativa no Bling". 98 produ
 - Bling falhou → nada fica pela metade.
 - Etiqueta: P50 50×30 (nome, código de barras, preço), igual à página "Imprimir etiqueta"; sem EAN → código do MdV.
 - Publicação pelo publicar.md (testes, aviso ao Davi, versão).
+
+## Reposição (produto já cadastrado) — dono, 15/12: "precisamos também que siga esse ritmo"
+- Bipar → quantidade → confirmar: estoque pelo Bling, etiquetas na P50 (1 por unidade), agentes avisados.
+- Confere sozinho: categoria Bling × MdV (sugestão), EAN da caixa diferente (nunca troca; oferece EAN alternativo),
+  produto inativo no Bling (ativa junto), sem custo (pede na tela).
+
+## Criar categoria aprovada — dono, 15/12: "ensine o agente a criar a categoria ou subcategoria quando aprovada"
+- Aprovou a sugestão nova (na Entrada ou pelo Telegram) → o agente cria a categoria/subcategoria no MdV
+  e a mesma no Bling (mesmo nome e hierarquia), liga uma na outra e já põe o produto nela.
+- Antes de criar, confere se já existe uma igual (nome sem acento/maiúscula, ou sinônimo); se existir, usa a existente.
+- Recusou → não cria nada; o agente guarda a recusa para não sugerir a mesma de novo.
