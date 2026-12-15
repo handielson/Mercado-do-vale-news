@@ -103,8 +103,7 @@
     "combos_onde_vender": "Combos: só ML por enquanto (a equipe só publica lá).",
     "shopee_equipe": "Fase 2 da Shopee no ar (painel 1.70.x). Rotina DESLIGADA até o dono aprovar #356/#357 (#358 precisa da Capacidade da Bateria). Ligar: node ~/painel-servidor/scripts/shopee.js ligar.",
     "shopee_video_lote": "Lote de vídeos rodando na VPS (tmp/shopee-video-lote.log/.json); no fim, rodar de novo para os erros e mandar a planilha dos que ficaram sem vídeo ao dono.",
-    "shopee_kits_cores": "Famílias de kits criadas no Bling e no MdV em 10/12 (9 pais, 42 cores). Publicar na Shopee por POST /agent/monitor/shopee/kit/familia/publicar {parentId}; os soltos sem venda saem antes (trava contra duplicado).",
-    "git_push_1196": "Commit 1e399d8d e tag v1.2.1196-entrada-variacao-reposicao ficaram só no PC: o push pelo Claude falhou (sem credencial do GitHub na sessão). Rodar git push origin main --tags no Nitro."
+    "shopee_kits_cores": "Famílias de kits criadas no Bling e no MdV em 10/12 (9 pais, 42 cores). Publicar na Shopee por POST /agent/monitor/shopee/kit/familia/publicar {parentId}; os soltos sem venda saem antes (trava contra duplicado)."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
