@@ -1,10 +1,10 @@
 {
   "version": "v1.2.1197-entrada-passos-canva",
   "date": "2026-12-15",
-  "status": "pendente",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1197-entrada-passos-canva",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261215-204805-v1197-entrada-passos",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Entrada: lista de passos na tela (Bling, MdV, custo, fotos e vídeo do Canva, rolo, etiquetas, Débora, equipe) até \"Entrada concluída com sucesso\"; fotos de todas as páginas do design do Canva com o SKU no fim do nome (Vivi) e vídeo do design com \"vídeo\" no nome; rolo da P50 da loja com contador (não imprime sozinho sem etiqueta suficiente); janela da etiqueta fecha sozinha e volta para a busca; a Débora corrige a descrição do MdV antes dos candidatos do ML e da Shopee.",
   "gestao_mdv_android": {
