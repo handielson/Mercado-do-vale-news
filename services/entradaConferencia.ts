@@ -21,6 +21,7 @@ export interface ConferenciaBusca {
 }
 export interface VariacaoBody { blingId: number; precoSiteCents: number; precoVendaCents: number; pesoKg: number; ean?: string; semEan?: boolean }
 export interface ConcluirBody { blingId: number; precoSiteCents?: number; precoVendaCents?: number; pesoKg?: number; ean?: string; semEan?: boolean; loteId?: string | null; variacoes?: VariacaoBody[] }
+export interface RoloP50 { printer: string; conhecido: boolean; padrao: number; capacidade?: number; usadas?: number; restantes?: number; trocadoEm?: string }
 export interface ReposicaoBody { productId: string; quantidade: number; precoSiteCents: number; loteId?: string | null; jaEntrou: boolean }
 export interface ReposicaoPrevia { produto: { id: string; sku: string; nome: string }; estoqueAtual: number; custoAtualCents: number | null; custoNovoCents: number; taxaFrete: number; antes: number; custoMedioCents: number; base: string }
 
@@ -30,6 +31,9 @@ export const entradaConferencia = {
     concluir: (body: ConcluirBody) => vpsClient.post<{ ok: boolean; sku: string; custoCents?: number; taxaFrete: number; estoqueBling?: number | null; variacoes?: { sku: string; custoCents: number }[] }>('/admin/entrada/conferencia/concluir', body, T),
     reposicaoPrevia: (body: ReposicaoBody) => vpsClient.post<ReposicaoPrevia>('/admin/entrada/conferencia/reposicao/previa', body, T),
     reposicao: (body: ReposicaoBody) => vpsClient.post<ReposicaoPrevia & { ok: boolean }>('/admin/entrada/conferencia/reposicao', body, T),
+    midia: (productId: string) => vpsClient.post<{ sku: string; design: string | null; fotos: number; video: 'ok' | 'erro' | 'nao-encontrado' | 'enviando'; videoDesign: string | null; videoErro?: string }>('/admin/entrada/conferencia/midia', { productId }, { timeoutMs: 175000 }),
+    rolo: () => vpsClient.get<RoloP50>('/admin/entrada/rolo', T),
+    trocarRolo: (b: { capacidade?: number; restantes?: number }) => vpsClient.post<RoloP50>('/admin/entrada/rolo', b, T),
     criarCategoriaBling: (nome: string, paiNome: string | null) => vpsClient.post<{ ok: boolean; blingId: number | null; jaExistia: boolean }>('/admin/entrada/conferencia/categoria-bling', { nome, paiNome }, T),
     gravarCusto: (sku: string, productId: string) => vpsClient.post<{ ok: boolean; custoCents: number }>('/admin/entrada/conferencia/custo', { sku, productId }, T),
     lotes: () => vpsClient.get<{ lotes: LoteFrete[] }>('/admin/entrada/conferencia/lotes', T),

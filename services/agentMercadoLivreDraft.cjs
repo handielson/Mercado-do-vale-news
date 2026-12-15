@@ -232,7 +232,8 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
       WHERE s.created_at >= ? AND s.payment_status = 'paid' GROUP BY si.product_id`, [mysqlUtc(now() - 30 * 86400e3)]);
     const vendidos = new Map(vendas.map((v) => [String(v.product_id), Math.max(0, Math.round(Number(v.qtd) || 0))]));
     const rows = await consulta(`SELECT ${PRODUTO_SQL} FROM products p
-      WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0 AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0`); // kit-um-produto-v1: kit vem só pelo fluxo dos kits
+      WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0 AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0
+        AND NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)`); // entrada-descricao-v1: espera a Débora corrigir a descrição do MdV // kit-um-produto-v1: kit vem só pelo fluxo dos kits
     const aptos = rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx) && !anunciado(r, links))
       .map((r) => ({ r, vendas30d: vendidos.get(String(r.id)) || 0 }))
       .sort((a, b) => (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)));

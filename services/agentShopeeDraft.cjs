@@ -298,7 +298,8 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const vendidos = new Map(vendas.map((v) => [String(v.product_id), Math.max(0, Math.round(Number(v.qtd) || 0))]));
     // fase 2 (dono): só produto simples — sem pai e sem ser variação de uma família; combo fica para a fase 3 (kits)
     const rows = await q(`SELECT ${PRODUTO_SQL} FROM products p WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0
-      AND p.parent_id IS NULL AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0`);
+      AND p.parent_id IS NULL AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0
+      AND NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)`); // entrada-descricao-v1: espera a Débora corrigir a descrição do MdV
     // shopee-kit-v1: peça de kit/combo primeiro (sem ela o kit não nasce na conta)
     const pecasKit = new Set((await q(`SELECT DISTINCT pc.child_product_id AS id FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id
       WHERE k.status = 'active' AND COALESCE(pc.component_type, 'fixed') = 'fixed'`).catch(() => [])).map((x) => String(x.id)));

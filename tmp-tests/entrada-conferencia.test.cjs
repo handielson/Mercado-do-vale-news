@@ -56,7 +56,7 @@ function montar({ produto, mdv = [], saldo = 7 } = {}) {
     async put(path, body) { puts.push({ path, body }); return { status: 200, json: {} }; },
   };
   const manualCost = { async updateCost(id, b) { custos.push({ id, ...b }); return { ok: true }; } };
-  return { api: createEntradaConferencia({ pool, bling, manualCost, pausaMs: 0, logger: { info() {}, error() {} } }), puts, custos, tabelas };
+  return { api: createEntradaConferencia({ pool, bling, manualCost, pausaMs: 0, logger: { info() {}, error() {} }, fetchFn: async () => ({ ok: true, json: async () => ({}) }) }), puts, custos, tabelas };
 }
 const LEY = { id: 16749740600, codigo: 'LEY-28', nome: 'Mouse com Fio Óptico USB 1000dpi Lehmox LEY-28', situacao: 'I', formato: 'S', marca: 'Lehmox',
   observacoes: 'Aguardando conferência (NF 1343 · Cosoross/Xnamai): completar quantidade, peso, código de barras e preço na chegada.',
@@ -135,4 +135,80 @@ test('preço do site vem do pedido do lote (SKU igual ou nome começando com o S
   assert.equal(precoSiteDoLote(lote, 'd-tf16'), 2900);
   assert.equal(precoSiteDoLote(lote, 'LEY-2'), null, 'LEY-2 não pega o LEY-28');
   assert.equal(precoSiteDoLote(null, 'LEY-28'), null);
+});
+
+test('entrada-descricao-v1: Débora grava a descrição do MdV uma vez, guarda a antiga e recusa código', async () => {
+  const conf = { id: 7, product_id: 'p1', descricao_mdv_em: null }; const prod = { id: 'p1', description: '<p>do fornecedor</p>' }; const ups = [];
+  const pool = { async query(sql, p = []) {
+    if (/^CREATE TABLE|^ALTER/.test(sql)) return [{}];
+    if (/information_schema/.test(sql)) return [[{ c: 'x' }]];
+    if (/SELECT id, product_id, descricao_mdv_em FROM entrada_conferencias/.test(sql)) return [[conf].filter((c) => c.id === p[0])];
+    if (/SELECT description FROM products/.test(sql)) return [[prod]];
+    if (/^UPDATE products SET description/.test(sql)) { ups.push(['prod', ...p]); prod.description = p[0]; return [{}]; }
+    if (/^UPDATE entrada_conferencias SET descricao_mdv_em/.test(sql)) { ups.push(['conf', ...p]); conf.descricao_mdv_em = new Date(); return [{}]; }
+    throw new Error(`sql? ${sql.slice(0, 60)}`);
+  } };
+  const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} } });
+  const html = '<h2>Mouse</h2><p>' + 'Texto bom com respaldo no cadastro. '.repeat(4) + '</p>';
+  await assert.rejects(api.gravarDescricao({ conferenciaId: 7, productId: 'outro', html }), /não confere/);
+  await assert.rejects(api.gravarDescricao({ conferenciaId: 7, productId: 'p1', html: html + '<script>x</script>' }), /código/);
+  await assert.rejects(api.gravarDescricao({ conferenciaId: 7, productId: 'p1', html: '<p>curta</p>' }), /tamanho/);
+  assert.deepEqual(await api.gravarDescricao({ conferenciaId: 7, productId: 'p1', html, nota: '9,5' }), { ok: true });
+  assert.equal(prod.description, html);
+  assert.equal(ups.find((u) => u[0] === 'conf')[1], '<p>do fornecedor</p>', 'guarda a descrição de antes');
+  assert.deepEqual(await api.gravarDescricao({ conferenciaId: 7, productId: 'p1', html }), { ok: true, jaFeita: true }, 'não grava duas vezes');
+});
+
+test('entrada-descricao-v1: candidatos do ML e da Shopee esperam a descrição da Entrada (até 1 dia)', () => {
+  const fs = require('node:fs');
+  const SQL = 'NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)';
+  for (const f of ['services/agentMercadoLivreDraft.cjs', 'services/agentShopeeDraft.cjs']) assert.ok(fs.readFileSync(f, 'utf8').includes(SQL), f);
+  assert.ok(require('../services/entradaConferenciaServer.cjs').SQL_DESCRICAO_PENDENTE.includes(SQL));
+});
+
+test('rolo-p50-loja-v1: restantes = capacidade − páginas enviadas à P50 depois da troca; sem troca = desconhecido', async () => {
+  const rolls = []; let usadas = 0; const vistos = [];
+  const pool = { async query(sql, p = []) {
+    if (/^CREATE TABLE/.test(sql)) return [{}];
+    if (/FROM central_print_rolls/.test(sql)) return [rolls.filter((r) => r.printer === p[0]).slice(-1).map((r) => ({ capacidade: r.capacidade, trocado_em: r.em }))];
+    if (/FROM central_print_jobs/.test(sql)) { vistos.push(p); return [[{ usadas }]]; }
+    if (/^INSERT INTO central_print_rolls/.test(sql)) { rolls.push({ printer: p[0], capacidade: p[1], em: 'agora' }); return [{}]; }
+    throw new Error(`sql? ${sql.slice(0, 60)}`);
+  } };
+  const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} } });
+  assert.deepEqual(await api.rolo({}), { printer: 'P50 Printer', conhecido: false, padrao: 320 });
+  let r = await api.trocarRolo({}, 'admin');
+  assert.equal(r.capacidade, 320); assert.equal(r.restantes, 320);
+  usadas = 306;
+  r = await api.rolo({});
+  assert.equal(r.restantes, 14); assert.equal(vistos.at(-1)[0], 'P50 Printer');
+  r = await api.trocarRolo({ restantes: 40 }, 'admin'); usadas = 0;
+  assert.equal((await api.rolo({})).restantes, 40, 'ajuste: restam 40');
+  await assert.rejects(api.trocarRolo({ restantes: -1 }), /inválida/);
+});
+
+test('entrada-midia-v1: fotos do Canva viram as fotos do produto (na ordem) e o vídeo vai como <SKU>.mp4; sem vídeo só informa', async () => {
+  const ups = []; const chamadas = [];
+  const pool = { async query(sql, p = []) {
+    if (/SELECT id, sku, images FROM products/.test(sql)) return [[{ id: 'p1', sku: 'LEY-28', images: '["bling.jpg"]' }]];
+    if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
+    throw new Error(`sql? ${sql.slice(0, 60)}`);
+  } };
+  let comVideo = true;
+  const fetchFn = async (url, o = {}) => {
+    chamadas.push({ url, o });
+    if (url.endsWith('/api/vivi/midia')) { assert.equal(JSON.parse(o.body).sku, 'LEY-28');
+      return { ok: true, json: async () => ({ achou: true, fotos: ['https://export-download.canva.com/a/1.png', 'https://export-download.canva.com/a/2.png'],
+        video: comVideo ? 'https://export-download.canva.com/v.mp4' : null, designFoto: { titulo: 'Mouse LEY-28' }, designVideo: comVideo ? { titulo: 'Vídeo LEY-28' } : null }) }; }
+    if (url.startsWith('https://export-download.canva.com/')) return { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+    if (url.includes('/upload-image')) { const n = chamadas.filter((c) => c.url.includes('/upload-image')).length; return { ok: true, json: async () => ({ url: `https://img/${n}.png` }) }; }
+    if (url.includes('/synology/upload?folder=videos')) { assert.equal(o.body.get('file').name, 'LEY-28.mp4'); return { ok: true, json: async () => ({ ok: true }) }; }
+    throw new Error(`url? ${url}`);
+  };
+  const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, fetchFn });
+  const r = await api.midiaCanva({ productId: 'p1' });
+  assert.equal(r.fotos, 2); assert.equal(r.video, 'ok');
+  assert.deepEqual(JSON.parse(ups[0][0]), ['https://img/1.png', 'https://img/2.png']); assert.equal(ups[0][1], 'https://img/1.png', 'página 1 = principal');
+  comVideo = false;
+  assert.equal((await api.midiaCanva({ productId: 'p1' })).video, 'nao-encontrado');
 });

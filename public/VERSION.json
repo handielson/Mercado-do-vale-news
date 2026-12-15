@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1196-entrada-variacao-reposicao",
+  "version": "v1.2.1197-entrada-passos-canva",
   "date": "2026-12-15",
-  "status": "publicada",
+  "status": "pendente",
   "branch": "main",
-  "tag": "v1.2.1196-entrada-variacao-reposicao",
-  "release_vps": "/var/www/mdv-site/releases/20261215-182328-v1196-entrada-variacao",
+  "tag": "v1.2.1197-entrada-passos-canva",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada (entrada-conferencia-v2): pré-cadastro com variação (uma linha por variação), reposição de produto que já está no MdV (custo médio com o preço do site + 10% + frete do lote, etiquetas na hora), categoria nova sugerida que vira categoria no MdV e no Bling ao aprovar, e preço do site preenchido pelos itens do pedido guardados no lote.",
+  "summary": "Entrada: lista de passos na tela (Bling, MdV, custo, fotos e vídeo do Canva, rolo, etiquetas, Débora, equipe) até \"Entrada concluída com sucesso\"; fotos de todas as páginas do design do Canva com o SKU no fim do nome (Vivi) e vídeo do design com \"vídeo\" no nome; rolo da P50 da loja com contador (não imprime sozinho sem etiqueta suficiente); janela da etiqueta fecha sozinha e volta para a busca; a Débora corrige a descrição do MdV antes dos candidatos do ML e da Shopee.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -103,24 +103,30 @@
     "combos_onde_vender": "Combos: só ML por enquanto (a equipe só publica lá).",
     "shopee_equipe": "Fase 2 da Shopee no ar (painel 1.70.x). Rotina DESLIGADA até o dono aprovar #356/#357 (#358 precisa da Capacidade da Bateria). Ligar: node ~/painel-servidor/scripts/shopee.js ligar.",
     "shopee_video_lote": "Lote de vídeos rodando na VPS (tmp/shopee-video-lote.log/.json); no fim, rodar de novo para os erros e mandar a planilha dos que ficaram sem vídeo ao dono.",
-    "shopee_kits_cores": "Famílias de kits criadas no Bling e no MdV em 10/12 (9 pais, 42 cores). Publicar na Shopee por POST /agent/monitor/shopee/kit/familia/publicar {parentId}; os soltos sem venda saem antes (trava contra duplicado)."
+    "shopee_kits_cores": "Famílias de kits criadas no Bling e no MdV em 10/12 (9 pais, 42 cores). Publicar na Shopee por POST /agent/monitor/shopee/kit/familia/publicar {parentId}; os soltos sem venda saem antes (trava contra duplicado).",
+    "rolo_p50_loja": "Rolo da P50 da loja começa sem contagem: o dono clica em \"Troquei o rolo\" ou \"Ajustar: restam N\" na Entrada."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/entradaConferenciaServer.cjs",
     "services/entradaConferencia.ts",
     "components/entrada/ConferenciaBlingPanel.tsx",
-    "scripts/deploy-entrada-conferencia.cjs",
+    "components/products/LabelPrintModal.tsx",
+    "services/agentMercadoLivreDraft.cjs",
+    "services/agentShopeeDraft.cjs",
     "tmp-tests/entrada-conferencia.test.cjs",
     "tmp-tests/entrada-conferencia-site-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-15-v1.2.1196-entrada-variacao-reposicao.md"
+    "docs/versoes/2026-12-15-v1.2.1197-entrada-passos-canva.md"
   ],
   "validations": [
-    "entrada-conferencia 9/9",
-    "entrada-conferencia-site-static 6/6",
-    "tsc sem erro nos arquivos da entrada"
+    "entrada-conferencia 13/13",
+    "entrada-conferencia-site-static 8/8",
+    "agent-ml-draft 26/26",
+    "agent-shopee 25/25",
+    "tsc sem erro nos arquivos da entrada",
+    "painel 1.108.0: 922/922"
   ],
   "site_release": {
     "status": "publicada",
@@ -307,7 +313,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1195-entrada-conferencia publicada (site + API).",
+  "previous_release": "v1.2.1196-entrada-variacao-reposicao publicada (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

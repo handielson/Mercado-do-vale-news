@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, PackageCheck, Printer, ScanLine } from 'lucide-react';
-import { entradaConferencia, ConferenciaBusca, LoteFrete, ReposicaoPrevia, reaisParaCents, centsParaReais, custoPrevisto, precoSiteNoLote } from '../../services/entradaConferencia';
+import { entradaConferencia, ConferenciaBusca, LoteFrete, ReposicaoPrevia, RoloP50, reaisParaCents, centsParaReais, custoPrevisto, precoSiteNoLote } from '../../services/entradaConferencia';
 import { categoryService } from '../../services/categories';
 import { productService } from '../../services/products';
 import { findBlingProductByExactSku, importBlingProducts, DEFAULT_ENABLED_FIELDS } from '../../services/blingService';
@@ -14,6 +14,26 @@ import type { Product } from '../../types/product';
 // entrada-conferencia-v2 (dono: "faça a outra parte para testar tudo"): variações (uma linha por variação), reposição de produto que já
 // está no MdV (custo médio + etiquetas na hora) e categoria nova sugerida (aprovada → criada no MdV e no Bling).
 type Cat = { id: string; name: string; parent_id?: string | null; config?: any; warranty_days?: number; margin_wholesale?: number | null; margin_reseller?: number | null };
+// entrada-passos-v1 (dono: "uma lista de todos os processos ... transação realizada com sucesso e volta para imprimir outro")
+type EstadoPasso = 'espera' | 'fazendo' | 'ok' | 'aviso' | 'erro';
+type Passo = { id: string; texto: string; estado: EstadoPasso; det?: string };
+const PASSOS_NOVO: Passo[] = [
+    { id: 'bling', texto: 'Ativando no Bling', estado: 'espera' },
+    { id: 'mdv', texto: 'Cadastrando no MdV', estado: 'espera' },
+    { id: 'custo', texto: 'Gravando o custo', estado: 'espera' },
+    { id: 'fotos', texto: 'Fotos do Canva', estado: 'espera' },
+    { id: 'video', texto: 'Vídeo do Canva', estado: 'espera' },
+    { id: 'rolo', texto: 'Conferindo o rolo da P50', estado: 'espera' },
+    { id: 'etiquetas', texto: 'Imprimindo as etiquetas', estado: 'espera' },
+    { id: 'debora', texto: 'Descrição: seguindo para a Débora (corrige no MdV)', estado: 'espera' },
+    { id: 'equipe', texto: 'Anúncios: seguindo para a equipe (Mercado Livre e Shopee)', estado: 'espera' },
+];
+const PASSOS_REPOSICAO: Passo[] = [
+    { id: 'custo', texto: 'Gravando o custo médio', estado: 'espera' },
+    { id: 'rolo', texto: 'Conferindo o rolo da P50', estado: 'espera' },
+    { id: 'etiquetas', texto: 'Imprimindo as etiquetas', estado: 'espera' },
+];
+const ICONE: Record<EstadoPasso, string> = { espera: '⬜', fazendo: '⏳', ok: '✅', aviso: '⚠️', erro: '❌' };
 type Linha = { blingId: number; sku: string; nome: string; quantidade: string; precoSite: string; precoVenda: string; pesoG: string; ean: string; semEan: boolean };
 const caminhoDe = (cats: Cat[], id: string) => {
     const byId = new Map(cats.map(c => [c.id, c])); const partes: string[] = []; let c = byId.get(id); let n = 0;
@@ -38,14 +58,52 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const [erro, setErro] = useState('');
     const [pendenteImport, setPendenteImport] = useState<{ sku: string; skus: string[]; categoryId: string; quantidades: Record<string, number> } | null>(null);
     const [feito, setFeito] = useState('');
-    const [fila, setFila] = useState<{ product: Product; copias: number }[]>([]);
+    const [fila, setFila] = useState<{ product: Product; copias: number; auto: boolean }[]>([]);
+    // rolo-p50-loja-v1 (dono: "antes de mandar imprimir tem que ver se tem a quantidade de etiqueta"): confere o rolo da P50 da loja
+    const [rolo, setRolo] = useState<RoloP50 | null>(null);
+    const [roloAviso, setRoloAviso] = useState('');
+    const [ajuste, setAjuste] = useState('');
+    const inputRef = useRef<HTMLInputElement>(null);
+    const [passos, setPassos] = useState<Passo[]>([]);
+    const [concluida, setConcluida] = useState('');
+    const marcar = (id: string, estado: EstadoPasso, det?: string) => setPassos(ps => ps.map(x => (x.id === id ? { ...x, estado, det } : x)));
     const [etiqueta, setEtiqueta] = useState<{ product: Product; copias: number; auto: boolean } | null>(null);
     const [novoLote, setNovoLote] = useState<{ nome: string; frete: string; valor: string; nfs: string } | null>(null);
 
     const carregarCats = () => categoryService.list(true).then(l => setCats((l || []) as Cat[])).catch(() => {});
     useEffect(() => { void carregarCats(); entradaConferencia.lotes().then(r => setLotes(r.lotes || [])).catch(() => {}); }, []);
     // etiquetas de várias variações: uma por vez, cada uma com a sua quantidade
-    useEffect(() => { if (!etiqueta && fila.length) { setEtiqueta({ ...fila[0], auto: true }); setFila(f => f.slice(1)); } }, [etiqueta, fila]);
+    useEffect(() => { if (!etiqueta && fila.length) { setEtiqueta(fila[0]); setFila(f => f.slice(1)); } }, [etiqueta, fila]);
+    // acabou a fila de etiquetas: volta para o campo de busca (próximo produto)
+    useEffect(() => {
+        if (etiqueta || fila.length) return;
+        inputRef.current?.focus();
+        setPassos(ps => {
+            const e = ps.find(x => x.id === 'etiquetas');
+            if (!e || e.estado !== 'fazendo') return ps;
+            const fim = ps.map(x => (x.id === 'etiquetas' ? { ...x, estado: 'ok' as EstadoPasso, det: 'enviadas para a P50' } : x.id === 'debora' || x.id === 'equipe' ? { ...x, estado: 'ok' as EstadoPasso, det: 'segue sozinho' } : x));
+            setConcluida('✅ Entrada concluída com sucesso. Bipe o próximo produto.');
+            return fim;
+        });
+    }, [etiqueta, fila.length]);
+    const carregarRolo = () => entradaConferencia.rolo().then(r => { setRolo(r); return r; }).catch(() => null);
+    useEffect(() => { void carregarRolo(); }, []);
+    /** Confere o rolo antes de imprimir: falta etiqueta (ou rolo desconhecido) → a janela abre sem imprimir sozinha e avisa. */
+    const imprimirConferindo = async (itens: { product: Product; copias: number }[]) => {
+        const total = itens.reduce((t, x) => t + x.copias, 0);
+        const r = await carregarRolo();
+        let auto = true; let aviso = '';
+        if (!r) { auto = false; aviso = 'Não consegui conferir o rolo da P50. Confira e clique em Imprimir.'; }
+        else if (!r.conhecido) { auto = false; aviso = `Rolo da P50 sem contagem: informe quantas etiquetas tem no rolo (abaixo) e clique em Imprimir. Precisa de ${total}.`; }
+        else if ((r.restantes ?? 0) < total) { auto = false; aviso = `O rolo da P50 tem ${r.restantes} etiquetas e precisa de ${total}. Troque o rolo, clique em "Troquei o rolo" e depois em Imprimir.`; }
+        setRoloAviso(aviso);
+        marcar('rolo', auto ? 'ok' : 'aviso', r?.conhecido ? `restam ${r.restantes}, precisa de ${total}` : 'sem contagem');
+        marcar('etiquetas', 'fazendo', auto ? `${total} etiqueta(s)` : 'confira o rolo e clique em Imprimir');
+        setFila(itens.map(x => ({ ...x, auto })));
+    };
+    const trocarRolo = async (b: { capacidade?: number; restantes?: number }) => {
+        try { setRolo(await entradaConferencia.trocarRolo(b)); setRoloAviso(''); setAjuste(''); } catch (err) { setErro(erroTexto(err)); }
+    };
     const catsOrdenadas = useMemo(() => cats.map(c => ({ id: c.id, caminho: caminhoDe(cats, c.id) })).sort((a, b) => a.caminho.localeCompare(b.caminho)), [cats]);
     const lote = lotes.find(l => l.id === loteId) || null;
     const p = busca?.produto;
@@ -54,7 +112,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const buscar = async (e?: React.FormEvent) => {
         e?.preventDefault();
         const c = codigo.trim(); if (!c || buscando) return;
-        setBuscando(true); setErro(''); setFeito(''); setBusca(null); setPendenteImport(null); setPrevia(null);
+        setBuscando(true); setErro(''); setFeito(''); setBusca(null); setPendenteImport(null); setPrevia(null); setPassos([]); setConcluida('');
         try {
             const r = await entradaConferencia.buscar(c);
             setBusca(r);
@@ -76,39 +134,55 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const mudar = (i: number, campo: keyof Linha, v: string | boolean) => setLinhas(ls => ls.map((l, k) => (k === i ? { ...l, [campo]: v } : l)));
 
     const importarEImprimir = async (sku: string, skus: string[], catId: string, quantidades: Record<string, number>) => {
-        setEtapa('Trazendo para o MdV…');
+        setEtapa('Trazendo para o MdV…'); marcar('mdv', 'fazendo');
         const bp = await findBlingProductByExactSku(sku);
-        if (!bp) throw new Error('O Bling ainda não devolveu o produto ativo. Tente "Importar de novo" em alguns segundos.');
+        if (!bp) { marcar('mdv', 'erro', 'o Bling ainda não devolveu o produto ativo'); throw new Error('O Bling ainda não devolveu o produto ativo. Tente "Importar de novo" em alguns segundos.'); }
         const res = await importBlingProducts([bp], DEFAULT_ENABLED_FIELDS, catId, () => {});
-        if (res.errors?.length) throw new Error(`Importação: ${res.errors.map((x) => `${x.sku || x.name}: ${x.reason}`).join('; ')}`);
-        setEtapa('Gravando o custo…');
+        if (res.errors?.length) { marcar('mdv', 'erro'); throw new Error(`Importação: ${res.errors.map((x) => `${x.sku || x.name}: ${x.reason}`).join('; ')}`); }
+        marcar('mdv', 'ok');
+        setEtapa('Gravando o custo…'); marcar('custo', 'fazendo');
         const prontos: { product: Product; copias: number }[] = [];
         for (const s of skus) {
             const prod = await productService.getBySku(s);
-            if (!prod) throw new Error(`${s} não apareceu no MdV depois da importação.`);
+            if (!prod) { marcar('custo', 'erro'); throw new Error(`${s} não apareceu no MdV depois da importação.`); }
             await entradaConferencia.gravarCusto(s, prod.id);
             prontos.push({ product: prod, copias: Math.max(1, quantidades[s] || 1) });
         }
+        marcar('custo', 'ok');
         setPendenteImport(null);
-        setFeito(`${sku} conferido: ativo no Bling e no MdV com o custo calculado. Etiquetas indo para a P50.`);
-        setFila(prontos); setBusca(null); setCodigo('');
+        // fotos e vídeo do Canva: nunca travam a Entrada (erro só informa)
+        setEtapa('Buscando fotos e vídeo no Canva…'); marcar('fotos', 'fazendo'); marcar('video', 'fazendo');
+        let nFotos = 0; let video: string = 'nao-encontrado'; let falhaMidia = '';
+        for (const x of prontos) {
+            try {
+                const m = await entradaConferencia.midia(x.product.id);
+                nFotos += m.fotos;
+                if (m.video === 'ok') video = 'ok'; else if (m.video === 'erro' && video !== 'ok') { video = 'erro'; falhaMidia = m.videoErro || ''; }
+            } catch (err) { falhaMidia = erroTexto(err); }
+        }
+        marcar('fotos', nFotos ? 'ok' : 'aviso', nFotos ? `${nFotos} foto(s) no MdV` : falhaMidia ? `não deu: ${falhaMidia}` : 'nenhum design com esse SKU no Canva: ficou a foto do Bling');
+        marcar('video', video === 'ok' ? 'ok' : 'aviso', video === 'ok' ? 'enviado' : video === 'erro' ? `não deu: ${falhaMidia}` : 'vídeo não encontrado');
+        setEtapa('');
+        setFeito(`${sku} conferido.`);
+        await imprimirConferindo(prontos); setBusca(null); setCodigo('');
     };
 
     const concluir = async () => {
         if (!p?.blingId || etapa) return;
         if (!categoryId) return setErro('Escolha (ou crie) a categoria.');
         for (const l of linhas) if (!(Number(l.quantidade) > 0)) return setErro(`Informe a quantidade de ${l.sku}.`);
-        setErro(''); setEtapa('Ativando no Bling…');
+        setErro(''); setEtapa('Ativando no Bling…'); setConcluida(''); setPassos(PASSOS_NOVO.map(x => ({ ...x }))); marcar('bling', 'fazendo');
         const quantidades = Object.fromEntries(linhas.map(l => [l.sku, Number(l.quantidade)]));
         const corpo = (l: Linha) => ({ blingId: l.blingId, precoSiteCents: reaisParaCents(l.precoSite), precoVendaCents: reaisParaCents(l.precoVenda),
             pesoKg: Number(l.pesoG) / 1000, ean: l.semEan ? undefined : l.ean.trim(), semEan: l.semEan });
         try {
             const variacao = p.formato === 'V';
             await entradaConferencia.concluir(variacao ? { blingId: p.blingId, loteId: loteId || null, variacoes: linhas.map(corpo) } : { ...corpo(linhas[0]), loteId: loteId || null });
+            marcar('bling', 'ok');
             const skus = linhas.map(l => l.sku);
             setPendenteImport({ sku: p.sku, skus, categoryId, quantidades });
             await importarEImprimir(p.sku, skus, categoryId, quantidades);
-        } catch (err) { setErro(erroTexto(err)); } finally { setEtapa(''); }
+        } catch (err) { setErro(erroTexto(err)); setPassos(ps => ps.map(x => (x.estado === 'fazendo' ? { ...x, estado: 'erro' as EstadoPasso } : x))); } finally { setEtapa(''); }
     };
     const tentarImportar = async () => {
         if (!pendenteImport || etapa) return;
@@ -137,12 +211,13 @@ export const ConferenciaBlingPanel: React.FC = () => {
         try { setPrevia(await entradaConferencia.reposicaoPrevia(reposicaoBody())); } catch (err) { setPrevia(null); setErro(erroTexto(err)); }
     };
     const confirmarReposicao = async () => {
-        if (!p?.id || etapa) return; setErro(''); setEtapa('Gravando o custo médio…');
+        if (!p?.id || etapa) return; setErro(''); setEtapa('Gravando o custo médio…'); setConcluida(''); setPassos(PASSOS_REPOSICAO.map(x => ({ ...x }))); marcar('custo', 'fazendo');
         try {
             const r = await entradaConferencia.reposicao(reposicaoBody());
             const prod = await productService.getById(p.id);
-            setFeito(`${p.sku}: custo médio ${centsParaReais(r.custoMedioCents)} gravado. Etiquetas indo para a P50.`);
-            if (prod) setFila([{ product: prod as Product, copias: Math.max(1, Number(rep.quantidade)) }]);
+            marcar('custo', 'ok', `custo médio ${centsParaReais(r.custoMedioCents)}`);
+            setFeito(`${p.sku}: custo médio ${centsParaReais(r.custoMedioCents)} gravado.`);
+            if (prod) await imprimirConferindo([{ product: prod as Product, copias: Math.max(1, Number(rep.quantidade)) }]);
             setBusca(null); setCodigo(''); setPrevia(null);
         } catch (err) { setErro(erroTexto(err)); } finally { setEtapa(''); }
     };
@@ -182,7 +257,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
         <div className="bg-white border border-emerald-200 rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2 text-emerald-800 font-semibold"><PackageCheck size={18} /> Conferência da chegada</div>
             <form onSubmit={buscar} className="flex gap-2">
-                <input value={codigo} onChange={e => setCodigo(e.target.value)} placeholder="Bipe a caixa ou digite o SKU (ex.: LEY-28)" className={campo} autoComplete="off" />
+                <input ref={inputRef} value={codigo} onChange={e => setCodigo(e.target.value)} placeholder="Bipe a caixa ou digite o SKU (ex.: LEY-28)" className={campo} autoComplete="off" />
                 <button type="submit" disabled={buscando || !codigo.trim()} className="px-3 py-1.5 rounded-md bg-emerald-600 text-white text-sm disabled:opacity-50 flex items-center gap-1">
                     {buscando ? <Loader2 size={16} className="animate-spin" /> : <ScanLine size={16} />} Buscar
                 </button>
@@ -265,9 +340,28 @@ export const ConferenciaBlingPanel: React.FC = () => {
             {pendenteImport && !etapa && (
                 <button type="button" onClick={tentarImportar} className="px-3 py-1.5 rounded-md border border-amber-400 bg-amber-50 text-amber-900 text-sm">Importar de novo ({pendenteImport.sku})</button>
             )}
+            {passos.length > 0 && (
+                <ol className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm space-y-1" aria-label="Passos da entrada">
+                    {passos.map(x => (
+                        <li key={x.id} className={x.estado === 'erro' ? 'text-red-700' : x.estado === 'aviso' ? 'text-amber-800' : x.estado === 'espera' ? 'text-slate-400' : ''}>
+                            {ICONE[x.estado]} {x.texto}{x.det ? <span className="text-slate-500"> · {x.det}</span> : null}
+                        </li>
+                    ))}
+                    {concluida && <li className="pt-1 font-semibold text-emerald-700">{concluida}</li>}
+                </ol>
+            )}
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <span>🏷️ Rolo da P50: {rolo?.conhecido ? <b className={(rolo.restantes ?? 0) <= 30 ? 'text-red-600' : ''}>restam {rolo.restantes}</b> : 'sem contagem'}</span>
+                <button type="button" onClick={() => trocarRolo({ capacidade: rolo?.padrao || 320 })} className="px-2 py-0.5 rounded border border-slate-300">Troquei o rolo ({rolo?.padrao || 320})</button>
+                <input value={ajuste} onChange={e => setAjuste(e.target.value.replace(/\D/g, ''))} placeholder="restam…" inputMode="numeric" className="w-20 rounded border border-slate-300 px-1 py-0.5" />
+                <button type="button" disabled={!ajuste} onClick={() => trocarRolo({ restantes: Number(ajuste) })} className="px-2 py-0.5 rounded border border-slate-300 disabled:opacity-50">Ajustar</button>
+            </div>
+            {roloAviso && <p role="alert" className="text-sm text-amber-700">⚠️ {roloAviso}</p>}
             {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
             {feito && <p role="status" className="text-sm text-emerald-700">✅ {feito}</p>}
-            <LabelPrintModal isOpen={!!etiqueta} product={etiqueta?.product || null} initialCopies={etiqueta?.copias} autoPrint={etiqueta?.auto} onClose={() => setEtiqueta(null)} />
+            <LabelPrintModal isOpen={!!etiqueta} product={etiqueta?.product || null} initialCopies={etiqueta?.copias} autoPrint={etiqueta?.auto}
+                onClose={() => { setEtiqueta(null); void carregarRolo(); }}
+                onPrinted={() => { setRoloAviso(''); window.setTimeout(() => { setEtiqueta(null); void carregarRolo(); }, 1500); }} />
         </div>
     );
 };

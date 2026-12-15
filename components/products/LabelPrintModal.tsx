@@ -15,6 +15,8 @@ interface LabelPrintModalProps {
     initialCopies?: number;
     /** entrada-conferencia-v1: manda sozinho para a impressora da central (P50) assim que abre. Sem central, só abre. */
     autoPrint?: boolean;
+    /** rolo-p50-loja-v1: chamado quando a central aceita o trabalho (a Entrada fecha a janela e volta para o próximo produto). */
+    onPrinted?: () => void;
 }
 
 interface LabelSize {
@@ -394,7 +396,7 @@ function buildPdf(opts: RenderOpts & { copies: number }): jsPDF {
     return doc;
 }
 
-export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClose, product, initialCopies, autoPrint = false }) => {
+export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClose, product, initialCopies, autoPrint = false, onPrinted }) => {
     const [labelName, setLabelName] = useState(product?.name || '');
     const [labelPrice, setLabelPrice] = useState(product ? (product.price_retail / 100).toFixed(2) : '');
     const [showPrice, setShowPrice] = useState(true);
@@ -538,6 +540,7 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
                 const job = await centralPrintingService.submit(pending.pdf, destination, labelName || product.name, settings, pending.key);
                 if (pendingPrint.current?.key === pending.key) setCentralJob(job);
                 setCentralError('');
+                onPrinted?.();
                 return;
             }
             const doc = buildPdf({

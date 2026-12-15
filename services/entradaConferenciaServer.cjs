@@ -91,7 +91,7 @@ function sugerirCategoria(nome, produtos, cats) {
   return { id: melhor.id, caminho: caminho(cats, melhor.id), motivo: `${melhor.produtos} produto(s) parecido(s) no MdV estão nessa categoria` };
 }
 
-function createEntradaConferencia({ pool, bling, manualCost, logger = console, pausaMs = 400 } = {}) {
+function createEntradaConferencia({ pool, bling, manualCost, logger = console, pausaMs = 400, fetchFn = globalThis.fetch } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
   if (!bling || typeof bling.get !== 'function' || typeof bling.put !== 'function') throw new Error(`${MARK}: falta o cliente do Bling`);
   const q = async (sql, params) => { const [rows] = await pool.query(sql, params); return rows || []; };
@@ -113,6 +113,9 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     // v2: itens dos pedidos do site no lote (preço do site já preenchido na tela)
     const [cols] = await pool.query("SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='entrada_lotes' AND COLUMN_NAME='itens'");
     if (!cols?.length) await pool.query('ALTER TABLE entrada_lotes ADD COLUMN itens JSON NULL');
+    // v3 (entrada-descricao-v1): a Débora reescreve a descrição do MdV depois da conferência (antes de ir para os marketplaces)
+    const [c2] = await pool.query("SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='entrada_conferencias' AND COLUMN_NAME='descricao_mdv_em'");
+    if (!c2?.length) await pool.query('ALTER TABLE entrada_conferencias ADD COLUMN descricao_mdv_em DATETIME NULL, ADD COLUMN descricao_antes MEDIUMTEXT NULL, ADD COLUMN descricao_nota VARCHAR(160) NULL');
   })().catch((e) => { pronto = null; throw e; }));
 
   async function lotes() {
@@ -341,7 +344,137 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const note = `Entrada: site R$ ${(c.preco_site_cents / 100).toFixed(2)} + 10% imposto + frete ${(Number(c.taxa_frete) * 100).toFixed(2)}%`;
     const r = await manualCost.updateCost(productId, { cost_cents: Number(c.custo_cents), expected_cost_cents: atual, note }, { customerId: null, context: 'entrada_conferencia' });
     await pool.query('UPDATE entrada_conferencias SET product_id=?, custo_gravado_em=NOW() WHERE id=?', [productId, c.id]);
+    avisarDebora(); // entrada-descricao-v1
     return { ok: true, custoCents: Number(c.custo_cents), resultado: r || null };
+  }
+
+  // ---------- entrada-descricao-v1 (15/12/2026, dono: "antes de importar para os marketplaces, já deve corrigir a descrição";
+  // "já corrige e deixa completa"). A Débora (painel do CCE) lê os produtos conferidos com a descrição ainda do fornecedor e grava a dela.
+  // Sem aprovação do dono (melhoria de descrição não precisa dele). Guarda a descrição de antes na própria conferência.
+  // Enquanto não grava (até 1 dia), os candidatos do ML e da Shopee deixam o produto de fora (SQL_DESCRICAO_PENDENTE).
+  async function descricoesPendentes(qry = {}) {
+    await ensure();
+    const lim = Math.min(20, Math.max(1, inteiro(qry.limite) || 5));
+    const rows = await q(`SELECT c.id conferencia_id, c.product_id, p.sku, p.name, p.description, p.ean, p.weight_kg, p.parent_id, p.category_id,
+        b.name brand_name, cat.name categoria
+      FROM entrada_conferencias c JOIN products p ON p.id = c.product_id
+      LEFT JOIN brands b ON b.id = p.brand_id LEFT JOIN categories cat ON cat.id = p.category_id
+      WHERE c.product_id IS NOT NULL AND c.descricao_mdv_em IS NULL AND c.criado_em > NOW() - INTERVAL 3 DAY
+      ORDER BY c.id LIMIT ${lim}`);
+    return rows.map((r) => ({ conferenciaId: Number(r.conferencia_id), productId: String(r.product_id), sku: String(r.sku), nome: txt(r.name, 300),
+      marca: txt(r.brand_name, 120) || null, categoria: txt(r.categoria, 120) || null, ean: r.ean || null, pesoKg: r.weight_kg == null ? null : Number(r.weight_kg),
+      descricaoAtual: String(r.description || '').slice(0, 12000) }));
+  }
+  async function gravarDescricao(b = {}) {
+    await ensure();
+    const id = inteiro(b.conferenciaId); const productId = txt(b.productId, 36);
+    const [c] = await q('SELECT id, product_id, descricao_mdv_em FROM entrada_conferencias WHERE id=? LIMIT 1', [id]);
+    if (!c || String(c.product_id) !== productId) throw fail('Conferência não confere com o produto.', 409);
+    if (c.descricao_mdv_em) return { ok: true, jaFeita: true };
+    if (b.modo === 'pular') {
+      await pool.query('UPDATE entrada_conferencias SET descricao_mdv_em=NOW(), descricao_nota=? WHERE id=?', [txt(`pulada: ${b.motivo || ''}`, 160), id]);
+      return { ok: true, pulada: true };
+    }
+    const html = String(b.html || '').trim();
+    if (html.length < 80 || html.length > 20000) throw fail('Descrição fora do tamanho (80 a 20.000).');
+    if (/<\s*(script|iframe|style|object|embed)\b|\son\w+\s*=|javascript:/i.test(html)) throw fail('Descrição com código não permitido.');
+    const [p] = await q('SELECT description FROM products WHERE id=? LIMIT 1', [productId]);
+    if (!p) throw fail('Produto não encontrado.', 404);
+    const antes = String(p.description || '');
+    await pool.query('UPDATE products SET description=? WHERE id=?', [html, productId]);
+    await pool.query('UPDATE entrada_conferencias SET descricao_mdv_em=NOW(), descricao_antes=?, descricao_nota=? WHERE id=?', [antes, txt(b.nota, 160) || null, id]);
+    return { ok: true };
+  }
+  // ---------- entrada-midia-v1 (15/12/2026, dono: "no MdV só apareceu uma foto; no Canva tem mais fotos desse produto; era para ter
+  // puxado todas as fotos e o vídeo, se tiver"). A Vivi (painel do CCE, app "Vivi MdV" do Canva) exporta o design com o SKU no fim do nome:
+  // PNG de todas as páginas (página 1 = principal) e o MP4 do design com "vídeo" no nome. Aqui as fotos viram as fotos do produto no MdV
+  // (rota de upload de imagem do produto) e o vídeo vai para o Synology como <SKU>.mp4 (o upload já liga o video_url pelo SKU).
+  // Sem design: nada muda (fica a foto do Bling). Vídeo nunca trava nada.
+  const PAINEL = () => String(process.env.PAINEL_URL || 'https://servidor.mercadodovale.com.br').replace(/\/+$/, '');
+  const LOCAL = () => `http://127.0.0.1:${process.env.PORT || 4000}`;
+  const HOST_CANVA = /(^|\.)(canva\.com|canva-export\.com|amazonaws\.com|cloudfront\.net)$/i;
+  async function baixar(url, max) {
+    let u; try { u = new URL(String(url)); } catch { throw fail('endereço do Canva inválido', 502); }
+    if (u.protocol !== 'https:' || !HOST_CANVA.test(u.hostname)) throw fail('endereço fora do Canva', 502);
+    const r = await fetchFn(u.href, { signal: AbortSignal.timeout(120000) });
+    if (!r.ok) throw fail(`o Canva não entregou o arquivo (${r.status})`, 502);
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (!buf.length || buf.length > max) throw fail('arquivo do Canva vazio ou grande demais', 502);
+    return buf;
+  }
+  async function enviarArquivo(caminho, nome, tipo, buf) {
+    const fd = new FormData(); fd.append('file', new Blob([buf], { type: tipo }), nome);
+    const r = await fetchFn(`${LOCAL()}${caminho}`, { method: 'POST', headers: { 'x-sync-key': String(process.env.SYNC_SECRET || '') }, body: fd, signal: AbortSignal.timeout(170000) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw fail(`upload recusado (${r.status}${d?.error ? `: ${d.error}` : ''})`, 502);
+    return d;
+  }
+  async function midiaCanva(b = {}) {
+    const productId = txt(b.productId, 36);
+    const [p] = await q('SELECT id, sku, images FROM products WHERE id=? LIMIT 1', [productId]);
+    if (!p) throw fail('Produto não encontrado.', 404);
+    const r = await fetchFn(`${PAINEL()}/api/vivi/midia`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sku: p.sku }), signal: AbortSignal.timeout(170000) });
+    const m = await r.json().catch(() => ({}));
+    if (!r.ok) throw fail(`Canva: ${m?.erro || r.status}`, 502);
+    const out = { sku: p.sku, design: m.designFoto?.titulo || null, fotos: 0, video: m.designVideo ? 'enviando' : 'nao-encontrado', videoDesign: m.designVideo?.titulo || null };
+    const fotos = Array.isArray(m.fotos) ? m.fotos.slice(0, 15) : [];
+    if (fotos.length) {
+      const urls = [];
+      for (let i = 0; i < fotos.length; i++) {
+        const buf = await baixar(fotos[i], 25 * 1024 * 1024);
+        const d = await enviarArquivo(`/products/${encodeURIComponent(productId)}/upload-image`, `canva-${i + 1}.png`, 'image/png', buf);
+        if (d?.url) urls.push(String(d.url));
+      }
+      if (urls.length) {
+        await pool.query('UPDATE products SET images=?, image_url=? WHERE id=?', [JSON.stringify(urls), urls[0], productId]);
+        out.fotos = urls.length;
+      }
+    }
+    if (m.video) {
+      try {
+        const buf = await baixar(m.video, 300 * 1024 * 1024);
+        await enviarArquivo('/synology/upload?folder=videos', `${String(p.sku).replace(/\s+/g, '')}.mp4`, 'video/mp4', buf);
+        out.video = 'ok';
+      } catch (e) { out.video = 'erro'; out.videoErro = e.message; }
+    }
+    return out;
+  }
+  /** Avisa o painel que a conferência gravou: a Débora corrige a descrição do MdV na hora. Nunca trava a Entrada. */
+  function avisarDebora() {
+    fetchFn(`${PAINEL()}/api/debora/entrada`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, signal: AbortSignal.timeout(10000) }).catch(() => {});
+  }
+
+  // ---------- rolo-p50-loja-v1 (15/12/2026, dono: "antes de mandar imprimir tem que ver se tem a quantidade de etiqueta para imprimir").
+  // A P50 da loja ("P50 Printer", impressão central pelo Lenovo) não tinha contador. Conta = soma das páginas (1 página = 1 etiqueta)
+  // dos trabalhos enviados à impressora depois da última troca/ajuste do rolo (tabela central_print_rolls). Sem troca registrada = desconhecido.
+  const ROLO_PADRAO = 320;
+  async function ensureRolo() {
+    await pool.query(`CREATE TABLE IF NOT EXISTS central_print_rolls (id BIGINT AUTO_INCREMENT PRIMARY KEY, printer_name VARCHAR(120) NOT NULL,
+      capacidade INT NOT NULL, trocado_em DATETIME NOT NULL, por VARCHAR(120) NULL, KEY idx_printer (printer_name, trocado_em)) DEFAULT CHARSET=utf8mb4`);
+  }
+  async function rolo(qry = {}) {
+    await ensureRolo();
+    const printer = txt(qry.printer, 120) || 'P50 Printer';
+    const [r] = await q('SELECT capacidade, trocado_em FROM central_print_rolls WHERE printer_name=? ORDER BY trocado_em DESC, id DESC LIMIT 1', [printer]);
+    if (!r) return { printer, conhecido: false, padrao: ROLO_PADRAO };
+    const [u] = await q(`SELECT COALESCE(SUM(pages),0) usadas FROM central_print_jobs WHERE printer_name=? AND created_at >= ? AND status IN ('queued','reserved','sending','submitted','uncertain')`, [printer, r.trocado_em]);
+    const usadas = Number(u?.usadas) || 0; const capacidade = Number(r.capacidade);
+    return { printer, conhecido: true, capacidade, usadas, restantes: Math.max(0, capacidade - usadas), trocadoEm: r.trocado_em, padrao: ROLO_PADRAO };
+  }
+  /** "Troquei o rolo" (capacidade, padrão 320) ou "Ajustar: restam N" (restantes). Conta de novo a partir de agora. */
+  async function trocarRolo(b = {}, por = '') {
+    await ensureRolo();
+    const printer = txt(b.printer, 120) || 'P50 Printer';
+    const n = inteiro(b.restantes ?? b.capacidade ?? ROLO_PADRAO);
+    if (!(n >= 0 && n <= 10000)) throw fail('Quantidade do rolo inválida (0 a 10.000).');
+    await pool.query('INSERT INTO central_print_rolls (printer_name, capacidade, trocado_em, por) VALUES (?,?,NOW(),?)', [printer, n, txt(por, 120) || null]);
+    return rolo({ printer });
+  }
+  function chaveAgente(req) {
+    const certa = Buffer.from(String(process.env.MDV_MONITOR_KEY || ''));
+    const veio = Buffer.from(String(req.headers['x-agent-key'] || ''));
+    return certa.length > 0 && veio.length === certa.length && require('node:crypto').timingSafeEqual(veio, certa);
   }
 
   function register(fastify, { requireAdminBearerToken, getAuth } = {}) {
@@ -359,9 +492,17 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/admin/entrada/conferencia/categoria-bling', opts, responder((req) => criarCategoriaBling(req.body || {})));
     fastify.get('/admin/entrada/conferencia/lotes', opts, responder(async () => ({ lotes: await lotes() })));
     fastify.post('/admin/entrada/conferencia/lotes', opts, responder(async (req) => ({ lote: await criarLote(req.body || {}) })));
+    fastify.post('/admin/entrada/conferencia/midia', opts, responder((req) => midiaCanva(req.body || {})));
+    fastify.get('/admin/entrada/rolo', opts, responder((req) => rolo(req.query || {})));
+    fastify.post('/admin/entrada/rolo', opts, responder(async (req) => trocarRolo(req.body || {}, await quem(req))));
+    const agente = (fn) => responder(async (req) => { if (!chaveAgente(req)) throw fail('chave inválida', 401); return fn(req); });
+    fastify.get('/agent/monitor/entrada/descricoes', agente(async (req) => ({ itens: await descricoesPendentes(req.query || {}) })));
+    fastify.post('/agent/monitor/entrada/descricao', agente((req) => gravarDescricao(req.body || {})));
   }
 
-  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, register };
+  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, register };
 }
 
-module.exports = { MARK, createEntradaConferencia, precoSiteDoLote, custoCents, custoMedioCents, taxaFrete, gtinValido, sugerirCategoria, tokens, origemDe, nfsDe, IMPOSTO };
+/** Produtos com a descrição da Entrada ainda por fazer (até 1 dia): os candidatos do ML e da Shopee esperam a Débora. */
+const SQL_DESCRICAO_PENDENTE = `NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)`;
+module.exports = { MARK, SQL_DESCRICAO_PENDENTE, createEntradaConferencia, precoSiteDoLote, custoCents, custoMedioCents, taxaFrete, gtinValido, sugerirCategoria, tokens, origemDe, nfsDe, IMPOSTO };
