@@ -11,6 +11,10 @@ interface LabelPrintModalProps {
     isOpen: boolean;
     onClose: () => void;
     product: Product | null;
+    /** entrada-conferencia-v1: quantidade de etiquetas já preenchida (ex.: as unidades que entraram). */
+    initialCopies?: number;
+    /** entrada-conferencia-v1: manda sozinho para a impressora da central (P50) assim que abre. Sem central, só abre. */
+    autoPrint?: boolean;
 }
 
 interface LabelSize {
@@ -390,7 +394,7 @@ function buildPdf(opts: RenderOpts & { copies: number }): jsPDF {
     return doc;
 }
 
-export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClose, product }) => {
+export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClose, product, initialCopies, autoPrint = false }) => {
     const [labelName, setLabelName] = useState(product?.name || '');
     const [labelPrice, setLabelPrice] = useState(product ? (product.price_retail / 100).toFixed(2) : '');
     const [showPrice, setShowPrice] = useState(true);
@@ -464,9 +468,9 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
             setLabelName(product.name);
             setLabelPrice((product.price_retail / 100).toFixed(2));
             setBarcodeValue(product.eans && product.eans.length > 0 ? product.eans[0] : product.sku);
-            setCopies(1);
+            setCopies(Math.max(1, Math.min(MAX_COPIES, Math.floor(initialCopies || 1)))); // entrada-conferencia-v1
         }
-    }, [product]);
+    }, [product, initialCopies]);
 
     const size = useMemo(
         () => labelSizes.find((template) => template.id === sizeId) || null,
@@ -474,6 +478,17 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
     );
 
     const stockQty = product?.stock_quantity ?? 0;
+
+    // entrada-conferencia-v1: impressão automática (uma vez por abertura) quando a central (P50) já foi escolhida.
+    const handlePrintRef = React.useRef<() => Promise<void>>(async () => {});
+    const autoPrintDone = React.useRef(false);
+    React.useEffect(() => { if (!isOpen) autoPrintDone.current = false; }, [isOpen]);
+    React.useEffect(() => {
+        if (!isOpen || !autoPrint || autoPrintDone.current || !product || !size || printDestination === 'local') return;
+        if (initialCopies && copies !== Math.max(1, Math.min(MAX_COPIES, Math.floor(initialCopies)))) return;
+        autoPrintDone.current = true;
+        void handlePrintRef.current();
+    }, [isOpen, autoPrint, product?.id, size, printDestination, copies, initialCopies]);
 
     if (!isOpen || !product) return null;
 
@@ -549,6 +564,8 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
             setIsGenerating(false);
         }
     };
+
+    handlePrintRef.current = handlePrint;
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

@@ -1372,6 +1372,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // entrada-conferencia-v1: Entrada do MdV conclui o pré-cadastro do Bling (módulo novo + 1 bloco no server.js)
+  if (process.argv.includes('--entrada-conferencia-only') || process.argv.includes('--entrada-conferencia-check')) {
+    await require('./scripts/deploy-entrada-conferencia.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--entrada-conferencia-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // leitor-pc-v1: celular vira leitor de código do PC (módulo novo + 1 linha no server.js)
   if (process.argv.includes('--leitor-pc-only') || process.argv.includes('--leitor-pc-check')) {
     await require('./scripts/deploy-leitor-pc.cjs').deploy({appDir,apiProc,exec,root:__dirname,

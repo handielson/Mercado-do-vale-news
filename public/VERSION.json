@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1194-imei-15-digitos",
-  "date": "2026-12-14",
+  "version": "v1.2.1195-entrada-conferencia",
+  "date": "2026-12-15",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1157-pre-cadastro-descricao",
-  "release_vps": "/var/www/mdv-site/releases/20261213-160710-v1151-ordem-marcas",
+  "tag": "v1.2.1195-entrada-conferencia",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Pré-cadastro do Bling ganha os modos 'ler' e 'descricao' (pre-cadastro-v4): a Débora do painel escreve a descrição dos produtos novos (inativos) no Bling; produto ativo ou já com descrição não é tocado; as fotos voltam no PUT.",
+  "summary": "Entrada: conferência da chegada do pré-cadastro do Bling (entrada-conferencia-v1) — bipa o SKU, completa quantidade, preço do site, preço de venda, peso, EAN e categoria sugerida; ativa no Bling, importa no MdV, grava o custo (site + 10% imposto + frete do lote) e manda as etiquetas para a P50.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70

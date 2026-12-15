@@ -1,4 +1,10 @@
 
+## v1.2.1195-entrada-conferencia — 2026-12-15
+- Entrada: painel "Conferência da chegada" — produto do pré-cadastro do Bling (inativo) é completado na tela (quantidade, preço do site, preço de venda, peso, EAN ou sem EAN, categoria sugerida) e, ao concluir, é ativado no Bling, importado no MdV e recebe o custo = site + 10% de imposto + frete do lote diluído pelo valor.
+- Lotes de frete na própria tela (frete pago ÷ valor dos produtos; NFs do lote).
+- Etiquetas: saem sozinhas na P50 com a quantidade que chegou; produto que já existe no MdV imprime as etiquetas pelo mesmo painel.
+- API: /admin/entrada/conferencia/* (services/entradaConferenciaServer.cjs).
+
 ## v1.2.1194-imei-15-digitos — 2026-12-14
 - Entrada (Bipar): campos de IMEI 1 e IMEI 2 aceitam só números e no máximo 15 dígitos.
 - Dados: IMEI 2 do A07 Verde serial TGSA582G8000 corrigido (estava com o IMEI 2 de outro aparelho).

@@ -7,6 +7,7 @@ import { ManualEntryTab } from '../../../components/entrada/ManualEntryTab';
 import { PhotoEntryTab } from '../../../components/entrada/PhotoEntryTab';
 import { FixedVariation, loadFixedVariation } from '../../../components/entrada/FixedVariationCard';
 import { BarcodeProductLookup } from '../../../components/entrada/BarcodeProductLookup';
+import { ConferenciaBlingPanel } from '../../../components/entrada/ConferenciaBlingPanel'; // entrada-conferencia-v1
 import { EntryListPanel, EntryLine, EntryResult, EntryState } from '../../../components/entrada/EntryListPanel';
 import { EMPTY_COST_LOCATION, type CostLocation } from '../../../components/entrada/EntryLockFields';
 import type { SmartphonePhotoIntake } from '../../../types/smartphone-photo-intake';
@@ -289,6 +290,9 @@ export const CatalogEntryPage: React.FC = () => {
     return (
         <div className="space-y-4 max-w-5xl mx-auto">
             <h1 className="text-2xl font-bold text-gray-800">Entrada</h1>
+
+            {/* entrada-conferencia-v1: chegada de produto do pré-cadastro do Bling (e etiquetas do que já existe) */}
+            <ConferenciaBlingPanel />
 
             {showOldDraft && (
                 <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
