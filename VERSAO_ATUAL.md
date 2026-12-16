@@ -1,3 +1,6 @@
+## v1.2.1230-ultima-compra-data — 2026-12-16
+- Correção: o "Último preço comprado" aparecia "—" porque a lista de aparelhos traz a data como "created"; agora lê esse campo.
+
 ## v1.2.1229-ultima-compra — 2026-12-16
 - Página do modelo (celular): cada versão mostra o "Último preço comprado", o custo do aparelho que entrou por último (vendido ou não), com a data de entrada.
 - Popup 🚀 da fila: cada linha traz o SKU e o nome do produto.

@@ -155,6 +155,7 @@ test('promoção grava só os três campos do cadastro, pelo PATCH parcial do pr
   ]);
   assert.deepEqual(u, { cents: 105800, at: '2026-12-11T15:48:09.000Z' });
   assert.equal(lastPurchase([]), null);
+  assert.equal(lastPurchase([{ costValue: 0, raw: { cost_price: 70000, created: '2026-12-01T10:00:00Z' } }]).cents, 70000, 'unitService: campo created');
   const tela = fs.readFileSync('components/products/ModelVersionFinancials.tsx', 'utf8');
   assert.match(tela, /Último preço comprado<\/dt><dd className="text-sm font-bold text-slate-900">\{money\(row\.lastPurchaseCents\)\}/);
 }

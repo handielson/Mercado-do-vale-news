@@ -149,7 +149,7 @@ export function lastPurchase(units = []) {
   for (const unit of units || []) {
     const raw = unit?.raw || {};
     const cents = Number(raw.cost_price) > 0 ? Number(raw.cost_price) : Number(unit?.costValue) > 0 ? Number(unit.costValue) : 0;
-    const at = Date.parse(raw.purchased_at || raw.received_at || raw.created_at || '');
+    const at = Date.parse(raw.purchased_at || raw.received_at || raw.created_at || raw.created || ''); // unitService devolve "created"
     if (!(cents > 0) || !Number.isFinite(at)) continue;
     if (!best || at > best.at) best = { cents: Math.round(cents), at };
   }
