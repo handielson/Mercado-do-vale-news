@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1220-entrada-inativo",
+  "version": "v1.2.1221-etiqueta-direta",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1220-entrada-inativo",
-  "release_vps": "/var/www/mdv-site/releases/20261216-181634-v1220-entrada-inativo",
+  "tag": "v1.2.1221-etiqueta-direta",
+  "release_vps": "/var/www/mdv-site/releases/20261216-184610-v1221-etiqueta-direta",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada: produto inativo no Bling e fora do MdV é conferido mesmo sem a marca de pré-cadastro; a observação do Bling só é trocada quando é a do pré-cadastro (entrada-inativo-v1). Lote \"Capas25 #42380 (09/12) · frete PAC\" gravado (25 itens, frete 12,49%).",
+  "summary": "Entrada: as etiquetas vão direto para a P50, sem abrir a janela (etiqueta-direta-v1); o rolo da P50 usa a contagem do Edu das Etiquetas no painel (rolo-painel-v1, painel 1.120.0). Débora: nas Dúvidas comuns a resposta vem na linha de baixo com \"- \".",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -104,7 +104,7 @@
     "shopee_equipe": "Fase 2 da Shopee no ar (painel 1.70.x). Rotina DESLIGADA até o dono aprovar #356/#357 (#358 precisa da Capacidade da Bateria). Ligar: node ~/painel-servidor/scripts/shopee.js ligar.",
     "shopee_video_lote": "Lote de vídeos rodando na VPS (tmp/shopee-video-lote.log/.json); no fim, rodar de novo para os erros e mandar a planilha dos que ficaram sem vídeo ao dono.",
     "shopee_kits_cores": "Famílias de kits criadas no Bling e no MdV em 10/12 (9 pais, 42 cores). Publicar na Shopee por POST /agent/monitor/shopee/kit/familia/publicar {parentId}; os soltos sem venda saem antes (trava contra duplicado).",
-    "rolo_p50_loja": "Rolo da P50 da loja começa sem contagem: o dono clica em \"Troquei o rolo\" ou \"Ajustar: restam N\" na Entrada.",
+    "rolo_p50_loja": "Resolvido em 16/12 (v1.2.1221): a Entrada usa a contagem do Edu (painel); a tabela central_print_rolls fica só de reserva.",
     "ml_flex_producao": "ML Flex (GLAMIR): 896 de 902 ativos com Flex em 15/12; 6 com prazo de produção (kits de Natal e réguas personalizadas) ficam fora por decisão do dono.",
     "tiktok_equipe": "Equipe do TikTok LIGADA em 16/12 (painel 1.113.0, teto 10/dia, 3 propostas esperando). 5 reprovados por Anatel sem número ficam fora até a Cida achar (data/tiktok.json semCertificado). Desligar: node ~/painel-servidor/scripts/tiktok.js desligar.",
     "ml_preco_abaixo": "147 anúncios do ML ficam abaixo de 20% com e sem Flex (maioria preço menor que o custo, ex. capinhas R$ 19,99 com custo R$ 25): corrigir preço no ML (Paulo/reajuste) ou o custo no cadastro.",
@@ -121,14 +121,16 @@
   "changed_files": [
     "services/entradaConferenciaServer.cjs",
     "components/entrada/ConferenciaBlingPanel.tsx",
-    "tmp-tests/entrada-ean.test.cjs",
+    "components/products/LabelPrintModal.tsx",
+    "tmp-tests/etiqueta-direta.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1220-entrada-inativo.md"
+    "docs/versoes/2026-12-16-v1.2.1221-etiqueta-direta.md"
   ],
   "validations": [
-    "entrada-ean + entrada-conferencia 28/28",
-    "Lote 15/12 no Bling: 53 pré-cadastro, 7 inativos sem marca, 16 ativos (6 já no MdV), 23 fora do Bling"
+    "etiqueta-direta + entrada-conferencia + entrada-ean 31/31",
+    "painel 1.120.0: 953/953 (+ duvidas-traco-1120)",
+    "VPS → painel /api/agente/rolo-p50: 200, restam 158 de 320"
   ],
   "site_release": {
     "status": "publicada",
@@ -312,10 +314,10 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.119.0",
-    "note": "cert-caixa-v1: a Cida lê o número da caixa no Bling e confere a Anatel na base oficial."
+    "version": "1.120.0",
+    "note": "rolo-painel-v1 (rotas /api/agente/rolo-p50) e duvidas-traco-v1 (Débora)."
   },
-  "previous_release": "v1.2.1219-entrada-preco-lote (site + API).",
+  "previous_release": "v1.2.1220-entrada-inativo (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

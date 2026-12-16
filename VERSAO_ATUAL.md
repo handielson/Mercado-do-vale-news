@@ -1,3 +1,9 @@
+## v1.2.1221-etiqueta-direta — 2026-12-16
+- Entrada: as etiquetas saem direto na P50, sem abrir a janela; a tela já volta para o próximo produto.
+- Rolo sem etiqueta suficiente: aviso e botão "Imprimir agora"; "Troquei o rolo" já manda as que estavam esperando.
+- A contagem do rolo é a do Edu das Etiquetas (painel), a mesma que já estava ativa.
+- Débora: nas Dúvidas comuns, pergunta numa linha e a resposta embaixo começando com "- ".
+
 ## v1.2.1220-entrada-inativo — 2026-12-16
 - Entrada: produto inativo no Bling que ainda não está no MdV é conferido mesmo sem a marca de pré-cadastro.
 - A observação que já existia no Bling não é apagada (só a do pré-cadastro é trocada).

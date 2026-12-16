@@ -396,6 +396,31 @@ function buildPdf(opts: RenderOpts & { copies: number }): jsPDF {
     return doc;
 }
 
+/**
+ * etiqueta-direta-v1 (16/12/2026, dono: "imprima e fecha, acho até que não precisa abrir, só mandar o comando e seguir com o cadastro").
+ * Manda as etiquetas de um produto direto para a P50 da central, sem abrir a janela: mesmo modelo (tamanho preferido),
+ * mesmo PDF e mesma central que o botão "Imprimir Agora" usa.
+ */
+export async function imprimirEtiquetaDireto(product: Product, copias: number): Promise<PrintJob> {
+    const items = await centralPrintingService.destinations();
+    const destination = items.find(d => d.name === 'P50 Printer');
+    if (!destination) throw new Error('A P50 não está disponível na central de impressão (Lenovo).');
+    const response = await labelPrintTemplatesService.get();
+    const templates: LabelSize[] = Array.isArray(response?.templates) ? response.templates : [];
+    const preferido = getPreferredLabelSizeId();
+    const size = templates.find(t => t.id === preferido) || templates[0];
+    if (!size) throw new Error('Nenhum modelo de etiqueta foi configurado no sistema.');
+    if (!supportsPrintSize(destination, size.width, size.height)) throw new Error('O driver no Lenovo não oferece este tamanho de etiqueta.');
+    const safeCopies = Math.max(1, Math.min(MAX_COPIES, Math.floor(copias || 1)));
+    const labelName = product.name;
+    const labelPrice = (product.price_retail / 100).toFixed(2);
+    const barcodeValue = product.eans && product.eans.length > 0 ? product.eans[0] : product.sku;
+    const showPrice = true;
+    const settings = { ...size, widthMm: size.width, heightMm: size.height, pages: safeCopies, labelName, labelPrice, showPrice, barcodeValue, sku: product.sku };
+    const pdf = buildPdf({ size, copies: safeCopies, labelName, sku: product.sku, showPrice, labelPrice, barcodeValue }).output('blob');
+    return centralPrintingService.submit(pdf, destination, labelName, settings, crypto.randomUUID());
+}
+
 export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClose, product, initialCopies, autoPrint = false, onPrinted }) => {
     const [labelName, setLabelName] = useState(product?.name || '');
     const [labelPrice, setLabelPrice] = useState(product ? (product.price_retail / 100).toFixed(2) : '');

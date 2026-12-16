@@ -4,7 +4,7 @@ import { entradaConferencia, ConferenciaBusca, LoteFrete, ReposicaoPrevia, RoloP
 import { categoryService } from '../../services/categories';
 import { productService } from '../../services/products';
 import { findBlingProductByExactSku, importBlingProducts, DEFAULT_ENABLED_FIELDS } from '../../services/blingService';
-import { LabelPrintModal } from '../products/LabelPrintModal';
+import { LabelPrintModal, imprimirEtiquetaDireto } from '../products/LabelPrintModal';
 import type { Product } from '../../types/product';
 
 // entrada-conferencia-v1 (15/12/2026). Dono: "não quero fazer por aqui, temos que fazer por lá".
@@ -60,7 +60,9 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const [erro, setErro] = useState('');
     const [pendenteImport, setPendenteImport] = useState<{ sku: string; skus: string[]; categoryId: string; quantidades: Record<string, number> } | null>(null);
     const [feito, setFeito] = useState('');
-    const [fila, setFila] = useState<{ product: Product; copias: number; auto: boolean }[]>([]);
+    // etiqueta-direta-v1: etiquetas que esperam o rolo (sem contagem ou faltando etiqueta). Saem sem abrir janela.
+    const [pendentes, setPendentes] = useState<{ product: Product; copias: number }[]>([]);
+    const [imprimindo, setImprimindo] = useState(false);
     // rolo-p50-loja-v1 (dono: "antes de mandar imprimir tem que ver se tem a quantidade de etiqueta"): confere o rolo da P50 da loja
     const [rolo, setRolo] = useState<RoloP50 | null>(null);
     const [roloAviso, setRoloAviso] = useState('');
@@ -74,38 +76,53 @@ export const ConferenciaBlingPanel: React.FC = () => {
 
     const carregarCats = () => categoryService.list(true).then(l => setCats((l || []) as Cat[])).catch(() => {});
     useEffect(() => { void carregarCats(); entradaConferencia.lotes().then(r => setLotes(r.lotes || [])).catch(() => {}); }, []);
-    // etiquetas de várias variações: uma por vez, cada uma com a sua quantidade
-    useEffect(() => { if (!etiqueta && fila.length) { setEtiqueta(fila[0]); setFila(f => f.slice(1)); } }, [etiqueta, fila]);
-    // acabou a fila de etiquetas: volta para o campo de busca (próximo produto)
-    useEffect(() => {
-        if (etiqueta || fila.length) return;
+    // etiqueta-direta-v1: acabou a impressão → passos concluídos e volta para o campo de busca (próximo produto)
+    const concluirEtiquetas = (total: number) => {
+        setPassos(ps => ps.map(x => (x.id === 'etiquetas' ? { ...x, estado: 'ok' as EstadoPasso, det: `${total} enviada(s) para a P50` } : x.id === 'debora' || x.id === 'equipe' ? { ...x, estado: 'ok' as EstadoPasso, det: 'segue sozinho' } : x)));
+        setConcluida('✅ Entrada concluída com sucesso. Bipe o próximo produto.');
         inputRef.current?.focus();
-        setPassos(ps => {
-            const e = ps.find(x => x.id === 'etiquetas');
-            if (!e || e.estado !== 'fazendo') return ps;
-            const fim = ps.map(x => (x.id === 'etiquetas' ? { ...x, estado: 'ok' as EstadoPasso, det: 'enviadas para a P50' } : x.id === 'debora' || x.id === 'equipe' ? { ...x, estado: 'ok' as EstadoPasso, det: 'segue sozinho' } : x));
-            setConcluida('✅ Entrada concluída com sucesso. Bipe o próximo produto.');
-            return fim;
-        });
-    }, [etiqueta, fila.length]);
+    };
     const carregarRolo = () => entradaConferencia.rolo().then(r => { setRolo(r); return r; }).catch(() => null);
     useEffect(() => { void carregarRolo(); }, []);
     useEffect(() => { entradaConferencia.foraDoMdv().then(r => setFora(r.itens || [])).catch(() => {}); }, [feito]);
-    /** Confere o rolo antes de imprimir: falta etiqueta (ou rolo desconhecido) → a janela abre sem imprimir sozinha e avisa. */
+    /** etiqueta-direta-v1: manda direto para a P50, sem janela. Erro → fica pendente com o botão "Imprimir agora". */
+    const mandarEtiquetas = async (itens: { product: Product; copias: number }[]) => {
+        const total = itens.reduce((t, x) => t + x.copias, 0);
+        setImprimindo(true); marcar('etiquetas', 'fazendo', `enviando ${total} etiqueta(s)`);
+        const falhou: { product: Product; copias: number }[] = [];
+        let msg = '';
+        for (const x of itens) {
+            try { await imprimirEtiquetaDireto(x.product, x.copias); }
+            catch (err) { falhou.push(x); msg = err instanceof Error ? err.message : 'Não consegui mandar para a P50.'; }
+        }
+        setImprimindo(false); void carregarRolo();
+        if (falhou.length) {
+            setPendentes(falhou); setRoloAviso(`Não consegui mandar as etiquetas para a P50: ${msg} Clique em "Imprimir agora" para tentar de novo.`);
+            marcar('etiquetas', 'aviso', 'não saiu, tente de novo');
+            return;
+        }
+        setPendentes([]); setRoloAviso('');
+        concluirEtiquetas(total);
+    };
+    /** Confere o rolo antes de imprimir (dono: "antes de mandar imprimir tem que ver se tem a quantidade"). Tem etiqueta → manda direto. */
     const imprimirConferindo = async (itens: { product: Product; copias: number }[]) => {
         const total = itens.reduce((t, x) => t + x.copias, 0);
         const r = await carregarRolo();
-        let auto = true; let aviso = '';
-        if (!r) { auto = false; aviso = 'Não consegui conferir o rolo da P50. Confira e clique em Imprimir.'; }
-        else if (!r.conhecido) { auto = false; aviso = `Rolo da P50 sem contagem: informe quantas etiquetas tem no rolo (abaixo) e clique em Imprimir. Precisa de ${total}.`; }
-        else if ((r.restantes ?? 0) < total) { auto = false; aviso = `O rolo da P50 tem ${r.restantes} etiquetas e precisa de ${total}. Troque o rolo, clique em "Troquei o rolo" e depois em Imprimir.`; }
-        setRoloAviso(aviso);
-        marcar('rolo', auto ? 'ok' : 'aviso', r?.conhecido ? `restam ${r.restantes}, precisa de ${total}` : 'sem contagem');
-        marcar('etiquetas', 'fazendo', auto ? `${total} etiqueta(s)` : 'confira o rolo e clique em Imprimir');
-        setFila(itens.map(x => ({ ...x, auto })));
+        let aviso = '';
+        if (!r) aviso = 'Não consegui conferir o rolo da P50. Confira e clique em "Imprimir agora".';
+        else if (!r.conhecido) aviso = `Rolo da P50 sem contagem: clique em "Troquei o rolo" ou informe quantas restam e clique em "Ajustar". Precisa de ${total}.`;
+        else if ((r.restantes ?? 0) < total) aviso = `O rolo da P50 tem ${r.restantes} etiquetas e precisa de ${total}. Troque o rolo e clique em "Troquei o rolo": as etiquetas saem sozinhas.`;
+        marcar('rolo', aviso ? 'aviso' : 'ok', r?.conhecido ? `restam ${r.restantes}, precisa de ${total}` : 'sem contagem');
+        if (aviso) { setRoloAviso(aviso); setPendentes(itens); marcar('etiquetas', 'aviso', 'esperando o rolo'); return; }
+        await mandarEtiquetas(itens);
     };
     const trocarRolo = async (b: { capacidade?: number; restantes?: number }) => {
-        try { setRolo(await entradaConferencia.trocarRolo(b)); setRoloAviso(''); setAjuste(''); } catch (err) { setErro(erroTexto(err)); }
+        try {
+            const r = await entradaConferencia.trocarRolo(b); setRolo(r); setRoloAviso(''); setAjuste('');
+            // etiqueta-direta-v1: estava esperando o rolo e agora dá → sai sozinha
+            const total = pendentes.reduce((t, x) => t + x.copias, 0);
+            if (pendentes.length && r.conhecido && (r.restantes ?? 0) >= total) { marcar('rolo', 'ok', `restam ${r.restantes}, precisa de ${total}`); await mandarEtiquetas(pendentes); }
+        } catch (err) { setErro(erroTexto(err)); }
     };
     const catsOrdenadas = useMemo(() => cats.map(c => ({ id: c.id, caminho: caminhoDe(cats, c.id) })).sort((a, b) => a.caminho.localeCompare(b.caminho)), [cats]);
     const lote = lotes.find(l => l.id === loteId) || null;
@@ -382,11 +399,16 @@ export const ConferenciaBlingPanel: React.FC = () => {
                 <button type="button" disabled={!ajuste} onClick={() => trocarRolo({ restantes: Number(ajuste) })} className="px-2 py-0.5 rounded border border-slate-300 disabled:opacity-50">Ajustar</button>
             </div>
             {roloAviso && <p role="alert" className="text-sm text-amber-700">⚠️ {roloAviso}</p>}
+            {pendentes.length > 0 && (
+                <button type="button" disabled={imprimindo} onClick={() => void mandarEtiquetas(pendentes)} className="self-start px-3 py-1.5 rounded-md bg-blue-600 text-white text-sm flex items-center gap-1 disabled:opacity-50">
+                    <Printer size={16} /> {imprimindo ? 'Enviando…' : `Imprimir agora (${pendentes.reduce((t, x) => t + x.copias, 0)})`}
+                </button>
+            )}
             {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
             {feito && <p role="status" className="text-sm text-emerald-700">✅ {feito}</p>}
             <LabelPrintModal isOpen={!!etiqueta} product={etiqueta?.product || null} initialCopies={etiqueta?.copias} autoPrint={etiqueta?.auto}
                 onClose={() => { setEtiqueta(null); void carregarRolo(); }}
-                onPrinted={() => { setRoloAviso(''); window.setTimeout(() => { setEtiqueta(null); void carregarRolo(); }, 1500); }} />
+                onPrinted={() => { window.setTimeout(() => { setEtiqueta(null); void carregarRolo(); }, 1500); }} />
         </div>
     );
 };

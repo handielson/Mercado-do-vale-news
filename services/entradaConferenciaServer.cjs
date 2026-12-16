@@ -818,7 +818,25 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     await pool.query(`CREATE TABLE IF NOT EXISTS central_print_rolls (id BIGINT AUTO_INCREMENT PRIMARY KEY, printer_name VARCHAR(120) NOT NULL,
       capacidade INT NOT NULL, trocado_em DATETIME NOT NULL, por VARCHAR(120) NULL, KEY idx_printer (printer_name, trocado_em)) DEFAULT CHARSET=utf8mb4`);
   }
+  // rolo-painel-v1 (16/12/2026, dono: "a contagem das etiquetas se perdeu? já estávamos com ela ativa"): a contagem de verdade é a do
+  // 🏷️ Edu das Etiquetas no painel do servidor (conta tudo que sai na P50 pela fila do CUPS). A Entrada lê e troca o rolo por lá;
+  // a tabela central_print_rolls só fica de reserva se o painel não responder.
+  async function roloPainel(caminho, corpo) {
+    const chave = String(process.env.MDV_MONITOR_KEY || '');
+    if (!chave) return null;
+    try {
+      const r = await fetchFn(`${PAINEL()}${caminho}`, { method: corpo ? 'POST' : 'GET', headers: { 'x-agent-key': chave, ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+        body: corpo ? JSON.stringify(corpo) : undefined, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return null;
+      const e = await r.json();
+      if (!e || e.capacidade == null) return null;
+      return { printer: 'P50 Printer', conhecido: true, capacidade: Number(e.capacidade), usadas: Number(e.usadas) || 0, restantes: Number(e.restantes) || 0,
+        trocadoEm: e.trocadoEm ? new Date(e.trocadoEm).toISOString() : null, padrao: Number(e.padrao) || ROLO_PADRAO, nivel: e.nivel || null, fonte: 'painel' };
+    } catch { return null; }
+  }
   async function rolo(qry = {}) {
+    const doPainel = await roloPainel('/api/agente/rolo-p50');
+    if (doPainel) return doPainel;
     await ensureRolo();
     const printer = txt(qry.printer, 120) || 'P50 Printer';
     const [r] = await q('SELECT capacidade, trocado_em FROM central_print_rolls WHERE printer_name=? ORDER BY trocado_em DESC, id DESC LIMIT 1', [printer]);
@@ -833,6 +851,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const printer = txt(b.printer, 120) || 'P50 Printer';
     const n = inteiro(b.restantes ?? b.capacidade ?? ROLO_PADRAO);
     if (!(n >= 0 && n <= 10000)) throw fail('Quantidade do rolo inválida (0 a 10.000).');
+    const doPainel = await roloPainel('/api/agente/rolo-p50/trocar', { capacidade: n, por: txt(por, 120) || 'Entrada do MdV' });
+    if (doPainel) return doPainel;
     await pool.query('INSERT INTO central_print_rolls (printer_name, capacidade, trocado_em, por) VALUES (?,?,NOW(),?)', [printer, n, txt(por, 120) || null]);
     return rolo({ printer });
   }
