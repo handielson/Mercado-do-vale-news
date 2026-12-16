@@ -1,10 +1,10 @@
 {
   "version": "v1.2.1198-produto-status",
   "date": "2026-12-15",
-  "status": "pendente",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1198-produto-status",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261215-220132-v1198-produto-status",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Card do produto: ícone de progresso (verde completo, amarelo faltando, vermelho erro, azul em andamento) que abre a janela com Bling, MdV, custo, fotos, vídeo, descrição, Shopee M/G, ML e TikTok, o porquê, log copiável e botões (ajustar descrição, puxar fotos e vídeo do Canva, Shopee, ML, TikTok). Ícones da Shopee e do TikTok saem do card. Selos M/G de uma rota só (antes uma falha em ~20 leituras apagava todos).",
   "gestao_mdv_android": {
