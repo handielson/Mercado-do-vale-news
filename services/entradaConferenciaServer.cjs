@@ -224,7 +224,11 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     if (!d) return { existe: 'nenhum', ean: /^\d{8,14}$/.test(codigo) };
     const origem = origemDe(d.observacoes);
     const nfs = nfsDe(origem);
-    const lote = (await lotes()).find((l) => l.nfs.some((n) => nfs.includes(n))) || null;
+    const todosLotes = await lotes();
+    // entrada-precos-v2 (dono, 16/12: "vamos pegar la do orçamento das lojas que ficaram gravados"): sem NF no Bling (produto ativado
+    // direto), procura o SKU nos itens dos pedidos gravados nos lotes (o mais novo primeiro). Ex.: LEY-181F no pedido Xnamai 94324 a R$ 9,03.
+    const lote = todosLotes.find((l) => l.nfs.some((n) => nfs.includes(n)))
+      || todosLotes.find((l) => precoSiteDoLote(l, d.codigo) || (d.variacoes || []).some((v) => precoSiteDoLote(l, v.codigo))) || null;
     const [prods, catsRows] = await Promise.all([
       q("SELECT name,category_id FROM products WHERE status='active' AND category_id IS NOT NULL LIMIT 6000"),
       q('SELECT id,name,parent_id FROM categories'),

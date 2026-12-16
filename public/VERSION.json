@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1218-entrada-layout",
+  "version": "v1.2.1219-entrada-preco-lote",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1218-entrada-layout",
-  "release_vps": "/var/www/mdv-site/releases/20261216-175444-v1218-entrada-layout",
+  "tag": "v1.2.1219-entrada-preco-lote",
+  "release_vps": "/var/www/mdv-site/releases/20261216-180301-v1219-entrada-preco-lote",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada: rótulos curtos \"Preço de compra\" e \"Preço de venda\" (o rótulo longo da v1.2.1217 quebrava a linha e desalinhava os campos); explicação no title.",
+  "summary": "Entrada: preço de compra vem do pedido gravado no lote mesmo sem NF no Bling (procura o SKU nos itens dos lotes, o mais novo primeiro); trocar o lote na tela recalcula o preço de compra (entrada-precos-v2).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -118,14 +118,16 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
+    "services/entradaConferenciaServer.cjs",
     "components/entrada/ConferenciaBlingPanel.tsx",
     "tmp-tests/entrada-ean.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1218-entrada-layout.md"
+    "docs/versoes/2026-12-16-v1.2.1219-entrada-preco-lote.md"
   ],
   "validations": [
-    "entrada-ean 8/8"
+    "entrada-ean + entrada-conferencia 27/27",
+    "ao vivo: 6920250723082 → LEY-181F, compra R$ 9,03, Lote 15/12 (pedido Xnamai 94324)"
   ],
   "site_release": {
     "status": "publicada",
@@ -312,7 +314,7 @@
     "version": "1.119.0",
     "note": "cert-caixa-v1: a Cida lê o número da caixa no Bling e confere a Anatel na base oficial."
   },
-  "previous_release": "v1.2.1217-entrada-precos (site + API).",
+  "previous_release": "v1.2.1218-entrada-layout (site).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

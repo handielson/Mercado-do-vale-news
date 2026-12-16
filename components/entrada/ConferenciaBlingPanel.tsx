@@ -246,7 +246,8 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const loteSelect = (
         <div className="text-sm space-y-1">
             <label className="block">Lote de frete
-                <select value={loteId} onChange={e => setLoteId(e.target.value)} className={campo}>
+                <select value={loteId} onChange={e => { const id = e.target.value; setLoteId(id); // entrada-precos-v2: trocou o lote = o preço de compra do pedido desse lote
+                    const l = lotes.find(x => x.id === id); if (l) setLinhas(ls => ls.map(x => { const c = precoSiteNoLote(l, x.sku); return c ? { ...x, precoSite: reais(c) } : x; })); }} className={campo}>
                     <option value="">Sem frete (só os 10% de imposto)</option>
                     {lotes.map(l => <option key={l.id} value={l.id}>{l.nome} · frete {centsParaReais(l.freteCents)} ({(l.taxaFrete * 100).toFixed(2)}%)</option>)}
                 </select>

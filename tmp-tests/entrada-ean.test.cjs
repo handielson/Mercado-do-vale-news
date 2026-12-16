@@ -81,3 +81,15 @@ test('entrada-precos-v1: sem o produto no lote, o preço de compra vem do Bling 
   const r = await api.buscar({ codigo: 'LEY-181F' });
   assert.equal(r.produto.precoSiteCents, 950); assert.equal(r.produto.precoVendaCents, 2490);
 });
+
+test('entrada-precos-v2: sem NF no Bling, acha o preço de compra no pedido gravado de algum lote', async () => {
+  const lote = { id: 'L1', nome: 'Lote 15/12', frete_cents: 60000, valor_cents: 682000, nfs: '[]', criado_em: new Date(),
+    itens: JSON.stringify([{ qtd: 5, sku: '2.1.245.4A', nome: 'LEY-181F Mouse Sem Fio 2.4GHZ Conexão Fácil com Dongle Lehmox', unitCents: 903 }]) };
+  const pool = { query: async (sql) => /FROM entrada_lotes/.test(sql) ? [[lote]] : [[]] };
+  const det = { 7: { id: 7, codigo: 'LEY-181F', nome: 'Mouse', situacao: 'A', formato: 'S', preco: 24.9, observacoes: '' } };
+  const api = createEntradaConferencia({ pool, bling: { get: async (u) => (u.startsWith('produtos?codigos') ? { status: 200, json: { data: [{ id: 7, codigo: 'LEY-181F' }] } }
+    : u.startsWith('produtos/7') ? { status: 200, json: { data: det[7] } } : { status: 200, json: { data: [] } }), put() {} }, manualCost: {}, logger: { error() {} }, pausaMs: 0 });
+  const r = await api.buscar({ codigo: 'LEY-181F' });
+  assert.equal(r.lote?.id, 'L1'); assert.equal(r.produto.precoSiteCents, 903);
+  assert.match(fs.readFileSync('components/entrada/ConferenciaBlingPanel.tsx', 'utf8'), /precoSiteNoLote\(l, x\.sku\)/);
+});

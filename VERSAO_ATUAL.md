@@ -1,3 +1,7 @@
+## v1.2.1219-entrada-preco-lote — 2026-12-16
+- Entrada: o preço de compra vem dos pedidos gravados nos lotes (Xnamai, 99graus, MX…) mesmo quando o produto não tem nota no Bling.
+- Trocar o lote recalcula o preço de compra.
+
 ## v1.2.1218-entrada-layout — 2026-12-16
 - Entrada: "Preço de compra" e "Preço de venda" com rótulo curto (o longo desalinhava a linha).
 
