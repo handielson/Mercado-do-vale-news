@@ -1,3 +1,9 @@
+## v1.2.1213-cert-caixa — 2026-12-16
+- Inmetro e Anatel da caixa: o dono escreve na descrição do Bling ("Inmetro: 012345/2022", "Anatel: 12345-20-01234").
+- A Cida lê, confere a Anatel na base oficial de homologados da Anatel e grava no cadastro; aí vai para ML, Shopee e TikTok.
+- Número que não existe, suspenso ou de outro produto = aviso para corrigir; Inmetro que não dá para confirmar = pergunta ao dono.
+- A descrição que os agentes escrevem no Bling nunca apaga essa linha.
+
 ## v1.2.1212-enviar-video — 2026-12-16
 - Janela de progresso: botão "enviar o vídeo" na Shopee M, Shopee G e TikTok quando o anúncio está sem vídeo e o cadastro tem.
 - TikTok: o vídeo do cadastro vai para o anúncio que já existe (o TikTok analisa de novo). Os anúncios novos já saem com o vídeo.

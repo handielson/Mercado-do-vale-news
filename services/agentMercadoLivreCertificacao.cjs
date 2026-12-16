@@ -21,7 +21,28 @@ const texto = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) 
 const https = (v) => { try { const u = new URL(v); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } };
 const json = (v, fallback) => { if (v == null) return fallback; if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return fallback; } };
 
-function createCertificacao({ pool, request, now = () => Date.now() } = {}) {
+// cert-caixa-v1 (16/12/2026, dono: "consegue pegar lá e ver se realmente é verdadeira a informação"): o número da Anatel conferido
+// na base oficial de produtos homologados (dados abertos da Anatel, CSV atualizado pela agência). Baixa a cada 3 dias para /var/tmp.
+// GET /agent/monitor/ml/certificacao/anatel?numero=12345-20-01234 → {achou, registros: [{situacao, fabricante, modelo, nomeComercial, ...}], fonte}
+const ANATEL_ZIP = 'https://www.anatel.gov.br/dadosabertos/paineis_de_dados/certificacao_de_produtos/produtos_certificados.zip';
+const ANATEL_FONTE = 'https://dados.gov.br/dados/conjuntos-dados/produtos-de-telecomunicacoes-homologados-pela-anatel';
+const ANATEL_DIR = '/var/tmp/mdv-anatel';
+const ANATEL_VALIDADE_MS = 3 * 24 * 3600e3;
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+/** Linha do CSV da Anatel → registro (cabeçalho por nome). Pura (testada). */
+function registroAnatel(cols, idx) {
+  const c = (k) => texto(String(cols[idx[k]] ?? ''), 200);
+  return { numero: c('numero'), data: c('data'), solicitante: c('solicitante'), fabricante: c('fabricante'), modelo: c('modelo'), nomeComercial: c('nomeComercial'),
+    tipo: c('tipo'), situacao: c('situacao') };
+}
+function indicesAnatel(cabecalho) {
+  const h = cabecalho.map(semAcento);
+  const achar = (re) => h.findIndex((x) => re.test(x));
+  return { data: achar(/^\W*data da homologacao/), numero: achar(/^numero de homologacao/), solicitante: achar(/^nome do solicitante/), fabricante: achar(/^nome do fabricante/),
+    modelo: achar(/^modelo$/), nomeComercial: achar(/^nome comercial/), tipo: achar(/^tipo do produto|^tipo de produto/), situacao: achar(/^situacao do requerimento/) };
+}
+
+function createCertificacao({ pool, request, now = () => Date.now(), anatelCsv = null } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error('agent-ml-certificacao: falta pool');
   let cacheAvisos = null;
   let emCurso = null;
@@ -97,7 +118,44 @@ function createCertificacao({ pool, request, now = () => Date.now() } = {}) {
     emCurso = montarAvisos().then((v) => { cacheAvisos = { t: now(), v }; return v; }).finally(() => { emCurso = null; });
     return emCurso;
   }
-  return { gravar, avisos };
+  let baixando = null;
+  async function arquivoAnatel() {
+    if (anatelCsv) return anatelCsv;
+    const fs = require('node:fs'); const path = require('node:path');
+    const csv = path.join(ANATEL_DIR, 'Produtos_Homologados_Anatel.csv');
+    let idade = Infinity; try { idade = now() - fs.statSync(csv).mtimeMs; } catch {}
+    if (idade < ANATEL_VALIDADE_MS) return csv;
+    baixando ||= (async () => {
+      fs.mkdirSync(ANATEL_DIR, { recursive: true });
+      const r = await fetch(ANATEL_ZIP, { signal: AbortSignal.timeout(120000) });
+      if (!r.ok) throw new Error(`a Anatel respondeu ${r.status}`);
+      const zip = path.join(ANATEL_DIR, 'p.zip');
+      fs.writeFileSync(zip, Buffer.from(await r.arrayBuffer()));
+      await new Promise((ok, erro) => require('node:child_process').execFile('python3', ['-c',
+        'import zipfile,sys,shutil\nz=zipfile.ZipFile(sys.argv[1])\nn=[x for x in z.namelist() if x.lower().endswith(".csv")][0]\nwith z.open(n) as a, open(sys.argv[2]+".tmp","wb") as b: shutil.copyfileobj(a,b)',
+        zip, csv], { timeout: 120000 }, (e) => (e ? erro(e) : ok())));
+      fs.renameSync(`${csv}.tmp`, csv); fs.unlinkSync(zip);
+    })().finally(() => { baixando = null; });
+    try { await baixando; } catch (e) { if (!Number.isFinite(idade)) throw fail(`Não consegui baixar a base da Anatel: ${texto(e?.message || String(e), 120)}`, 502); }
+    return csv;
+  }
+  async function anatel(query = {}) {
+    const d = String(query.numero || '').replace(/\D/g, '');
+    if (d.length !== 12 && d.length !== 10) throw fail('Número da Anatel com 12 dígitos (HHHHH-AA-FFFFF).');
+    const csv = await arquivoAnatel();
+    const rl = require('node:readline').createInterface({ input: require('node:fs').createReadStream(csv, { encoding: 'utf8' }), crlfDelay: Infinity });
+    let idx = null; const registros = [];
+    for await (const linha of rl) {
+      if (!idx) { idx = indicesAnatel(linha.replace(/^\uFEFF/, '').split(';')); continue; }
+      if (!linha.includes(d.slice(0, 5))) continue; // filtro rápido antes de quebrar a linha
+      const cols = linha.split(';');
+      if (String(cols[idx.numero] || '').replace(/\D/g, '').padStart(12, '0') !== d.padStart(12, '0')) continue;
+      registros.push(registroAnatel(cols, idx));
+      if (registros.length >= 40) break;
+    }
+    return { numero: d, achou: registros.length > 0, registros, fonte: ANATEL_FONTE };
+  }
+  return { gravar, avisos, anatel };
 }
 
 function requestPadrao(pool) {
@@ -123,7 +181,8 @@ function registerAgentMlCertificacaoRoutes(fastify, { pool, authorize, request, 
   };
   fastify.post('/agent/monitor/ml/certificacao', rota(api.gravar, 'body'));
   fastify.get('/agent/monitor/ml/avisos-anuncios', rota(api.avisos, 'query'));
+  fastify.get('/agent/monitor/ml/certificacao/anatel', rota(api.anatel, 'query')); // cert-caixa-v1
   return api;
 }
 
-module.exports = { ORGAOS, NUMERO_CERT, createCertificacao, registerAgentMlCertificacaoRoutes };
+module.exports = { ORGAOS, NUMERO_CERT, createCertificacao, registerAgentMlCertificacaoRoutes, registroAnatel, indicesAnatel };

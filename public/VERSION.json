@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1212-enviar-video",
+  "version": "v1.2.1213-cert-caixa",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1212-enviar-video",
+  "tag": "v1.2.1213-cert-caixa",
   "release_vps": "/var/www/mdv-site/releases/20261216-145750-v1212-enviar-video",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Botão \"enviar o vídeo\" na janela de progresso para Shopee M, Shopee G e TikTok (anúncio sem vídeo e cadastro com vídeo). TikTok: POST /agent/monitor/tiktok/video sobe o vídeo (uploadTikTokDraftVideoVps) e edita o anúncio (volta para a análise). ML: link de postar o clip; sem anúncio, a linha diz que o link aparece quando ele sair (tiktok-video-v1). Kit de um produto usa o vídeo do produto no card, na janela, na Shopee e no TikTok, e a Vivi não monta vídeo para ele (kit-video-produto-v1). GET /agent/monitor/tiktok/suspensos lista os reprovados do TikTok com o motivo; o painel 1.118.0 manda os de Anatel para a Cida (tiktok-cida-v1).",
+  "summary": "Número da caixa (Anatel/Inmetro) escrito na descrição do Bling: POST pre-cadastro {modo: certificacao} lê; backup e descrição da Débora nunca apagam a linha (cert-caixa-v1). GET /agent/monitor/ml/certificacao/anatel confere na base oficial de homologados da Anatel (dados abertos, CSV baixado a cada 3 dias em /var/tmp/mdv-anatel). Painel 1.119.0: a Cida confere e grava antes de pesquisar na web.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -112,25 +112,23 @@
     "shopee_gtin_00": "16/12 (Nº 2421): 16 anúncios ficaram SEM GTIN na Shopee (lista /root/gtin-scan-backup-20261216.json na VPS). EAN repetido no MdV (não mexido, regra do EAN): 7900016810705 (FBG-7099 e INIUDC4TPCVRM), 7898125805524 (CSPX7VE e CSPX7P5GE na Shopee). Achar o GTIN oficial e voltar.",
     "video_economico": "495 produtos ativos sem vídeo em 16/12; a Vivi faz 6 a cada 30 min (~12 por hora). Desligar: escritorio-config.json → videoEconomico.ligado = false. Flow/Veo (premium) ainda não implantado.",
     "ml_clip_400": "Parte dos anúncios do ML responde 400 em /item/{id}/performance: a janela mostra \"não consegui conferir\" com o link de postar.",
-    "tiktok_anatel": "16/12: 13 anúncios reprovados no TikTok por código Anatel (TX1302, GLH120100D, UL-100, G63, KD-750, TX-06, KD-754, BM-S103, HWS-887, D06, K9-2IN1-2, LY-13, SWIITG1P). Fila da Cida (8 pesquisas por dia); sem número oficial continuam fora."
+    "tiktok_anatel": "16/12: 13 anúncios reprovados no TikTok por código Anatel (TX1302, GLH120100D, UL-100, G63, KD-750, TX-06, KD-754, BM-S103, HWS-887, D06, K9-2IN1-2, LY-13, SWIITG1P). Fila da Cida (8 pesquisas por dia); sem número oficial continuam fora.",
+    "inmetro_consulta": "16/12: a consulta do Banco de Registro do Inmetro (registro.inmetro.gov.br/consulta) dá erro até no navegador; o Inmetro da caixa vira proposta ao dono quando a Cida não confirma na web.",
+    "kd750_anatel": "KD-750CIN: o Anatel na descrição do Bling (07853-17-05567) é de marca-passo Medtronic (suspenso); as homologações reais do KD-750 na Anatel estão suspensas."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/entradaConferenciaServer.cjs",
-    "services/agentShopeeDraft.cjs",
-    "services/agentTikTokDraft.cjs",
-    "scripts/deploy-agent-tiktok.cjs",
-    "services/produtoStatus.ts",
-    "components/products/ProdutoStatusModal.tsx",
-    "tmp-tests/video-plataformas.test.cjs",
+    "services/preCadastroBling.cjs",
+    "services/agentMercadoLivreCertificacao.cjs",
+    "tmp-tests/cert-caixa.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1212-enviar-video.md"
+    "docs/versoes/2026-12-16-v1.2.1213-cert-caixa.md"
   ],
   "validations": [
-    "video-plataformas, agent-tiktok, agent-shopee, entrada-conferencia, seo-nota: 59/59",
-    "painel 947/947",
-    "TikTok: 13 reprovados, todos por código Anatel"
+    "cert-caixa 4/4, pre-cadastro + agent-ml-certificacao 20/20",
+    "painel 952/952",
+    "Anatel ao vivo: 02789-09-03257 achado (Huawei); KD-750CIN tem no Bling 07853-17-05567 = Medtronic, suspensa"
   ],
   "site_release": {
     "status": "publicada",
@@ -314,10 +312,10 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.118.0",
-    "note": "tiktok-cida-v1: reprovados do TikTok por Anatel/Inmetro vão para a Cida; voltam para a equipe quando ela acha o número."
+    "version": "1.119.0",
+    "note": "cert-caixa-v1: a Cida lê o número da caixa no Bling e confere a Anatel na base oficial."
   },
-  "previous_release": "v1.2.1211-video-plataformas (site + API).",
+  "previous_release": "v1.2.1212-enviar-video (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

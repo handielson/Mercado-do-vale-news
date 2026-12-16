@@ -21,6 +21,33 @@ const digitos = (v) => String(v || '').replace(/\D/g, '');
 const fmtNcm = (v) => { const d = digitos(v); return `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6, 8)}`; };
 const urlOk = (u) => /^https:\/\/[^\s"'<>]+$/i.test(String(u || ''));
 
+// cert-caixa-v1 (16/12/2026, dono: "vou colocar o inmetro que apresentado na caixa na descrição do bling, consegue pegar lá e ver se
+// realmente é verdadeira a informação e depois colocar nas plataformas"): o número da caixa escrito na descrição do Bling
+// ("Inmetro: 012345/2022", "Anatel: 12345-20-01234"). {modo: 'certificacao', skus} lê; o backup e a descrição da Débora nunca apagam a linha.
+const RE_ANATEL = /anatel[^0-9\n]{0,40}(\d{4,5}[\s.\-]?\d{2}[\s.\-]?\d{4,5})/gi;
+const RE_INMETRO = /inmetro[^0-9\n]{0,40}(\d[\d.\-]{2,10}\s*\/\s*\d{2,4}|\d[\d.\-]{3,20}\d)/gi;
+/** Números de certificação escritos num texto (sem HTML). Puro (testado). */
+function certsDoTexto(t) {
+  const s = String(t || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|div|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+  const anatel = new Set(); const inmetro = new Set();
+  for (const m of s.matchAll(RE_ANATEL)) { const d = m[1].replace(/\D/g, ''); if (d.length === 12) anatel.add(`${d.slice(0, 5)}-${d.slice(5, 7)}-${d.slice(7)}`); else if (d.length === 10) anatel.add(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`); }
+  for (const m of s.matchAll(RE_INMETRO)) inmetro.add(m[1].replace(/\s+/g, ''));
+  const linhas = s.split('\n').map((l) => l.trim()).filter((l) => /(anatel|inmetro)/i.test(l) && /\d{4}/.test(l));
+  return { anatel: [...anatel], inmetro: [...inmetro], linhas };
+}
+/** Texto novo da descrição sem perder as linhas de certificação que já estavam no Bling. Puro (testado). */
+function comCertificacao(novo, atual) {
+  const c = certsDoTexto(atual); const n = certsDoTexto(novo);
+  const faltam = c.linhas.filter((l) => { const x = certsDoTexto(l); return [...x.anatel, ...x.inmetro].some((num) => !n.anatel.includes(num) && !n.inmetro.includes(num)); });
+  return faltam.length ? `${String(novo).trimEnd()}\n\n${faltam.join('\n')}` : novo;
+}
+
+/** Descrição vazia ou só com linhas de certificação. Pura. */
+function soCertificacao(t) {
+  const s = String(t || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|div|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+  return !s.split('\n').map((l) => l.trim()).filter((l) => l && !certsDoTexto(l).linhas.length).length;
+}
+
 /** Payload do POST /produtos (API v3). Puro (testado). */
 function payloadProduto(it, { origem = '' } = {}) {
   const sku = txt(it.sku, 60); const nome = txt(it.nome, 120);
@@ -175,10 +202,11 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         const g = await chamar(() => bling.get(`produtos/${id}`)); if (!okBling(g)) { erros.push({ sku, erro: erroBling(g) }); continue; }
         const d = g.json?.data || {};
         if (d.situacao !== 'I') { pulados.push({ sku, motivo: 'produto ativo: não mexo' }); continue; }
-        if (body.forcar !== true && String(d.descricaoCurta || '').trim()) { pulados.push({ sku, motivo: 'já tem descrição' }); continue; }
-        const payload = { ...d, descricaoCurta: texto, midia: midiaPreservada(d) };
+        // cert-caixa-v1: descrição só com a linha do Inmetro/Anatel da caixa conta como vazia (a Débora escreve e a linha fica)
+        if (body.forcar !== true && !soCertificacao(d.descricaoCurta)) { pulados.push({ sku, motivo: 'já tem descrição' }); continue; }
+        const payload = { ...d, descricaoCurta: comCertificacao(texto, d.descricaoCurta), midia: midiaPreservada(d) };
         delete payload.estoque;
-        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: texto, midia: midiaPreservada(v) }; delete c.estoque; return c; });
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: comCertificacao(texto, v.descricaoCurta || d.descricaoCurta), midia: midiaPreservada(v) }; delete c.estoque; return c; });
         else delete payload.variacoes;
         const r = await chamar(() => bling.put(`produtos/${id}`, payload));
         if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
@@ -255,13 +283,14 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         const atual = String(d.descricaoCurta || '');
         if (norm(atual).includes(norm(texto))) { pulados.push({ sku, motivo: 'já está no Bling' }); continue; }
         if (body.forcar !== true && norm(limpaHtml(atual)).length >= norm(texto).length) { pulados.push({ sku, motivo: 'a do Bling já é maior' }); continue; }
-        const payload = { ...d, descricaoCurta: texto, midia: midiaPreservada(d) };
+        const final = comCertificacao(texto, atual); // cert-caixa-v1: a linha do Inmetro/Anatel da caixa fica
+        const payload = { ...d, descricaoCurta: final, midia: midiaPreservada(d) };
         delete payload.estoque;
-        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: texto, midia: midiaPreservada(v) }; delete c.estoque; return c; });
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: comCertificacao(texto, v.descricaoCurta || atual), midia: midiaPreservada(v) }; delete c.estoque; return c; });
         else delete payload.variacoes;
         const r = await chamar(() => bling.put(`produtos/${id}`, payload));
         if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
-        feitos.push({ sku, blingId: id, antes: atual.length, depois: texto.length });
+        feitos.push({ sku, blingId: id, antes: atual.length, depois: final.length });
       } catch (e) { erros.push({ sku, erro: txt(e?.message || e, 300) }); }
     }
     return { ok: true, modo: 'backup', feitos, pulados, erros };
@@ -285,6 +314,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     if (body.modo === 'descricao') return descricao(body);
     if (body.modo === 'entradas') return entradas(body); // pre-cadastro-v5
     if (body.modo === 'backup') return backup(body); // pre-cadastro-v5
+    if (body.modo === 'certificacao') return certificacao(body); // cert-caixa-v1
     const modo = body.modo === 'criar' ? 'criar' : 'validar';
     if (!bling || typeof bling.get !== 'function' || typeof bling.post !== 'function') throw fail('Bling indisponível nesta API.', 503);
     const itens = (Array.isArray(body.itens) ? body.itens : []).slice(0, 40);
@@ -317,6 +347,22 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
     return { ok: true, modo, feitos, pulados, erros };
   }
 
+  /** cert-caixa-v1: {modo: 'certificacao', skus} → números da caixa que o dono escreveu no Bling (descrição curta, complementar, observações). Só lê. */
+  async function certificacao(body = {}) {
+    const skus = [...new Set((Array.isArray(body.skus) ? body.skus : []).map((x) => txt(x, 60)).filter(Boolean))].slice(0, 20);
+    const itens = []; const pulados = []; const erros = [];
+    for (const sku of skus) {
+      try {
+        const id = await idNoBling(sku); if (!id) { pulados.push({ sku, motivo: 'não está no Bling' }); continue; }
+        const g = await chamar(() => bling.get(`produtos/${id}`)); if (!okBling(g)) { erros.push({ sku, erro: erroBling(g) }); continue; }
+        const d = g.json?.data || {};
+        const c = certsDoTexto([d.descricaoCurta, d.descricaoComplementar, d.observacoes].map((x) => String(x || '')).join('\n'));
+        itens.push({ sku, blingId: id, anatel: c.anatel, inmetro: c.inmetro, link: `https://www.bling.com.br/produtos.php#edit/${id}` });
+      } catch (e) { erros.push({ sku, erro: txt(e?.message || e, 300) }); }
+    }
+    return { ok: true, modo: 'certificacao', itens, pulados, erros };
+  }
+
   function register(fastify, { authorize }) {
     const rota = (fn) => async (request, reply) => {
       if (!authorize(request.headers)) return reply.code(401).send({ error: 'unauthorized' });
@@ -327,4 +373,4 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
   return { preCadastro, register };
 }
 
-module.exports = { createPreCadastro, payloadProduto, MARK };
+module.exports = { createPreCadastro, payloadProduto, certsDoTexto, comCertificacao, soCertificacao, MARK };
