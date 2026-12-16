@@ -11,6 +11,7 @@ import { computeFrequentMenuItems } from '../services/adminMenuFrequent.mjs';
 import { companyFiscalService, type FiscalCertificateStatus } from '../services/companyFiscalService';
 import { SaleAlerts } from '../components/admin/SaleAlerts';
 import { NotificationBell } from '../components/admin/NotificationBell'; // admin-notificacoes-v1
+import { FilaMarketplaces } from '../components/admin/FilaMarketplaces'; // fila-marketplaces-v1
 import { LeitorTelaReceptor } from '../components/admin/LeitorTelaReceptor'; // leitor-pc-campos-v1
 
 function isLikelyCredentialAutofill(value: string): boolean {
@@ -365,6 +366,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
     <div className={cn("min-h-screen flex flex-col md:flex-row bg-slate-50")} data-storefront="mercado_do_vale" data-admin-layout-build="2026-06-14-assets-refresh">
       <SaleAlerts />
       <NotificationBell />
+      <FilaMarketplaces />
       <LeitorTelaReceptor />
       {certificatePopupOpen && certificateAlerts.length > 0 && <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4" role="presentation"><div role="alertdialog" aria-modal="true" aria-labelledby="certificate-alert-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"><h2 id="certificate-alert-title" className="text-xl font-bold text-amber-900">Certificado digital próximo do vencimento</h2><p className="mt-2 text-sm text-slate-700">Revise a renovação dos certificados destas empresas:</p><ul className="mt-3 space-y-2">{certificateAlerts.map(item => <li key={item.companyId} className="rounded-lg bg-amber-50 p-3 text-sm"><strong>{item.companyName}</strong> · {item.daysRemaining! < 0 ? 'vencido' : `faltam ${item.daysRemaining} dia(s)`} · validade {new Date(item.validUntil + 'T12:00:00').toLocaleDateString('pt-BR')}</li>)}</ul><div className="mt-5 flex flex-wrap gap-3"><Link to="/admin/settings/company#fiscal" onClick={() => setCertificatePopupOpen(false)} className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white">Ver certificados</Link><button type="button" className="rounded-lg border px-4 py-2 text-sm" onClick={() => { const today = new Date().toISOString().slice(0, 10); const fingerprint = certificateAlerts.map(item => `${item.companyId}:${item.validUntil}`).join('|'); sessionStorage.setItem('mdv-certificate-alert-dismissed', `${today}:${fingerprint}`); setCertificatePopupOpen(false); }}>Lembrar na próxima sessão</button></div></div></div>}
       {DEV_MODE && (

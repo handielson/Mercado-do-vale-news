@@ -1,3 +1,7 @@
+## v1.2.1227-fila-marketplaces — 2026-12-16
+- Admin: botão 🚀 embaixo do sino com a fila de postagem nos marketplaces em tempo real (atualiza a cada 10 s com o popup aberto).
+- Por plataforma: publicados hoje, na vez, precisa de você, erros, fora por trava e os últimos publicados com link; em cima, quem da equipe está trabalhando agora.
+
 ## v1.2.1226-app-como-ficou — 2026-12-16
 - App Gestão MDV 0.18.3 › Repartir nos locais: ao confirmar, abre a janela "✅ Movimentação concluída" com o que foi para cada local e como o produto ficou em cada local; botão Fechar volta para a leitura.
 

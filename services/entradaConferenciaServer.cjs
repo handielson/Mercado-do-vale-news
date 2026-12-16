@@ -910,6 +910,13 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     for (const id of ids) { try { if (await refazerDescricaoKit(String(id))) mudou++; } catch (e) { logger.error?.(`[${MARK}] kit ${id}: ${e?.message || e}`); } }
     return { kits: ids.length, mudou };
   }
+  // fila-marketplaces-v1 (dono 16/12: "um popup para eu ver como anda essa fila de postagem em tempo real nos marketplaces")
+  async function filaMarketplaces() {
+    const r = await fetchFn(`${PAINEL()}/api/agente/fila-marketplaces`, { headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, signal: AbortSignal.timeout(15000) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw fail(`painel: ${d?.erro || r.status}`, 502);
+    return d;
+  }
   function chaveAgente(req) {
     const certa = Buffer.from(String(process.env.MDV_MONITOR_KEY || ''));
     const veio = Buffer.from(String(req.headers['x-agent-key'] || ''));
@@ -964,6 +971,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/admin/entrada/conferencia/categoria-bling', opts, responder((req) => criarCategoriaBling(req.body || {})));
     fastify.get('/admin/entrada/conferencia/lotes', opts, responder(async () => ({ lotes: await lotes() })));
     fastify.get('/admin/entrada/conferencia/fora-do-mdv', opts, responder(() => foraDoMdv())); // entrada-bling-ativo-v1
+    fastify.get('/admin/marketplaces/fila', opts, responder(() => filaMarketplaces())); // fila-marketplaces-v1
     fastify.post('/admin/entrada/conferencia/lotes', opts, responder(async (req) => ({ lote: await criarLote(req.body || {}) })));
     fastify.post('/admin/entrada/conferencia/midia', opts, responder((req) => midiaCanva(req.body || {})));
     fastify.post('/admin/produtos/status', opts, responder((req) => statusProdutos(req.body || {})));
@@ -985,7 +993,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/video/canva', agente((req) => midiaCanva({ productId: (req.body || {}).productId, so: 'video' })));
   }
 
-  return { foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
+  return { filaMarketplaces, foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
 // vivi-video-economico-v1: até 3 vantagens da descrição (lista depois de "Vantagens"/"Destaques"; senão as 3 primeiras da lista). Pura.

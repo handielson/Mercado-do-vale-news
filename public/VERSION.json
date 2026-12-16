@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1226-app-como-ficou",
+  "version": "v1.2.1227-fila-marketplaces",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1226-app-como-ficou",
-  "release_vps": "/var/www/mdv-site/releases/20261216-184610-v1221-etiqueta-direta",
+  "tag": "v1.2.1227-fila-marketplaces",
+  "release_vps": "/var/www/mdv-site/releases/20261216-205811-v1227-fila-marketplaces",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Gestão MDV 0.18.3: depois de repartir, janela \"✅ Movimentação concluída\" com o que foi para cada local e como o produto ficou em cada local, com botão Fechar (repartir-locais-v4).",
+  "summary": "Admin: botão 🚀 embaixo do sino abre a fila de postagem nos marketplaces (ML, Shopee, TikTok) em tempo real: publicados hoje, na vez, precisa de você, erros, fora por trava, últimos publicados e quem está trabalhando (fila-marketplaces-v1, painel 1.122.0).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -119,17 +119,17 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/MainActivity.kt",
-    "android/admin-estoque/app/build.gradle.kts",
-    "tmp-tests/android-*-static.test.mjs (versão 0.18.3)",
+    "components/admin/FilaMarketplaces.tsx",
+    "layouts/AdminLayout.tsx",
+    "services/entradaConferenciaServer.cjs",
+    "tmp-tests/fila-marketplaces.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1226-app-como-ficou.md"
+    "docs/versoes/2026-12-16-v1.2.1227-fila-marketplaces.md"
   ],
   "validations": [
-    "gradle testDebugUnitTest + assembleDebug",
-    "APK assinado com a debug.keystore do PC (SHA-256 eae684b7…)",
-    "tmp-tests/android-*: ok (menos o contrato vps_server.js = .cjs, que já falhava)"
+    "fila-marketplaces + etiqueta-direta 5/5",
+    "painel 955/955 (+ fila-marketplaces-1122)"
   ],
   "site_release": {
     "status": "publicada",
@@ -313,10 +313,10 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.121.0",
-    "note": "vivi-canva-antes-v1: Canva antes do vídeo econômico."
+    "version": "1.122.0",
+    "note": "fila-marketplaces-v1: GET /api/agente/fila-marketplaces."
   },
-  "previous_release": "v1.2.1225-app-repartir-facil.",
+  "previous_release": "v1.2.1226-app-como-ficou.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
