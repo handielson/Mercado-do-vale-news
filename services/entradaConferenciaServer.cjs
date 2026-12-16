@@ -433,6 +433,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       if (urls.length) {
         await pool.query('UPDATE products SET images=?, image_url=? WHERE id=?', [JSON.stringify(urls), urls[0], productId]);
         out.fotos = urls.length;
+        try { await refazerKits({ productId }); } catch {}
       }
     }
     if (m.video) {
@@ -455,7 +456,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   const MSG = {
     bling: 'sem vínculo com o Bling', custo: 'sem custo: a equipe de anúncios não publica sem custo',
     semFoto: 'sem foto', soBling: 'só a foto do fornecedor (Bling): crie no Canva o design com o SKU no fim do nome e clique em "Puxar fotos e vídeo"',
-    video: 'vídeo não encontrado: crie no Canva um design com "vídeo" e o SKU no fim do nome', curta: 'descrição curta ou do fornecedor: clique em "Ajustar descrição"',
+    video: 'falta o vídeo: crie no Canva um design com "vídeo" e o SKU no fim do nome; a Vivi da Vitrine confere o Canva a cada 30 min e coloca sozinha', curta: 'descrição curta ou do fornecedor: clique em "Ajustar descrição"',
   };
   const lista = (v) => { if (Array.isArray(v)) return v; try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
   const semHtml = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -498,11 +499,16 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     else if (/^pulada:/.test(nota)) add('descricao', 'Descrição (Débora)', 'erro', 'a Débora não conseguiu escrever', nota.replace(/^pulada:\s*/, ''));
     else if (semHtml(p.description).length < 200) add('descricao', 'Descrição (Débora)', 'aviso', MSG.curta);
     else add('descricao', 'Descrição (Débora)', 'ok', /^Débora/.test(nota) ? nota : '');
-    add('shopee_m', 'Shopee M', l.M ? 'ok' : 'aviso', l.M ? 'postado' : 'não postado na Shopee M');
-    add('shopee_g', 'Shopee G', l.G ? 'ok' : 'aviso', l.G ? 'postado' : 'não postado na Shopee G');
+    // card-agentes-v1 (dono: "as plataformas deveria ficar azul, pois quem vai fazer é o agente"): sem anúncio e com o que os agentes
+    // precisam (ativo, estoque e custo) = azul com quem vai postar; faltando algo = amarelo com o motivo.
+    const estoque = Number(p.stock_quantity) > 0 || filhos.some((f) => Number(f.stock_quantity) > 0);
+    const trava = p.status !== 'active' ? 'produto inativo' : !custoOk ? 'sem custo' : !estoque ? 'sem estoque' : '';
+    const vai = (quem) => (trava ? ['aviso', `não postado: ${trava} (os agentes só postam produto ativo, com estoque e custo)`] : ['fazendo', `na fila: ${quem}`]);
+    add('shopee_m', 'Shopee M', ...(l.M ? ['ok', 'postado'] : vai('a equipe da Shopee vai postar na M')));
+    add('shopee_g', 'Shopee G', ...(l.G ? ['ok', 'postado'] : vai('a equipe da Shopee vai postar na G')));
     if (l.mlErro) add('ml', 'Mercado Livre', 'erro', 'o anúncio vinculado deu erro na sincronização', l.mlErro);
-    else add('ml', 'Mercado Livre', l.ML ? 'ok' : 'aviso', l.ML ? 'postado' : 'não postado no Mercado Livre');
-    const cor = P.some((x) => x.estado === 'erro') ? 'vermelho' : P.some((x) => x.estado === 'fazendo') ? 'azul' : P.some((x) => x.estado === 'aviso') ? 'amarelo' : 'verde';
+    else add('ml', 'Mercado Livre', ...(l.ML ? ['ok', 'postado'] : vai('a Sabrina da Seleção escolhe e a Lia do Lançamento publica')));
+    const cor = P.some((x) => x.estado === 'erro') ? 'vermelho' : P.some((x) => x.estado === 'aviso') ? 'amarelo' : P.some((x) => x.estado === 'fazendo') ? 'azul' : 'verde';
     return { cor, passos: P };
   }
   async function statusProdutos(b = {}) {
@@ -510,8 +516,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => txt(x, 36)).filter(Boolean))].slice(0, 200);
     if (!ids.length) return { itens: {} };
     const ph = ids.map(() => '?').join(',');
-    const rows = await q(`SELECT id, sku, name, status, bling_id, price_cost, images, image_url, video_url, marketing_video_url, description, is_parent, parent_id FROM products WHERE id IN (${ph})`, ids);
-    const filhos = await q(`SELECT id, parent_id, price_cost, images, video_url, marketing_video_url FROM products WHERE parent_id IN (${ph}) AND status = 'active'`, ids);
+    const rows = await q(`SELECT id, sku, name, status, bling_id, price_cost, stock_quantity, images, image_url, video_url, marketing_video_url, description, is_parent, parent_id FROM products WHERE id IN (${ph})`, ids);
+    const filhos = await q(`SELECT id, parent_id, price_cost, stock_quantity, images, video_url, marketing_video_url FROM products WHERE parent_id IN (${ph}) AND status = 'active'`, ids);
     const confs = await q(`SELECT c.product_id, c.descricao_mdv_em, c.descricao_nota, (c.criado_em > NOW() - INTERVAL 1 DAY) recente FROM entrada_conferencias c
       JOIN (SELECT product_id, MAX(id) mid FROM entrada_conferencias WHERE product_id IN (${ph}) GROUP BY product_id) u ON u.mid = c.id`, ids);
     const conf = new Map(confs.map((c) => [String(c.product_id), { ...c, recente: Number(c.recente) === 1 }]));
@@ -576,7 +582,27 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const lista = `<p>Kit com:</p>\n<ul>\n${itens.map((i) => `<li>${Math.max(1, Math.round(Number(i.quantity) || 1))}x ${escH(i.name)}</li>`).join('\n')}\n</ul>`;
     return [lista, ...itens.map((i) => [`<h2>${Math.max(1, Math.round(Number(i.quantity) || 1))}x ${escH(i.name)}</h2>`, String(i.description || '').trim()].filter(Boolean).join('\n'))].join('\n');
   }
+  // kit-fotos-v1 (dono: "a foto do kit é a mesma ... faça como você faz nas plataformas"): kit sem foto própria (só a do fornecedor/Bling
+  // ou nenhuma) usa as fotos dos produtos dele: kit de 1 produto = as fotos do produto; combo = as 3 primeiras de cada produto.
+  // Se um dia o dono criar no Canva um design com o SKU do kit, a Vivi grava as fotos próprias e elas passam a valer.
+  const soFornecedor = (fs) => !fs.length || fs.every((u) => /\/bling-/.test(String(u)));
+  function fotosDoKit(itens) {
+    const por = itens.map((i) => lista(i.images).filter((u) => typeof u === 'string' && u && !/\/bling-/.test(u)));
+    if (por.some((f) => !f.length)) return [];
+    return (itens.length === 1 ? por[0] : por.flatMap((f) => f.slice(0, 3))).slice(0, 15);
+  }
+  async function refazerFotosKit(comboId) {
+    const [k] = await q('SELECT images FROM products WHERE id=? LIMIT 1', [comboId]);
+    if (!k || !soFornecedor(lista(k.images))) return false;
+    const itens = await q(`SELECT p.images FROM product_combos pc JOIN products p ON p.id = pc.child_product_id
+      WHERE pc.combo_product_id = ? AND COALESCE(pc.component_type, 'fixed') = 'fixed' ORDER BY pc.created_at, p.name`, [comboId]);
+    const fs = fotosDoKit(itens);
+    if (!fs.length) return false;
+    await pool.query('UPDATE products SET images=?, image_url=? WHERE id=?', [JSON.stringify(fs), fs[0], comboId]);
+    return true;
+  }
   async function refazerDescricaoKit(comboId) {
+    try { await refazerFotosKit(comboId); } catch (e) { logger.error?.(`[${MARK}] fotos do kit ${comboId}: ${e?.message || e}`); }
     const itens = await q(`SELECT pc.quantity, p.name, p.description FROM product_combos pc JOIN products p ON p.id = pc.child_product_id
       WHERE pc.combo_product_id = ? AND COALESCE(pc.component_type, 'fixed') = 'fixed' ORDER BY pc.created_at, p.name`, [comboId]);
     const html = montarDescricaoComposta(itens);
@@ -600,7 +626,31 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     return certa.length > 0 && veio.length === certa.length && require('node:crypto').timingSafeEqual(veio, certa);
   }
 
+  // vivi-vigia-v1 (dono: "um agente que fique pesquisando: quando o vídeo entrar no Canva, ele já faz o processo"): a cada 30 min pede
+  // ao painel os designs alterados no Canva; para cada um com SKU de produto ativo, puxa fotos e vídeo (midiaCanva). Nunca trava nada.
+  let vigiaDesde = Date.now() - 35 * 60 * 1000; let vigiando = false;
+  async function viviVigia() {
+    if (vigiando) return { pulou: true }; vigiando = true;
+    const inicio = Date.now(); const feitos = [];
+    try {
+      const r = await fetchFn(`${PAINEL()}/api/vivi/recentes`, { headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, signal: AbortSignal.timeout(60000) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d?.erro || `painel ${r.status}`);
+      const skus = [...new Set((d.designs || []).filter((x) => x.sku && x.alteradoEm && Date.parse(x.alteradoEm) > vigiaDesde).map((x) => String(x.sku).toUpperCase()))].slice(0, 20);
+      for (const sku of skus) {
+        const [p] = await q("SELECT id FROM products WHERE UPPER(sku)=? AND status='active' LIMIT 1", [sku]);
+        if (!p) continue;
+        try { const m = await midiaCanva({ productId: p.id }); feitos.push({ sku, fotos: m.fotos, video: m.video }); }
+        catch (e) { feitos.push({ sku, erro: e.message }); }
+      }
+      vigiaDesde = inicio - 60 * 1000;
+      if (feitos.length) logger.info?.(`[${MARK}] Vivi: ${JSON.stringify(feitos)}`);
+      return { feitos };
+    } catch (e) { logger.error?.(`[${MARK}] Vivi vigia: ${e?.message || e}`); return { erro: e.message }; }
+    finally { vigiando = false; }
+  }
   function register(fastify, { requireAdminBearerToken, getAuth } = {}) {
+    if (!process.env.MDV_TESTE && !register.vigia) { register.vigia = setInterval(() => { viviVigia().catch(() => {}); }, 30 * 60 * 1000); register.vigia.unref?.(); }
     const opts = requireAdminBearerToken ? { preHandler: requireAdminBearerToken } : {};
     const quem = async (req) => { try { const a = getAuth ? await getAuth(req) : null; return a?.customerId ? `admin ${a.customerId}` : 'admin'; } catch { return 'admin'; } };
     const responder = (fn) => async (req, reply) => {
@@ -627,7 +677,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/entrada/descricao', agente((req) => gravarDescricao(req.body || {})));
   }
 
-  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, montarDescricaoComposta, refazerKits, register };
+  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
 /** Produtos com a descrição da Entrada ainda por fazer (até 1 dia): os candidatos do ML e da Shopee esperam a Débora. */

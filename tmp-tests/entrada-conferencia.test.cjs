@@ -226,7 +226,7 @@ test('produto-status-v1: passos e cor (verde completo, amarelo faltando, vermelh
   const tudo = { M: true, G: true, ML: true };
   assert.equal(passosDoProduto(base, { lojas: tudo }).cor, 'verde');
   const semVideo = passosDoProduto({ ...base, video_url: null }, { lojas: tudo });
-  assert.equal(semVideo.cor, 'amarelo'); assert.match(semVideo.passos.find((x) => x.id === 'video').det, /vídeo não encontrado/);
+  assert.equal(semVideo.cor, 'amarelo'); assert.match(semVideo.passos.find((x) => x.id === 'video').det, /falta o vídeo/);
   assert.equal(passosDoProduto({ ...base, images: '["https://x/bling-1-01.jpg"]' }, { lojas: tudo }).passos.find((x) => x.id === 'fotos').estado, 'aviso');
   assert.equal(passosDoProduto(base, { lojas: tudo, conf: { descricao_mdv_em: null, recente: true } }).cor, 'azul');
   const erro = passosDoProduto(base, { lojas: { ...tudo, mlErro: 'item.price invalid' } });
@@ -245,4 +245,23 @@ test('kit-descricao-v1: kit de 1 produto = nota + descrição do produto; combo 
   assert.match(combo, /^<p>Kit com:<\/p>\n<ul>\n<li>3x Película 3D iPhone 7<\/li>\n<li>1x Capa &lt;Transparente&gt;<\/li>\n<\/ul>/);
   assert.match(combo, /<h2>3x Película 3D iPhone 7<\/h2>\n<p>Película.<\/p>\n<h2>1x Capa &lt;Transparente&gt;<\/h2>\n<p>Capa.<\/p>$/);
   assert.equal(m([]), null);
+});
+
+test('card-agentes-v1 + kit-fotos-v1: plataformas na fila ficam azuis com o agente; travas ficam amarelas; kit usa as fotos dos produtos', () => {
+  const api = createEntradaConferencia({ pool: { query: async () => [[]] }, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} } });
+  const base = { status: 'active', bling_id: '1', price_cost: 10, stock_quantity: 3, images: '["https://x/canva-1.png"]', video_url: 'v.mp4', description: 'x'.repeat(300) };
+  const r = api.passosDoProduto(base, {});
+  assert.equal(r.cor, 'azul');
+  assert.match(r.passos.find((x) => x.id === 'ml').det, /Sabrina.*Lia/);
+  assert.equal(r.passos.find((x) => x.id === 'shopee_m').estado, 'fazendo');
+  const sem = api.passosDoProduto({ ...base, stock_quantity: 0 }, {});
+  assert.equal(sem.passos.find((x) => x.id === 'shopee_g').estado, 'aviso');
+  assert.match(sem.passos.find((x) => x.id === 'shopee_g').det, /sem estoque/);
+  const semVideo = api.passosDoProduto({ ...base, video_url: '' }, {});
+  assert.equal(semVideo.cor, 'amarelo');
+  assert.match(semVideo.passos.find((x) => x.id === 'video').det, /Vivi da Vitrine confere o Canva a cada 30 min/);
+  assert.equal(api.passosDoProduto(base, { lojas: { M: 1, G: 1, ML: 1 } }).cor, 'verde');
+  assert.deepEqual(api.fotosDoKit([{ images: '["https://x/a.png","https://x/b.png"]' }]), ['https://x/a.png', 'https://x/b.png']);
+  assert.deepEqual(api.fotosDoKit([{ images: '["a1","a2","a3","a4"]' }, { images: '["b1"]' }]), ['a1', 'a2', 'a3', 'b1']);
+  assert.deepEqual(api.fotosDoKit([{ images: '["https://x/bling-1.jpg"]' }]), []);
 });

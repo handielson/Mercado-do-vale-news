@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1198-produto-status",
+  "version": "v1.2.1199-kit-card-agentes",
   "date": "2026-12-15",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1198-produto-status",
-  "release_vps": "/var/www/mdv-site/releases/20261215-220132-v1198-produto-status",
+  "tag": "v1.2.1199-kit-card-agentes",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Card do produto: ícone de progresso (verde completo, amarelo faltando, vermelho erro, azul em andamento) que abre a janela com Bling, MdV, custo, fotos, vídeo, descrição, Shopee M/G, ML e TikTok, o porquê, log copiável e botões (ajustar descrição, puxar fotos e vídeo do Canva, Shopee, ML, TikTok). Ícones da Shopee e do TikTok saem do card. Selos M/G de uma rota só (antes uma falha em ~20 leituras apagava todos).",
+  "summary": "Kits e combos: descrição montada da descrição atual de cada produto (kit = nota 'Kit com N unidades' + descrição; combo = lista + descrição de cada produto) e refeita quando a Débora grava; kit sem foto própria usa as fotos dos produtos. Card: plataformas sem anúncio ficam azuis com o agente que vai postar (Shopee: equipe da Shopee; ML: Sabrina e Lia; TikTok: equipe em montagem), travas (inativo, sem estoque, sem custo) ficam amarelas; vídeo faltando diz que a Vivi confere o Canva a cada 30 min. Vigia da Vivi: a cada 30 min puxa fotos e vídeo dos designs alterados no Canva (painel 1.110.0, /api/vivi/recentes).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -104,26 +104,25 @@
     "shopee_equipe": "Fase 2 da Shopee no ar (painel 1.70.x). Rotina DESLIGADA até o dono aprovar #356/#357 (#358 precisa da Capacidade da Bateria). Ligar: node ~/painel-servidor/scripts/shopee.js ligar.",
     "shopee_video_lote": "Lote de vídeos rodando na VPS (tmp/shopee-video-lote.log/.json); no fim, rodar de novo para os erros e mandar a planilha dos que ficaram sem vídeo ao dono.",
     "shopee_kits_cores": "Famílias de kits criadas no Bling e no MdV em 10/12 (9 pais, 42 cores). Publicar na Shopee por POST /agent/monitor/shopee/kit/familia/publicar {parentId}; os soltos sem venda saem antes (trava contra duplicado).",
-    "rolo_p50_loja": "Rolo da P50 da loja começa sem contagem: o dono clica em \"Troquei o rolo\" ou \"Ajustar: restam N\" na Entrada."
+    "rolo_p50_loja": "Rolo da P50 da loja começa sem contagem: o dono clica em \"Troquei o rolo\" ou \"Ajustar: restam N\" na Entrada.",
+    "ml_flex_producao": "ML Flex (GLAMIR): 896 de 902 ativos com Flex em 15/12; 6 com prazo de produção (kits de Natal e réguas personalizadas) ficam fora por decisão do dono.",
+    "tiktok_equipe": "Equipe do TikTok (publicar como a da Shopee) aprovada e não montada: o card mostra 'na fila: equipe em montagem'."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/entradaConferenciaServer.cjs",
     "services/produtoStatus.ts",
-    "services/products.ts",
-    "components/products/ProdutoStatusModal.tsx",
     "components/products/ProductCard.tsx",
     "tmp-tests/entrada-conferencia.test.cjs",
-    "tmp-tests/produto-status-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-15-v1.2.1198-produto-status.md"
+    "docs/versoes/2026-12-15-v1.2.1199-kit-card-agentes.md"
   ],
   "validations": [
-    "entrada-conferencia 15/15",
+    "entrada-conferencia 17/17",
     "entrada-conferencia-site-static 8/8",
-    "produto-status-static 3/3",
-    "tsc sem erro nos arquivos alterados"
+    "produto-status-static ok",
+    "painel 1.110.0: 924/924"
   ],
   "site_release": {
     "status": "publicada",
@@ -310,7 +309,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1197-entrada-passos-canva publicada (site + API).",
+  "previous_release": "v1.2.1198-produto-status publicada (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

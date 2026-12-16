@@ -48,7 +48,7 @@ export const produtoStatusService = {
 
 /** Cor final juntando um passo calculado na tela (ex.: TikTok). */
 export function corDe(passos: PassoStatus[]): CorStatus {
-    return passos.some(x => x.estado === 'erro') ? 'vermelho' : passos.some(x => x.estado === 'fazendo') ? 'azul' : passos.some(x => x.estado === 'aviso') ? 'amarelo' : 'verde';
+    return passos.some(x => x.estado === 'erro') ? 'vermelho' : passos.some(x => x.estado === 'aviso') ? 'amarelo' : passos.some(x => x.estado === 'fazendo') ? 'azul' : 'verde';
 }
 
 /** Log copiável de um produto (o que deu errado e o que falta), para colar no chat. */
