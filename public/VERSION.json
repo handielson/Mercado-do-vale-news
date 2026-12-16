@@ -4,7 +4,7 @@
   "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1202-seo-h1",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261216-101745-v1202-seo-h1",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "SEO: H1 no HTML que o Google recebe. index.html ganha um H1 genérico (escondido da tela, dentro do #root, que o React troca ao montar); a página de produto (/api/seo-produto) troca esse H1 pelo nome do produto. Resolve a pendência 'Sem título principal (H1) no HTML' das 2.350 páginas da auditoria do Igor.",
   "gestao_mdv_android": {
