@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1206-foto-modelos",
+  "version": "v1.2.1207-ficha-indicacao",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1206-foto-modelos",
+  "tag": "v1.2.1207-ficha-indicacao",
   "release_vps": "/var/www/mdv-site/releases/20261216-084131-v1205-tiktok-equipe",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô (n8n): a trava 'até 3 modelos por vez' conta modelos, não versões (photo-model-group-v1, caso Alexandro 87 9666-9296: Redmi 17 4G e 5G em 5 versões não mandava foto). Fotos enviadas ao cliente. Shopee (Nº 2421): 16 anúncios (M e G) com GTIN errado/duplicado passaram para SEM GTIN; nenhum precisou ser desativado.",
+  "summary": "Robô (n8n, ficha-indicacao-v1): a ficha técnica (imagem com as características) vai na ⭐ indicação do fim da lista e no card do aparelho escolhido (ex.: 'Manda do Samsung A17'). Ficha do A17 enviada ao Alexandro.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -113,15 +113,15 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "scripts/n8n-photo-model-group.cjs",
-    "tmp-tests/n8n-photo-model-group.test.cjs",
+    "scripts/n8n-ficha-indicacao.cjs",
+    "tmp-tests/n8n-ficha-indicacao.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1206-foto-modelos.md"
+    "docs/versoes/2026-12-16-v1.2.1207-ficha-indicacao.md"
   ],
   "validations": [
-    "n8n-photo-model-group 3/3 (execução real 81218)",
-    "n8n-sales-regression-gate ok (deploy-n8n-patch)"
+    "n8n-ficha-indicacao 3/3 (execuções reais 81211 e 81226)",
+    "n8n-sales-regression-gate ok"
   ],
   "site_release": {
     "status": "publicada",
@@ -192,10 +192,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "bf323bf23a9efd3215d74a8ac517bee6ca7e6b9c07f422ea339ef19d5ab31761",
-    "previous_fingerprint": "29b9a5b6a1f8b5c8403fae931185256490012002ab43f710ff64e35793bf870a",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-16T11-53-28-769Z-4031c097.aes256gcm.json",
-    "note": "photo-model-group-v1"
+    "fingerprint": "5e4a274f3071ebc561b4b1bccaa596925dc96b3f1e7c4e14e946083028dbfe7a",
+    "previous_fingerprint": "bf323bf23a9efd3215d74a8ac517bee6ca7e6b9c07f422ea339ef19d5ab31761",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-16T12-15-01-075Z-3630dbd5.aes256gcm.json",
+    "note": "ficha-indicacao-v1"
   },
   "db_release": {
     "status": "publicada",
@@ -308,7 +308,7 @@
     "version": "1.113.0",
     "note": "Equipe de anúncios no TikTok + 🎵 Tiago do TikTok (revisão a cada 15 min)."
   },
-  "previous_release": "v1.2.1205-tiktok-equipe (site + API).",
+  "previous_release": "v1.2.1206-foto-modelos (n8n + dados da Shopee).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

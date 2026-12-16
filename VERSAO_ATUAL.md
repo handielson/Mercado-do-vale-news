@@ -1,3 +1,6 @@
+## v1.2.1207-ficha-indicacao — 2026-12-16
+- Robô: ficha técnica na ⭐ indicação da lista (antes das fotos e do vídeo) e no card do aparelho escolhido (depois da foto com o preço).
+
 ## v1.2.1206-foto-modelos — 2026-12-16
 - Robô: pedido de foto de um modelo em várias versões (ex.: Redmi 17 4G e 5G) manda as fotos; a trava de 3 conta modelos.
 - Shopee (Nº 2421): 16 anúncios com GTIN errado ou repetido passaram para SEM GTIN.
