@@ -21,8 +21,8 @@ assert.match(main, /button\("Ler QR do local"\)/);
 assert.match(main, /StockDistribution\.validate\(available, quantities\)/);
 assert.match(main, /post\("\/stock-locations\/transfers", payload\)/);
 assert.match(fs.readFileSync('android/admin-estoque/app/src/test/java/br/com/mercadodovale/adminestoque/domain/StockDistributionTest.kt', 'utf8'), /sugereLojaPrimeiroDepoisAsCaixasDoProduto/);
-assert.match(gradle, /versionCode = 75/);
-assert.match(gradle, /versionName = "0\.18\.2"/);
+assert.match(gradle, /versionCode = 76/);
+assert.match(gradle, /versionName = "0\.18\.3"/);
 // 0.18.1 repartir-locais-v2 (dono: "faltou os cards dos depósitos para poder selecionar")
 assert.match(main, /get\("\/stock-locations\/deposits"\)/);
 assert.match(main, /GridLayout\(this\)\.apply \{ columnCount = 3 \}/);
@@ -31,4 +31,9 @@ assert.match(main, /depositChosen == null \|\| it\.depositId == depositChosen/);
 assert.match(main, /quantities\[box\.id\] = falta/);
 assert.match(main, /root\.addView\(confirm\)\n\s+confirmRef = confirm\n\s+root\.addView\(searchCard\)/, 'Outro local fica embaixo do Confirmar');
 assert.match(main, /"Confirmar: \$total em \$locais local\(is\)"/);
+// 0.18.3 repartir-locais-v4 (dono: "colocar a confirmação do como ficou o produto com o botão para fechar a confirmação")
+assert.match(main, /mostrarComoFicou\(product, plano\.map/);
+assert.match(main, /setTitle\("✅ Movimentação concluída \(\$total\)"\)/);
+assert.match(main, /setPositiveButton\("Fechar"\)/);
+assert.match(main, /append\("\\nComo ficou:\\n"\)/);
 console.log('ok android-repartir-locais');

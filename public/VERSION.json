@@ -1,15 +1,15 @@
 {
-  "version": "v1.2.1225-app-repartir-facil",
+  "version": "v1.2.1226-app-como-ficou",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1225-app-repartir-facil",
+  "tag": "v1.2.1226-app-como-ficou",
   "release_vps": "/var/www/mdv-site/releases/20261216-184610-v1221-etiqueta-direta",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Gestão MDV 0.18.2: no Repartir, o local tocado entra na lista já com o que falta repartir; Confirmar mostra \"X em N locais\" e fica acima da lista de locais (repartir-locais-v3).",
+  "summary": "Gestão MDV 0.18.3: depois de repartir, janela \"✅ Movimentação concluída\" com o que foi para cada local e como o produto ficou em cada local, com botão Fechar (repartir-locais-v4).",
   "gestao_mdv_android": {
-    "version_name": "0.18.2",
-    "version_code": 75
+    "version_name": "0.18.3",
+    "version_code": 76
   },
   "android_entregas": {
     "version_name": "1.1.5",
@@ -121,10 +121,10 @@
   "changed_files": [
     "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/MainActivity.kt",
     "android/admin-estoque/app/build.gradle.kts",
-    "tmp-tests/android-*-static.test.mjs (versão 0.18.2)",
+    "tmp-tests/android-*-static.test.mjs (versão 0.18.3)",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1225-app-repartir-facil.md"
+    "docs/versoes/2026-12-16-v1.2.1226-app-como-ficou.md"
   ],
   "validations": [
     "gradle testDebugUnitTest + assembleDebug",
@@ -316,7 +316,7 @@
     "version": "1.121.0",
     "note": "vivi-canva-antes-v1: Canva antes do vídeo econômico."
   },
-  "previous_release": "v1.2.1224-vivi-canva-antes.",
+  "previous_release": "v1.2.1225-app-repartir-facil.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

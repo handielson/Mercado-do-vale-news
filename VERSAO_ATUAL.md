@@ -1,3 +1,6 @@
+## v1.2.1226-app-como-ficou — 2026-12-16
+- App Gestão MDV 0.18.3 › Repartir nos locais: ao confirmar, abre a janela "✅ Movimentação concluída" com o que foi para cada local e como o produto ficou em cada local; botão Fechar volta para a leitura.
+
 ## v1.2.1225-app-repartir-facil — 2026-12-16
 - App Gestão MDV 0.18.2 › Repartir nos locais: tocar num local da lista o coloca em "Para onde vai" já com o que falta repartir (ex.: 4 na Loja, toca na Caixa 01 → entra com 1).
 - O botão Confirmar mostra "X em N locais" e fica logo abaixo da lista; os cards dos locais ficam embaixo dele.

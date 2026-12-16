@@ -3728,12 +3728,8 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (currentScreen != SCREEN_STOCK_DISTRIBUTE) return@runOnUiThread
                     if (falhas.isEmpty()) {
-                        Toast.makeText(
-                            this,
-                            "${product.name}: ${plano.sumOf { it.second }} movido(s) para ${plano.size} local(is).",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                        showStockLocations()
+                        // repartir-locais-v4 (dono: "colocar a confirmação do como ficou o produto com o botão para fechar")
+                        mostrarComoFicou(product, plano.map { (id, qty) -> targets.getValue(id).displayName to qty }, origin.locationName)
                     } else {
                         // só o que falhou continua na tela para tentar de novo
                         render()
@@ -3793,6 +3789,42 @@ class MainActivity : Activity() {
                     runOnUiThread { handleProtectedApiFailure(error, status, "Não foi possível carregar os locais.") }
                 },
             )
+        }
+    }
+
+    /** repartir-locais-v4: depois de movimentar, mostra o que foi e onde o produto está agora; "Fechar" volta para a leitura. */
+    private fun mostrarComoFicou(product: ProductLabelProduct, movidos: List<Pair<String, Int>>, origem: String) {
+        val total = movidos.sumOf { it.second }
+        val abrir: (String) -> Unit = { ondeEsta ->
+            if (currentScreen == SCREEN_STOCK_DISTRIBUTE) {
+                val texto = buildString {
+                    append(product.name).append("\nSKU: ").append(product.sku.ifBlank { "-" }).append("\n\n")
+                    append("Movimentado de ").append(origem).append(":\n")
+                    movidos.forEach { (nome, qty) -> append("- ").append(qty).append(" para ").append(nome).append("\n") }
+                    append("\nComo ficou:\n").append(ondeEsta)
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("✅ Movimentação concluída ($total)")
+                    .setMessage(texto)
+                    .setCancelable(false)
+                    .setPositiveButton("Fechar") { d, _ -> d.dismiss(); showStockLocations() }
+                    .show()
+            }
+        }
+        runAsync {
+            val ondeEsta = VpsApiClient(token.orEmpty())
+                .get("/stock-locations/products/${URLEncoder.encode(product.id, "UTF-8")}/distribution")
+                .fold(
+                    onSuccess = { body ->
+                        runCatching {
+                            val locais = StockLocationContent.parseDistribution(body, product)
+                            if (locais.isEmpty()) "- sem saldo em nenhum local"
+                            else locais.joinToString("\n") { "- ${it.locationName}: ${it.quantity}" }
+                        }.getOrDefault("- não consegui ler agora")
+                    },
+                    onFailure = { "- não consegui ler agora" },
+                )
+            runOnUiThread { abrir(ondeEsta) }
         }
     }
 
