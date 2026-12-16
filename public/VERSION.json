@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1207-ficha-indicacao",
+  "version": "v1.2.1208-seo-nota",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1207-ficha-indicacao",
-  "release_vps": "/var/www/mdv-site/releases/20261216-084131-v1205-tiktok-equipe",
+  "tag": "v1.2.1208-seo-nota",
+  "release_vps": "/var/www/mdv-site/releases/20261216-095002-v1208-seo-nota",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô (n8n, ficha-indicacao-v1): a ficha técnica (imagem com as características) vai na ⭐ indicação do fim da lista e no card do aparelho escolhido (ex.: 'Manda do Samsung A17'). Ficha do A17 enviada ao Alexandro.",
+  "summary": "Nota de SEO (0 a 100) em cada anúncio do MdV (seo-nota-v1): a Ana da Auditoria (painel 1.114.0) manda a nota de cada /produto/ (POST /agent/monitor/seo/notas, tabela mdv_seo_notas); o card mostra o selo 'SEO 85' (verde 85+, amarelo 70–84, vermelho abaixo) e a janela de progresso traz a nota e os problemas. A Rafa reescreve primeiro os de nota mais baixa.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -113,15 +113,19 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "scripts/n8n-ficha-indicacao.cjs",
-    "tmp-tests/n8n-ficha-indicacao.test.cjs",
+    "services/entradaConferenciaServer.cjs",
+    "services/produtoStatus.ts",
+    "components/products/ProductCard.tsx",
+    "tmp-tests/seo-nota.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1207-ficha-indicacao.md"
+    "docs/versoes/2026-12-16-v1.2.1208-seo-nota.md"
   ],
   "validations": [
-    "n8n-ficha-indicacao 3/3 (execuções reais 81211 e 81226)",
-    "n8n-sales-regression-gate ok"
+    "seo-nota 2/2",
+    "entrada-conferencia 17/17",
+    "painel 938/938",
+    "POST /agent/monitor/seo/notas: 2.347 notas gravadas (média 95; 2.050 com 85+, 295 de 70 a 84, 2 abaixo de 70)"
   ],
   "site_release": {
     "status": "publicada",
@@ -224,7 +228,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --agent-tiktok-only (bloco agent-tiktok-v1 no server.js de produção, pm2 restart com aviso ao Davi; backup backups/agent-tiktok-*)."
+    "note": "node deploy-vps-server-only.cjs --entrada-conferencia-only (aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -305,10 +309,10 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.113.0",
-    "note": "Equipe de anúncios no TikTok + 🎵 Tiago do TikTok (revisão a cada 15 min)."
+    "version": "1.114.0",
+    "note": "Nota de SEO por produto (Ana manda ao MdV) e a Rafa começa pelas notas mais baixas."
   },
-  "previous_release": "v1.2.1206-foto-modelos (n8n + dados da Shopee).",
+  "previous_release": "v1.2.1207-ficha-indicacao (n8n).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

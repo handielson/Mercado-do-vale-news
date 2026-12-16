@@ -4,7 +4,12 @@ import { vpsClient } from './vpsClient';
 
 export type EstadoPasso = 'ok' | 'aviso' | 'erro' | 'fazendo';
 export type CorStatus = 'verde' | 'amarelo' | 'vermelho' | 'azul';
-export interface PassoStatus { id: string; texto: string; estado: EstadoPasso; det?: string; log?: string }
+export interface PassoStatus { id: string; texto: string; estado: EstadoPasso; det?: string; log?: string; nota?: number } // nota: seo-nota-v1
+
+/** seo-nota-v1: cor do selo da nota de SEO (85+ verde, 70 a 84 amarelo, abaixo vermelho). */
+export function corNotaSeo(nota: number): string {
+    return nota >= 85 ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : nota >= 70 ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-rose-100 text-rose-800 border-rose-200';
+}
 export interface StatusProduto { sku: string; cor: CorStatus; passos: PassoStatus[] }
 
 const T = { timeoutMs: 60000 };

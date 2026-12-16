@@ -1,3 +1,6 @@
+## v1.2.1208-seo-nota — 2026-12-16
+- Nota de SEO (0 a 100) em cada anúncio: selo no card e nota + problemas na janela de progresso; a Ana manda as notas 1×/dia e a Rafa corrige primeiro as mais baixas.
+
 ## v1.2.1207-ficha-indicacao — 2026-12-16
 - Robô: ficha técnica na ⭐ indicação da lista (antes das fotos e do vídeo) e no card do aparelho escolhido (depois da foto com o preço).
 

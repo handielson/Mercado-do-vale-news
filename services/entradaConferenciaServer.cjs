@@ -481,7 +481,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     return { itens: Object.fromEntries([...m].map(([id, o]) => [id, [o.M && 'M', o.G && 'G'].filter(Boolean)])) };
   }
   /** Passos de cada produto e a cor do ícone. Pura a partir das linhas (testada). */
-  function passosDoProduto(p, { lojas: l = {}, conf = null, filhos = [] } = {}) {
+  function passosDoProduto(p, { lojas: l = {}, conf = null, filhos = [], seo = null } = {}) {
     const P = [];
     const add = (id, texto, estado, det = '', log = '') => P.push({ id, texto, estado, ...(det ? { det } : {}), ...(log ? { log } : {}) });
     add('bling', 'Bling', p.bling_id ? 'ok' : 'aviso', p.bling_id ? `id ${p.bling_id}` : MSG.bling);
@@ -508,8 +508,46 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     add('shopee_g', 'Shopee G', ...(l.G ? ['ok', 'postado'] : vai('a equipe da Shopee vai postar na G')));
     if (l.mlErro) add('ml', 'Mercado Livre', 'erro', 'o anúncio vinculado deu erro na sincronização', l.mlErro);
     else add('ml', 'Mercado Livre', ...(l.ML ? ['ok', 'postado'] : vai('a Sabrina da Seleção escolhe e a Lia do Lançamento publica')));
+    { // seo-nota-v1: 85+ = ok; abaixo = a Rafa reescreve título e descrição (azul, o agente faz); sem nota = ainda não auditado
+      const s = passoSeo(seo, p.status === 'active');
+      if (s) P.push(s);
+    }
     const cor = P.some((x) => x.estado === 'erro') ? 'vermelho' : P.some((x) => x.estado === 'aviso') ? 'amarelo' : P.some((x) => x.estado === 'fazendo') ? 'azul' : 'verde';
     return { cor, passos: P };
+  }
+  // seo-nota-v1 (16/12/2026, dono: "todos anuncios do mdv devem ganhar uma nota baseada no SEO"): a Ana da Auditoria (painel) lê as
+  // páginas do site 1×/dia e manda a nota de cada /produto/<slug> (0 a 100) e os problemas; aqui fica a nota de cada produto.
+  let seoPronto = null;
+  const ensureSeo = () => (seoPronto ||= q(`CREATE TABLE IF NOT EXISTS mdv_seo_notas (product_id VARCHAR(64) NOT NULL PRIMARY KEY, slug VARCHAR(255) NULL,
+      nota TINYINT UNSIGNED NOT NULL, problemas JSON NULL, dia DATE NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`)
+    .catch((e) => { seoPronto = null; throw e; }));
+  async function gravarNotasSeo(b = {}) {
+    await ensureSeo();
+    const dia = /^\d{4}-\d{2}-\d{2}$/.test(String(b.dia || '')) ? String(b.dia) : null;
+    const itens = (Array.isArray(b.itens) ? b.itens : []).slice(0, 3000)
+      .map((x) => ({ slug: txt(x?.slug, 255), nota: Math.max(0, Math.min(100, Math.round(Number(x?.nota)))), problemas: (Array.isArray(x?.problemas) ? x.problemas : []).map((y) => txt(y, 40)).filter(Boolean).slice(0, 20) }))
+      .filter((x) => x.slug && Number.isFinite(x.nota));
+    if (!itens.length) return { gravados: 0, semProduto: 0 };
+    const porSlug = new Map();
+    for (let i = 0; i < itens.length; i += 500) {
+      const parte = itens.slice(i, i + 500);
+      for (const r of await q(`SELECT id, slug FROM products WHERE slug IN (${parte.map(() => '?').join(',')})`, parte.map((x) => x.slug))) porSlug.set(String(r.slug), String(r.id));
+    }
+    let gravados = 0; const semProduto = [];
+    for (const x of itens) {
+      const id = porSlug.get(x.slug);
+      if (!id) { semProduto.push(x.slug); continue; }
+      await q(`INSERT INTO mdv_seo_notas (product_id, slug, nota, problemas, dia) VALUES (?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE slug = VALUES(slug), nota = VALUES(nota), problemas = VALUES(problemas), dia = VALUES(dia)`, [id, x.slug, x.nota, JSON.stringify(x.problemas), dia]);
+      gravados++;
+    }
+    return { gravados, semProduto: semProduto.length, exemplosSemProduto: semProduto.slice(0, 5) };
+  }
+  async function notasSeoDe(ids) {
+    try { await ensureSeo(); } catch { return new Map(); }
+    if (!ids.length) return new Map();
+    const rows = await q(`SELECT product_id, nota, problemas, dia FROM mdv_seo_notas WHERE product_id IN (${ids.map(() => '?').join(',')})`, ids).catch(() => []);
+    return new Map(rows.map((r) => [String(r.product_id), { nota: Number(r.nota), problemas: lista(r.problemas), dia: r.dia ? new Date(r.dia).toISOString().slice(0, 10) : null }]));
   }
   async function statusProdutos(b = {}) {
     await ensure();
@@ -522,8 +560,9 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       JOIN (SELECT product_id, MAX(id) mid FROM entrada_conferencias WHERE product_id IN (${ph}) GROUP BY product_id) u ON u.mid = c.id`, ids);
     const conf = new Map(confs.map((c) => [String(c.product_id), { ...c, recente: Number(c.recente) === 1 }]));
     const lj = await lojasDe(ids);
+    const seo = await notasSeoDe(ids);
     const itens = {};
-    for (const p of rows) itens[p.id] = { sku: p.sku, ...passosDoProduto(p, { lojas: lj.get(String(p.id)), conf: conf.get(String(p.id)) || null, filhos: filhos.filter((f) => String(f.parent_id) === String(p.id)) }) };
+    for (const p of rows) itens[p.id] = { sku: p.sku, ...passosDoProduto(p, { lojas: lj.get(String(p.id)), conf: conf.get(String(p.id)) || null, filhos: filhos.filter((f) => String(f.parent_id) === String(p.id)), seo: seo.get(String(p.id)) || null }) };
     return { itens };
   }
   /** Botões do progresso: "Ajustar descrição" (a Débora refaz agora) e "Puxar fotos e vídeo" (a Vivi exporta do Canva). */
@@ -675,11 +714,24 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const agente = (fn) => responder(async (req) => { if (!chaveAgente(req)) throw fail('chave inválida', 401); return fn(req); });
     fastify.get('/agent/monitor/entrada/descricoes', agente(async (req) => ({ itens: await descricoesPendentes(req.query || {}) })));
     fastify.post('/agent/monitor/entrada/descricao', agente((req) => gravarDescricao(req.body || {})));
+    fastify.post('/agent/monitor/seo/notas', agente((req) => gravarNotasSeo(req.body || {}))); // seo-nota-v1
   }
 
   return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
+// seo-nota-v1: nome de cada problema da auditoria no card (uma ideia por linha). Puro.
+const SEO_PROBLEMA = { status: 'a página não abre', noindex: 'escondida do Google (noindex)', 'produto-sem-dados': 'sem os dados de preço e estoque para o Google',
+  canonical: 'link canônico faltando', 'titulo-cor': 'título com "Cor:"', 'titulo-repetido': 'título igual ao de outra página', 'titulo-longo': 'título com mais de 70 letras',
+  'titulo-curto': 'título com menos de 30 letras', 'sem-h1': 'sem título principal (H1)', 'descricao-repetida': 'descrição igual à de outra página',
+  'descricao-curta': 'descrição do Google com menos de 70 letras', 'descricao-longa': 'descrição do Google com mais de 160 letras', 'img-sem-alt': 'foto sem texto alternativo' };
+function passoSeo(seo, ativo = true) {
+  if (!ativo) return null;
+  if (!seo) return null; // página fora do sitemap (sem nota) não muda a cor do card
+  const probs = (seo.problemas || []).map((x) => SEO_PROBLEMA[x] || x);
+  if (seo.nota >= 85) return { id: 'seo', texto: 'SEO (Google)', estado: 'ok', nota: seo.nota, det: `nota ${seo.nota}${probs.length ? ` · ${probs.join('; ')}` : ''}` };
+  return { id: 'seo', texto: 'SEO (Google)', estado: 'fazendo', nota: seo.nota, det: `nota ${seo.nota}: a Rafa do SEO reescreve título e descrição`, log: probs.join('\n') };
+}
 /** Produtos com a descrição da Entrada ainda por fazer (até 1 dia): os candidatos do ML e da Shopee esperam a Débora. */
 const SQL_DESCRICAO_PENDENTE = `NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)`;
-module.exports = { MARK, SQL_DESCRICAO_PENDENTE, createEntradaConferencia, precoSiteDoLote, custoCents, custoMedioCents, taxaFrete, gtinValido, sugerirCategoria, tokens, origemDe, nfsDe, IMPOSTO };
+module.exports = { MARK, SQL_DESCRICAO_PENDENTE, passoSeo, SEO_PROBLEMA, createEntradaConferencia, precoSiteDoLote, custoCents, custoMedioCents, taxaFrete, gtinValido, sugerirCategoria, tokens, origemDe, nfsDe, IMPOSTO };

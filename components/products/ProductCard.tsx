@@ -4,7 +4,7 @@ import React, { useId, useState, useEffect, useRef , type ReactNode } from 'reac
 import { Star, Barcode, ChevronDown, ChevronUp, Copy, Edit, Eye, EyeOff, ImagePlus, MapPin, Package, Trash2, Printer, Power, PowerOff, RefreshCw, Type, Video, VideoOff, Loader2, Tags, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { ProdutoStatusModal, COR_CLASSE, COR_TEXTO } from './ProdutoStatusModal';
-import { statusDoProduto, corDe, type PassoStatus } from '../../services/produtoStatus';
+import { statusDoProduto, corDe, corNotaSeo, type PassoStatus } from '../../services/produtoStatus';
 // produto-status-v1 (dono, 15/12/2026): Shopee, ML e TikTok saem do card e ficam dentro da janela de progresso (ícone colorido).
 const MOSTRAR_ICONES_PLATAFORMAS = false;
 import { Product } from '../../types/product';
@@ -398,6 +398,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
         det: isTikTokSynced ? 'postado' : isTikTokPending ? 'em análise no TikTok' : hasTikTokLink ? 'rascunho vinculado: a equipe do TikTok vai publicar' : 'na fila: a Sabrina da Seleção escolhe e a Lia do Lançamento publica no TikTok',
     }] : null;
     const corStatus = passosComTikTok ? corDe(passosComTikTok) : null;
+    const notaSeo = statusPassos?.find(x => x.id === 'seo')?.nota; // seo-nota-v1
 
     useEffect(() => {
         setCurrentTikTokProductLink(tiktokProductLink);
@@ -1520,6 +1521,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
                         >
                             <span className={cn('block h-4 w-4 rounded-full', corStatus ? COR_CLASSE[corStatus] : 'bg-slate-300 animate-pulse')} />
                         </button>
+                        {typeof notaSeo === 'number' && (
+                            <button type="button" onClick={event => { event.stopPropagation(); setStatusAberto(true); }}
+                                className={cn('shrink-0 px-1.5 py-0.5 rounded-md border text-[11px] font-bold leading-4', corNotaSeo(notaSeo))}
+                                title={`Nota de SEO do anúncio no site: ${notaSeo} de 100`} aria-label={`Nota de SEO ${notaSeo} de 100`}>
+                                SEO {notaSeo}
+                            </button>
+                        )}
 
                         <button
                             onClick={handleOpenShopeeModal}
@@ -1834,6 +1842,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
                         >
                             <span className={cn('block h-4 w-4 rounded-full', corStatus ? COR_CLASSE[corStatus] : 'bg-slate-300 animate-pulse')} />
                         </button>
+                        {typeof notaSeo === 'number' && (
+                            <button type="button" onClick={event => { event.stopPropagation(); setStatusAberto(true); }}
+                                className={cn('shrink-0 px-1.5 py-0.5 rounded-md border text-[11px] font-bold leading-4', corNotaSeo(notaSeo))}
+                                title={`Nota de SEO do anúncio no site: ${notaSeo} de 100`} aria-label={`Nota de SEO ${notaSeo} de 100`}>
+                                SEO {notaSeo}
+                            </button>
+                        )}
 
                         <button
                             onClick={handleOpenShopeeModal}
