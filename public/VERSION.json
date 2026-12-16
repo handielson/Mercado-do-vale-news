@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1199-kit-card-agentes",
+  "version": "v1.2.1200-ml-flex-conta",
   "date": "2026-12-15",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1199-kit-card-agentes",
-  "release_vps": "/var/www/mdv-site/releases/20261216-015145-v1199-kit-card",
+  "tag": "v1.2.1200-ml-flex-conta",
+  "release_vps": "sem release nova do site (só API; site segue em /var/www/mdv-site/releases/20261216-015145-v1199-kit-card)",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Kits e combos: descrição montada da descrição atual de cada produto (kit = nota 'Kit com N unidades' + descrição; combo = lista + descrição de cada produto) e refeita quando a Débora grava; kit sem foto própria usa as fotos dos produtos. Card: plataformas sem anúncio ficam azuis com o agente que vai postar (Shopee: equipe da Shopee; ML: Sabrina e Lia; TikTok: equipe em montagem), travas (inativo, sem estoque, sem custo) ficam amarelas; vídeo faltando diz que a Vivi confere o Canva a cada 30 min. Vigia da Vivi: a cada 30 min puxa fotos e vídeo dos designs alterados no Canva (painel 1.110.0, /api/vivi/recentes).",
+  "summary": "Flávio do Flex (ML): conta do Flex anúncio a anúncio — preço − taxa do ML − custo − R$ 5 da entrega; ≥ 20% liga, só sem Flex passa desliga, nenhum passa vai para o preço. Kit é anúncio próprio (entrega 1 vez no pacote). A combinar e prazo de produção ficam fora. Rota POST /agent/monitor/ml/flex/rodar ({aplicar:false} simula). Primeira rodada 16/12: 182 desligados, 0 erros. Painel 1.111.0 roda 1×/dia às 4h e manda o resumo.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -106,23 +106,26 @@
     "shopee_kits_cores": "Famílias de kits criadas no Bling e no MdV em 10/12 (9 pais, 42 cores). Publicar na Shopee por POST /agent/monitor/shopee/kit/familia/publicar {parentId}; os soltos sem venda saem antes (trava contra duplicado).",
     "rolo_p50_loja": "Rolo da P50 da loja começa sem contagem: o dono clica em \"Troquei o rolo\" ou \"Ajustar: restam N\" na Entrada.",
     "ml_flex_producao": "ML Flex (GLAMIR): 896 de 902 ativos com Flex em 15/12; 6 com prazo de produção (kits de Natal e réguas personalizadas) ficam fora por decisão do dono.",
-    "tiktok_equipe": "Equipe do TikTok (publicar como a da Shopee) aprovada e não montada: o card mostra 'na fila: equipe em montagem'."
+    "tiktok_equipe": "Equipe do TikTok (publicar como a da Shopee) aprovada e não montada: o card mostra 'na fila: equipe em montagem'.",
+    "ml_preco_abaixo": "147 anúncios do ML ficam abaixo de 20% com e sem Flex (maioria preço menor que o custo, ex. capinhas R$ 19,99 com custo R$ 25): corrigir preço no ML (Paulo/reajuste) ou o custo no cadastro.",
+    "ml_pausados_sem_vinculo": "8 anúncios do ML pausados com estoque e sem vínculo no MdV (Power Bank 50.000, Kit 24 Canetas, Cabo Mini Starlink, Mini Caixa Bluetooth, Suporte Flange Lnbf, Câmera It-blue, Caixa de Som com Alça, Kit 10 Sacos a Vácuo): vincular antes de reativar."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/entradaConferenciaServer.cjs",
-    "services/produtoStatus.ts",
-    "components/products/ProductCard.tsx",
-    "tmp-tests/entrada-conferencia.test.cjs",
+    "services/agentMercadoLivreFlex.cjs",
+    "services/agentMercadoLivreDraft.cjs",
+    "scripts/deploy-agent-ml-draft.cjs",
+    "tmp-tests/agent-ml-flex.test.cjs",
+    "tmp-tests/agent-ml-draft.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-15-v1.2.1199-kit-card-agentes.md"
+    "docs/versoes/2026-12-16-v1.2.1200-ml-flex-conta.md"
   ],
   "validations": [
-    "entrada-conferencia 17/17",
-    "entrada-conferencia-site-static 8/8",
-    "produto-status-static ok",
-    "painel 1.110.0: 924/924"
+    "agent-ml-flex 2/2",
+    "agent-ml-draft 26/26",
+    "painel 1.111.0 926/926",
+    "simulação real 917 anúncios: 193 a desligar, 0 erros; aplicado 182"
   ],
   "site_release": {
     "status": "publicada",
@@ -309,7 +312,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1198-produto-status publicada (site + API).",
+  "previous_release": "v1.2.1199-kit-card-agentes publicada (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

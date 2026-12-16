@@ -1,3 +1,8 @@
+## v1.2.1200-ml-flex-conta — 2026-12-16
+- 🛵 Flávio do Flex: conta do Flex no ML (R$ 5 da entrega, sobra mínima 20%), liga/desliga anúncio a anúncio; kit paga a entrega 1 vez.
+- Rota POST /agent/monitor/ml/flex/rodar (aplicar:false simula). 1ª rodada: 182 desligados. Painel 1.111.0 roda 1×/dia às 4h.
+- Dados (sem código): 15 pausados com estoque reativados com Flex; 7 "a combinar" republicados com Mercado Envios.
+
 ## v1.2.1199-kit-card-agentes — 2026-12-15
 - Kits e combos: descrição montada da descrição atual de cada produto; refeita sozinha quando a Débora grava o produto (218 de 219 kits atualizados, backup em /var/www/mdv-api/backups/kits-descricao-antes-*.tsv).
 - Kit sem foto própria usa as fotos dos produtos (kit de 1 produto = todas; combo = 3 de cada).

@@ -543,6 +543,9 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   fastify.post('/agent/monitor/ml/categoria', rota(api.categoria, 'body'));
   fastify.get('/agent/monitor/ml/referencia', rota(api.referencia, 'query'));
   fastify.post('/agent/monitor/ml/custos', rota(api.custos, 'body'));
+  // ml-flex-conta-v1: conta do Flex (R$ 5 da entrega, 20%): liga/desliga o Flex anúncio a anúncio. { aplicar: false } = só simula.
+  const flex = require('./agentMercadoLivreFlex.cjs').createMlFlex({ pool, request: request || requestPadrao(pool) });
+  fastify.post('/agent/monitor/ml/flex/rodar', rota(flex.rodar, 'body'));
   fastify.post('/agent/monitor/ml/validar', rota(api.validar, 'body'));
   // agent-ml-mural-v1 (07/12): mural do ML no escritório (só leitura, cache 10 min). Fica no mesmo registro para o deploy da equipe levar junto.
   require('./agentMercadoLivreMural.cjs').registerMuralMlRoutes(fastify, { pool, authorize, ...(request ? { request } : {}), now });
