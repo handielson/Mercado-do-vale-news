@@ -497,7 +497,12 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
    *  Seguro hoje: Tipo de Conexão = "Com fio, Sem conexão ou Outros" (capa, película, suporte, cabo). Devolve [nomes que ainda faltam]. */
   const RE_COM_RADIO = /\b(fones?|headset|earbuds?|airdots?|caixa de som|speaker|rel[oó]gio|smartwatch|smartband|pulseira inteligente|controle|joystick|gamepad|bluetooth|wi-?fi|wireless|sem fio|roteador|repetidor|transmissor|receptor|r[aá]dio|walkie|c[aâ]mera|rastreador|tv ?box|smart|alexa|echo|tablet|celular|smartphone)\b/i;
   const RE_SEM_RADIO = /\b(cabos?|capas?|capinhas?|cases?|pel[ií]culas?|suportes?|carregador(?:es)? de parede|fontes?|extensor|adaptador (?:otg|usb|tipo)|hub usb|protetor|pop ?socket|anel|term[oô]metros?|conversor(?:es)?|adaptador(?:es)? (?:conversor )?(?:hdmi|vga|p2|rca|av)|usb|usb-?c|tipo-?c|cooler|base refrigerada|ventilador|acendedor(?:es)?|isqueiros?|lanternas?|hotends?|nozzles?|bicos? (?:de |para )?(?:impressora|lat[aã]o|a[cç]o)|extrusor(?:a|as|es)?|placas? pei|filamentos?)\b/i; // (+ 13/12, Nº 1909 "é um hotend de impressora": peças de impressora 3D; a impressora em si NÃO, tem Wi-Fi) (+ 13/12, Nº 1835: acendedor/isqueiro/lanterna) shopee-sem-radio-v1 (+ 12/12: termômetro, conversor, HDMI/VGA) (+ 13/12, Nº 1683 "usb não é bluetooth": USB, cooler; com bluetooth/sem fio/wi-fi no nome continua com o dono)
-  const semRadio = (nome) => RE_SEM_RADIO.test(String(nome || '')) && !RE_COM_RADIO.test(String(nome || ''));
+  // shopee-sem-radio-v2 (16/12/2026, Nº 2376, dono: "não contém nada, é só um produto 3d"): o que vem depois de "compatível com" é o
+  // aparelho de quem usa (Echo Dot, celular...), não o produto: só a parte de antes conta para "tem rádio". Produto impresso em 3D, ferramenta
+  // manual (estilete, broca, alicate) e adaptador/benjamin de tomada também não têm rádio.
+  const RE_SEM_RADIO_2 = /\b(impress[aã]o 3d|impresso em 3d|3d petg|pla|petg|estiletes?|brocas?|alicates?|chaves? de fenda|benjamin|adaptador(?:es)? (?:de )?tomada|plugue?s? adaptador|filtro de linha)\b/i;
+  const semRadio = (nome) => { const n = String(nome || ''); const produto = n.replace(/\b(compat[ií]vel com|compat[ií]veis com)\b[\s\S]*$/i, '');
+    return (RE_SEM_RADIO.test(n) || RE_SEM_RADIO_2.test(n)) && !RE_COM_RADIO.test(produto); };
   // shopee-inmetro-na-balanca-v1 (13/12/2026, Nº 1865, dono escolheu a opção 1): balança de COZINHA (uso em casa, a pilha) não tem registro
   // obrigatório no Inmetro (a exigência é da balança comercial). Só nela, "Número de registro INMETRO" = "N/A – NBR não aplicável".
   // Balança comercial/plataforma/industrial e qualquer outro produto continuam travados com o dono.
@@ -820,7 +825,18 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           for (const o of opcoes) { if (o.image) continue; const c = cores.find((x) => x.cor.toLowerCase() === o.option.toLowerCase()); const id = c ? await fotoDaCor(c, conta) : null; if (id) { o.image = { image_id: id }; fotoNova = true; } }
           if (!novas.length && !fotoNova) { resultado.pulados.push({ conta, motivo: 'família completa nessa conta' }); continue; }
           const base0 = opcoes.length;
-          for (const c of novas) { const id = await fotoDaCor(c, conta); opcoes.push({ option: c.cor, ...(id ? { image: { image_id: id } } : {}) }); }
+          // shopee-familia-foto-cor-v1 (16/12/2026, Nº 2415: "Please add image for all options in the first variation or leave them all empty"): a
+          // Shopee quer foto em TODAS as cores ou em nenhuma. Cores antigas todas com foto → só entram as cores novas que têm foto; as sem foto
+          // esperam (1 aviso: falta foto da cor X). Cores antigas sem foto → nenhuma opção leva foto (o anúncio sai igual, sem travar).
+          const fotoNovas = [];
+          for (const c of novas) fotoNovas.push(await fotoDaCor(c, conta));
+          const antigasComFoto = opcoes.every((o) => o.image);
+          const semFoto = antigasComFoto ? novas.filter((_c, k) => !fotoNovas[k]) : [];
+          if (semFoto.length) resultado.pulados.push({ conta, motivo: `falta foto da cor ${semFoto.map((x) => x.cor).join(', ')} (entra quando a foto chegar)`, faltaFoto: semFoto.map((x) => x.row.sku) });
+          for (let k = novas.length - 1; k >= 0; k--) if (semFoto.includes(novas[k])) { novas.splice(k, 1); fotoNovas.splice(k, 1); }
+          novas.forEach((c, k) => opcoes.push({ option: c.cor, ...(fotoNovas[k] ? { image: { image_id: fotoNovas[k] } } : {}) }));
+          if (!opcoes.every((o) => o.image)) for (const o of opcoes) delete o.image;
+          if (!novas.length && !fotoNova) continue;
           const tvNova = { item_id: itens[0], tier_variation: [{ name: String(tvAtual.name || 'Cor'), option_list: opcoes }] };
           let up = await shopee(conta, 'POST', '/api/v2/product/update_tier_variation', tvNova);
           // shopee-gtin-modelo-v1 (13/12/2026, capa C85: "The GTIN code is mandatory"): modelo antigo sem GTIN → põe SEM GTIN (regra do dono, 09/12) e tenta de novo
@@ -859,6 +875,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         if (resp?.error || !itemId) throw new Error(txt(resp?.message || resp?.error || 'a Shopee não devolveu o item', 300));
         // shopee-familia-cor-nova-v1: cada opção de cor com a foto da capa daquela cor (o cliente toca na cor e vê o que vai receber)
         const fotosCor = []; for (const c of cores) fotosCor.push(await fotoDaCor(c, conta));
+        if (!fotosCor.every(Boolean)) fotosCor.fill(null); // shopee-familia-foto-cor-v1: foto em todas as cores ou em nenhuma (regra da Shopee)
         const tv = await shopee(conta, 'POST', '/api/v2/product/init_tier_variation', {
           item_id: itemId, tier_variation: [{ name: 'Cor', option_list: cores.map((x, i) => ({ option: x.cor, ...(fotosCor[i] ? { image: { image_id: fotosCor[i] } } : {}) })) }],
           model: cores.map((x, i) => ({ tier_index: [i], original_price: x.preco, model_sku: String(x.row.sku).slice(0, 100), seller_stock: [{ stock: x.estoque }], gtin_code: SEM_GTIN })), // shopee-gtin-modelo-v1

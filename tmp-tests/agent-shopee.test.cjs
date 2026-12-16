@@ -568,3 +568,18 @@ test('marca-bloqueada-v1: JBL não vai para as plataformas (nome ou marca)', () 
   assert.match(motivoExclusao({ id: 'y', name: 'Fone sem fio', brand_name: 'JBL', category_id: 'c' }), /marca bloqueada/);
   assert.match(motivoMarca('Controle Remoto Receptor Alphasat'), /receptor pirata/);
 });
+
+test('shopee-sem-radio-v2 + shopee-familia-foto-cor-v1: "compatível com Echo" não vira rádio; foto em todas as cores ou em nenhuma', () => {
+  const s = require('node:fs').readFileSync(require('node:path').join(__dirname, '../services/agentShopeeDraft.cjs'), 'utf8');
+  const m = s.match(/const RE_COM_RADIO = (\/.*\/i);/); const m1 = s.match(/const RE_SEM_RADIO = (\/.*\/i);/); const m2 = s.match(/const RE_SEM_RADIO_2 = (\/.*\/i);/);
+  const COM = eval(m[1]); const SEM = eval(m1[1]); const SEM2 = eval(m2[1]);
+  const semRadio = (nome) => { const n = String(nome || ''); const produto = n.replace(/\b(compat[ií]vel com|compat[ií]veis com)\b[\s\S]*$/i, ''); return (SEM.test(n) || SEM2.test(n)) && !COM.test(produto); };
+  assert.equal(semRadio('Kit 5 Suporte Simples de Parede Impressão 3D PETG Preto MV001 Compatível com Echo Dot 3ª Geração'), true);
+  assert.equal(semRadio('Kit 5 Estilete 18mm Aço B-Tek BT-320 Cabo Emborrachado'), true);
+  assert.equal(semRadio('Adaptador Tomada Benjamin Pino Grosso 10A 20A Bivolt'), true);
+  assert.equal(semRadio('Caixa de Som Bluetooth Astronauta Altomex X1'), false);
+  assert.equal(semRadio('Controle Remoto FBG-7028 Compatível com Tocomsat'), false);
+  assert.match(s, /if \(!fotosCor\.every\(Boolean\)\) fotosCor\.fill\(null\);/);
+  assert.match(s, /falta foto da cor \$\{semFoto\.map/);
+  assert.match(s, /if \(!opcoes\.every\(\(o\) => o\.image\)\) for \(const o of opcoes\) delete o\.image;/);
+});

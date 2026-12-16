@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1202-seo-h1",
+  "version": "v1.2.1203-shopee-foto-radio",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1202-seo-h1",
+  "tag": "v1.2.1203-shopee-foto-radio",
   "release_vps": "/var/www/mdv-site/releases/20261216-101745-v1202-seo-h1",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "SEO: H1 no HTML que o Google recebe. index.html ganha um H1 genérico (escondido da tela, dentro do #root, que o React troca ao montar); a página de produto (/api/seo-produto) troca esse H1 pelo nome do produto. Resolve a pendência 'Sem título principal (H1) no HTML' das 2.350 páginas da auditoria do Igor.",
+  "summary": "Shopee: família de cores publica foto em todas as cores ou em nenhuma (cor nova sem foto espera, com 1 aviso); 'Contém Bluetooth/Wi-fi/RF' = Não também para produto impresso em 3D, ferramenta manual e adaptador de tomada, e o 'compatível com ...' (ex.: Echo Dot) não conta como rádio (Nº 2376).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -112,17 +112,14 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "index.html",
-    "vps_server.cjs",
-    "vps_server.js",
-    "tmp-tests/seo-h1-static.test.mjs",
+    "services/agentShopeeDraft.cjs",
+    "tmp-tests/agent-shopee.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1202-seo-h1.md"
+    "docs/versoes/2026-12-16-v1.2.1203-shopee-foto-radio.md"
   ],
   "validations": [
-    "seo-h1-static 1/1",
-    "node --check server.js (produção, backup server.js.antes-seo-h1-*)"
+    "agent-shopee 26/26"
   ],
   "site_release": {
     "status": "publicada",
@@ -309,7 +306,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1201-flex-custo-suspeito (só API).",
+  "previous_release": "v1.2.1202-seo-h1 publicada (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

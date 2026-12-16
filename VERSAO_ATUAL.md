@@ -1,3 +1,7 @@
+## v1.2.1203-shopee-foto-radio — 2026-12-16
+- Família na Shopee: foto em todas as cores ou em nenhuma; cor nova sem foto espera (Nº 2415).
+- Kit: rádio = Não para 3D, ferramenta manual, adaptador de tomada; 'compatível com Echo' não conta (Nº 2376).
+
 ## v1.2.1202-seo-h1 — 2026-12-16
 - H1 no HTML: genérico no index.html (dentro do #root) e nome do produto na página de produto (seo-h1-v1 em /api/seo-produto; server.js de produção com o mesmo patch).
 
