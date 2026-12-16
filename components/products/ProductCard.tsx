@@ -392,11 +392,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
     );
     const isTikTokSynced = ['ACTIVATE', 'ACTIVE'].includes(currentTikTokStatus);
     const isTikTokPending = currentTikTokStatus === 'PENDING';
-    const passosComTikTok: PassoStatus[] | null = statusPassos ? [...statusPassos, {
+    // situacao-equipe-v1: quando a API já diz o motivo do TikTok (erro, fora por Anatel, esperando você), ele vale; senão o passo daqui
+    const passosComTikTok: PassoStatus[] | null = statusPassos ? (statusPassos.some(x => x.id === 'tiktok') && !isTikTokSynced && !isTikTokPending ? statusPassos : [...statusPassos.filter(x => x.id !== 'tiktok'), {
         id: 'tiktok', texto: 'TikTok',
         estado: isTikTokSynced ? 'ok' : 'fazendo',
-        det: isTikTokSynced ? 'postado' : isTikTokPending ? 'em análise no TikTok' : hasTikTokLink ? 'rascunho vinculado: a equipe do TikTok vai publicar' : 'na fila: a Sabrina da Seleção escolhe e a Lia do Lançamento publica no TikTok',
-    }] : null;
+        det: isTikTokSynced ? 'postado' : isTikTokPending ? 'em análise no TikTok' : hasTikTokLink ? 'rascunho vinculado: a equipe do TikTok vai publicar' : 'na fila: a Sabrina da Seleção escolhe e a Lia do Lançamento publica no TikTok (ainda não chegou a vez: a fila vai pelos mais vendidos)',
+    }]) : null;
     const corStatus = passosComTikTok ? corDe(passosComTikTok) : null;
     const notaSeo = statusPassos?.find(x => x.id === 'seo')?.nota; // seo-nota-v1
 

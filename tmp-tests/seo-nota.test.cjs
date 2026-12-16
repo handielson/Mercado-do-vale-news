@@ -18,3 +18,19 @@ test('card mostra o selo SEO com a cor da nota e a rota recebe as notas', () => 
   assert.match(fs.readFileSync('services/produtoStatus.ts', 'utf8'), /export function corNotaSeo/);
   assert.match(fs.readFileSync('services/entradaConferenciaServer.cjs', 'utf8'), /'\/agent\/monitor\/seo\/notas'/);
 });
+
+test('situacao-equipe-v1: o card diz por que não postou e o vídeo fica azul (a Vivi faz)', () => {
+  const { createEntradaConferencia } = require('../services/entradaConferenciaServer.cjs');
+  const api = createEntradaConferencia({ pool: { query: async () => [[]] }, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} } });
+  const p = { id: 'p1', sku: 'LEY-28', status: 'active', bling_id: 1, price_cost: 435, stock_quantity: 6, images: '["https://api/x/1.png","https://api/x/2.png"]', description: 'x'.repeat(300) };
+  const r = api.passosDoProduto(p, { lojas: { M: true }, equipe: { shopee: { estado: 'erro', det: 'a publicação da #843 deu erro (a API respondeu 502); a equipe tenta de novo' }, tiktok: { estado: 'aviso', det: 'fora: Anatel' } } });
+  const de = (id) => r.passos.find((x) => x.id === id);
+  assert.strictEqual(de('shopee_g').estado, 'erro'); assert.match(de('shopee_g').det, /#843/);
+  assert.match(de('ml').det, /ainda não chegou a vez/);
+  assert.strictEqual(de('tiktok').det, 'fora: Anatel');
+  assert.strictEqual(de('video').estado, 'fazendo'); assert.match(de('video').det, /Vivi da Vitrine monta/);
+  const s = api.passosDoProduto({ ...p, images: '["https://api/x/bling-1.png"]' }, {});
+  assert.strictEqual(s.passos.find((x) => x.id === 'video').estado, 'aviso');
+  const card = fs.readFileSync('components/products/ProductCard.tsx', 'utf8');
+  assert.match(card, /statusPassos\.some\(x => x\.id === 'tiktok'\) && !isTikTokSynced/);
+});

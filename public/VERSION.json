@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1209-video-economico",
+  "version": "v1.2.1210-motivo-plataforma",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1209-video-economico",
-  "release_vps": "/var/www/mdv-site/releases/20261216-095002-v1208-seo-nota",
+  "tag": "v1.2.1210-motivo-plataforma",
+  "release_vps": "/var/www/mdv-site/releases/20261216-141154-v1210-motivo-plataforma",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Vídeos sem crédito (vivi-video-economico-v1): GET /agent/monitor/video/pendentes e POST /agent/monitor/video/produto; a 🎬 Vivi (painel 1.116.0) monta 20 s só com as fotos reais e as vantagens da descrição, sem o nome da loja. A Vivi do Canva não troca mais as fotos quando só o vídeo mudou, grava o video_url e não perde SKUs acima de 20 por rodada (vivi-so-video-v1).",
+  "summary": "Card do produto diz o motivo de cada plataforma (situacao-equipe-v1): proposta esperando o dono, erro na publicação, fora por margem/Anatel ou \"ainda não chegou a vez\" (fila pelos mais vendidos). Vídeo sem link fica azul: a Vivi monta sozinha (amarelo só sem 2 fotos). Shopee aprovada com erro na publicação volta para a fila depois de 1 h (painel 1.117.0; LEY-28 entrou na G).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -115,15 +115,17 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/entradaConferenciaServer.cjs",
+    "components/products/ProductCard.tsx",
     "tmp-tests/entrada-conferencia.test.cjs",
+    "tmp-tests/seo-nota.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1209-video-economico.md"
+    "docs/versoes/2026-12-16-v1.2.1210-motivo-plataforma.md"
   ],
   "validations": [
-    "entrada-conferencia 18/18",
-    "painel 941/941",
-    "6 vídeos gerados e no ar (KP-5043, AKU60, PP3DRN9, K1SC1LS, CRG59, KU60)"
+    "entrada-conferencia + seo-nota 21/21",
+    "painel 944/944",
+    "LEY-28: #908 publicada na Shopee G (item 58225674386)"
   ],
   "site_release": {
     "status": "publicada",
@@ -307,10 +309,10 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.116.0",
-    "note": "🎬 Vivi da Vitrine: vídeos econômicos a cada 30 min (até 6 por vez); tetos 100/dia e fila sem trava (1.115.1)."
+    "version": "1.117.0",
+    "note": "situacao-equipe-v1: POST /api/equipe/situacao; Shopee aprovada com erro na publicação volta à fila depois de 1 h."
   },
-  "previous_release": "v1.2.1208-seo-nota (site + API).",
+  "previous_release": "v1.2.1209-video-economico (API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

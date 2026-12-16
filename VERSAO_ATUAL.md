@@ -1,3 +1,8 @@
+## v1.2.1210-motivo-plataforma — 2026-12-16
+- Card do produto: cada plataforma diz por que ainda não postou (proposta esperando você, erro na publicação, fora por margem/Anatel, ou ainda não chegou a vez na fila).
+- Vídeo: sem vídeo fica azul (a Vivi monta sozinha); amarelo só quando faltam fotos para ela.
+- Shopee: publicação aprovada que deu erro volta para a fila depois de 1 h (LEY-28 entrou na G).
+
 ## v1.2.1209-video-economico — 2026-12-16
 - Vídeo de 20 s com as fotos reais para os produtos sem vídeo (Vivi, servidor de casa), sem o nome da loja e sem crédito.
 - Vivi do Canva: vídeo novo não troca as fotos; grava o link do vídeo no cadastro; não perde SKUs acima de 20 por rodada.

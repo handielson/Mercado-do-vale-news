@@ -492,7 +492,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   const MSG = {
     bling: 'sem vínculo com o Bling', custo: 'sem custo: a equipe de anúncios não publica sem custo',
     semFoto: 'sem foto', soBling: 'só a foto do fornecedor (Bling): crie no Canva o design com o SKU no fim do nome e clique em "Puxar fotos e vídeo"',
-    video: 'falta o vídeo: crie no Canva um design com "vídeo" e o SKU no fim do nome; a Vivi da Vitrine confere o Canva a cada 30 min e coloca sozinha', curta: 'descrição curta ou do fornecedor: clique em "Ajustar descrição"',
+    video: 'na fila: a Vivi da Vitrine monta o vídeo com as fotos reais (6 a cada 30 min); para usar outro vídeo, crie no Canva o design "Vídeo … SKU"',
+    videoSemFoto: 'a Vivi precisa de 2 fotos que não sejam só a do Bling para montar o vídeo (puxe as fotos do Canva)', curta: 'descrição curta ou do fornecedor: clique em "Ajustar descrição"',
   };
   const lista = (v) => { if (Array.isArray(v)) return v; try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
   const semHtml = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -517,7 +518,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     return { itens: Object.fromEntries([...m].map(([id, o]) => [id, [o.M && 'M', o.G && 'G'].filter(Boolean)])) };
   }
   /** Passos de cada produto e a cor do ícone. Pura a partir das linhas (testada). */
-  function passosDoProduto(p, { lojas: l = {}, conf = null, filhos = [], seo = null } = {}) {
+  function passosDoProduto(p, { lojas: l = {}, conf = null, filhos = [], seo = null, equipe = null } = {}) {
     const P = [];
     const add = (id, texto, estado, det = '', log = '') => P.push({ id, texto, estado, ...(det ? { det } : {}), ...(log ? { log } : {}) });
     add('bling', 'Bling', p.bling_id ? 'ok' : 'aviso', p.bling_id ? `id ${p.bling_id}` : MSG.bling);
@@ -529,7 +530,10 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     else if (fotos.length && fotos.every((u) => /\/bling-/.test(u))) add('fotos', 'Fotos', 'aviso', MSG.soBling);
     else add('fotos', 'Fotos', 'ok', `${fotos.length || 1} foto(s)`);
     const video = [p, ...filhos].some((x) => String(x.video_url || x.marketing_video_url || '').trim());
-    add('video', 'Vídeo', video ? 'ok' : 'aviso', video ? '' : MSG.video);
+    { // situacao-equipe-v1: sem vídeo, a Vivi faz sozinha (azul); só fica amarelo se faltar foto para ela
+      const fotosVivi = [...lista(p.images)].filter((u) => typeof u === 'string' && /^https:\/\//.test(u) && !/\/bling-/.test(u)).length;
+      add('video', 'Vídeo', video ? 'ok' : Number(p.is_parent) || fotosVivi >= 2 ? 'fazendo' : 'aviso', video ? '' : Number(p.is_parent) || fotosVivi >= 2 ? MSG.video : MSG.videoSemFoto);
+    }
     const nota = String(conf?.descricao_nota || '');
     if (conf && !conf.descricao_mdv_em && conf.recente) add('descricao', 'Descrição (Débora)', 'fazendo', 'a Débora está corrigindo');
     else if (/^pulada:/.test(nota)) add('descricao', 'Descrição (Débora)', 'erro', 'a Débora não conseguiu escrever', nota.replace(/^pulada:\s*/, ''));
@@ -539,11 +543,19 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     // precisam (ativo, estoque e custo) = azul com quem vai postar; faltando algo = amarelo com o motivo.
     const estoque = Number(p.stock_quantity) > 0 || filhos.some((f) => Number(f.stock_quantity) > 0);
     const trava = p.status !== 'active' ? 'produto inativo' : !custoOk ? 'sem custo' : !estoque ? 'sem estoque' : '';
-    const vai = (quem) => (trava ? ['aviso', `não postado: ${trava} (os agentes só postam produto ativo, com estoque e custo)`] : ['fazendo', `na fila: ${quem}`]);
-    add('shopee_m', 'Shopee M', ...(l.M ? ['ok', 'postado'] : vai('a equipe da Shopee vai postar na M')));
-    add('shopee_g', 'Shopee G', ...(l.G ? ['ok', 'postado'] : vai('a equipe da Shopee vai postar na G')));
+    const FILA = ' (ainda não chegou a vez: a fila vai pelos mais vendidos)';
+    // situacao-equipe-v1: o que a equipe sabe (proposta esperando, erro, fora por margem/Anatel) ganha da mensagem genérica
+    const vai = (quem, plat) => {
+      if (trava) return ['aviso', `não postado: ${trava} (os agentes só postam produto ativo, com estoque e custo)`];
+      const e = equipe?.[plat];
+      if (e?.det) return [['ok', 'aviso', 'erro', 'fazendo'].includes(e.estado) ? e.estado : 'fazendo', e.det, e.log || ''];
+      return ['fazendo', `na fila: ${quem}${FILA}`];
+    };
+    add('shopee_m', 'Shopee M', ...(l.M ? ['ok', 'postado'] : vai('a equipe da Shopee vai postar na M', 'shopee')));
+    add('shopee_g', 'Shopee G', ...(l.G ? ['ok', 'postado'] : vai('a equipe da Shopee vai postar na G', 'shopee')));
     if (l.mlErro) add('ml', 'Mercado Livre', 'erro', 'o anúncio vinculado deu erro na sincronização', l.mlErro);
-    else add('ml', 'Mercado Livre', ...(l.ML ? ['ok', 'postado'] : vai('a Sabrina da Seleção escolhe e a Lia do Lançamento publica')));
+    else add('ml', 'Mercado Livre', ...(l.ML ? ['ok', 'postado'] : vai('a Sabrina da Seleção escolhe e a Lia do Lançamento publica', 'ml')));
+    if (equipe?.tiktok?.det) add('tiktok', 'TikTok', equipe.tiktok.estado || 'fazendo', equipe.tiktok.det, equipe.tiktok.log || '');
     { // seo-nota-v1: 85+ = ok; abaixo = a Rafa reescreve título e descrição (azul, o agente faz); sem nota = ainda não auditado
       const s = passoSeo(seo, p.status === 'active');
       if (s) P.push(s);
@@ -597,8 +609,14 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const conf = new Map(confs.map((c) => [String(c.product_id), { ...c, recente: Number(c.recente) === 1 }]));
     const lj = await lojasDe(ids);
     const seo = await notasSeoDe(ids);
+    let equipe = {}; // situacao-equipe-v1: o painel diz por que ainda não postou (fora do ar = só a mensagem genérica)
+    try {
+      const r = await fetchFn(`${PAINEL()}/api/equipe/situacao`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }), signal: AbortSignal.timeout(5000) });
+      if (r.ok) equipe = (await r.json()).itens || {};
+    } catch {}
     const itens = {};
-    for (const p of rows) itens[p.id] = { sku: p.sku, ...passosDoProduto(p, { lojas: lj.get(String(p.id)), conf: conf.get(String(p.id)) || null, filhos: filhos.filter((f) => String(f.parent_id) === String(p.id)), seo: seo.get(String(p.id)) || null }) };
+    for (const p of rows) itens[p.id] = { sku: p.sku, ...passosDoProduto(p, { lojas: lj.get(String(p.id)), conf: conf.get(String(p.id)) || null, filhos: filhos.filter((f) => String(f.parent_id) === String(p.id)), seo: seo.get(String(p.id)) || null, equipe: equipe[String(p.id)] || null }) };
     return { itens };
   }
   /** Botões do progresso: "Ajustar descrição" (a Débora refaz agora) e "Puxar fotos e vídeo" (a Vivi exporta do Canva). */

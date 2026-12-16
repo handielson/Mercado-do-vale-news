@@ -241,7 +241,7 @@ test('produto-status-v1: passos e cor (verde completo, amarelo faltando, vermelh
   const tudo = { M: true, G: true, ML: true };
   assert.equal(passosDoProduto(base, { lojas: tudo }).cor, 'verde');
   const semVideo = passosDoProduto({ ...base, video_url: null }, { lojas: tudo });
-  assert.equal(semVideo.cor, 'amarelo'); assert.match(semVideo.passos.find((x) => x.id === 'video').det, /falta o vídeo/);
+  assert.equal(semVideo.cor, 'amarelo'); assert.match(semVideo.passos.find((x) => x.id === 'video').det, /Vivi precisa de 2 fotos/); // situacao-equipe-v1: 1 foto só = amarelo; 2+ = a Vivi faz (azul)
   assert.equal(passosDoProduto({ ...base, images: '["https://x/bling-1-01.jpg"]' }, { lojas: tudo }).passos.find((x) => x.id === 'fotos').estado, 'aviso');
   assert.equal(passosDoProduto(base, { lojas: tudo, conf: { descricao_mdv_em: null, recente: true } }).cor, 'azul');
   const erro = passosDoProduto(base, { lojas: { ...tudo, mlErro: 'item.price invalid' } });
@@ -274,7 +274,7 @@ test('card-agentes-v1 + kit-fotos-v1: plataformas na fila ficam azuis com o agen
   assert.match(sem.passos.find((x) => x.id === 'shopee_g').det, /sem estoque/);
   const semVideo = api.passosDoProduto({ ...base, video_url: '' }, {});
   assert.equal(semVideo.cor, 'amarelo');
-  assert.match(semVideo.passos.find((x) => x.id === 'video').det, /Vivi da Vitrine confere o Canva a cada 30 min/);
+  assert.match(semVideo.passos.find((x) => x.id === 'video').det, /Vivi precisa de 2 fotos/); // situacao-equipe-v1
   assert.equal(api.passosDoProduto(base, { lojas: { M: 1, G: 1, ML: 1 } }).cor, 'verde');
   assert.deepEqual(api.fotosDoKit([{ images: '["https://x/a.png","https://x/b.png"]' }]), ['https://x/a.png', 'https://x/b.png']);
   assert.deepEqual(api.fotosDoKit([{ images: '["a1","a2","a3","a4"]' }, { images: '["b1"]' }]), ['a1', 'a2', 'a3', 'b1']);
