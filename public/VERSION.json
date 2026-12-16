@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1205-tiktok-equipe",
+  "version": "v1.2.1206-foto-modelos",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1205-tiktok-equipe",
+  "tag": "v1.2.1206-foto-modelos",
   "release_vps": "/var/www/mdv-site/releases/20261216-084131-v1205-tiktok-equipe",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Equipe de anúncios no TikTok Shop (agent-tiktok-v1): rotas /agent/monitor/tiktok/* (candidatos, base, categoria, publicar, acompanhar, resumo) para o painel 1.113.0 (mesma equipe da Shopee + 🎵 Tiago do TikTok). Card: TikTok sem anúncio = 'na fila: a Sabrina escolhe e a Lia publica'.",
+  "summary": "Robô (n8n): a trava 'até 3 modelos por vez' conta modelos, não versões (photo-model-group-v1, caso Alexandro 87 9666-9296: Redmi 17 4G e 5G em 5 versões não mandava foto). Fotos enviadas ao cliente. Shopee (Nº 2421): 16 anúncios (M e G) com GTIN errado/duplicado passaram para SEM GTIN; nenhum precisou ser desativado.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -108,23 +108,20 @@
     "ml_flex_producao": "ML Flex (GLAMIR): 896 de 902 ativos com Flex em 15/12; 6 com prazo de produção (kits de Natal e réguas personalizadas) ficam fora por decisão do dono.",
     "tiktok_equipe": "Equipe do TikTok LIGADA em 16/12 (painel 1.113.0, teto 10/dia, 3 propostas esperando). 5 reprovados por Anatel sem número ficam fora até a Cida achar (data/tiktok.json semCertificado). Desligar: node ~/painel-servidor/scripts/tiktok.js desligar.",
     "ml_preco_abaixo": "147 anúncios do ML ficam abaixo de 20% com e sem Flex (maioria preço menor que o custo, ex. capinhas R$ 19,99 com custo R$ 25): corrigir preço no ML (Paulo/reajuste) ou o custo no cadastro.",
-    "ml_pausados_sem_vinculo": "8 anúncios do ML pausados com estoque e sem vínculo no MdV (Power Bank 50.000, Kit 24 Canetas, Cabo Mini Starlink, Mini Caixa Bluetooth, Suporte Flange Lnbf, Câmera It-blue, Caixa de Som com Alça, Kit 10 Sacos a Vácuo): vincular antes de reativar."
+    "ml_pausados_sem_vinculo": "8 anúncios do ML pausados com estoque e sem vínculo no MdV (Power Bank 50.000, Kit 24 Canetas, Cabo Mini Starlink, Mini Caixa Bluetooth, Suporte Flange Lnbf, Câmera It-blue, Caixa de Som com Alça, Kit 10 Sacos a Vácuo): vincular antes de reativar.",
+    "shopee_gtin_00": "16/12 (Nº 2421): 16 anúncios ficaram SEM GTIN na Shopee (lista /root/gtin-scan-backup-20261216.json na VPS). EAN repetido no MdV (não mexido, regra do EAN): 7900016810705 (FBG-7099 e INIUDC4TPCVRM), 7898125805524 (CSPX7VE e CSPX7P5GE na Shopee). Achar o GTIN oficial e voltar."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/agentTikTokDraft.cjs",
-    "scripts/deploy-agent-tiktok.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/agent-tiktok.test.cjs",
-    "components/products/ProductCard.tsx",
+    "scripts/n8n-photo-model-group.cjs",
+    "tmp-tests/n8n-photo-model-group.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1205-tiktok-equipe.md"
+    "docs/versoes/2026-12-16-v1.2.1206-foto-modelos.md"
   ],
   "validations": [
-    "agent-tiktok 5/5",
-    "painel 935/935",
-    "rotas conferidas na VPS (resumo, candidatos, base, categoria)"
+    "n8n-photo-model-group 3/3 (execução real 81218)",
+    "n8n-sales-regression-gate ok (deploy-n8n-patch)"
   ],
   "site_release": {
     "status": "publicada",
@@ -195,10 +192,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "062ad8dedc4581ed04fd9a74bf5e61bf8e098f1673371fa435d2885c7acf2095",
-    "previous_fingerprint": "cfc262dc2a55c34357c5b464aa5c0452e34d90a7090470fc3b74ca4db8908c58",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-13T16-02-40-910Z-c99801ce.aes256gcm.json",
-    "note": "brand-order-v1: ordem das marcas da lista do WhatsApp sai de /public/brand-order."
+    "fingerprint": "bf323bf23a9efd3215d74a8ac517bee6ca7e6b9c07f422ea339ef19d5ab31761",
+    "previous_fingerprint": "29b9a5b6a1f8b5c8403fae931185256490012002ab43f710ff64e35793bf870a",
+    "backup": "/root/n8n-backups/meta-attendance-2026-12-16T11-53-28-769Z-4031c097.aes256gcm.json",
+    "note": "photo-model-group-v1"
   },
   "db_release": {
     "status": "publicada",
@@ -311,7 +308,7 @@
     "version": "1.113.0",
     "note": "Equipe de anúncios no TikTok + 🎵 Tiago do TikTok (revisão a cada 15 min)."
   },
-  "previous_release": "v1.2.1204-venda-link (site + release 20261216-103400-v1204-venda-link).",
+  "previous_release": "v1.2.1205-tiktok-equipe (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

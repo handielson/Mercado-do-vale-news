@@ -1,3 +1,7 @@
+## v1.2.1206-foto-modelos — 2026-12-16
+- Robô: pedido de foto de um modelo em várias versões (ex.: Redmi 17 4G e 5G) manda as fotos; a trava de 3 conta modelos.
+- Shopee (Nº 2421): 16 anúncios com GTIN errado ou repetido passaram para SEM GTIN.
+
 ## v1.2.1205-tiktok-equipe — 2026-12-16
 - Equipe de anúncios no TikTok Shop: rotas agent-tiktok-v1 (candidatos, base, categoria, publicar, acompanhar) usadas pelo painel 1.113.0.
 - Rascunho parado/apagado no TikTok é refeito; reprovado volta com o motivo; Anatel/Inmetro sem número fica fora.
