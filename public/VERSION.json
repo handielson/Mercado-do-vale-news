@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1230-ultima-compra-data",
+  "version": "v1.2.1231-entrada-variacao-dados",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1230-ultima-compra-data",
-  "release_vps": "/var/www/mdv-site/releases/20261216-211545-v1230-ultima-compra-data",
+  "tag": "v1.2.1231-entrada-variacao-dados",
+  "release_vps": "/var/www/mdv-site/releases/20261216-213931-v1231-entrada-variacao-dados",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Último preço comprado: lê a data de entrada do aparelho também no campo \"created\" do unitService (na v1.2.1229 aparecia \"—\").",
+  "summary": "Entrada: variações chegam com a quantidade (saldo do Bling), o EAN, o peso e o preço de venda de cada uma; o preço de compra também acha o item do pedido que só tem o SKU do pai (entrada-variacao-dados-v1).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -119,14 +119,16 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "utils/modelVersionFinancials.js",
-    "tmp-tests/model-version-financials.test.mjs",
+    "services/entradaConferenciaServer.cjs",
+    "services/entradaConferencia.ts",
+    "components/entrada/ConferenciaBlingPanel.tsx",
+    "tmp-tests/entrada-variacao-dados.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1230-ultima-compra-data.md"
+    "docs/versoes/2026-12-16-v1.2.1231-entrada-variacao-dados.md"
   ],
   "validations": [
-    "model-version-financials (com o campo created)"
+    "entrada-variacao-dados + entrada-ean + entrada-conferencia + fora-mdv-pai"
   ],
   "site_release": {
     "status": "publicada",
@@ -313,7 +315,7 @@
     "version": "1.122.0",
     "note": "fila-marketplaces-v1: GET /api/agente/fila-marketplaces."
   },
-  "previous_release": "v1.2.1229-ultima-compra.",
+  "previous_release": "v1.2.1230-ultima-compra-data.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

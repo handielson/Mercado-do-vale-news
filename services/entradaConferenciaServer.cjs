@@ -250,7 +250,15 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       produto: {
         blingId: d.id, sku: d.codigo, nome: d.nome, marca: txt(d.marca, 60) || null, ncm: d.tributacao?.ncm || null, foto,
         situacao: d.situacao, preCadastro: /aguardando confer[eê]ncia/i.test(String(d.observacoes || '')), origem,
-        formato: d.formato, variacoes: await Promise.all((d.variacoes || []).map(async (v) => ({ blingId: v.id, sku: v.codigo, nome: v.nome, precoSiteCents: precoSiteDoLote(lote, v.codigo) || (await compraBling(v)) }))),
+        // entrada-variacao-dados-v1 (dono 16/12, LEY-180: "estoque e outras informações vieram 0"): a lista de variações do pai não traz
+        // estoque, EAN nem fornecedor; lê o detalhe de cada variação e o saldo dela no Bling.
+        formato: d.formato, variacoes: await Promise.all((d.variacoes || []).map(async (v) => {
+          const rv = await chamar(() => bling.get(`produtos/${v.id}`));
+          const dv = ok(rv) ? rv.json?.data || v : v;
+          return { blingId: v.id, sku: v.codigo, nome: v.nome, precoSiteCents: precoSiteDoLote(lote, v.codigo) || (await compraBling(dv)) || precoSiteDoLote(lote, d.codigo) || null, // o pedido pode trazer só o SKU do pai
+            estoqueBling: await saldoBling(v.id), ean: String(dv.gtin || '').trim() || null, pesoKg: Number(dv.pesoBruto) || null,
+            precoVendaCents: Math.round(Number(dv.preco || 0) * 100) || null };
+        })),
         precoVendaCents: Math.round(Number(d.preco || 0) * 100) || null, pesoKg: Number(d.pesoBruto) || null, ean: d.gtin || null,
         precoSiteCents: precoSiteDoLote(lote, d.codigo) || (await compraBling(d)), // entrada-precos-v1: sem o lote, o preço de compra do Bling
         estoqueBling: await saldoBling(d.id),

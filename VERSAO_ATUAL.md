@@ -1,3 +1,7 @@
+## v1.2.1231-entrada-variacao-dados — 2026-12-16
+- Entrada: produto com variações (ex.: LEY-180) traz em cada variação a quantidade que está no Bling, o EAN, o peso e o preço de venda.
+- O preço de compra acha o item do pedido mesmo quando o pedido só tem o SKU do pai ("LEY-180 - Mouse…").
+
 ## v1.2.1230-ultima-compra-data — 2026-12-16
 - Correção: o "Último preço comprado" aparecia "—" porque a lista de aparelhos traz a data como "created"; agora lê esse campo.
 

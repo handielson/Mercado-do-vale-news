@@ -149,7 +149,12 @@ export const ConferenciaBlingPanel: React.FC = () => {
                 const base = { quantidade: '', precoVenda: reais(r.produto.precoVendaCents), pesoG: r.produto.pesoKg ? String(Math.round(r.produto.pesoKg * 1000)) : '', ean: '', semEan: false };
                 const vars = r.produto.variacoes || [];
                 setLinhas(r.produto.formato === 'V' && vars.length
-                    ? vars.map(v => ({ ...base, blingId: v.blingId, sku: v.sku, nome: v.nome, precoSite: reais(v.precoSiteCents), ean: (r.produto!.variacaoEan ? r.produto!.variacaoEan === v.sku : vars.length === 1) ? eanPara(null, v.sku) : '' }))
+                    // entrada-variacao-dados-v1: cada variação com o estoque, o EAN, o peso e o preço dela no Bling
+                    ? vars.map(v => ({ ...base, blingId: v.blingId, sku: v.sku, nome: v.nome, precoSite: reais(v.precoSiteCents),
+                        quantidade: v.estoqueBling ? String(v.estoqueBling) : '',
+                        precoVenda: v.precoVendaCents ? reais(v.precoVendaCents) : base.precoVenda,
+                        pesoG: v.pesoKg ? String(Math.round(v.pesoKg * 1000)) : base.pesoG,
+                        ean: v.ean || ((r.produto!.variacaoEan ? r.produto!.variacaoEan === v.sku : vars.length === 1) ? eanPara(null, v.sku) : '') }))
                     : [{ ...base, blingId: r.produto.blingId!, sku: r.produto.sku, nome: r.produto.nome, precoSite: reais(r.produto.precoSiteCents), quantidade: r.produto.estoqueBling ? String(r.produto.estoqueBling) : '', ean: eanPara(r.produto.ean) }]);
             }
             if (r.existe === 'mdv' && r.produto) {
@@ -265,7 +270,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
         <div className="text-sm space-y-1">
             <label className="block">Lote de frete
                 <select value={loteId} onChange={e => { const id = e.target.value; setLoteId(id); // entrada-precos-v2: trocou o lote = o preço de compra do pedido desse lote
-                    const l = lotes.find(x => x.id === id); if (l) setLinhas(ls => ls.map(x => { const c = precoSiteNoLote(l, x.sku); return c ? { ...x, precoSite: reais(c) } : x; })); }} className={campo}>
+                    const l = lotes.find(x => x.id === id); if (l) setLinhas(ls => ls.map(x => { const c = precoSiteNoLote(l, x.sku) || (busca?.produto?.sku ? precoSiteNoLote(l, busca.produto.sku) : null); return c ? { ...x, precoSite: reais(c) } : x; })); }} className={campo}>
                     <option value="">Sem frete (só os 10% de imposto)</option>
                     {lotes.map(l => <option key={l.id} value={l.id}>{l.nome} · frete {centsParaReais(l.freteCents)} ({(l.taxaFrete * 100).toFixed(2)}%)</option>)}
                 </select>
