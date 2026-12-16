@@ -24,15 +24,24 @@ const urlOk = (u) => /^https:\/\/[^\s"'<>]+$/i.test(String(u || ''));
 // cert-caixa-v1 (16/12/2026, dono: "vou colocar o inmetro que apresentado na caixa na descrição do bling, consegue pegar lá e ver se
 // realmente é verdadeira a informação e depois colocar nas plataformas"): o número da caixa escrito na descrição do Bling
 // ("Inmetro: 012345/2022", "Anatel: 12345-20-01234"). {modo: 'certificacao', skus} lê; o backup e a descrição da Débora nunca apagam a linha.
-const RE_ANATEL = /anatel[^0-9\n]{0,40}(\d{4,5}[\s.\-]?\d{2}[\s.\-]?\d{4,5})/gi;
-const RE_INMETRO = /inmetro[^0-9\n]{0,40}(\d[\d.\-]{2,10}\s*\/\s*\d{2,4}|\d[\d.\-]{3,20}\d)/gi;
+// cert-caixa-v2 (dono, 16/12: "coloquei nos anuncios novos sem "/" e "-" só os numeros"; "quero que reconheça com ou sem esse caracter"):
+// separadores opcionais (-, /, ., espaço) e o número pode vir na linha de baixo do "Anatel:"/"Inmetro:".
+const RE_ANATEL = /anatel[^0-9]{0,60}?(\d{5}[\s.\-/]{0,3}\d{2}[\s.\-/]{0,3}\d{5}|\d{4}[\s.\-/]{0,3}\d{2}[\s.\-/]{0,3}\d{4})(?!\d)/gi;
+const RE_INMETRO_ANO = /inmetro[^0-9]{0,60}?(\d{1,7})[\s.\-/]{0,3}((?:19|20)\d{2})(?!\d)/gi;
+const RE_INMETRO = /inmetro[^0-9]{0,60}?(\d[\d.\-/]{3,20}\d)/gi;
 /** Números de certificação escritos num texto (sem HTML). Puro (testado). */
 function certsDoTexto(t) {
   const s = String(t || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|div|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
   const anatel = new Set(); const inmetro = new Set();
   for (const m of s.matchAll(RE_ANATEL)) { const d = m[1].replace(/\D/g, ''); if (d.length === 12) anatel.add(`${d.slice(0, 5)}-${d.slice(5, 7)}-${d.slice(7)}`); else if (d.length === 10) anatel.add(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`); }
-  for (const m of s.matchAll(RE_INMETRO)) inmetro.add(m[1].replace(/\s+/g, ''));
-  const linhas = s.split('\n').map((l) => l.trim()).filter((l) => /(anatel|inmetro)/i.test(l) && /\d{4}/.test(l));
+  for (const m of s.matchAll(RE_INMETRO_ANO)) inmetro.add(`${m[1].padStart(6, '0')}/${m[2]}`); // registro do Inmetro: NNNNNN/AAAA
+  if (!inmetro.size) for (const m of s.matchAll(RE_INMETRO)) inmetro.add(m[1]);
+  const linhas = []; const ls = s.split('\n').map((l) => l.trim());
+  for (let i = 0; i < ls.length; i++) {
+    if (!/(anatel|inmetro)/i.test(ls[i])) continue;
+    if (/\d{4}/.test(ls[i])) linhas.push(ls[i]);
+    else if (ls[i + 1] && /^[\d\s.\-/]{7,}$/.test(ls[i + 1])) linhas.push(`${ls[i]} ${ls[i + 1]}`); // número na linha de baixo
+  }
   return { anatel: [...anatel], inmetro: [...inmetro], linhas };
 }
 /** Texto novo da descrição sem perder as linhas de certificação que já estavam no Bling. Puro (testado). */

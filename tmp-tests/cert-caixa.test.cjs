@@ -40,3 +40,11 @@ test('Anatel: confere na base oficial pelo número', async () => {
   await assert.rejects(api.anatel({ numero: '123' }), /12 dígitos/);
   fs.unlinkSync(f);
 });
+
+test('cert-caixa-v2: com ou sem "/" e "-", e o número na linha de baixo', () => {
+  const casos = [['Anatel 123452001234', ['12345-20-01234'], []], ['Anatel: 12345/20/01234', ['12345-20-01234'], []], ['ANATEL\n123452001234', ['12345-20-01234'], []],
+    ['Inmetro 0123452022', [], ['012345/2022']], ['Inmetro 12345 2022', [], ['012345/2022']], ['<p>Inmetro:</p><p>004387-2019</p>', [], ['004387/2019']],
+    ['Anatel: 07010-21-10561 12V 1A', ['07010-21-10561'], []], ['Homologação ANATEL: A422-C0294 (Similar)', [], []]];
+  for (const [t, a, i] of casos) { const c = certsDoTexto(t); assert.deepEqual([c.anatel, c.inmetro], [a, i], t); }
+  assert.match(comCertificacao('Texto novo', '<p>Inmetro:</p><p>0043872019</p>'), /Inmetro: 0043872019$/);
+});

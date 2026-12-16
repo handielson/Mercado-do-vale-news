@@ -1,3 +1,6 @@
+## v1.2.1214-cert-caixa-digitos — 2026-12-16
+- Anatel e Inmetro da caixa reconhecidos com ou sem "-" e "/" (só os números também), e com o número na linha de baixo.
+
 ## v1.2.1213-cert-caixa — 2026-12-16
 - Inmetro e Anatel da caixa: o dono escreve na descrição do Bling ("Inmetro: 012345/2022", "Anatel: 12345-20-01234").
 - A Cida lê, confere a Anatel na base oficial de homologados da Anatel e grava no cadastro; aí vai para ML, Shopee e TikTok.

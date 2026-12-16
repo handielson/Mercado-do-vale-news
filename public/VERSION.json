@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1213-cert-caixa",
+  "version": "v1.2.1214-cert-caixa-digitos",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1213-cert-caixa",
+  "tag": "v1.2.1214-cert-caixa-digitos",
   "release_vps": "/var/www/mdv-site/releases/20261216-145750-v1212-enviar-video",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Número da caixa (Anatel/Inmetro) escrito na descrição do Bling: POST pre-cadastro {modo: certificacao} lê; backup e descrição da Débora nunca apagam a linha (cert-caixa-v1). GET /agent/monitor/ml/certificacao/anatel confere na base oficial de homologados da Anatel (dados abertos, CSV baixado a cada 3 dias em /var/tmp/mdv-anatel). Painel 1.119.0: a Cida confere e grava antes de pesquisar na web.",
+  "summary": "Número da caixa no Bling com ou sem separadores (-, /, ., espaço) e na linha de baixo do \"Anatel:\"/\"Inmetro:\" (cert-caixa-v2). Inmetro só com dígitos vira NNNNNN/AAAA.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -119,16 +119,14 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/preCadastroBling.cjs",
-    "services/agentMercadoLivreCertificacao.cjs",
     "tmp-tests/cert-caixa.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1213-cert-caixa.md"
+    "docs/versoes/2026-12-16-v1.2.1214-cert-caixa-digitos.md"
   ],
   "validations": [
-    "cert-caixa 4/4, pre-cadastro + agent-ml-certificacao 20/20",
-    "painel 952/952",
-    "Anatel ao vivo: 02789-09-03257 achado (Huawei); KD-750CIN tem no Bling 07853-17-05567 = Medtronic, suspensa"
+    "cert-caixa + pre-cadastro 23/23",
+    "ao vivo: 6 produtos da fila da Cida com Anatel no Bling (D06, HWS-887, LY-13, BM-S103, KD-750, KD-754)"
   ],
   "site_release": {
     "status": "publicada",
@@ -315,7 +313,7 @@
     "version": "1.119.0",
     "note": "cert-caixa-v1: a Cida lê o número da caixa no Bling e confere a Anatel na base oficial."
   },
-  "previous_release": "v1.2.1212-enviar-video (site + API).",
+  "previous_release": "v1.2.1213-cert-caixa (API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
