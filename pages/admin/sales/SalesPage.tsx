@@ -200,6 +200,18 @@ export default function SalesPage() {
         setIsModalOpen(true);
     }, [searchParams, sales]);
 
+    // venda-link-v1: ?pedido=<nº do pedido> (aviso de venda da Shopee/TikTok/ML) abre o detalhe da venda do marketplace
+    const pedidoAberto = useRef<string | null>(null);
+    useEffect(() => {
+        const pedido = searchParams.get('pedido');
+        if (!pedido || pedidoAberto.current === pedido) return;
+        setSearchTerm((t) => t || pedido);
+        const venda = marketplaceSales.find((s) => String(s.external_id) === pedido || String(s.display_id || '') === pedido);
+        if (!venda) return;
+        pedidoAberto.current = pedido;
+        setSelectedMarketplaceSale(venda);
+    }, [searchParams, marketplaceSales]);
+
     const formatCurrency = (value: number) => {
         return new Intl.NumberFormat('pt-BR', {
             style: 'currency',

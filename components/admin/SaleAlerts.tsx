@@ -13,12 +13,20 @@ type SaleAlert = {
 };
 
 const STORAGE_KEY = 'mdv-admin-sale-alerts-v1';
+// venda-link-v1 (16/12/2026, dono: "o atalho para ver no sistema está indo para uma página que não tem nada a ver com a venda"):
+// o "Ver no sistema" abre a própria venda (PDV: ?sale=; Shopee/TikTok: Vendas com ?pedido=; loja online: pedidos com a busca no pedido).
 const CHANNELS: Record<SaleAlert['channel'], { label: string; path: string }> = {
   online: { label: 'Loja online', path: '/admin/pedidos-online' },
   pdv: { label: 'PDV', path: '/admin/sales' },
-  shopee: { label: 'Shopee', path: '/admin/settings/shopee' },
-  tiktok: { label: 'TikTok Shop', path: '/admin/settings/tiktok-shop' },
+  shopee: { label: 'Shopee', path: '/admin/sales' },
+  tiktok: { label: 'TikTok Shop', path: '/admin/sales' },
 };
+export function linkDaVenda(alert: Pick<SaleAlert, 'channel' | 'external_id'>): string {
+  const id = encodeURIComponent(String(alert.external_id || ''));
+  if (alert.channel === 'pdv') return `/admin/sales?sale=${id}`;
+  if (alert.channel === 'online') return `/admin/pedidos-online?pedido=${id}`;
+  return `/admin/sales?pedido=${id}`;
+}
 
 function readSeenIds(): string[] | null {
   try {
@@ -79,7 +87,7 @@ export const SaleAlerts: React.FC = () => {
                     ? `Pedido #${alert.display_id || alert.external_id.split('-')[0].toUpperCase()}`
                     : `Pedido ${alert.external_id}`}
                 </p>
-                <Link to={channel.path} onClick={() => setAlerts((current) => current.filter((item) => item.id !== alert.id))} className="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">Ver no sistema</Link>
+                <Link to={linkDaVenda(alert)} onClick={() => setAlerts((current) => current.filter((item) => item.id !== alert.id))} className="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">Ver no sistema</Link>
               </div>
               <button type="button" aria-label="Fechar aviso de venda" onClick={() => setAlerts((current) => current.filter((item) => item.id !== alert.id))} className="rounded p-1 text-slate-500 hover:bg-slate-100"><X size={16} /></button>
             </div>

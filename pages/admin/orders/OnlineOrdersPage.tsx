@@ -65,7 +65,7 @@ const PAYMENT_LABELS: Record<string, string> = {
 export default function OnlineOrdersPage() {
     const [orders, setOrders] = useState<OrderWithItems[]>([]);
     const [loading, setLoading] = useState(true);
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(() => { try { return new URLSearchParams(window.location.search).get('pedido') || ''; } catch { return ''; } }); // venda-link-v1
     const [filterStatus, setFilterStatus] = useState<string>('');
     const [actionLoading, setActionLoading] = useState<string | null>(null);
     const [companySettings, setCompanySettings] = useState<CompanySettings | null>(null);

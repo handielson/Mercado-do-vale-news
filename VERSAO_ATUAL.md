@@ -1,3 +1,6 @@
+## v1.2.1204-venda-link — 2026-12-16
+- 'Ver no sistema' do aviso de venda abre a venda (PDV, Shopee, TikTok, loja online).
+
 ## v1.2.1203-shopee-foto-radio — 2026-12-16
 - Família na Shopee: foto em todas as cores ou em nenhuma; cor nova sem foto espera (Nº 2415).
 - Kit: rádio = Não para 3D, ferramenta manual, adaptador de tomada; 'compatível com Echo' não conta (Nº 2376).
