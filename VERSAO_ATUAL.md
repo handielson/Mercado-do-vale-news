@@ -1,3 +1,10 @@
+## v1.2.1212-enviar-video — 2026-12-16
+- Janela de progresso: botão "enviar o vídeo" na Shopee M, Shopee G e TikTok quando o anúncio está sem vídeo e o cadastro tem.
+- TikTok: o vídeo do cadastro vai para o anúncio que já existe (o TikTok analisa de novo). Os anúncios novos já saem com o vídeo.
+- Mercado Livre: continua pelo link (o ML não aceita vídeo pela API); sem anúncio no ML, a linha avisa que o link aparece quando ele sair.
+- Kit de um produto usa o vídeo do produto (card, Shopee, TikTok); a Vivi não monta vídeo separado para ele.
+- TikTok: reprovados por Anatel vão para a Cida pesquisar o número (painel 1.118.0).
+
 ## v1.2.1211-video-plataformas — 2026-12-16
 - Janela de progresso do produto: linha 🎬 vídeo embaixo de Shopee M, Shopee G, Mercado Livre e TikTok (tem, sem, recusado, vai junto).
 - Mercado Livre: link "postar o vídeo no ML" (abre o envio do clip do anúncio) e "baixar o vídeo" do cadastro.

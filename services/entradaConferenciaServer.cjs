@@ -452,6 +452,26 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   }
   // vivi-video-economico-v1 (16/12/2026, dono: "começe" o modo econômico do plano de vídeos): produto ativo sem vídeo → a Vivi (painel,
   // servidor de casa) monta 20 s só com as fotos reais e as vantagens da descrição e manda aqui. Nunca troca um vídeo que já existe.
+  // kit-video-produto-v1 (dono, 16/12/2026: "o kit deve conter o video do produto"): kit de UM produto só usa o vídeo do produto
+  // (mesma regra do ML, kit-video-inherit-v1). Devolve Map(kitId → {id, sku, video}) só para os kits de um produto.
+  async function kitsDeUmProduto(ids) {
+    const out = new Map();
+    if (!ids.length) return out;
+    let ks = [];
+    try {
+      ks = await q(`SELECT combo_product_id AS kit, MIN(child_product_id) AS filho FROM product_combos WHERE combo_product_id IN (${ids.map(() => '?').join(',')})
+        GROUP BY combo_product_id HAVING COUNT(DISTINCT child_product_id) = 1`, ids);
+    } catch { return out; }
+    if (!ks.length) return out;
+    const fs2 = await q(`SELECT id, sku, video_url, marketing_video_url FROM products WHERE id IN (${ks.map(() => '?').join(',')})`, ks.map((k) => String(k.filho)));
+    const porId = new Map(fs2.map((f) => [String(f.id), f]));
+    for (const k of ks) {
+      const f = porId.get(String(k.filho)); if (!f) continue;
+      const v = [f.marketing_video_url, f.video_url].map((u) => String(u || '').trim()).find((u) => /^https:\/\//.test(u)) || null;
+      out.set(String(k.kit), { id: String(f.id), sku: String(f.sku || ''), video: v });
+    }
+    return out;
+  }
   async function videosPendentes(query = {}) {
     const limite = Math.min(Math.max(Number.parseInt(query.limite, 10) || 10, 1), 50);
     const rows = await q(`SELECT p.id, p.sku, p.name, p.images, p.image_url, p.description, p.stock_quantity,
@@ -459,6 +479,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         (SELECT COUNT(*) FROM shopee_products sp WHERE sp.product_id = p.id) + (SELECT COUNT(*) FROM mercado_livre_products ml WHERE ml.product_id = p.id COLLATE utf8mb4_unicode_ci) AS anuncios
       FROM products p WHERE p.status = 'active' AND p.parent_id IS NULL AND COALESCE(p.is_parent, 0) = 0 AND COALESCE(p.is_virtual, 0) = 0
         AND COALESCE(p.video_url, '') = '' AND COALESCE(p.marketing_video_url, '') = '' AND p.sku IS NOT NULL AND p.sku <> ''
+        AND NOT (COALESCE(p.is_combo, 0) = 1 AND (SELECT COUNT(DISTINCT pc.child_product_id) FROM product_combos pc WHERE pc.combo_product_id = p.id) = 1) -- kit-video-produto-v1
       ORDER BY (p.stock_quantity > 0) DESC, anuncios DESC, p.stock_quantity DESC LIMIT ?`, [limite * 3]);
     const out = [];
     for (const r of rows) {
@@ -516,24 +537,45 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   // POST /admin/produtos/videos {productId} → vídeo em cada anúncio (Shopee M/G, ML, TikTok). Lê pelas rotas da equipe (inject, só GET).
   // O ML não aceita vídeo pela API: o link abre o envio do clip do anúncio na Central de vendedores, e o outro baixa o vídeo do cadastro.
   let appRef = null;
-  async function interno(url) {
+  async function interno(url, body = null) {
     if (!appRef) return null;
     try {
-      const r = await appRef.inject({ method: 'GET', url, headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') } });
+      const r = await appRef.inject({ method: body ? 'POST' : 'GET', url, headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), ...(body ? { 'content-type': 'application/json' } : {}) },
+        ...(body ? { payload: JSON.stringify(body) } : {}) });
+      if (body) { let d = {}; try { d = JSON.parse(r.body || '{}'); } catch {} return { status: r.statusCode, ...d }; }
       return r.statusCode === 200 ? JSON.parse(r.body) : null;
-    } catch { return null; }
+    } catch (e) { return body ? { status: 500, error: txt(e?.message || e, 200) } : null; }
+  }
+  // tiktok-video-v1 + video-plataformas-v1 (dono: "não vi a opção de poder upar o video no anuncio"): botão "enviar o vídeo" da janela.
+  // POST /admin/produtos/videos/enviar {productId, plataforma: shopee_m | shopee_g | tiktok}. O ML não aceita pela API: lá é o link.
+  async function enviarVideoPlataforma(b = {}) {
+    const id = txt(b.productId, 36); const pl = String(b.plataforma || '');
+    if (!id || !['shopee_m', 'shopee_g', 'tiktok'].includes(pl)) throw Object.assign(new Error('Informe o productId e a plataforma.'), { statusCode: 400 });
+    if (pl === 'tiktok') {
+      const r = await interno('/agent/monitor/tiktok/video', { productId: id });
+      if (r?.status !== 200) throw Object.assign(new Error(r?.error || 'O TikTok não aceitou o vídeo.'), { statusCode: 422 });
+      return r.ok ? { ok: true, mensagem: 'Vídeo enviado ao TikTok: o anúncio volta para a análise do TikTok.' } : { ok: false, mensagem: r.motivo };
+    }
+    const contas = (await q(`SELECT DISTINCT connection_id FROM shopee_products WHERE product_id = ? AND shopee_item_id > 0 AND COALESCE(status,'') <> 'deleted'`, [id]))
+      .map((r) => String(r.connection_id || 'primary')).filter((c) => (pl === 'shopee_m') === (c === 'primary'));
+    if (!contas.length) return { ok: false, mensagem: 'Este produto não tem anúncio nesta conta da Shopee.' };
+    const r = await interno('/agent/monitor/shopee/video', { productId: id, contas });
+    if (r?.status !== 200) throw Object.assign(new Error(r?.error || 'A Shopee não aceitou o vídeo.'), { statusCode: 422 });
+    if (!r.video) return { ok: false, mensagem: 'O produto não tem vídeo no cadastro.' };
+    if ((r.erros || []).length) return { ok: false, mensagem: `A Shopee recusou: ${r.erros.map((e) => e.motivo).join('; ')}` };
+    return { ok: true, mensagem: `Vídeo enviado para ${r.atualizados.length} anúncio(s) da Shopee.` };
   }
   const linkClipMl = (itemId) => `https://vendedores.mercadolivre.com.br/video/creator/upload?item_id=${encodeURIComponent(itemId)}`;
   function videoDaShopee(lista, res, videoMdv) {
     if (!lista.length) return null;
     const v = lista.map((k) => res?.[k]);
     if (v.some((x) => x === true)) return { estado: 'ok', det: 'tem vídeo' };
-    if (v.every((x) => x === false)) return { estado: 'aviso', det: videoMdv ? 'sem vídeo (o vídeo do cadastro ainda não foi para este anúncio)' : 'sem vídeo (o cadastro também não tem)' };
+    if (v.every((x) => x === false)) return videoMdv ? { estado: 'aviso', det: 'sem vídeo (o vídeo do cadastro ainda não foi para este anúncio)', enviar: true } : { estado: 'aviso', det: 'sem vídeo (o cadastro também não tem: envie no card ou espere a Vivi)' };
     return { estado: 'fazendo', det: 'não consegui conferir agora' };
   }
   function videoDoMl(itens, clips, videoMdv) {
     const baixar = videoMdv ? [{ texto: 'baixar o vídeo', url: videoMdv }] : [];
-    if (!itens.length) return { estado: 'fazendo', det: 'o vídeo é postado depois que o anúncio sair (o ML não aceita vídeo pela API)' };
+    if (!itens.length) return { estado: 'fazendo', det: 'o anúncio ainda não está no ML: o link para postar o vídeo aparece aqui quando ele sair (o ML não aceita vídeo pela API)' };
     const c = itens.map((i) => ({ itemId: i, ...(clips[i] || {}) }));
     if (c.some((x) => x.estado === 'tem')) return { estado: 'ok', det: 'tem vídeo' };
     const alvo = c[0].itemId; const links = [{ texto: 'postar o vídeo no ML', url: linkClipMl(alvo) }, ...baixar];
@@ -549,7 +591,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const ids = fam.map((r) => String(r.id));
     if (!ids.length) return { video: null };
     const ph = ids.map(() => '?').join(',');
-    const videoMdv = fam.map((r) => String(r.video_url || r.marketing_video_url || '').trim()).find((u) => /^https:\/\//.test(u)) || null;
+    const videoMdv = fam.map((r) => String(r.video_url || r.marketing_video_url || '').trim()).find((u) => /^https:\/\//.test(u)) || (await kitsDeUmProduto([id])).get(id)?.video || null; // kit-video-produto-v1
     const sp = await q(`SELECT connection_id, shopee_item_id FROM shopee_products WHERE shopee_item_id > 0 AND COALESCE(status,'') <> 'deleted' AND product_id IN (${ph})`, ids);
     const ml = await q(`SELECT DISTINCT item_id FROM mercado_livre_products WHERE product_id IN (${ph}) AND item_id LIKE 'MLB%'`, ids);
     let tk = []; try { tk = await q(`SELECT DISTINCT tiktok_product_id FROM tiktok_shop_products WHERE product_id IN (${ph}) AND status IN ('ACTIVATE','PENDING') AND tiktok_product_id <> ''`, ids); } catch {}
@@ -569,9 +611,9 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       shopee_m: videoDaShopee(M, shop?.itens, videoMdv) || naoPostado,
       shopee_g: videoDaShopee(G, shop?.itens, videoMdv) || naoPostado,
       ml: videoDoMl(mlIds, Object.fromEntries(mlIds.map((i, n) => [i, clips[n] || {}])), videoMdv),
-      tiktok: !tkIds.length ? { estado: 'fazendo', det: 'o vídeo ainda não vai junto pela equipe do TikTok (só as fotos)' }
+      tiktok: !tkIds.length ? naoPostado
         : tkIds.some((i) => tkV[i] === true) ? { estado: 'ok', det: 'tem vídeo' }
-        : tkIds.every((i) => tkV[i] === false) ? { estado: 'aviso', det: 'sem vídeo no TikTok' } : { estado: 'fazendo', det: 'não consegui conferir agora' },
+        : tkIds.every((i) => tkV[i] === false) ? (videoMdv ? { estado: 'aviso', det: 'sem vídeo no TikTok', enviar: true } : { estado: 'aviso', det: 'sem vídeo (o cadastro também não tem: envie no card ou espere a Vivi)' }) : { estado: 'fazendo', det: 'não consegui conferir agora' },
     } };
   }
   async function lojas(b = {}) {
@@ -580,7 +622,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     return { itens: Object.fromEntries([...m].map(([id, o]) => [id, [o.M && 'M', o.G && 'G'].filter(Boolean)])) };
   }
   /** Passos de cada produto e a cor do ícone. Pura a partir das linhas (testada). */
-  function passosDoProduto(p, { lojas: l = {}, conf = null, filhos = [], seo = null, equipe = null } = {}) {
+  function passosDoProduto(p, { lojas: l = {}, conf = null, filhos = [], seo = null, equipe = null, kit = null } = {}) {
     const P = [];
     const add = (id, texto, estado, det = '', log = '') => P.push({ id, texto, estado, ...(det ? { det } : {}), ...(log ? { log } : {}) });
     add('bling', 'Bling', p.bling_id ? 'ok' : 'aviso', p.bling_id ? `id ${p.bling_id}` : MSG.bling);
@@ -594,7 +636,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const video = [p, ...filhos].some((x) => String(x.video_url || x.marketing_video_url || '').trim());
     { // situacao-equipe-v1: sem vídeo, a Vivi faz sozinha (azul); só fica amarelo se faltar foto para ela
       const fotosVivi = [...lista(p.images)].filter((u) => typeof u === 'string' && /^https:\/\//.test(u) && !/\/bling-/.test(u)).length;
-      add('video', 'Vídeo', video ? 'ok' : Number(p.is_parent) || fotosVivi >= 2 ? 'fazendo' : 'aviso', video ? '' : Number(p.is_parent) || fotosVivi >= 2 ? MSG.video : MSG.videoSemFoto);
+      if (!video && kit) add('video', 'Vídeo', kit.video ? 'ok' : 'fazendo', kit.video ? `usa o vídeo do produto ${kit.sku}` : `usa o vídeo do produto ${kit.sku} (a Vivi monta o vídeo dele)`); // kit-video-produto-v1
+      else add('video', 'Vídeo', video ? 'ok' : Number(p.is_parent) || fotosVivi >= 2 ? 'fazendo' : 'aviso', video ? '' : Number(p.is_parent) || fotosVivi >= 2 ? MSG.video : MSG.videoSemFoto);
     }
     const nota = String(conf?.descricao_nota || '');
     if (conf && !conf.descricao_mdv_em && conf.recente) add('descricao', 'Descrição (Débora)', 'fazendo', 'a Débora está corrigindo');
@@ -670,6 +713,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       JOIN (SELECT product_id, MAX(id) mid FROM entrada_conferencias WHERE product_id IN (${ph}) GROUP BY product_id) u ON u.mid = c.id`, ids);
     const conf = new Map(confs.map((c) => [String(c.product_id), { ...c, recente: Number(c.recente) === 1 }]));
     const lj = await lojasDe(ids);
+    const kits = await kitsDeUmProduto(ids); // kit-video-produto-v1
     const seo = await notasSeoDe(ids);
     let equipe = {}; // situacao-equipe-v1: o painel diz por que ainda não postou (fora do ar = só a mensagem genérica)
     try {
@@ -678,7 +722,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       if (r.ok) equipe = (await r.json()).itens || {};
     } catch {}
     const itens = {};
-    for (const p of rows) itens[p.id] = { sku: p.sku, ...passosDoProduto(p, { lojas: lj.get(String(p.id)), conf: conf.get(String(p.id)) || null, filhos: filhos.filter((f) => String(f.parent_id) === String(p.id)), seo: seo.get(String(p.id)) || null, equipe: equipe[String(p.id)] || null }) };
+    for (const p of rows) itens[p.id] = { sku: p.sku, ...passosDoProduto(p, { lojas: lj.get(String(p.id)), conf: conf.get(String(p.id)) || null, filhos: filhos.filter((f) => String(f.parent_id) === String(p.id)), seo: seo.get(String(p.id)) || null, equipe: equipe[String(p.id)] || null, kit: kits.get(String(p.id)) || null }) };
     return { itens };
   }
   /** Botões do progresso: "Ajustar descrição" (a Débora refaz agora) e "Puxar fotos e vídeo" (a Vivi exporta do Canva). */
@@ -833,6 +877,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/admin/produtos/status', opts, responder((req) => statusProdutos(req.body || {})));
     fastify.post('/admin/produtos/lojas', opts, responder((req) => lojas(req.body || {})));
     fastify.post('/admin/produtos/videos', opts, responder((req) => videosPlataformas(req.body || {}))); // video-plataformas-v1
+    fastify.post('/admin/produtos/videos/enviar', opts, responder((req) => enviarVideoPlataforma(req.body || {}))); // tiktok-video-v1
     fastify.post('/admin/produtos/acao', opts, responder(async (req) => acaoProduto(req.body || {}, await quem(req))));
     fastify.post('/admin/produtos/kits/descricoes', opts, responder((req) => refazerKits(req.body || {})));
     fastify.get('/admin/entrada/rolo', opts, responder((req) => rolo(req.query || {})));
@@ -845,7 +890,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/video/produto', agente((req) => gravarVideoEconomico(req.body || {}))); // vivi-video-economico-v1
   }
 
-  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
+  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
 // vivi-video-economico-v1: até 3 vantagens da descrição (lista depois de "Vantagens"/"Destaques"; senão as 3 primeiras da lista). Pura.

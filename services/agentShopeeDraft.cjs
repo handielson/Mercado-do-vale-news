@@ -251,7 +251,12 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     if (!/^[0-9a-z-]{1,36}$/i.test(id)) throw fail('Informe o productId.');
     const rows = await q('SELECT id, sku, video_url, marketing_video_url FROM products WHERE id = ?', [id]);
     if (!rows.length) throw fail('Produto não encontrado.', 404);
-    const url = await videoDoProduto(rows[0]);
+    let url = await videoDoProduto(rows[0]);
+    if (!url) { // kit-video-produto-v1: kit de um produto só usa o vídeo do produto
+      const f = await q(`SELECT p.id, p.sku, p.video_url, p.marketing_video_url FROM products p WHERE p.id = (SELECT MIN(c.child_product_id) FROM product_combos c WHERE c.combo_product_id = ?
+        HAVING COUNT(DISTINCT c.child_product_id) = 1)`, [id]).catch(() => []);
+      if (f[0]) url = await videoDoProduto(f[0]);
+    }
     if (!url) return { productId: id, video: '', atualizados: [], erros: [], motivo: 'produto sem vídeo' };
     const pedidas = Array.isArray(body.contas) && body.contas.length ? new Set(body.contas.map(String)) : null;
     const itens = (await q('SELECT DISTINCT connection_id, shopee_item_id FROM shopee_products WHERE product_id = ? AND shopee_item_id IS NOT NULL', [id]))
@@ -271,6 +276,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           x.semGtin = true;
         } else if (resp?.error) throw new Error(txt(resp.message || resp.error, 200));
         out.atualizados.push(x);
+        cacheVideoItem.delete(`${x.conta}:${x.itemId}`); // video-plataformas-v1: a janela confere de novo
       } catch (e) { out.erros.push({ ...x, motivo: txt(e?.message || e, 200) }); }
     }
     return out;

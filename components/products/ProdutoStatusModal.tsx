@@ -17,12 +17,14 @@ export const ProdutoStatusModal: React.FC<{
     const [rodando, setRodando] = useState('');
     const [videos, setVideos] = useState<VideosPlataformas | null>(null);
     const [lendoVideos, setLendoVideos] = useState(false);
+    const [enviando, setEnviando] = useState('');
+    const [lerDeNovo, setLerDeNovo] = useState(0);
     useEffect(() => { // video-plataformas-v1: lê o vídeo de cada anúncio quando a janela abre
         if (!aberto) return;
         let vivo = true; setLendoVideos(true);
         produtoStatusService.videos(productId).then(r => { if (vivo) setVideos(r.video || null); }).catch(() => { if (vivo) setVideos(null); }).finally(() => { if (vivo) setLendoVideos(false); });
         return () => { vivo = false; };
-    }, [aberto, productId]);
+    }, [aberto, productId, lerDeNovo]);
     if (!aberto) return null;
     const cor = corDe(passos);
     const copiar = async (t: string) => { try { await navigator.clipboard.writeText(t); toast.success('Copiado'); } catch { toast.error('Não consegui copiar'); } };
@@ -53,6 +55,14 @@ export const ProdutoStatusModal: React.FC<{
                                     <div className={`ml-6 text-xs ${v.estado === 'erro' ? 'text-red-700' : v.estado === 'aviso' ? 'text-amber-800' : 'text-slate-600'}`} data-testid={`video-${x.id}`}>
                                         🎬 vídeo: {ICONE[v.estado]} {v.det}
                                         {(v.links || []).map(l => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="ml-2 font-medium text-blue-700 underline">{l.texto}</a>)}
+                                        {v.enviar && x.id !== 'ml' && (
+                                            <button type="button" disabled={!!enviando} className="ml-2 rounded border border-blue-300 px-2 py-0.5 font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                                                onClick={async () => {
+                                                    setEnviando(x.id);
+                                                    try { const r = await produtoStatusService.enviarVideo(productId, x.id as 'shopee_m' | 'shopee_g' | 'tiktok'); (r.ok ? toast.success : toast.error)(r.mensagem); setLerDeNovo(n => n + 1); }
+                                                    catch (e) { toast.error(e instanceof Error ? e.message : String(e)); } finally { setEnviando(''); }
+                                                }}>{enviando === x.id ? <Loader2 className="inline h-3 w-3 animate-spin" /> : null} enviar o vídeo</button>
+                                        )}
                                     </div>
                                 );
                             })() : lendoVideos ? <div className="ml-6 text-xs text-slate-400">🎬 vídeo: conferindo…</div> : null)}

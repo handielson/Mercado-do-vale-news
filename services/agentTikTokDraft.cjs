@@ -80,7 +80,7 @@ function situacaoDoVinculo(link) {
   return '';
 }
 
-function createAgentTikTok({ pool, tiktok, armazens, listagem, comAtributos, inject = null, resync = async () => null, logger = console, now = () => Date.now(),
+function createAgentTikTok({ pool, tiktok, subirVideo = null, armazens, listagem, comAtributos, inject = null, resync = async () => null, logger = console, now = () => Date.now(),
   acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
   for (const [n, f] of Object.entries({ tiktok, armazens, listagem, comAtributos })) if (typeof f !== 'function') throw new Error(`${MARK}: falta ${n}`);
@@ -281,6 +281,10 @@ function createAgentTikTok({ pool, tiktok, armazens, listagem, comAtributos, inj
           ...(est != null && Array.isArray(s.inventory) && s.inventory.length ? { inventory: s.inventory.map((i) => ({ ...i, quantity: Math.max(0, Math.floor(est)) })) } : {}) };
       });
       const lista = Array.isArray(body.atributos) ? body.atributos : escolhasParaApi((await categoria({ categoriaId: cat.id })).atributos, body.atributos || {}).lista;
+      if (!payload.video?.id && typeof subirVideo === 'function') { // tiktok-video-v1: rascunho sem vídeo (kit, ou vídeo que chegou depois) sobe o do cadastro
+        try { const url = await videoDoCadastro(row); if (url) payload.video = { id: String((await subirVideo(url)).id) }; }
+        catch (e) { logger.warn?.(`[${MARK}] vídeo de ${row.sku} ficou de fora:`, txt(e?.message || e, 120)); }
+      }
       const final = await comAtributos(payload, lista);
       const d = await tiktok({ method: 'PUT', pathname: `/product/202509/products/${encodeURIComponent(remotoId)}`, body: final });
       const erros = Array.isArray(d?.data?.errors) ? d.data.errors : [];
@@ -340,6 +344,68 @@ function createAgentTikTok({ pool, tiktok, armazens, listagem, comAtributos, inj
     return { itens: out };
   }
 
+  /** Vídeo do cadastro: marketing, próprio, da família; kit de um produto só usa o do produto (kit-video-produto-v1). */
+  async function videoDoCadastro(p) {
+    const ok = (u) => /^https:\/\//.test(String(u || '').trim()) ? String(u).trim() : '';
+    let url = ok(p.marketing_video_url) || ok(p.video_url);
+    if (!url) { const f = await q('SELECT video_url FROM products WHERE (parent_id = ? OR id = ?) AND video_url LIKE \'https://%\' ORDER BY sku LIMIT 1', [String(p.is_parent ? p.id : p.parent_id || p.id), String(p.parent_id || p.id)]); url = ok(f[0]?.video_url); }
+    if (!url) {
+      const f = await q(`SELECT p.video_url, p.marketing_video_url FROM products p WHERE p.id = (SELECT MIN(c.child_product_id) FROM product_combos c WHERE c.combo_product_id = ?
+        HAVING COUNT(DISTINCT c.child_product_id) = 1)`, [String(p.id)]).catch(() => []);
+      url = ok(f[0]?.marketing_video_url) || ok(f[0]?.video_url);
+    }
+    return url;
+  }
+  // tiktok-video-v1: põe o vídeo do cadastro num anúncio que já está no TikTok sem vídeo. POST /agent/monitor/tiktok/video {productId}
+  // O TikTok manda o anúncio de volta para a análise depois da edição.
+  async function videoNoAnuncio(body = {}) {
+    const id = txt(body.productId, 36);
+    if (!/^[0-9a-z-]{1,36}$/i.test(id)) throw fail('Informe o productId.');
+    if (typeof subirVideo !== 'function') throw fail('O envio de vídeo do TikTok não está ligado no servidor.', 503);
+    const [p] = await q('SELECT id, sku, video_url, marketing_video_url, parent_id, is_parent FROM products WHERE id = ?', [id]);
+    if (!p) throw fail('Produto não encontrado.', 404);
+    const url = await videoDoCadastro(p);
+    if (!url) return { ok: false, motivo: 'o produto não tem vídeo no cadastro' };
+    const [link] = await q('SELECT tiktok_product_id FROM tiktok_shop_products WHERE product_id = ? AND tiktok_product_id <> \'\' LIMIT 1', [id]);
+    if (!link) return { ok: false, motivo: 'o produto ainda não tem anúncio no TikTok (o vídeo vai junto quando a equipe publicar)' };
+    const rid = String(link.tiktok_product_id);
+    const remoto = (await tiktok({ method: 'GET', pathname: `/product/202309/products/${encodeURIComponent(rid)}`, query: { locale: 'pt-BR', return_draft_version: 'true' } }))?.data || {};
+    const vid = await subirVideo(url);
+    const payload = listagem(remoto, remoto.category_chains?.at?.(-1)?.id || remoto.category_id || '');
+    payload.video = { id: String(vid.id) };
+    const d = await tiktok({ method: 'PUT', pathname: `/product/202509/products/${encodeURIComponent(rid)}`, body: payload });
+    const erros = Array.isArray(d?.data?.errors) ? d.data.errors : [];
+    if (erros.length) throw fail(`O TikTok recusou: ${erros.slice(0, 3).map((x) => `${x?.code ?? ''} ${x?.message || ''}`.trim()).join('; ')}`, 422);
+    cacheVideoTk.delete(rid);
+    return { ok: true, tiktokProductId: rid, video: url };
+  }
+
+  // tiktok-suspensos-v1 (dono, 16/12/2026: "no tiktok varios anuncios ficaram suspensos, devemos colocar para corrigir"):
+  // GET /agent/monitor/tiktok/suspensos → anúncios desativados pelo TikTok / reprovados / congelados, com o motivo de cada um (só leitura).
+  async function suspensos(query = {}) {
+    const status = ['PLATFORM_DEACTIVATED', 'FREEZE', 'FAILED'];
+    const out = [];
+    for (const st of status) {
+      let token = ''; let voltas = 0;
+      do {
+        const d = (await tiktok({ method: 'POST', pathname: '/product/202309/products/search', query: { page_size: '100', ...(token ? { page_token: token } : {}) }, body: { status: st } }))?.data || {};
+        for (const x of Array.isArray(d.products) ? d.products : []) out.push({ tiktokProductId: String(x.id), titulo: txt(x.title, 200), status: String(x.status || st), skus: (x.skus || []).map((k) => String(k.seller_sku || '')).filter(Boolean) });
+        token = d.next_page_token || '';
+      } while (token && ++voltas < 10);
+    }
+    const detalhe = String(query.detalhe || '1') !== '0';
+    if (detalhe) {
+      const ligados = new Map((await q('SELECT product_id, tiktok_product_id FROM tiktok_shop_products')).map((r) => [String(r.tiktok_product_id), String(r.product_id)]));
+      let i = 0;
+      await Promise.all(Array.from({ length: 4 }, async () => { while (i < out.length) { const x = out[i++];
+        x.productId = ligados.get(x.tiktokProductId) || null;
+        try { const d = (await tiktok({ method: 'GET', pathname: `/product/202309/products/${encodeURIComponent(x.tiktokProductId)}`, query: { locale: 'pt-BR' } }))?.data || {};
+          x.motivos = motivosReprovacao(d); x.temVideo = !!(d.video && (d.video.id || d.video.url)); x.bruto = JSON.stringify(d.audit_failed_reasons || d.audit || null).slice(0, 1500); } catch (e) { x.erro = txt(e?.message || e, 200); }
+      } }));
+    }
+    return { total: out.length, porStatus: Object.fromEntries(status.map((st) => [st, out.filter((x) => x.status === st).length])), itens: out };
+  }
+
   async function resumo() {
     const st = await q('SELECT status, COUNT(*) AS n FROM tiktok_shop_products GROUP BY status');
     return { porStatus: Object.fromEntries(st.map((x) => [String(x.status || 'SEM'), Number(x.n)])) };
@@ -363,9 +429,11 @@ function createAgentTikTok({ pool, tiktok, armazens, listagem, comAtributos, inj
     fastify.get('/agent/monitor/tiktok/acompanhar', rota(acompanhar, 'query'));
     fastify.get('/agent/monitor/tiktok/resumo', rota(resumo, 'query'));
     fastify.get('/agent/monitor/tiktok/videos', rota(videos, 'query')); // video-plataformas-v1
+    fastify.post('/agent/monitor/tiktok/video', rota(videoNoAnuncio, 'body')); // tiktok-video-v1
+    fastify.get('/agent/monitor/tiktok/suspensos', rota(suspensos, 'query')); // tiktok-suspensos-v1
     ensure().catch((e) => logger.warn?.(`[${MARK}] tabela:`, txt(e?.message || e, 120)));
   }
-  return { candidatos, base, categoria, publicar, acompanhar, resumo, videos, register, ensure };
+  return { candidatos, base, categoria, publicar, acompanhar, resumo, videos, videoNoAnuncio, suspensos, register, ensure };
 }
 
 module.exports = { MARK, createAgentTikTok, motivosReprovacao, atributosDaCategoria, escolhasParaApi, situacaoDoVinculo };
