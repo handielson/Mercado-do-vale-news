@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1208-seo-nota",
+  "version": "v1.2.1209-video-economico",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1208-seo-nota",
+  "tag": "v1.2.1209-video-economico",
   "release_vps": "/var/www/mdv-site/releases/20261216-095002-v1208-seo-nota",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Nota de SEO (0 a 100) em cada anúncio do MdV (seo-nota-v1): a Ana da Auditoria (painel 1.114.0) manda a nota de cada /produto/ (POST /agent/monitor/seo/notas, tabela mdv_seo_notas); o card mostra o selo 'SEO 85' (verde 85+, amarelo 70–84, vermelho abaixo) e a janela de progresso traz a nota e os problemas. A Rafa reescreve primeiro os de nota mais baixa.",
+  "summary": "Vídeos sem crédito (vivi-video-economico-v1): GET /agent/monitor/video/pendentes e POST /agent/monitor/video/produto; a 🎬 Vivi (painel 1.116.0) monta 20 s só com as fotos reais e as vantagens da descrição, sem o nome da loja. A Vivi do Canva não troca mais as fotos quando só o vídeo mudou, grava o video_url e não perde SKUs acima de 20 por rodada (vivi-so-video-v1).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -109,23 +109,21 @@
     "tiktok_equipe": "Equipe do TikTok LIGADA em 16/12 (painel 1.113.0, teto 10/dia, 3 propostas esperando). 5 reprovados por Anatel sem número ficam fora até a Cida achar (data/tiktok.json semCertificado). Desligar: node ~/painel-servidor/scripts/tiktok.js desligar.",
     "ml_preco_abaixo": "147 anúncios do ML ficam abaixo de 20% com e sem Flex (maioria preço menor que o custo, ex. capinhas R$ 19,99 com custo R$ 25): corrigir preço no ML (Paulo/reajuste) ou o custo no cadastro.",
     "ml_pausados_sem_vinculo": "8 anúncios do ML pausados com estoque e sem vínculo no MdV (Power Bank 50.000, Kit 24 Canetas, Cabo Mini Starlink, Mini Caixa Bluetooth, Suporte Flange Lnbf, Câmera It-blue, Caixa de Som com Alça, Kit 10 Sacos a Vácuo): vincular antes de reativar.",
-    "shopee_gtin_00": "16/12 (Nº 2421): 16 anúncios ficaram SEM GTIN na Shopee (lista /root/gtin-scan-backup-20261216.json na VPS). EAN repetido no MdV (não mexido, regra do EAN): 7900016810705 (FBG-7099 e INIUDC4TPCVRM), 7898125805524 (CSPX7VE e CSPX7P5GE na Shopee). Achar o GTIN oficial e voltar."
+    "shopee_gtin_00": "16/12 (Nº 2421): 16 anúncios ficaram SEM GTIN na Shopee (lista /root/gtin-scan-backup-20261216.json na VPS). EAN repetido no MdV (não mexido, regra do EAN): 7900016810705 (FBG-7099 e INIUDC4TPCVRM), 7898125805524 (CSPX7VE e CSPX7P5GE na Shopee). Achar o GTIN oficial e voltar.",
+    "video_economico": "495 produtos ativos sem vídeo em 16/12; a Vivi faz 6 a cada 30 min (~12 por hora). Desligar: escritorio-config.json → videoEconomico.ligado = false. Flow/Veo (premium) ainda não implantado."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/entradaConferenciaServer.cjs",
-    "services/produtoStatus.ts",
-    "components/products/ProductCard.tsx",
-    "tmp-tests/seo-nota.test.cjs",
+    "tmp-tests/entrada-conferencia.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1208-seo-nota.md"
+    "docs/versoes/2026-12-16-v1.2.1209-video-economico.md"
   ],
   "validations": [
-    "seo-nota 2/2",
-    "entrada-conferencia 17/17",
-    "painel 938/938",
-    "POST /agent/monitor/seo/notas: 2.347 notas gravadas (média 95; 2.050 com 85+, 295 de 70 a 84, 2 abaixo de 70)"
+    "entrada-conferencia 18/18",
+    "painel 941/941",
+    "6 vídeos gerados e no ar (KP-5043, AKU60, PP3DRN9, K1SC1LS, CRG59, KU60)"
   ],
   "site_release": {
     "status": "publicada",
@@ -309,10 +307,10 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.114.0",
-    "note": "Nota de SEO por produto (Ana manda ao MdV) e a Rafa começa pelas notas mais baixas."
+    "version": "1.116.0",
+    "note": "🎬 Vivi da Vitrine: vídeos econômicos a cada 30 min (até 6 por vez); tetos 100/dia e fila sem trava (1.115.1)."
   },
-  "previous_release": "v1.2.1207-ficha-indicacao (n8n).",
+  "previous_release": "v1.2.1208-seo-nota (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

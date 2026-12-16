@@ -1,3 +1,7 @@
+## v1.2.1209-video-economico — 2026-12-16
+- Vídeo de 20 s com as fotos reais para os produtos sem vídeo (Vivi, servidor de casa), sem o nome da loja e sem crédito.
+- Vivi do Canva: vídeo novo não troca as fotos; grava o link do vídeo no cadastro; não perde SKUs acima de 20 por rodada.
+
 ## v1.2.1208-seo-nota — 2026-12-16
 - Nota de SEO (0 a 100) em cada anúncio: selo no card e nota + problemas na janela de progresso; a Ana manda as notas 1×/dia e a Rafa corrige primeiro as mais baixas.
 

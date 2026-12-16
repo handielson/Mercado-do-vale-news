@@ -413,16 +413,19 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     if (!r.ok) throw fail(`upload recusado (${r.status}${d?.error ? `: ${d.error}` : ''})`, 502);
     return d;
   }
+  // vivi-so-video-v1 (16/12/2026, plano de vídeos): b.so = 'video' só traz o vídeo (não troca a galeria de fotos); 'fotos' só as fotos.
+  // O vídeo novo grava o link no cadastro (video_url) quando ele está vazio, para o card, o site e os marketplaces verem.
   async function midiaCanva(b = {}) {
     const productId = txt(b.productId, 36);
-    const [p] = await q('SELECT id, sku, images FROM products WHERE id=? LIMIT 1', [productId]);
+    const so = b.so === 'video' || b.so === 'fotos' ? b.so : null;
+    const [p] = await q('SELECT id, sku, images, video_url FROM products WHERE id=? LIMIT 1', [productId]);
     if (!p) throw fail('Produto não encontrado.', 404);
     const r = await fetchFn(`${PAINEL()}/api/vivi/midia`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' },
       body: JSON.stringify({ sku: p.sku }), signal: AbortSignal.timeout(170000) });
     const m = await r.json().catch(() => ({}));
     if (!r.ok) throw fail(`Canva: ${m?.erro || r.status}`, 502);
     const out = { sku: p.sku, design: m.designFoto?.titulo || null, fotos: 0, video: m.designVideo ? 'enviando' : 'nao-encontrado', videoDesign: m.designVideo?.titulo || null };
-    const fotos = Array.isArray(m.fotos) ? m.fotos.slice(0, 15) : [];
+    const fotos = so === 'video' ? [] : Array.isArray(m.fotos) ? m.fotos.slice(0, 15) : [];
     if (fotos.length) {
       const urls = [];
       for (let i = 0; i < fotos.length; i++) {
@@ -436,14 +439,47 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         try { await refazerKits({ productId }); } catch {}
       }
     }
-    if (m.video) {
+    if (so === 'fotos') out.video = 'nao-pedido';
+    else if (m.video) {
       try {
         const buf = await baixar(m.video, 300 * 1024 * 1024);
-        await enviarArquivo('/synology/upload?folder=videos', `${String(p.sku).replace(/\s+/g, '')}.mp4`, 'video/mp4', buf);
+        const d = await enviarArquivo('/synology/upload?folder=videos', `${String(p.sku).replace(/\s+/g, '')}.mp4`, 'video/mp4', buf);
         out.video = 'ok';
+        if (d?.url && !String(p.video_url || '').trim()) { await pool.query("UPDATE products SET video_url=? WHERE id=? AND COALESCE(video_url,'')=''", [String(d.url), productId]); out.videoUrl = String(d.url); }
       } catch (e) { out.video = 'erro'; out.videoErro = e.message; }
     }
     return out;
+  }
+  // vivi-video-economico-v1 (16/12/2026, dono: "começe" o modo econômico do plano de vídeos): produto ativo sem vídeo → a Vivi (painel,
+  // servidor de casa) monta 20 s só com as fotos reais e as vantagens da descrição e manda aqui. Nunca troca um vídeo que já existe.
+  async function videosPendentes(query = {}) {
+    const limite = Math.min(Math.max(Number.parseInt(query.limite, 10) || 10, 1), 50);
+    const rows = await q(`SELECT p.id, p.sku, p.name, p.images, p.image_url, p.description, p.stock_quantity,
+        (SELECT b.name FROM brands b WHERE b.id = p.brand_id LIMIT 1) AS marca,
+        (SELECT COUNT(*) FROM shopee_products sp WHERE sp.product_id = p.id) + (SELECT COUNT(*) FROM mercado_livre_products ml WHERE ml.product_id = p.id COLLATE utf8mb4_unicode_ci) AS anuncios
+      FROM products p WHERE p.status = 'active' AND p.parent_id IS NULL AND COALESCE(p.is_parent, 0) = 0 AND COALESCE(p.is_virtual, 0) = 0
+        AND COALESCE(p.video_url, '') = '' AND COALESCE(p.marketing_video_url, '') = '' AND p.sku IS NOT NULL AND p.sku <> ''
+      ORDER BY (p.stock_quantity > 0) DESC, anuncios DESC, p.stock_quantity DESC LIMIT ?`, [limite * 3]);
+    const out = [];
+    for (const r of rows) {
+      const fotos = lista(r.images).filter((u) => typeof u === 'string' && /^https:\/\//.test(u) && !/\/bling-/.test(u));
+      if (fotos.length < 2) continue; // foto só do fornecedor ou uma foto só: espera o Canva
+      out.push({ productId: String(r.id), sku: String(r.sku), nome: txt(r.name, 120), marca: txt(r.marca, 60) || null, fotos: fotos.slice(0, 4), destaques: destaquesDe(r.description), estoque: Number(r.stock_quantity) || 0 });
+      if (out.length >= limite) break;
+    }
+    return { itens: out };
+  }
+  async function gravarVideoEconomico(b = {}) {
+    const productId = txt(b.productId, 36);
+    const [p] = await q('SELECT id, sku, video_url, marketing_video_url FROM products WHERE id=? LIMIT 1', [productId]);
+    if (!p) throw fail('Produto não encontrado.', 404);
+    if (String(p.video_url || p.marketing_video_url || '').trim()) return { ok: false, motivo: 'o produto já tem vídeo (não troco)' };
+    const buf = Buffer.from(String(b.base64 || ''), 'base64');
+    if (buf.length < 50 * 1024 || buf.length > 60 * 1024 * 1024 || buf.subarray(4, 8).toString('latin1') !== 'ftyp') throw fail('vídeo inválido (precisa ser MP4 de 50 KB a 60 MB)');
+    const d = await enviarArquivo('/synology/upload?folder=videos', `${String(p.sku).replace(/\s+/g, '')}.mp4`, 'video/mp4', buf);
+    if (!d?.url) throw fail('o upload não devolveu o link', 502);
+    await pool.query("UPDATE products SET video_url=? WHERE id=? AND COALESCE(video_url,'')='' AND COALESCE(marketing_video_url,'')=''", [String(d.url), productId]);
+    return { ok: true, url: String(d.url) };
   }
   /** Avisa o painel que a conferência gravou: a Débora corrige a descrição do MdV na hora. Nunca trava a Entrada. */
   function avisarDebora() {
@@ -675,14 +711,22 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       const r = await fetchFn(`${PAINEL()}/api/vivi/recentes`, { headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, signal: AbortSignal.timeout(60000) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d?.erro || `painel ${r.status}`);
-      const skus = [...new Set((d.designs || []).filter((x) => x.sku && x.alteradoEm && Date.parse(x.alteradoEm) > vigiaDesde).map((x) => String(x.sku).toUpperCase()))].slice(0, 20);
-      for (const sku of skus) {
+      // vivi-so-video-v1: só o vídeo mudou = não troca as fotos (e vice-versa); mais de 20 SKUs mudados = os outros ficam para a próxima
+      const mudou = new Map();
+      for (const x of (d.designs || []).filter((y) => y.sku && y.alteradoEm && Date.parse(y.alteradoEm) > vigiaDesde)
+        .sort((a, c) => Date.parse(a.alteradoEm) - Date.parse(c.alteradoEm))) {
+        const sku = String(x.sku).toUpperCase(); const k = mudou.get(sku) || { foto: false, video: false, em: 0 };
+        k[x.video ? 'video' : 'foto'] = true; k.em = Math.max(k.em, Date.parse(x.alteradoEm)); mudou.set(sku, k);
+      }
+      const fila = [...mudou.entries()].sort((a, c) => a[1].em - c[1].em);
+      const lote = fila.slice(0, 20);
+      for (const [sku, k] of lote) {
         const [p] = await q("SELECT id FROM products WHERE UPPER(sku)=? AND status='active' LIMIT 1", [sku]);
         if (!p) continue;
-        try { const m = await midiaCanva({ productId: p.id }); feitos.push({ sku, fotos: m.fotos, video: m.video }); }
+        try { const m = await midiaCanva({ productId: p.id, so: k.foto && k.video ? null : k.video ? 'video' : 'fotos' }); feitos.push({ sku, fotos: m.fotos, video: m.video }); }
         catch (e) { feitos.push({ sku, erro: e.message }); }
       }
-      vigiaDesde = inicio - 60 * 1000;
+      vigiaDesde = fila.length > lote.length ? lote[lote.length - 1][1].em : inicio - 60 * 1000;
       if (feitos.length) logger.info?.(`[${MARK}] Vivi: ${JSON.stringify(feitos)}`);
       return { feitos };
     } catch (e) { logger.error?.(`[${MARK}] Vivi vigia: ${e?.message || e}`); return { erro: e.message }; }
@@ -715,11 +759,22 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.get('/agent/monitor/entrada/descricoes', agente(async (req) => ({ itens: await descricoesPendentes(req.query || {}) })));
     fastify.post('/agent/monitor/entrada/descricao', agente((req) => gravarDescricao(req.body || {})));
     fastify.post('/agent/monitor/seo/notas', agente((req) => gravarNotasSeo(req.body || {}))); // seo-nota-v1
+    fastify.get('/agent/monitor/video/pendentes', agente((req) => videosPendentes(req.query || {}))); // vivi-video-economico-v1
+    fastify.post('/agent/monitor/video/produto', agente((req) => gravarVideoEconomico(req.body || {}))); // vivi-video-economico-v1
   }
 
   return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
+// vivi-video-economico-v1: até 3 vantagens da descrição (lista depois de "Vantagens"/"Destaques"; senão as 3 primeiras da lista). Pura.
+function destaquesDe(html) {
+  const h = String(html || '');
+  const limpar = (x) => x.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().replace(/[.;:]$/, '');
+  const i = h.search(/<h\d[^>]*>\s*(vantagens|destaques|principais caracter[ií]sticas)/i);
+  const trecho = i >= 0 ? h.slice(i) : h;
+  const ul = (trecho.match(/<ul[^>]*>([\s\S]*?)<\/ul>/i) || [])[1] || '';
+  return [...ul.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)].map((m) => limpar(m[1])).filter((x) => x.length >= 4 && x.length <= 48 && !/garantia|https?:|whats/i.test(x) && !/^(marca|modelo|descri[cç][aã]o|c[oó]digo|sku|ean|gtin|fabricante|refer[eê]ncia)\s*:/i.test(x)).slice(0, 3);
+}
 // seo-nota-v1: nome de cada problema da auditoria no card (uma ideia por linha). Puro.
 const SEO_PROBLEMA = { status: 'a página não abre', noindex: 'escondida do Google (noindex)', 'produto-sem-dados': 'sem os dados de preço e estoque para o Google',
   canonical: 'link canônico faltando', 'titulo-cor': 'título com "Cor:"', 'titulo-repetido': 'título igual ao de outra página', 'titulo-longo': 'título com mais de 70 letras',
@@ -734,4 +789,4 @@ function passoSeo(seo, ativo = true) {
 }
 /** Produtos com a descrição da Entrada ainda por fazer (até 1 dia): os candidatos do ML e da Shopee esperam a Débora. */
 const SQL_DESCRICAO_PENDENTE = `NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)`;
-module.exports = { MARK, SQL_DESCRICAO_PENDENTE, passoSeo, SEO_PROBLEMA, createEntradaConferencia, precoSiteDoLote, custoCents, custoMedioCents, taxaFrete, gtinValido, sugerirCategoria, tokens, origemDe, nfsDe, IMPOSTO };
+module.exports = { MARK, SQL_DESCRICAO_PENDENTE, passoSeo, destaquesDe, SEO_PROBLEMA, createEntradaConferencia, precoSiteDoLote, custoCents, custoMedioCents, taxaFrete, gtinValido, sugerirCategoria, tokens, origemDe, nfsDe, IMPOSTO };

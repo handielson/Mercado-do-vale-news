@@ -188,10 +188,11 @@ test('rolo-p50-loja-v1: restantes = capacidade − páginas enviadas à P50 depo
 });
 
 test('entrada-midia-v1: fotos do Canva viram as fotos do produto (na ordem) e o vídeo vai como <SKU>.mp4; sem vídeo só informa', async () => {
-  const ups = []; const chamadas = [];
+  const ups = []; const chamadas = []; const vids = [];
   const pool = { async query(sql, p = []) {
-    if (/SELECT id, sku, images FROM products/.test(sql)) return [[{ id: 'p1', sku: 'LEY-28', images: '["bling.jpg"]' }]];
+    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'p1', sku: 'LEY-28', images: '["bling.jpg"]', video_url: null }]];
     if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
+    if (/^UPDATE products SET video_url/.test(sql)) { vids.push(p); return [{}]; }
     throw new Error(`sql? ${sql.slice(0, 60)}`);
   } };
   let comVideo = true;
@@ -202,15 +203,29 @@ test('entrada-midia-v1: fotos do Canva viram as fotos do produto (na ordem) e o 
         video: comVideo ? 'https://export-download.canva.com/v.mp4' : null, designFoto: { titulo: 'Mouse LEY-28' }, designVideo: comVideo ? { titulo: 'Vídeo LEY-28' } : null }) }; }
     if (url.startsWith('https://export-download.canva.com/')) return { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
     if (url.includes('/upload-image')) { const n = chamadas.filter((c) => c.url.includes('/upload-image')).length; return { ok: true, json: async () => ({ url: `https://img/${n}.png` }) }; }
-    if (url.includes('/synology/upload?folder=videos')) { assert.equal(o.body.get('file').name, 'LEY-28.mp4'); return { ok: true, json: async () => ({ ok: true }) }; }
+    if (url.includes('/synology/upload?folder=videos')) { assert.equal(o.body.get('file').name, 'LEY-28.mp4'); return { ok: true, json: async () => ({ ok: true, url: 'https://videos.mercadodovale.com.br/LEY-28.mp4' }) }; }
     throw new Error(`url? ${url}`);
   };
   const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, fetchFn });
   const r = await api.midiaCanva({ productId: 'p1' });
   assert.equal(r.fotos, 2); assert.equal(r.video, 'ok');
   assert.deepEqual(JSON.parse(ups[0][0]), ['https://img/1.png', 'https://img/2.png']); assert.equal(ups[0][1], 'https://img/1.png', 'página 1 = principal');
+  assert.deepEqual(vids[0], ['https://videos.mercadodovale.com.br/LEY-28.mp4', 'p1'], 'vivi-so-video-v1: o link do vídeo vai para o cadastro');
+  // vivi-so-video-v1: só o vídeo mudou no Canva = não troca a galeria de fotos
+  const antes = ups.length; const r2 = await api.midiaCanva({ productId: 'p1', so: 'video' });
+  assert.equal(r2.fotos, 0); assert.equal(ups.length, antes, 'não mexeu nas fotos'); assert.equal(r2.video, 'ok');
+  assert.equal((await api.midiaCanva({ productId: 'p1', so: 'fotos' })).video, 'nao-pedido');
   comVideo = false;
   assert.equal((await api.midiaCanva({ productId: 'p1' })).video, 'nao-encontrado');
+});
+
+test('vivi-video-economico-v1: vantagens da descrição viram os destaques do vídeo (sem garantia nem link)', () => {
+  const { destaquesDe } = require('../services/entradaConferenciaServer.cjs');
+  assert.deepEqual(destaquesDe('<h2>Vantagens</h2><ul><li>Sensor óptico de 1200 dpi.</li><li>Conexão USB com fio.</li><li>Leve, com 60 g.</li><li>Quarto</li></ul>'),
+    ['Sensor óptico de 1200 dpi', 'Conexão USB com fio', 'Leve, com 60 g']);
+  assert.deepEqual(destaquesDe('<ul><li>90 dias de garantia</li><li>Cabo de 1 m</li></ul>'), ['Cabo de 1 m']);
+  assert.deepEqual(destaquesDe(''), []);
+  assert.deepEqual(destaquesDe('<ul><li>Marca: Knup</li><li>Modelo: KP-5043</li><li>Resolução: 4K</li></ul>'), ['Resolução: 4K'], 'marca/modelo não são vantagem');
 });
 
 test('collation: product_id da conferência casa com products.id (a falta derrubou os candidatos em 15/12)', () => {
