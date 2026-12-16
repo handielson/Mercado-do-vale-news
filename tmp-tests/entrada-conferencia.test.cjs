@@ -236,3 +236,13 @@ test('produto-status-v1: passos e cor (verde completo, amarelo faltando, vermelh
   const pai = passosDoProduto({ ...base, is_parent: 1, price_cost: 0, images: '[]', image_url: null, video_url: null }, { lojas: tudo, filhos: [{ price_cost: 10, images: '["https://x/img-1.png"]', video_url: 'v' }] });
   assert.equal(pai.cor, 'verde', 'pai soma o custo, as fotos e o vídeo das variações');
 });
+
+test('kit-descricao-v1: kit de 1 produto = nota + descrição do produto; combo junta as descrições separadas por produto', () => {
+  const { montarDescricaoComposta: m } = createEntradaConferencia({ pool: { query: async () => [[]] }, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} } });
+  const kit = m([{ quantity: 3, name: 'Mouse Lehmox LEY-28', description: '<p>Mouse óptico.</p>' }]);
+  assert.equal(kit, '<p>Kit com 3 unidades.<br>Cada unidade: Mouse Lehmox LEY-28.<br>Você recebe 3 peças iguais em um só pacote.</p>\n<p>Mouse óptico.</p>');
+  const combo = m([{ quantity: 3, name: 'Película 3D iPhone 7', description: '<p>Película.</p>' }, { quantity: 1, name: 'Capa <Transparente>', description: '<p>Capa.</p>' }]);
+  assert.match(combo, /^<p>Kit com:<\/p>\n<ul>\n<li>3x Película 3D iPhone 7<\/li>\n<li>1x Capa &lt;Transparente&gt;<\/li>\n<\/ul>/);
+  assert.match(combo, /<h2>3x Película 3D iPhone 7<\/h2>\n<p>Película.<\/p>\n<h2>1x Capa &lt;Transparente&gt;<\/h2>\n<p>Capa.<\/p>$/);
+  assert.equal(m([]), null);
+});

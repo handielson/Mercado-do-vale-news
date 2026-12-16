@@ -386,6 +386,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const antes = String(p.description || '');
     await pool.query('UPDATE products SET description=? WHERE id=?', [html, productId]);
     await pool.query('UPDATE entrada_conferencias SET descricao_mdv_em=NOW(), descricao_antes=?, descricao_nota=? WHERE id=?', [antes, txt(b.nota, 160) || null, id]);
+    try { await refazerKits({ productId }); } catch {} // kit-descricao-v1: os kits/combos deste produto seguem a descrição nova
     return { ok: true };
   }
   // ---------- entrada-midia-v1 (15/12/2026, dono: "no MdV só apareceu uma foto; no Canva tem mais fotos desse produto; era para ter
@@ -561,6 +562,38 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     await pool.query('INSERT INTO central_print_rolls (printer_name, capacidade, trocado_em, por) VALUES (?,?,NOW(),?)', [printer, n, txt(por, 120) || null]);
     return rolo({ printer });
   }
+  // ---------- kit-descricao-v1 (15/12/2026, dono: "LEY-28K3 ... 2 descrições diferentes ... no kit só muda a quantidade, e de combo deve juntar
+  // as 2 descrições separadas por produto"). A descrição do kit/combo é montada a partir da descrição ATUAL de cada produto:
+  // kit de 1 produto = nota "Kit com N unidades" + a descrição do produto; combo = lista do que vem + a descrição de cada produto com o nome.
+  // Refeita sozinha quando a Débora grava a descrição de um produto (todos os kits/combos que o contêm). Só o MdV muda.
+  const escH = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function montarDescricaoComposta(itens) {
+    if (!itens.length) return null;
+    if (itens.length === 1) {
+      const [i] = itens; const n = Math.max(1, Math.round(Number(i.quantity) || 1));
+      return [`<p>Kit com ${n} ${n === 1 ? 'unidade' : 'unidades'}.<br>Cada unidade: ${escH(i.name)}.<br>Você recebe ${n} ${n === 1 ? 'peça' : 'peças iguais'} em um só pacote.</p>`, String(i.description || '').trim()].filter(Boolean).join('\n');
+    }
+    const lista = `<p>Kit com:</p>\n<ul>\n${itens.map((i) => `<li>${Math.max(1, Math.round(Number(i.quantity) || 1))}x ${escH(i.name)}</li>`).join('\n')}\n</ul>`;
+    return [lista, ...itens.map((i) => [`<h2>${Math.max(1, Math.round(Number(i.quantity) || 1))}x ${escH(i.name)}</h2>`, String(i.description || '').trim()].filter(Boolean).join('\n'))].join('\n');
+  }
+  async function refazerDescricaoKit(comboId) {
+    const itens = await q(`SELECT pc.quantity, p.name, p.description FROM product_combos pc JOIN products p ON p.id = pc.child_product_id
+      WHERE pc.combo_product_id = ? AND COALESCE(pc.component_type, 'fixed') = 'fixed' ORDER BY pc.created_at, p.name`, [comboId]);
+    const html = montarDescricaoComposta(itens);
+    if (!html) return false;
+    const [k] = await q('SELECT description FROM products WHERE id=? LIMIT 1', [comboId]);
+    if (!k || String(k.description || '') === html) return false;
+    await pool.query('UPDATE products SET description=? WHERE id=?', [html, comboId]);
+    return true;
+  }
+  /** Kits/combos que contêm o produto (ou todos, com { todos: true }). Devolve quantos mudaram. */
+  async function refazerKits(b = {}) {
+    const ids = b.todos ? (await q(`SELECT DISTINCT combo_product_id id FROM product_combos`)).map((r) => r.id)
+      : (await q('SELECT DISTINCT combo_product_id id FROM product_combos WHERE child_product_id=?', [txt(b.productId, 36)])).map((r) => r.id);
+    let mudou = 0;
+    for (const id of ids) { try { if (await refazerDescricaoKit(String(id))) mudou++; } catch (e) { logger.error?.(`[${MARK}] kit ${id}: ${e?.message || e}`); } }
+    return { kits: ids.length, mudou };
+  }
   function chaveAgente(req) {
     const certa = Buffer.from(String(process.env.MDV_MONITOR_KEY || ''));
     const veio = Buffer.from(String(req.headers['x-agent-key'] || ''));
@@ -586,6 +619,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/admin/produtos/status', opts, responder((req) => statusProdutos(req.body || {})));
     fastify.post('/admin/produtos/lojas', opts, responder((req) => lojas(req.body || {})));
     fastify.post('/admin/produtos/acao', opts, responder(async (req) => acaoProduto(req.body || {}, await quem(req))));
+    fastify.post('/admin/produtos/kits/descricoes', opts, responder((req) => refazerKits(req.body || {})));
     fastify.get('/admin/entrada/rolo', opts, responder((req) => rolo(req.query || {})));
     fastify.post('/admin/entrada/rolo', opts, responder(async (req) => trocarRolo(req.body || {}, await quem(req))));
     const agente = (fn) => responder(async (req) => { if (!chaveAgente(req)) throw fail('chave inválida', 401); return fn(req); });
@@ -593,7 +627,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/entrada/descricao', agente((req) => gravarDescricao(req.body || {})));
   }
 
-  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, register };
+  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, montarDescricaoComposta, refazerKits, register };
 }
 
 /** Produtos com a descrição da Entrada ainda por fazer (até 1 dia): os candidatos do ML e da Shopee esperam a Débora. */
