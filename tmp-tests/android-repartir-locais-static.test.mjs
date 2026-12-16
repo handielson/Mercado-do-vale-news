@@ -21,6 +21,10 @@ assert.match(main, /button\("Ler QR do local"\)/);
 assert.match(main, /StockDistribution\.validate\(available, quantities\)/);
 assert.match(main, /post\("\/stock-locations\/transfers", payload\)/);
 assert.match(fs.readFileSync('android/admin-estoque/app/src/test/java/br/com/mercadodovale/adminestoque/domain/StockDistributionTest.kt', 'utf8'), /sugereLojaPrimeiroDepoisAsCaixasDoProduto/);
-assert.match(gradle, /versionCode = 73/);
-assert.match(gradle, /versionName = "0\.18\.0"/);
+assert.match(gradle, /versionCode = 74/);
+assert.match(gradle, /versionName = "0\.18\.1"/);
+// 0.18.1 repartir-locais-v2 (dono: "faltou os cards dos depósitos para poder selecionar")
+assert.match(main, /get\("\/stock-locations\/deposits"\)/);
+assert.match(main, /GridLayout\(this\)\.apply \{ columnCount = 3 \}/);
+assert.match(main, /depositChosen == null \|\| it\.depositId == depositChosen/);
 console.log('ok android-repartir-locais');

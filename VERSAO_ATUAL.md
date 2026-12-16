@@ -1,3 +1,6 @@
+## v1.2.1223-app-cards-depositos — 2026-12-16
+- App Gestão MDV 0.18.1 › Repartir nos locais: cards dos depósitos (Todos, Loja Principal, Depósito…) e, embaixo, cards pequenos de todos os locais; tocar adiciona com quantidade.
+
 ## v1.2.1222-app-repartir-locais — 2026-12-16
 - App Gestão MDV 0.18.0 › Movimentar estoque: ler o código de barras abre "Repartir nos locais".
 - A origem já vem marcada na Entrada / Conferência; a Loja e as caixas onde o produto já está aparecem como sugestão.

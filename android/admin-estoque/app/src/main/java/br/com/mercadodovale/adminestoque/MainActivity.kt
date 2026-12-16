@@ -38,6 +38,8 @@ import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.GridLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -3579,6 +3581,7 @@ class MainActivity : Activity() {
             updateTotal()
         }
         var locations = emptyList<StockLocationBox>()
+        var refreshTiles: () -> Unit = {}
         val addTarget: (StockLocationBox) -> Unit = { box ->
             when (box.id) {
                 origin.locationId -> say("${box.displayName} é a origem. Escolha outro local.", MdvPalette.Tone.DANGER)
@@ -3587,6 +3590,7 @@ class MainActivity : Activity() {
                     targets[box.id] = box
                     quantities[box.id] = 0
                     render()
+                    refreshTiles()
                     say("${box.displayName} adicionado. Coloque a quantidade.", MdvPalette.Tone.SUCCESS)
                 }
             }
@@ -3611,23 +3615,69 @@ class MainActivity : Activity() {
             }
         })
         searchCard.addView(query)
+        // repartir-locais-v2 (dono 16/12: "faltou os cards dos depósitos para poder selecionar"): cards dos depósitos (filtro)
+        // e, embaixo, cards pequenos de todos os locais do depósito escolhido; toque = entra na lista com quantidade.
+        var deposits = emptyList<Pair<String, String>>()
+        var depositChosen: String? = null
+        val depositRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        searchCard.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(depositRow)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(8) }
+        })
+        val grid = GridLayout(this).apply { columnCount = 3 }
+        searchCard.addView(grid)
         searchCard.addView(results)
-        val renderResults = {
-            results.removeAllViews()
-            val q = query.text.toString()
-            if (q.isNotBlank()) {
-                filterStockLocations(locations, q, 0)
-                    .filter { it.id != origin.locationId && it.id !in targets }
-                    .take(6)
-                    .forEach { box ->
-                        results.addView(
-                            compact {
-                                addView(label(box.displayName, here[box.id]?.let { "já tem $it" } ?: ""))
-                                addView(small("Adicionar") { addTarget(box); query.setText("") })
-                            },
-                        )
-                    }
+        lateinit var renderResults: () -> Unit
+        val tile: (String, String, Boolean, () -> Unit) -> TextView = { title, sub, on, action ->
+            TextView(this).apply {
+                text = if (sub.isBlank()) title else "$title\n$sub"
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(if (on) pal.onPrimary else pal.text)
+                setPadding(dp(6), dp(8), dp(6), dp(8))
+                surface(if (on) green else pal.surface, 10)
+                setOnClickListener { action() }
             }
+        }
+        val renderDeposits = {
+            depositRow.removeAllViews()
+            (listOf<Pair<String?, String>>(null to "Todos") + deposits.map { it.first to it.second }).forEach { (id, name) ->
+                depositRow.addView(
+                    tile(name, "", depositChosen == id) { depositChosen = id; renderResults() }.apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply { marginEnd = dp(6) }
+                        setPadding(dp(14), dp(8), dp(14), dp(8))
+                    },
+                )
+            }
+        }
+        renderResults = {
+            renderDeposits()
+            grid.removeAllViews()
+            results.removeAllViews()
+            val visiveis = filterStockLocations(locations, query.text.toString(), 0)
+                .filter { it.id != origin.locationId && (depositChosen == null || it.depositId == depositChosen) }
+            val cell = ((resources.displayMetrics.widthPixels - dp(96)) / 3).coerceAtLeast(dp(80))
+            visiveis.take(150).forEach { box ->
+                val ja = box.id in targets
+                grid.addView(
+                    tile(box.displayName, if (ja) "✓ na lista" else here[box.id]?.let { "tem $it" } ?: "", ja) {
+                        if (!ja) addTarget(box)
+                    }.apply {
+                        layoutParams = GridLayout.LayoutParams().apply {
+                            width = cell
+                            setMargins(dp(3), dp(3), dp(3), dp(3))
+                        }
+                    },
+                )
+            }
+            if (visiveis.isEmpty() && locations.isNotEmpty()) results.addView(text("Nenhum local encontrado.", 13, pal.muted))
         }
         query.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -3691,17 +3741,38 @@ class MainActivity : Activity() {
         showContent(root)
 
         runAsync {
+            // repartir-locais-v2: nomes dos depósitos para os cards
+            VpsApiClient(token.orEmpty()).get("/stock-locations/deposits").fold(
+                onSuccess = { body ->
+                    val lista = runCatching {
+                        val arr = org.json.JSONArray(body)
+                        (0 until arr.length()).map { arr.getJSONObject(it) }
+                            .map { it.optString("id") to it.optString("name", "Depósito") }
+                            .filter { it.first.isNotBlank() }
+                    }.getOrDefault(emptyList())
+                    runOnUiThread {
+                        if (currentScreen != SCREEN_STOCK_DISTRIBUTE) return@runOnUiThread
+                        deposits = lista
+                        renderResults()
+                    }
+                },
+                onFailure = { },
+            )
+        }
+        runAsync {
             VpsApiClient(token.orEmpty()).get("/stock-locations/locations").fold(
                 onSuccess = { body ->
                     val loaded = runCatching { StockLocationBox.parseList(body) }.getOrDefault(emptyList())
                     runOnUiThread {
                         if (currentScreen != SCREEN_STOCK_DISTRIBUTE) return@runOnUiThread
                         locations = loaded
+                        refreshTiles = renderResults
                         StockDistribution.suggestions(origin, sources, loaded).forEach { box ->
                             targets.putIfAbsent(box.id, box)
                             quantities.putIfAbsent(box.id, 0)
                         }
                         render()
+                        renderResults()
                         say(
                             if (targets.isEmpty()) "Pesquise ou leia o QR do local de destino."
                             else "Sugestões: a Loja e os locais onde o produto já está. Coloque a quantidade de cada um.",
