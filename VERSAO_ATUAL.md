@@ -1,3 +1,6 @@
+## v1.2.1201-flex-custo-suspeito — 2026-12-16
+- Flávio do Flex não mexe em anúncio com custo >= preço (custo errado no cadastro) e lista no resumo; 94 religados.
+
 ## v1.2.1200-ml-flex-conta — 2026-12-16
 - 🛵 Flávio do Flex: conta do Flex no ML (R$ 5 da entrega, sobra mínima 20%), liga/desliga anúncio a anúncio; kit paga a entrega 1 vez.
 - Rota POST /agent/monitor/ml/flex/rodar (aplicar:false simula). 1ª rodada: 182 desligados. Painel 1.111.0 roda 1×/dia às 4h.

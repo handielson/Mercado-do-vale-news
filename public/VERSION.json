@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1200-ml-flex-conta",
+  "version": "v1.2.1201-flex-custo-suspeito",
   "date": "2026-12-15",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1200-ml-flex-conta",
+  "tag": "v1.2.1201-flex-custo-suspeito",
   "release_vps": "sem release nova do site (só API; site segue em /var/www/mdv-site/releases/20261216-015145-v1199-kit-card)",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Flávio do Flex (ML): conta do Flex anúncio a anúncio — preço − taxa do ML − custo − R$ 5 da entrega; ≥ 20% liga, só sem Flex passa desliga, nenhum passa vai para o preço. Kit é anúncio próprio (entrega 1 vez no pacote). A combinar e prazo de produção ficam fora. Rota POST /agent/monitor/ml/flex/rodar ({aplicar:false} simula). Primeira rodada 16/12: 182 desligados, 0 erros. Painel 1.111.0 roda 1×/dia às 4h e manda o resumo.",
+  "summary": "Flávio do Flex: custo igual ou maior que o preço do anúncio = cadastro errado; não mexe no Flex e lista no resumo para corrigir o custo. 94 anúncios desligados na 1ª rodada por custo errado foram religados (backups/flex-ml-religados-custo-20261216.json). Painel 1.111.1.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -47,7 +47,7 @@
     "miguel_erros_1a_rodada": "Mercado Livre MLB4313691175 não existe mais (tirar o vínculo). O 'is not mpsku' da Shopee (23999107036) é kit: o envio do Bling já pula (v1.2.998); se o Miguel propuser acerto de estoque em kit, o update_stock dele também vai falhar (ele não usa o shopee-kit-stock-skip-v1).",
     "zj_etiquetas_um_trabalho": "Etiquetas 100×100/100×150 na ZJ ainda vão num trabalho só (papel não ativo; dividir se um dia ativar).",
     "debt_reminders_envio": "LIGADO em 06/12/2026 (v1.2.973, dryRun: false no cron-dispatcher). Antes de ligar: 0 lembretes pending (103 skipped por parcela paga), skip-late 0. Leandro (R$ 50,00, dono mandou não cobrar) sem lembrete.",
-    "custo_maior_igual_preco": "655 produtos ativos com custo >= preço (501 iguais, 395 com estoque) ficam fora da equipe de anúncios; lista em C:\\Users\\Nitro\\Downloads\\cotacao-fornecedores\\custo-igual-preco.csv (07/12). Corrigir o custo no cadastro.",
+    "custo_maior_igual_preco": "652 produtos ativos com custo >= preço no MdV (495 iguais, 157 maiores) em 16/12; o Bling também não tem custo (fornecedor.precoCusto 0). Dono decide como corrigir (planilha ou Telegram).",
     "ml_preco_terceiros": "O ML nega (403) o preço de anúncios de outros vendedores para o app (/products/{id}/items, /items/{id}, /items?ids=) em 07/12: a referência sai vazia com aviso e o Paulo calcula só pela margem. Reavaliar quando o ML liberar ou pedir acesso no DevCenter.",
     "ml_perguntas_403": "O ML nega (403, PolicyAgent) /questions/search e /my/received_questions/search para o app (07/12): o mural mostra \"sem dado agora\" nas perguntas e o alerta de pergunta > 12 h não dispara. Liberar a permissão de perguntas no DevCenter e reautorizar.",
     "rn15pro_duplicados": "Redmi Note 15 Pró 4G: RN15P8256P e RN15P8256T têm dois cadastros cada (mesma cor, mesmo bling_id), todos com aparelho vendido. Não são SKU errado de cor: é cadastro duplicado. Decidir se arquiva um de cada par.",
@@ -113,19 +113,14 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/agentMercadoLivreFlex.cjs",
-    "services/agentMercadoLivreDraft.cjs",
-    "scripts/deploy-agent-ml-draft.cjs",
     "tmp-tests/agent-ml-flex.test.cjs",
-    "tmp-tests/agent-ml-draft.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1200-ml-flex-conta.md"
+    "docs/versoes/2026-12-16-v1.2.1201-flex-custo-suspeito.md"
   ],
   "validations": [
-    "agent-ml-flex 2/2",
-    "agent-ml-draft 26/26",
-    "painel 1.111.0 926/926",
-    "simulação real 917 anúncios: 193 a desligar, 0 erros; aplicado 182"
+    "agent-ml-flex + agent-ml-draft 28/28",
+    "painel 1.111.1 926/926"
   ],
   "site_release": {
     "status": "publicada",
@@ -312,7 +307,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1199-kit-card-agentes publicada (site + API).",
+  "previous_release": "v1.2.1200-ml-flex-conta (só API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

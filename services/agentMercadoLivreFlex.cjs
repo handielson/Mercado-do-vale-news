@@ -18,6 +18,9 @@ function decidirFlex({ precoCents, taxaCents, custoCents, freteNormalCents, temF
   const c = { ...PADRAO, ...cfg };
   if (!(custoCents > 0)) return { acao: 'manter', motivo: 'sem-custo' };
   if (!(precoCents > 0)) return { acao: 'manter', motivo: 'sem-preco' };
+  // ml-flex-custo-suspeito-v1 (dono, 15/12: "Não há capinha desse valor de custo, o erro está no custo desse produto"): custo igual ou maior
+  // que o preço do anúncio é cadastro errado (custo copiado do preço): não mexe e vai na lista para corrigir o custo.
+  if (custoCents >= precoCents) return { acao: 'manter', motivo: 'custo-suspeito' };
   const sobraFlex = precoCents - taxaCents - custoCents - c.entregaCents;
   const sobraNormal = freteNormalCents == null ? null : precoCents - taxaCents - custoCents - freteNormalCents;
   const mFlex = sobraFlex / precoCents;
@@ -60,7 +63,7 @@ function createMlFlex({ pool, request, cfg = {} } = {}) {
         JOIN products ch ON ch.id = pc.child_product_id WHERE COALESCE(pc.component_type, 'fixed') = 'fixed' GROUP BY pc.combo_product_id`);
       const K = new Map(kits.map((k) => [String(k.id), Number(k.custo) || 0]));
       const fee = new Map(); const frete = new Map();
-      const out = { total: lista.length, ligou: [], desligou: [], manteveCom: 0, manteveSem: 0, semCusto: [], precoBaixo: [], erros: [] };
+      const out = { total: lista.length, ligou: [], desligou: [], manteveCom: 0, manteveSem: 0, semCusto: [], custoSuspeito: [], precoBaixo: [], erros: [] };
       const um = async (id) => {
         const it = await seguro(() => request(`/items/${id}?attributes=id,title,price,category_id,listing_type_id,shipping,sold_quantity,sale_terms`));
         if (!it?.id) return;
@@ -91,6 +94,7 @@ function createMlFlex({ pool, request, cfg = {} } = {}) {
         const d = decidirFlex({ precoCents, taxaCents: fee.get(kf), custoCents, freteNormalCents, temFlex }, C);
         const linha = { id, sku: l?.sku || '', titulo: String(it.title || '').slice(0, 60), preco: precoCents / 100, margemFlex: d.margemFlex, margemNormal: d.margemNormal, vendas: it.sold_quantity || 0 };
         if (d.motivo === 'sem-custo') { out.semCusto.push(linha); return; }
+        if (d.motivo === 'custo-suspeito') { out.custoSuspeito.push({ ...linha, custo: custoCents / 100 }); return; }
         if (d.motivo === 'preco-baixo') out.precoBaixo.push(linha);
         if (d.acao === 'manter') { if (temFlex) out.manteveCom++; else out.manteveSem++; return; }
         if (aplicar) {

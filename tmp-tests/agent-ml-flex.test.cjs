@@ -13,6 +13,9 @@ test('ml-flex-conta-v1: R$ 5 da entrega e 20% decidem liga/desliga; kit passa on
   // acima de R$ 79: frete grátis do vendedor 22 > 5 → Flex é melhor; nenhum passa → fica com Flex e vai para o preço
   const p = decidirFlex({ precoCents: 8990, taxaCents: 1618, custoCents: 6500, freteNormalCents: 2200, temFlex: true });
   assert.equal(p.acao, 'manter'); assert.equal(p.motivo, 'preco-baixo');
+  // custo >= preço = cadastro errado: não mexe
+  assert.equal(decidirFlex({ precoCents: 1499, taxaCents: 270, custoCents: 2500, freteNormalCents: 0, temFlex: true }).motivo, 'custo-suspeito');
+  assert.equal(decidirFlex({ precoCents: 2990, taxaCents: 538, custoCents: 2990, freteNormalCents: 0, temFlex: true }).acao, 'manter');
   // sem custo não mexe
   assert.equal(decidirFlex({ precoCents: 2990, taxaCents: 538, custoCents: 0, freteNormalCents: 0, temFlex: true }).motivo, 'sem-custo');
 });
