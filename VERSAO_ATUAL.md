@@ -1,3 +1,6 @@
+## v1.2.1202-seo-h1 — 2026-12-16
+- H1 no HTML: genérico no index.html (dentro do #root) e nome do produto na página de produto (seo-h1-v1 em /api/seo-produto; server.js de produção com o mesmo patch).
+
 ## v1.2.1201-flex-custo-suspeito — 2026-12-16
 - Flávio do Flex não mexe em anúncio com custo >= preço (custo errado no cadastro) e lista no resumo; 94 religados.
 

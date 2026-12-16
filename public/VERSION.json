@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1201-flex-custo-suspeito",
-  "date": "2026-12-15",
+  "version": "v1.2.1202-seo-h1",
+  "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1201-flex-custo-suspeito",
-  "release_vps": "sem release nova do site (só API; site segue em /var/www/mdv-site/releases/20261216-015145-v1199-kit-card)",
+  "tag": "v1.2.1202-seo-h1",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Flávio do Flex: custo igual ou maior que o preço do anúncio = cadastro errado; não mexe no Flex e lista no resumo para corrigir o custo. 94 anúncios desligados na 1ª rodada por custo errado foram religados (backups/flex-ml-religados-custo-20261216.json). Painel 1.111.1.",
+  "summary": "SEO: H1 no HTML que o Google recebe. index.html ganha um H1 genérico (escondido da tela, dentro do #root, que o React troca ao montar); a página de produto (/api/seo-produto) troca esse H1 pelo nome do produto. Resolve a pendência 'Sem título principal (H1) no HTML' das 2.350 páginas da auditoria do Igor.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -112,15 +112,17 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/agentMercadoLivreFlex.cjs",
-    "tmp-tests/agent-ml-flex.test.cjs",
+    "index.html",
+    "vps_server.cjs",
+    "vps_server.js",
+    "tmp-tests/seo-h1-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1201-flex-custo-suspeito.md"
+    "docs/versoes/2026-12-16-v1.2.1202-seo-h1.md"
   ],
   "validations": [
-    "agent-ml-flex + agent-ml-draft 28/28",
-    "painel 1.111.1 926/926"
+    "seo-h1-static 1/1",
+    "node --check server.js (produção, backup server.js.antes-seo-h1-*)"
   ],
   "site_release": {
     "status": "publicada",
@@ -307,7 +309,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1200-ml-flex-conta (só API).",
+  "previous_release": "v1.2.1201-flex-custo-suspeito (só API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

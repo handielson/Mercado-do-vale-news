@@ -14785,7 +14785,9 @@ fastify.get('/api/seo-produto', async (request, reply) => {
 `;
 
     const finalHtml = removeExistingSeoHeadTags(baseHtml)
-      .replace('<head>', `<head>\n${metaTags}`);
+      .replace('<head>', `<head>\n${metaTags}`)
+      // seo-h1-v1 (16/12/2026, dono: pendência "Sem título principal (H1) no HTML" em todas as páginas): o H1 do HTML vira o nome do produto
+      .replace(/<h1 id="seo-h1"([^>]*)>[\s\S]*?<\/h1>/, (_m, attrs) => `<h1 id="seo-h1"${attrs}>${escapeSeoHtml(product.name || title)}</h1>`);
 
     return reply
       .header('Content-Type', 'text/html; charset=utf-8')
