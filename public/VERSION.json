@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1219-entrada-preco-lote",
+  "version": "v1.2.1220-entrada-inativo",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1219-entrada-preco-lote",
-  "release_vps": "/var/www/mdv-site/releases/20261216-180301-v1219-entrada-preco-lote",
+  "tag": "v1.2.1220-entrada-inativo",
+  "release_vps": "/var/www/mdv-site/releases/20261216-181634-v1220-entrada-inativo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada: preço de compra vem do pedido gravado no lote mesmo sem NF no Bling (procura o SKU nos itens dos lotes, o mais novo primeiro); trocar o lote na tela recalcula o preço de compra (entrada-precos-v2).",
+  "summary": "Entrada: produto inativo no Bling e fora do MdV é conferido mesmo sem a marca de pré-cadastro; a observação do Bling só é trocada quando é a do pré-cadastro (entrada-inativo-v1). Lote \"Capas25 #42380 (09/12) · frete PAC\" gravado (25 itens, frete 12,49%).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -114,7 +114,8 @@
     "ml_clip_400": "Parte dos anúncios do ML responde 400 em /item/{id}/performance: a janela mostra \"não consegui conferir\" com o link de postar.",
     "tiktok_anatel": "16/12: 13 anúncios reprovados no TikTok por código Anatel (TX1302, GLH120100D, UL-100, G63, KD-750, TX-06, KD-754, BM-S103, HWS-887, D06, K9-2IN1-2, LY-13, SWIITG1P). Fila da Cida (8 pesquisas por dia); sem número oficial continuam fora.",
     "inmetro_consulta": "16/12: a consulta do Banco de Registro do Inmetro (registro.inmetro.gov.br/consulta) dá erro até no navegador; o Inmetro da caixa vira proposta ao dono quando a Cida não confirma na web.",
-    "kd750_anatel": "KD-750CIN: o Anatel na descrição do Bling (07853-17-05567) é de marca-passo Medtronic (suspenso); as homologações reais do KD-750 na Anatel estão suspensas."
+    "kd750_anatel": "KD-750CIN: o Anatel na descrição do Bling (07853-17-05567) é de marca-passo Medtronic (suspenso); as homologações reais do KD-750 na Anatel estão suspensas.",
+    "lote_1512_bling": "Lote 15/12: 10 produtos novos ativos no Bling (CBA-09, LEY-1564, LE-0239, JD-31, LE-535, LB-TWS33, CA38, LEY-181F, MSY-9999, KD-105C) e 23 itens fora do Bling; dono decide (regra: novo fica inativo até a conferência)."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
@@ -123,11 +124,11 @@
     "tmp-tests/entrada-ean.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1219-entrada-preco-lote.md"
+    "docs/versoes/2026-12-16-v1.2.1220-entrada-inativo.md"
   ],
   "validations": [
-    "entrada-ean + entrada-conferencia 27/27",
-    "ao vivo: 6920250723082 → LEY-181F, compra R$ 9,03, Lote 15/12 (pedido Xnamai 94324)"
+    "entrada-ean + entrada-conferencia 28/28",
+    "Lote 15/12 no Bling: 53 pré-cadastro, 7 inativos sem marca, 16 ativos (6 já no MdV), 23 fora do Bling"
   ],
   "site_release": {
     "status": "publicada",
@@ -314,7 +315,7 @@
     "version": "1.119.0",
     "note": "cert-caixa-v1: a Cida lê o número da caixa no Bling e confere a Anatel na base oficial."
   },
-  "previous_release": "v1.2.1218-entrada-layout (site).",
+  "previous_release": "v1.2.1219-entrada-preco-lote (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

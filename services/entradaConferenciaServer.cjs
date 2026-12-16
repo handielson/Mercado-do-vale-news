@@ -319,6 +319,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     return { ok: true, ...v };
   }
 
+  // entrada-inativo-v1: a observação do Bling só é trocada quando é a do pré-cadastro ("Aguardando conferência"); senão soma a da conferência
+  const guardaObs = (atual, obs) => (String(atual || '').trim() && !/aguardando confer[eê]ncia/i.test(String(atual)) ? `${atual}\n${obs}` : obs);
   async function concluir(b = {}, por = '') {
     const blingId = inteiro(b.blingId);
     const precoSite = inteiro(b.precoSiteCents); const precoVenda = inteiro(b.precoVendaCents);
@@ -351,7 +353,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const custo = custoCents(precoSite, taxa);
     const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     const obs = `Conferido na Entrada do MdV em ${hoje}${lote ? ` (lote ${lote.nome})` : ''}: custo R$ ${(custo / 100).toFixed(2).replace('.', ',')} = site + 10% imposto + frete ${(taxa * 100).toFixed(2).replace('.', ',')}%.`;
-    const payload = { ...d, preco: precoVenda / 100, pesoBruto: pesoKg, pesoLiquido: pesoKg, gtin: ean, situacao: 'A', observacoes: d.situacao !== 'I' && String(d.observacoes || '').trim() ? `${d.observacoes}\n${obs}` : obs, midia: midiaPreservada(d) }; // ativo: guarda a observação que já tinha
+    const payload = { ...d, preco: precoVenda / 100, pesoBruto: pesoKg, pesoLiquido: pesoKg, gtin: ean, situacao: 'A', observacoes: guardaObs(d.observacoes, obs), midia: midiaPreservada(d) }; // ativo: guarda a observação que já tinha
     delete payload.estoque;
     const r = await chamar(() => bling.put(`produtos/${blingId}`, payload));
     if (!ok(r)) throw fail(`Bling não aceitou: ${erroBling(r)}`, 502);
@@ -390,7 +392,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     }
     const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     const obs = `Conferido na Entrada do MdV em ${hoje}${lote ? ` (lote ${lote.nome})` : ''}: custo = site + 10% imposto + frete ${(taxa * 100).toFixed(2).replace('.', ',')}%.`;
-    const payload = { ...d, situacao: 'A', observacoes: d.situacao !== 'I' && String(d.observacoes || '').trim() ? `${d.observacoes}\n${obs}` : obs, midia: midiaPreservada(d), preco: Math.max(...linhas.map((l) => l.venda)) / 100,
+    const payload = { ...d, situacao: 'A', observacoes: guardaObs(d.observacoes, obs), midia: midiaPreservada(d), preco: Math.max(...linhas.map((l) => l.venda)) / 100,
       variacoes: linhas.map((l) => { const c = { ...l.v, preco: l.venda / 100, pesoBruto: l.peso, pesoLiquido: l.peso, gtin: l.ean, situacao: 'A', midia: midiaPreservada(l.v) }; delete c.estoque; return c; }) };
     delete payload.estoque;
     const r = await chamar(() => bling.put(`produtos/${d.id}`, payload));

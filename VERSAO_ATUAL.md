@@ -1,3 +1,8 @@
+## v1.2.1220-entrada-inativo — 2026-12-16
+- Entrada: produto inativo no Bling que ainda não está no MdV é conferido mesmo sem a marca de pré-cadastro.
+- A observação que já existia no Bling não é apagada (só a do pré-cadastro é trocada).
+- Lote do pedido Capas25 #42380 gravado com o frete próprio (PAC, 12,49%).
+
 ## v1.2.1219-entrada-preco-lote — 2026-12-16
 - Entrada: o preço de compra vem dos pedidos gravados nos lotes (Xnamai, 99graus, MX…) mesmo quando o produto não tem nota no Bling.
 - Trocar o lote recalcula o preço de compra.

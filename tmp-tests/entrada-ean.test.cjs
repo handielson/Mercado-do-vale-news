@@ -93,3 +93,7 @@ test('entrada-precos-v2: sem NF no Bling, acha o preço de compra no pedido grav
   assert.equal(r.lote?.id, 'L1'); assert.equal(r.produto.precoSiteCents, 903);
   assert.match(fs.readFileSync('components/entrada/ConferenciaBlingPanel.tsx', 'utf8'), /precoSiteNoLote\(l, x\.sku\)/);
 });
+
+test('entrada-inativo-v1: inativo no Bling fora do MdV abre a conferência mesmo sem a marca de pré-cadastro', () => {
+  assert.match(fs.readFileSync('components/entrada/ConferenciaBlingPanel.tsx', 'utf8'), /const ehPre = busca\?\.existe === 'bling' && p && \(p\.situacao === 'I' \|\| ativoForaMdv\);/);
+});

@@ -112,7 +112,8 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const p = busca?.produto;
     // entrada-bling-ativo-v1: produto ativo no Bling que ainda não está no MdV também é conferido aqui
     const ativoForaMdv = busca?.existe === 'bling' && !!p && p.situacao === 'A';
-    const ehPre = busca?.existe === 'bling' && p && ((p.preCadastro && p.situacao === 'I') || ativoForaMdv);
+    // entrada-inativo-v1 (dono, 16/12: "todos os produtos novos devem está como inativo no bling"): inativo fora do MdV é conferido mesmo sem a marca de pré-cadastro
+    const ehPre = busca?.existe === 'bling' && p && (p.situacao === 'I' || ativoForaMdv);
 
     const buscar = async (e?: React.FormEvent, cod?: string) => {
         e?.preventDefault();
