@@ -10,6 +10,8 @@ data class StockLocationBox(
     val name: String,
     val code: String,
     val description: String?,
+    /** repartir-locais-v1: o local padrão da empresa (Estoque Geral da Loja Principal) = a "Loja". */
+    val isDefault: Boolean = false,
 ) {
     val displayName: String
         get() {
@@ -57,6 +59,7 @@ data class StockLocationBox(
                             code = json.optString("code"),
                             description = json.optString("description")
                                 .takeIf { it.isNotBlank() && it != "null" },
+                            isDefault = json.optBoolean("is_default", false),
                         ),
                     )
                 }

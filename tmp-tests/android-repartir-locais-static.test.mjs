@@ -1,0 +1,26 @@
+// Gestão MDV 0.18.0 repartir-locais-v1 (16/12/2026, dono: "ler o código de barras, depois mostra os locais que já tem, dá como
+// sugestão os locais que já tem para movimentar e escolher a quantidade de cada uma que vai, e sempre dar como sugestão a loja";
+// "cards pequenos e sempre com o campo para pesquisar e o de ler o qr do local").
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const base = 'android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/';
+const main = fs.readFileSync(base + 'MainActivity.kt', 'utf8');
+const dom = fs.readFileSync(base + 'domain/StockDistribution.kt', 'utf8');
+const box = fs.readFileSync(base + 'domain/StockLocationBox.kt', 'utf8');
+const gradle = fs.readFileSync('android/admin-estoque/app/build.gradle.kts', 'utf8');
+// leitura do código → origem Entrada / Conferência → tela de repartir
+assert.match(main, /StockDistribution\.defaultOrigin\(sources\)/);
+assert.match(main, /showStockDistribute\(product, sources, origem\)/);
+assert.match(dom, /"entrada" in n \|\| "conferencia" in n/);
+// sugestões: a Loja (local padrão = Estoque Geral da Loja Principal) e os locais onde o produto já está
+assert.match(dom, /fun loja\(locations: List<StockLocationBox>\)/);
+assert.match(box, /isDefault = json\.optBoolean\("is_default", false\)/);
+// vários destinos com quantidade, sempre com pesquisa e QR do local
+assert.match(main, /field\("Pesquisar local \(nome ou número\)"\)/);
+assert.match(main, /button\("Ler QR do local"\)/);
+assert.match(main, /StockDistribution\.validate\(available, quantities\)/);
+assert.match(main, /post\("\/stock-locations\/transfers", payload\)/);
+assert.match(fs.readFileSync('android/admin-estoque/app/src/test/java/br/com/mercadodovale/adminestoque/domain/StockDistributionTest.kt', 'utf8'), /sugereLojaPrimeiroDepoisAsCaixasDoProduto/);
+assert.match(gradle, /versionCode = 73/);
+assert.match(gradle, /versionName = "0\.18\.0"/);
+console.log('ok android-repartir-locais');

@@ -74,6 +74,7 @@ import br.com.mercadodovale.adminestoque.domain.SaleSummary
 import br.com.mercadodovale.adminestoque.domain.SaleStatusGroup
 import br.com.mercadodovale.adminestoque.domain.SalesChannel
 import br.com.mercadodovale.adminestoque.domain.ShopeeProductReview
+import br.com.mercadodovale.adminestoque.domain.StockDistribution
 import br.com.mercadodovale.adminestoque.domain.StockLocationBox
 import br.com.mercadodovale.adminestoque.domain.StockLocationContent
 import br.com.mercadodovale.adminestoque.domain.StockTransferLine
@@ -281,6 +282,7 @@ class MainActivity : Activity() {
                     }
                 }
                 SCREEN_STOCK_BATCH_BUILD -> showStockBatchBuilder()
+                SCREEN_STOCK_DISTRIBUTE -> showStockLocations()
                 SCREEN_LOCATION_TRANSFER -> showLocationTransfer()
                 SCREEN_RETURNS -> showReturns()
                 SCREEN_PC_READER -> showPcReader()
@@ -2373,12 +2375,10 @@ class MainActivity : Activity() {
                             onSuccess = { sources ->
                                 runOnUiThread {
                                     if (currentScreen != SCREEN_STOCK) return@runOnUiThread
-                                    if (autoOpen && sources.size == 1) {
-                                        val source = sources.first()
-                                        currentStockLocationId = null
-                                        currentStockLocationName = null
-                                        stockTransferFromSearch = true
-                                        showStockTransfer(source)
+                                    // repartir-locais-v1: com a Entrada / Conferência (ou um local só, pelo leitor) abre direto para repartir
+                                    val origem = StockDistribution.defaultOrigin(sources)
+                                    if (origem != null && (autoOpen || StockDistribution.isEntrada(origem.locationName))) {
+                                        showStockDistribute(product, sources, origem)
                                         return@runOnUiThread
                                     }
                                     results.removeAllViews()
@@ -2400,10 +2400,7 @@ class MainActivity : Activity() {
                                                         ""
                                                     },
                                             ) {
-                                                currentStockLocationId = null
-                                                currentStockLocationName = null
-                                                stockTransferFromSearch = true
-                                                showStockTransfer(source)
+                                                showStockDistribute(product, sources, source)
                                             },
                                         )
                                     }
@@ -3465,6 +3462,255 @@ class MainActivity : Activity() {
                             "Não foi possível carregar as caixas de destino.",
                         )
                     }
+                },
+            )
+        }
+    }
+
+    // ─── Repartir nos locais (repartir-locais-v1, 0.18.0) ─────────────────────────────
+    // Dono (16/12/2026): "ler o código de barras, depois mostra os locais que já tem, dá como sugestão os locais que já tem para
+    // movimentar e escolher a quantidade de cada uma que vai, e sempre dar como sugestão a loja" + "cards pequenos e sempre com o
+    // campo para pesquisar e o de ler o QR do local". Origem = Entrada / Conferência; cada destino com quantidade = uma
+    // transferência pela mesma rota do web (POST /stock-locations/transfers).
+    private fun showStockDistribute(
+        product: ProductLabelProduct,
+        sources: List<StockLocationContent>,
+        origin: StockLocationContent,
+    ) {
+        currentScreen = SCREEN_STOCK_DISTRIBUTE
+        val root = screen()
+        root.addView(back("Movimentar estoque") { showStockLocations() })
+        root.addView(header("Repartir nos locais", "${product.name}\nSKU: ${product.sku.ifBlank { "-" }}"))
+
+        val compact: (LinearLayout.() -> Unit) -> LinearLayout = { build ->
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(6), dp(8), dp(6))
+                surface(pal.surface, 12)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(6) }
+                build()
+            }
+        }
+        val label: (String, String) -> LinearLayout = { title, sub ->
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(text(title, 15, pal.text).apply { setPadding(0, 0, 0, 0) })
+                if (sub.isNotBlank()) addView(text(sub, 12, pal.muted).apply { setPadding(0, 0, 0, 0) })
+            }
+        }
+        val small: (String, () -> Unit) -> Button = { txt, action ->
+            Button(this).apply {
+                text = txt
+                minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                setOnClickListener { action() }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { marginStart = dp(4) }
+            }
+        }
+
+        // Origem (marcada). Outro local do produto: toque para trocar a origem.
+        root.addView(sectionTitle("Origem"))
+        sources.forEach { source ->
+            val marcada = source.locationId == origin.locationId
+            root.addView(
+                compact {
+                    addView(label((if (marcada) "✓ " else "") + source.locationName, "disponível: ${source.available}"))
+                    if (!marcada) setOnClickListener { showStockDistribute(product, sources, source) }
+                },
+            )
+        }
+
+        val available = origin.available
+        val quantities = linkedMapOf<String, Int>()
+        val targets = linkedMapOf<String, StockLocationBox>()
+        val here = sources.associate { it.locationId to it.quantity }
+        val totalText = text("", 15, pal.text)
+        val status = text("Carregando os locais…", 14, pal.muted)
+        val targetsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val say: (String, MdvPalette.Tone) -> Unit = { message, tone ->
+            status.text = message
+            status.setTextColor(pal.accent(tone))
+        }
+
+        lateinit var render: () -> Unit
+        val updateTotal = {
+            val total = quantities.values.sum()
+            totalText.text = "Vai para os locais: $total de $available · fica em ${origin.locationName}: ${available - total}"
+            totalText.setTextColor(if (total > available) pal.accent(MdvPalette.Tone.DANGER) else pal.text)
+        }
+        render = {
+            targetsBox.removeAllViews()
+            if (targets.isEmpty()) targetsBox.addView(text("Nenhum local ainda: pesquise ou leia o QR.", 13, pal.muted))
+            targets.values.forEach { box ->
+                val qty = quantities[box.id] ?: 0
+                val qtyView = text(qty.toString(), 17, pal.text).apply {
+                    setPadding(dp(8), 0, dp(8), 0)
+                    gravity = Gravity.CENTER
+                    minWidth = dp(32)
+                }
+                val set: (Int) -> Unit = { v ->
+                    quantities[box.id] = v.coerceIn(0, available)
+                    qtyView.text = (quantities[box.id] ?: 0).toString()
+                    updateTotal()
+                }
+                val tag = if (box.isDefault) "Loja · " else ""
+                val ja = here[box.id]?.let { "já tem $it" } ?: "novo local"
+                targetsBox.addView(
+                    compact {
+                        addView(label(box.displayName, "$tag$ja"))
+                        addView(small("−") { set((quantities[box.id] ?: 0) - 1) })
+                        addView(qtyView)
+                        addView(small("+") { set((quantities[box.id] ?: 0) + 1) })
+                        addView(small("Resto") {
+                            val outros = quantities.filterKeys { it != box.id }.values.sum()
+                            set(available - outros)
+                        })
+                    },
+                )
+            }
+            updateTotal()
+        }
+        var locations = emptyList<StockLocationBox>()
+        val addTarget: (StockLocationBox) -> Unit = { box ->
+            when (box.id) {
+                origin.locationId -> say("${box.displayName} é a origem. Escolha outro local.", MdvPalette.Tone.DANGER)
+                in targets -> say("${box.displayName} já está na lista.", MdvPalette.Tone.INFO)
+                else -> {
+                    targets[box.id] = box
+                    quantities[box.id] = 0
+                    render()
+                    say("${box.displayName} adicionado. Coloque a quantidade.", MdvPalette.Tone.SUCCESS)
+                }
+            }
+        }
+
+        root.addView(sectionTitle("Para onde vai"))
+        root.addView(totalText)
+        root.addView(targetsBox)
+
+        // Sempre visíveis: pesquisar local e ler o QR do local.
+        val searchCard = sectionCard("Outro local")
+        root.addView(searchCard)
+        val query = field("Pesquisar local (nome ou número)")
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        searchCard.addView(button("Ler QR do local") {
+            ensureCameraPermission(status) {
+                launchScanner { value ->
+                    val id = StockLocationBox.idFromQr(value)
+                    val box = locations.firstOrNull { it.id == id }
+                    if (box == null) say("Este QR não é de um local cadastrado.", MdvPalette.Tone.DANGER) else addTarget(box)
+                }
+            }
+        })
+        searchCard.addView(query)
+        searchCard.addView(results)
+        val renderResults = {
+            results.removeAllViews()
+            val q = query.text.toString()
+            if (q.isNotBlank()) {
+                filterStockLocations(locations, q, 0)
+                    .filter { it.id != origin.locationId && it.id !in targets }
+                    .take(6)
+                    .forEach { box ->
+                        results.addView(
+                            compact {
+                                addView(label(box.displayName, here[box.id]?.let { "já tem $it" } ?: ""))
+                                addView(small("Adicionar") { addTarget(box); query.setText("") })
+                            },
+                        )
+                    }
+            }
+        }
+        query.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = renderResults()
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+
+        val reason = field("Motivo (opcional)").apply { setText("Movimentação pelo aplicativo Android") }
+        root.addView(reason)
+        root.addView(status)
+
+        lateinit var confirm: Button
+        confirm = primaryButton("Confirmar") {
+            val erro = StockDistribution.validate(available, quantities)
+            if (erro != null) {
+                say(erro, MdvPalette.Tone.DANGER)
+                Toast.makeText(this, erro, Toast.LENGTH_LONG).show()
+                return@primaryButton
+            }
+            val plano = StockDistribution.plan(quantities)
+            confirm.isEnabled = false
+            runAsync {
+                val falhas = mutableListOf<String>()
+                plano.forEachIndexed { index, (id, qty) ->
+                    val box = targets.getValue(id)
+                    runOnUiThread { status.text = "Movimentando ${index + 1} de ${plano.size}: $qty para ${box.displayName}…" }
+                    val payload = JSONObject()
+                        .put("product_id", origin.productId)
+                        .put("from_deposit_id", origin.depositId)
+                        .put("from_location_id", origin.locationId)
+                        .put("to_deposit_id", box.depositId)
+                        .put("to_location_id", box.id)
+                        .put("quantity", qty)
+                        .put("reason", reason.text.toString().trim().ifBlank { "Movimentação pelo aplicativo Android" })
+                        .put("notes", "Origem: ${origin.locationName}; destino: ${box.displayName}")
+                    VpsApiClient(token.orEmpty()).post("/stock-locations/transfers", payload).fold(
+                        onSuccess = { quantities[id] = 0 },
+                        onFailure = { falhas += "${box.displayName}: ${it.message ?: "falha"}" },
+                    )
+                }
+                runOnUiThread {
+                    if (currentScreen != SCREEN_STOCK_DISTRIBUTE) return@runOnUiThread
+                    if (falhas.isEmpty()) {
+                        Toast.makeText(
+                            this,
+                            "${product.name}: ${plano.sumOf { it.second }} movido(s) para ${plano.size} local(is).",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        showStockLocations()
+                    } else {
+                        // só o que falhou continua na tela para tentar de novo
+                        render()
+                        confirm.isEnabled = true
+                        say("Não saiu: ${falhas.joinToString("; ")}. Toque em Confirmar para tentar de novo.", MdvPalette.Tone.DANGER)
+                    }
+                }
+            }
+        }
+        root.addView(confirm)
+        render()
+        showContent(root)
+
+        runAsync {
+            VpsApiClient(token.orEmpty()).get("/stock-locations/locations").fold(
+                onSuccess = { body ->
+                    val loaded = runCatching { StockLocationBox.parseList(body) }.getOrDefault(emptyList())
+                    runOnUiThread {
+                        if (currentScreen != SCREEN_STOCK_DISTRIBUTE) return@runOnUiThread
+                        locations = loaded
+                        StockDistribution.suggestions(origin, sources, loaded).forEach { box ->
+                            targets.putIfAbsent(box.id, box)
+                            quantities.putIfAbsent(box.id, 0)
+                        }
+                        render()
+                        say(
+                            if (targets.isEmpty()) "Pesquise ou leia o QR do local de destino."
+                            else "Sugestões: a Loja e os locais onde o produto já está. Coloque a quantidade de cada um.",
+                            MdvPalette.Tone.INFO,
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    runOnUiThread { handleProtectedApiFailure(error, status, "Não foi possível carregar os locais.") }
                 },
             )
         }
@@ -6239,6 +6485,7 @@ class MainActivity : Activity() {
         private const val SCREEN_STOCK_CONTENTS = "stock_contents"
         private const val SCREEN_STOCK_BATCH_BUILD = "stock_batch_build"
         private const val SCREEN_STOCK_TRANSFER = "stock_transfer"
+        private const val SCREEN_STOCK_DISTRIBUTE = "stock_distribute" // repartir-locais-v1
         private const val SCREEN_LABELS = "labels"
         private const val SCREEN_CUSTOM_LABEL = "custom_label"
         private const val SCREEN_SALES = "sales"

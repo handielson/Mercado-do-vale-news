@@ -1,3 +1,8 @@
+## v1.2.1222-app-repartir-locais — 2026-12-16
+- App Gestão MDV 0.18.0 › Movimentar estoque: ler o código de barras abre "Repartir nos locais".
+- A origem já vem marcada na Entrada / Conferência; a Loja e as caixas onde o produto já está aparecem como sugestão.
+- Dá para mandar X para um local e X para outro de uma vez; cards pequenos, com pesquisa e QR do local sempre à mão.
+
 ## v1.2.1221-etiqueta-direta — 2026-12-16
 - Entrada: as etiquetas saem direto na P50, sem abrir a janela; a tela já volta para o próximo produto.
 - Rolo sem etiqueta suficiente: aviso e botão "Imprimir agora"; "Troquei o rolo" já manda as que estavam esperando.
