@@ -1,3 +1,6 @@
+## v1.2.1218-entrada-layout — 2026-12-16
+- Entrada: "Preço de compra" e "Preço de venda" com rótulo curto (o longo desalinhava a linha).
+
 ## v1.2.1217-entrada-precos — 2026-12-16
 - Entrada: nomes claros dos preços (compra no site do fornecedor × venda no MdV); sem o preço de compra a tela avisa antes de tentar.
 - Preço de compra preenchido pelo fornecedor do produto no Bling quando o lote não tem (nunca o preço de custo).

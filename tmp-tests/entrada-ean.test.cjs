@@ -67,8 +67,8 @@ test('entrada-bling-ativo-v1: lista os ativos no Bling que tiveram estoque mexid
 
 test('entrada-precos-v1: os dois preços com nome claro e a tela pede o preço de compra antes de concluir', () => {
   const s = fs.readFileSync('components/entrada/ConferenciaBlingPanel.tsx', 'utf8');
-  assert.match(s, /Preço de compra \(site do fornecedor\)<input inputMode="decimal" value=\{l\.precoSite\}/);
-  assert.match(s, /Preço de venda no MdV<input/);
+  assert.match(s, />Preço de compra<input inputMode="decimal" value=\{l\.precoSite\}/); // rótulo curto: o longo quebrava o layout
+  assert.match(s, />Preço de venda<input inputMode="decimal" value=\{l\.precoVenda\}/);
   assert.match(s, /Informe o preço de compra de \$\{l\.sku\}/);
 });
 

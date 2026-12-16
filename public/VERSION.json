@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1217-entrada-precos",
+  "version": "v1.2.1218-entrada-layout",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1217-entrada-precos",
-  "release_vps": "/var/www/mdv-site/releases/20261216-174636-v1217-entrada-precos",
+  "tag": "v1.2.1218-entrada-layout",
+  "release_vps": "/var/www/mdv-site/releases/20261216-175444-v1218-entrada-layout",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada: \"Preço no site\" virou \"Preço de compra (site do fornecedor)\" e \"Preço de venda\" virou \"Preço de venda no MdV\"; a tela pede o preço de compra antes de concluir (entrada-precos-v1). Preço de compra também vem do Bling quando o lote não tem o produto (fornecedor do produto: só preço de compra, nunca o de custo, que já tem os 10%). A API do Bling não devolve o preço do lançamento de estoque.",
+  "summary": "Entrada: rótulos curtos \"Preço de compra\" e \"Preço de venda\" (o rótulo longo da v1.2.1217 quebrava a linha e desalinhava os campos); explicação no title.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -118,16 +118,14 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/entradaConferenciaServer.cjs",
     "components/entrada/ConferenciaBlingPanel.tsx",
     "tmp-tests/entrada-ean.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1217-entrada-precos.md"
+    "docs/versoes/2026-12-16-v1.2.1218-entrada-layout.md"
   ],
   "validations": [
-    "entrada-ean + entrada-conferencia 26/26",
-    "API do Bling: estoques, estoques/movimentacoes, estoques/lancamentos e produtos/{id}/estoques = 404; webhook de estoque sem preço"
+    "entrada-ean 8/8"
   ],
   "site_release": {
     "status": "publicada",
@@ -314,7 +312,7 @@
     "version": "1.119.0",
     "note": "cert-caixa-v1: a Cida lê o número da caixa no Bling e confere a Anatel na base oficial."
   },
-  "previous_release": "v1.2.1216-entrada-bling-ativo (site + API).",
+  "previous_release": "v1.2.1217-entrada-precos (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

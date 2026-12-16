@@ -292,7 +292,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
                     <p><b>{p.sku}</b> · {p.nome} — reposição. Estoque no MdV: {p.estoqueMdv ?? '—'} · custo atual: {p.custoAtualCents ? centsParaReais(p.custoAtualCents) : 'sem custo'}</p>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                         <label>Quantidade que chegou<input inputMode="numeric" value={rep.quantidade} onChange={e => { setRep({ ...rep, quantidade: e.target.value.replace(/\D/g, '') }); setPrevia(null); }} className={campo} /></label>
-                        <label>Preço de compra (site do fornecedor)<input inputMode="decimal" value={rep.precoSite} onChange={e => { setRep({ ...rep, precoSite: e.target.value }); setPrevia(null); }} placeholder="R$" className={campo} /></label>
+                        <label title="Quanto custou no site do fornecedor (pedido)">Preço de compra<input inputMode="decimal" value={rep.precoSite} onChange={e => { setRep({ ...rep, precoSite: e.target.value }); setPrevia(null); }} placeholder="R$" className={campo} /></label>
                         <label className="flex items-center gap-2 mt-5"><input type="checkbox" checked={rep.jaEntrou} onChange={e => { setRep({ ...rep, jaEntrou: e.target.checked }); setPrevia(null); }} /> A entrada já foi feita no Bling</label>
                     </div>
                     {loteSelect}
@@ -328,13 +328,13 @@ export const ConferenciaBlingPanel: React.FC = () => {
                                 {p.formato === 'V' && <p className="text-sm font-medium">{l.sku} · {l.nome}</p>}
                                 <div className="grid grid-cols-2 md:grid-cols-6 gap-2 text-sm">
                                     <label>Quantidade<input inputMode="numeric" value={l.quantidade} onChange={e => mudar(i, 'quantidade', e.target.value.replace(/\D/g, ''))} className={campo} /></label>
-                                    <label title="Quanto custou no site do fornecedor (pedido): vira o custo">Preço de compra (site do fornecedor)<input inputMode="decimal" value={l.precoSite} onChange={e => mudar(i, 'precoSite', e.target.value)} placeholder="R$" className={campo} /></label>
-                                    <label title="Preço de venda no MdV (vem do Bling)">Preço de venda no MdV<input inputMode="decimal" value={l.precoVenda} onChange={e => mudar(i, 'precoVenda', e.target.value)} placeholder="R$" className={campo} /></label>
+                                    <label title="Quanto custou no site do fornecedor (pedido): vira o custo">Preço de compra<input inputMode="decimal" value={l.precoSite} onChange={e => mudar(i, 'precoSite', e.target.value)} placeholder="R$" className={campo} /></label>
+                                    <label title="Preço de venda no MdV (vem do Bling)">Preço de venda<input inputMode="decimal" value={l.precoVenda} onChange={e => mudar(i, 'precoVenda', e.target.value)} placeholder="R$" className={campo} /></label>
                                     <label>Peso (g)<input inputMode="numeric" value={l.pesoG} onChange={e => mudar(i, 'pesoG', e.target.value.replace(/\D/g, ''))} className={campo} /></label>
                                     <label>EAN da caixa<input value={l.ean} disabled={l.semEan} onChange={e => mudar(i, 'ean', e.target.value.replace(/\D/g, ''))} className={campo} /></label>
                                     <label className="flex items-center gap-2 mt-5"><input type="checkbox" checked={l.semEan} onChange={e => mudar(i, 'semEan', e.target.checked)} /> Sem EAN</label>
                                 </div>
-                                <p className="text-xs text-slate-600">{custo > 0 ? <>Custo <b>{centsParaReais(custo)}</b> (site + 10% + frete {((lote?.taxaFrete || 0) * 100).toFixed(2)}%){margem !== null && <> · margem <b className={margem < 0.2 ? 'text-red-600' : 'text-emerald-700'}>{(margem * 100).toFixed(1)}%</b></>}</> : 'Informe o preço de compra (site do fornecedor) para ver o custo.'}</p>
+                                <p className="text-xs text-slate-600">{custo > 0 ? <>Custo <b>{centsParaReais(custo)}</b> (site + 10% + frete {((lote?.taxaFrete || 0) * 100).toFixed(2)}%){margem !== null && <> · margem <b className={margem < 0.2 ? 'text-red-600' : 'text-emerald-700'}>{(margem * 100).toFixed(1)}%</b></>}</> : 'Informe o preço de compra para ver o custo.'}</p>
                             </div>
                         );
                     })}
