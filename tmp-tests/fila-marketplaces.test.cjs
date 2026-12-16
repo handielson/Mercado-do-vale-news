@@ -17,5 +17,5 @@ test('a API repassa o resumo do painel com a chave do monitor', async () => {
 test('o popup fica embaixo do sino em todas as telas do admin e atualiza a cada 10 s aberto', () => {
   const lay = fs.readFileSync('layouts/AdminLayout.tsx', 'utf8'); const c = fs.readFileSync('components/admin/FilaMarketplaces.tsx', 'utf8');
   assert.match(lay, /<NotificationBell \/>\n\s+<FilaMarketplaces \/>/);
-  assert.match(c, /fixed right-3 top-14/); assert.match(c, /aberto \? 10_000 : 60_000/); assert.match(c, /'\/admin\/marketplaces\/fila'/);
+  assert.match(c, /fixed right-3 top-14/); assert.match(c, /const rotulo = \(x: Item\) => \[x\.sku, x\.nome\]/); assert.match(c, /aberto \? 10_000 : 60_000/); assert.match(c, /'\/admin\/marketplaces\/fila'/);
 });

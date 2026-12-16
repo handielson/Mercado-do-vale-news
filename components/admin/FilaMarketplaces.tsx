@@ -8,6 +8,8 @@ type Item = { num: number; sku: string; nome: string; det?: string; erro?: strin
 type Plataforma = { id: string; nome: string; hoje: number; fora: number; naVez: Item[]; esperando: Item[]; erros: Item[]; ultimos: Item[]; totais: { naVez: number; esperando: number; erros: number } };
 type Fila = { em: number; plataformas: Plataforma[]; trabalhando: { nome: string; passo: string }[] };
 
+// fila-marketplaces-v2 (dono: "coloque o sku e o nome do produto"): cada linha com SKU e nome
+const rotulo = (x: Item) => [x.sku, x.nome].filter(Boolean).join(' · ');
 const hora = (ms?: number | null) => (ms ? new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
 const COR: Record<string, string> = { ml: 'border-yellow-300 bg-yellow-50', shopee: 'border-orange-300 bg-orange-50', tiktok: 'border-slate-300 bg-slate-50' };
 
@@ -73,14 +75,14 @@ export function FilaMarketplaces() {
                   <span className="rounded bg-white px-1 py-0.5 text-red-700">erro<br /><b>{p.totais.erros}</b></span>
                   <span className="rounded bg-white px-1 py-0.5 text-slate-500">fora (trava)<br /><b>{p.fora}</b></span>
                 </div>
-                {p.naVez.length > 0 && <p className="mt-2 text-xs text-slate-700">⏳ Na vez: {p.naVez.map((x) => x.sku || x.nome).join(', ')}</p>}
-                {p.esperando.map((x) => <p key={`e${x.num}`} className="mt-1 text-xs text-amber-800">✋ #{x.num} {x.sku}: {x.det || 'esperando você'}</p>)}
-                {p.erros.map((x) => <p key={`r${x.num}`} className="mt-1 text-xs text-red-700">❌ #{x.num} {x.sku}: {x.erro}</p>)}
+                {p.naVez.map((x) => <p key={`v${x.num}`} className="mt-1 text-xs text-slate-700">⏳ #{x.num} <b>{rotulo(x)}</b></p>)}
+                {p.esperando.map((x) => <p key={`e${x.num}`} className="mt-1 text-xs text-amber-800">✋ #{x.num} <b>{rotulo(x)}</b><br />{x.det || 'esperando você'}</p>)}
+                {p.erros.map((x) => <p key={`r${x.num}`} className="mt-1 text-xs text-red-700">❌ #{x.num} <b>{rotulo(x)}</b><br />{x.erro}</p>)}
                 {p.ultimos.length > 0 && (
                   <div className="mt-2 space-y-0.5">
                     {p.ultimos.map((x) => (
                       <p key={`u${x.num}`} className="flex items-center gap-1 text-xs text-slate-700">
-                        ✅ {hora(x.em)} {x.sku} {x.estado ? <span className="text-slate-500">· {x.estado}</span> : null}
+                        ✅ {hora(x.em)} {rotulo(x)} {x.estado ? <span className="text-slate-500">· {x.estado}</span> : null}
                         {x.link && <a href={x.link} target="_blank" rel="noopener noreferrer" className="text-blue-600" aria-label={`abrir ${x.sku}`}><ExternalLink size={12} /></a>}
                       </p>
                     ))}

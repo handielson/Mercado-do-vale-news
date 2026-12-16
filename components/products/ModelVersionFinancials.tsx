@@ -309,10 +309,12 @@ function VersionRow({ row, onSaved, modelName, media, onMediaSaved }: { row: Row
         </button>}
       </div>
 
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-4">
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-5">
         <div><dt className="text-slate-500">Custo médio em estoque</dt><dd className="text-sm font-bold text-slate-900">{money(row.averageStockCostCents)}</dd>
           {row.costMinCents !== null && row.costMaxCents !== null && row.costMinCents !== row.costMaxCents && <dd className="text-[11px] text-slate-400">{money(row.costMinCents)} a {money(row.costMaxCents)}</dd>}</div>
         <div><dt className="text-slate-500">Custo médio móvel (vendas)</dt><dd className="text-sm font-bold text-slate-900">{money(row.movingAverageCostCents)}</dd></div>
+        <div><dt className="text-slate-500">Último preço comprado</dt><dd className="text-sm font-bold text-slate-900">{money(row.lastPurchaseCents)}</dd>
+          {row.lastPurchaseAt && <dd className="text-[11px] text-slate-400">entrou em {new Date(row.lastPurchaseAt).toLocaleDateString('pt-BR')}</dd>}</div>
         <div><dt className="text-slate-500">Valor em estoque</dt><dd className="text-sm font-bold text-slate-900">{money(row.stockValueCents)}</dd></div>
         <div><dt className="text-slate-500">Vendido · preço praticado</dt>
           <dd className="text-sm font-bold text-slate-900">{row.soldCount} un.{row.practicedAverageCents !== null ? ` · ${money(row.practicedAverageCents)}` : ''}</dd>

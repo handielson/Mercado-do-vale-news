@@ -142,6 +142,20 @@ export function tierProfit(priceCents, costCents) {
  * @param {Array} groups grupos de GET /models/:id/smartphone-price-groups
  * @param {Array} memoryGroups memoryGroups de aggregateModelProducts (para as vendas)
  */
+/** ultima-compra-v1 (dono 16/12: "coloque aqui último preço comprado"): custo do aparelho que entrou por último na versão
+ *  (data de entrada do aparelho: purchased_at, received_at ou created_at), vendido ou não. */
+export function lastPurchase(units = []) {
+  let best = null;
+  for (const unit of units || []) {
+    const raw = unit?.raw || {};
+    const cents = Number(raw.cost_price) > 0 ? Number(raw.cost_price) : Number(unit?.costValue) > 0 ? Number(unit.costValue) : 0;
+    const at = Date.parse(raw.purchased_at || raw.received_at || raw.created_at || '');
+    if (!(cents > 0) || !Number.isFinite(at)) continue;
+    if (!best || at > best.at) best = { cents: Math.round(cents), at };
+  }
+  return best ? { cents: best.cents, at: new Date(best.at).toISOString() } : null;
+}
+
 export function buildVersionFinancials(groups = [], memoryGroups = []) {
   const units = unitsByProductId(memoryGroups);
   const urls = publicUrlByProductId(memoryGroups);
@@ -158,6 +172,7 @@ export function buildVersionFinancials(groups = [], memoryGroups = []) {
 
       const productIds = new Set((group.products || []).map((product) => String(product.id)));
       const sold = [...productIds].flatMap((id) => (units.get(id) || []).filter((unit) => unit.status === 'sold'));
+      const ultima = lastPurchase([...productIds].flatMap((id) => units.get(id) || []));
       const withPrice = sold.filter((unit) => Number(unit.returnedValue) > 0 && !unit.returnedValueEstimated);
       const withProfit = withPrice.filter((unit) => Number(unit.costValue) > 0);
       const practicedTotal = withPrice.reduce((sum, unit) => sum + Number(unit.returnedValue), 0);
@@ -184,6 +199,8 @@ export function buildVersionFinancials(groups = [], memoryGroups = []) {
         stockValueCents: stock.value,
         averageStockCostCents: averageStockCost,
         movingAverageCostCents: movingAverageCost,
+        lastPurchaseCents: ultima ? ultima.cents : null,
+        lastPurchaseAt: ultima ? ultima.at : null,
         costMinCents: finite(group.cost_min),
         costMaxCents: finite(group.cost_max),
         costBaseCents,

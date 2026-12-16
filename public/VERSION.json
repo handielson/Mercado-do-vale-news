@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1228-fora-mdv-pai",
+  "version": "v1.2.1229-ultima-compra",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1228-fora-mdv-pai",
-  "release_vps": "/var/www/mdv-site/releases/20261216-210307-v1228-fora-mdv-pai",
+  "tag": "v1.2.1229-ultima-compra",
+  "release_vps": "/var/www/mdv-site/releases/20261216-211121-v1229-ultima-compra",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada: na lista \"ativos no Bling fora do MdV\", variação aparece pelo pai (SKU e nome do pai, com nº de variações); o clique confere a família inteira (fora-mdv-pai-v1).",
+  "summary": "Página do modelo: \"Último preço comprado\" por versão (custo do aparelho que entrou por último, com a data) (ultima-compra-v1). Popup da fila: cada linha com SKU e nome do produto (fila-marketplaces-v2). Site leva também a v1.2.1228 (pai da variação na Entrada).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -119,16 +119,18 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/entradaConferenciaServer.cjs",
-    "services/entradaConferencia.ts",
-    "components/entrada/ConferenciaBlingPanel.tsx",
-    "tmp-tests/fora-mdv-pai.test.cjs",
+    "utils/modelVersionFinancials.js",
+    "components/products/ModelVersionFinancials.tsx",
+    "components/admin/FilaMarketplaces.tsx",
+    "tmp-tests/model-version-financials.test.mjs",
+    "tmp-tests/fila-marketplaces.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1228-fora-mdv-pai.md"
+    "docs/versoes/2026-12-16-v1.2.1229-ultima-compra.md"
   ],
   "validations": [
-    "fora-mdv-pai + entrada-ean + entrada-conferencia 29/29"
+    "model-version-financials 9/9 + bloco ultima-compra",
+    "fila-marketplaces 2/2"
   ],
   "site_release": {
     "status": "publicada",
@@ -315,7 +317,7 @@
     "version": "1.122.0",
     "note": "fila-marketplaces-v1: GET /api/agente/fila-marketplaces."
   },
-  "previous_release": "v1.2.1227-fila-marketplaces (site + API).",
+  "previous_release": "v1.2.1228-fora-mdv-pai.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

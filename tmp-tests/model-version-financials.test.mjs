@@ -144,3 +144,17 @@ test('promoção grava só os três campos do cadastro, pelo PATCH parcial do pr
   const ui = fs.readFileSync('components/products/ModelVersionFinancials.tsx', 'utf8');
   assert.match(ui, /saveProductsPromo\(row\.productIds, value\)/);
 });
+
+// ultima-compra-v1 (dono 16/12/2026: "coloque aqui último preço comprado"): custo do aparelho que entrou por último, vendido ou não.
+{
+  const { lastPurchase } = await import('../utils/modelVersionFinancials.js');
+  const u = lastPurchase([
+    { costValue: 89900, raw: { cost_price: 89900, created_at: '2026-12-08T21:02:32Z' } },
+    { status: 'sold', costValue: 99999, raw: { cost_price: 105800, created_at: '2026-12-11T15:48:09Z' } },
+    { costValue: 0, raw: { cost_price: 0, created_at: '2026-12-15T10:00:00Z' } },
+  ]);
+  assert.deepEqual(u, { cents: 105800, at: '2026-12-11T15:48:09.000Z' });
+  assert.equal(lastPurchase([]), null);
+  const tela = fs.readFileSync('components/products/ModelVersionFinancials.tsx', 'utf8');
+  assert.match(tela, /Último preço comprado<\/dt><dd className="text-sm font-bold text-slate-900">\{money\(row\.lastPurchaseCents\)\}/);
+}

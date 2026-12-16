@@ -1,3 +1,7 @@
+## v1.2.1229-ultima-compra — 2026-12-16
+- Página do modelo (celular): cada versão mostra o "Último preço comprado", o custo do aparelho que entrou por último (vendido ou não), com a data de entrada.
+- Popup 🚀 da fila: cada linha traz o SKU e o nome do produto.
+
 ## v1.2.1228-fora-mdv-pai — 2026-12-16
 - Entrada: na lista dos ativos no Bling fora do MdV, a variação (ex.: LEY-180PRE) aparece pelo produto pai, com o número de variações; o clique abre a família inteira para conferir.
 
