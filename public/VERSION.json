@@ -4,7 +4,7 @@
   "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1199-kit-card-agentes",
-  "release_vps": "pendente",
+  "release_vps": "/var/www/mdv-site/releases/20261216-015145-v1199-kit-card",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Kits e combos: descrição montada da descrição atual de cada produto (kit = nota 'Kit com N unidades' + descrição; combo = lista + descrição de cada produto) e refeita quando a Débora grava; kit sem foto própria usa as fotos dos produtos. Card: plataformas sem anúncio ficam azuis com o agente que vai postar (Shopee: equipe da Shopee; ML: Sabrina e Lia; TikTok: equipe em montagem), travas (inativo, sem estoque, sem custo) ficam amarelas; vídeo faltando diz que a Vivi confere o Canva a cada 30 min. Vigia da Vivi: a cada 30 min puxa fotos e vídeo dos designs alterados no Canva (painel 1.110.0, /api/vivi/recentes).",
   "gestao_mdv_android": {
