@@ -297,7 +297,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
                 <details className="rounded-md border border-amber-200 bg-amber-50 p-2 text-sm">
                     <summary className="cursor-pointer text-amber-800">⚠️ {fora.length} produto(s) ativo(s) no Bling fora do MdV (estoque mexido no Bling): clique para conferir</summary>
                     <ul className="mt-2 space-y-1">
-                        {fora.map(x => <li key={x.blingId}><button type="button" onClick={() => void buscar(undefined, x.sku)} className="text-left text-blue-700 underline">{x.sku}</button> · {x.nome}</li>)}
+                        {fora.map(x => <li key={x.blingId}><button type="button" onClick={() => void buscar(undefined, x.sku)} className="text-left text-blue-700 underline">{x.sku}</button> · {x.nome}{x.variacoes ? <span className="text-slate-500"> · com {x.variacoes} variações</span> : null}</li>)}
                     </ul>
                 </details>
             )}

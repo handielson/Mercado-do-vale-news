@@ -189,6 +189,14 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       if (!d) continue;
       const pai = d.variacao?.produtoPai?.id ? String(d.variacao.produtoPai.id) : null;
       if (d.situacao !== 'A') continue;
+      // fora-mdv-pai-v1 (dono 16/12: "nesse produto não aparece o pai para trazer para o Bling e seguir, só aparece uma variação"):
+      // variação → a linha mostra o PAI (SKU e nome do pai); o clique confere a família inteira.
+      if (pai) {
+        if (itens.some((x) => x.blingId === pai)) continue;
+        const rp = await chamar(() => bling.get(`produtos/${pai}`));
+        const dp = ok(rp) ? rp.json?.data : null;
+        if (dp) { itens.push({ blingId: pai, sku: txt(dp.codigo, 60), nome: txt(dp.nome, 160), pai: null, variacoes: Array.isArray(dp.variacoes) ? dp.variacoes.length : null }); continue; }
+      }
       itens.push({ blingId: String(d.id), sku: txt(d.codigo, 60), nome: txt(d.nome, 160), pai });
     }
     const v = { itens: itens.filter((x, i, l) => l.findIndex((y) => (y.pai || y.blingId) === (x.pai || x.blingId)) === i) }; // família: uma linha

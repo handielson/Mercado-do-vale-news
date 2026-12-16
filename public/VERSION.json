@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1227-fila-marketplaces",
+  "version": "v1.2.1228-fora-mdv-pai",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1227-fila-marketplaces",
-  "release_vps": "/var/www/mdv-site/releases/20261216-205811-v1227-fila-marketplaces",
+  "tag": "v1.2.1228-fora-mdv-pai",
+  "release_vps": "/var/www/mdv-site/releases/20261216-210307-v1228-fora-mdv-pai",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Admin: botão 🚀 embaixo do sino abre a fila de postagem nos marketplaces (ML, Shopee, TikTok) em tempo real: publicados hoje, na vez, precisa de você, erros, fora por trava, últimos publicados e quem está trabalhando (fila-marketplaces-v1, painel 1.122.0).",
+  "summary": "Entrada: na lista \"ativos no Bling fora do MdV\", variação aparece pelo pai (SKU e nome do pai, com nº de variações); o clique confere a família inteira (fora-mdv-pai-v1).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -119,17 +119,16 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "components/admin/FilaMarketplaces.tsx",
-    "layouts/AdminLayout.tsx",
     "services/entradaConferenciaServer.cjs",
-    "tmp-tests/fila-marketplaces.test.cjs",
+    "services/entradaConferencia.ts",
+    "components/entrada/ConferenciaBlingPanel.tsx",
+    "tmp-tests/fora-mdv-pai.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1227-fila-marketplaces.md"
+    "docs/versoes/2026-12-16-v1.2.1228-fora-mdv-pai.md"
   ],
   "validations": [
-    "fila-marketplaces + etiqueta-direta 5/5",
-    "painel 955/955 (+ fila-marketplaces-1122)"
+    "fora-mdv-pai + entrada-ean + entrada-conferencia 29/29"
   ],
   "site_release": {
     "status": "publicada",
@@ -316,7 +315,7 @@
     "version": "1.122.0",
     "note": "fila-marketplaces-v1: GET /api/agente/fila-marketplaces."
   },
-  "previous_release": "v1.2.1226-app-como-ficou.",
+  "previous_release": "v1.2.1227-fila-marketplaces (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

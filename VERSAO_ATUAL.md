@@ -1,3 +1,6 @@
+## v1.2.1228-fora-mdv-pai — 2026-12-16
+- Entrada: na lista dos ativos no Bling fora do MdV, a variação (ex.: LEY-180PRE) aparece pelo produto pai, com o número de variações; o clique abre a família inteira para conferir.
+
 ## v1.2.1227-fila-marketplaces — 2026-12-16
 - Admin: botão 🚀 embaixo do sino com a fila de postagem nos marketplaces em tempo real (atualiza a cada 10 s com o popup aberto).
 - Por plataforma: publicados hoje, na vez, precisa de você, erros, fora por trava e os últimos publicados com link; em cima, quem da equipe está trabalhando agora.
