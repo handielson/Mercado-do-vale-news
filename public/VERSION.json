@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1214-cert-caixa-digitos",
+  "version": "v1.2.1215-entrada-ean",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1214-cert-caixa-digitos",
-  "release_vps": "/var/www/mdv-site/releases/20261216-145750-v1212-enviar-video",
+  "tag": "v1.2.1215-entrada-ean",
+  "release_vps": "/var/www/mdv-site/releases/20261216-172832-v1215-entrada-ean",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Número da caixa no Bling com ou sem separadores (-, /, ., espaço) e na linha de baixo do \"Anatel:\"/\"Inmetro:\" (cert-caixa-v2). Inmetro só com dígitos vira NNNNNN/AAAA.",
+  "summary": "Conferência da chegada busca pelo EAN: MdV (ean e alternative_eans) e Bling (GTIN do produto, da embalagem e das variações, conferido no detalhe). EAN não achado = aviso e o EAN bipado já vai preenchido quando achar pelo SKU. GET /agent/monitor/entrada/buscar para os agentes (entrada-ean-v1).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -118,15 +118,17 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/preCadastroBling.cjs",
-    "tmp-tests/cert-caixa.test.cjs",
+    "services/entradaConferenciaServer.cjs",
+    "services/entradaConferencia.ts",
+    "components/entrada/ConferenciaBlingPanel.tsx",
+    "tmp-tests/entrada-ean.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1214-cert-caixa-digitos.md"
+    "docs/versoes/2026-12-16-v1.2.1215-entrada-ean.md"
   ],
   "validations": [
-    "cert-caixa + pre-cadastro 23/23",
-    "ao vivo: 6 produtos da fila da Cida com Anatel no Bling (D06, HWS-887, LY-13, BM-S103, KD-750, KD-754)"
+    "entrada-ean 4/4; entrada-conferencia, video-plataformas, seo-nota 28/28",
+    "ao vivo: 6920250723082 = LEY-181F no Bling (ativo, 5 em estoque, fora do MdV)"
   ],
   "site_release": {
     "status": "publicada",
@@ -313,7 +315,7 @@
     "version": "1.119.0",
     "note": "cert-caixa-v1: a Cida lê o número da caixa no Bling e confere a Anatel na base oficial."
   },
-  "previous_release": "v1.2.1213-cert-caixa (API).",
+  "previous_release": "v1.2.1214-cert-caixa-digitos (API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

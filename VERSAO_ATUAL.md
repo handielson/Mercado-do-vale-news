@@ -1,3 +1,7 @@
+## v1.2.1215-entrada-ean — 2026-12-16
+- Entrada › Conferência da chegada: bipar o EAN da caixa acha o produto no MdV (também EAN alternativo) e no Bling (produto e variações).
+- EAN que ainda não está em cadastro: aviso, e o EAN bipado já vai preenchido quando achar o produto pelo SKU.
+
 ## v1.2.1214-cert-caixa-digitos — 2026-12-16
 - Anatel e Inmetro da caixa reconhecidos com ou sem "-" e "/" (só os números também), e com o número na linha de baixo.
 

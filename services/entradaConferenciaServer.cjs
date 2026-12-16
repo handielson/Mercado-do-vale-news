@@ -150,6 +150,24 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     if (!ok(d) || !d.json?.data) throw fail(`Bling: ${erroBling(d)}`, 502);
     return d.json.data;
   }
+  // entrada-ean-v1 (dono, 16/12/2026: "coloca para buscar pelo ean"): o código bipado também é procurado como GTIN no Bling
+  // (produto, embalagem e variações). Só aceita o produto cujo detalhe tem esse GTIN (o filtro da lista pode ser ignorado pelo Bling).
+  async function produtoBlingPorEan(ean) {
+    if (!/^\d{8,14}$/.test(ean)) return null;
+    for (const url of [`produtos?gtins[]=${ean}&criterio=5&limite=20`, `produtos?gtin=${ean}&criterio=5&limite=20`]) {
+      const r = await chamar(() => bling.get(url));
+      if (!ok(r)) continue;
+      const lista = Array.isArray(r.json?.data) ? r.json.data : [];
+      if (!lista.length || lista.length >= 20) continue; // lista cheia = o Bling ignorou o filtro
+      for (const p of lista.slice(0, 5)) {
+        const d = await chamar(() => bling.get(`produtos/${p.id}`));
+        const x = ok(d) ? d.json?.data : null; if (!x) continue;
+        const v = (x.variacoes || []).find((y) => String(y.gtin || '').trim() === ean || String(y.gtinEmbalagem || '').trim() === ean);
+        if (String(x.gtin || '').trim() === ean || String(x.gtinEmbalagem || '').trim() === ean || v) return { ...x, variacaoEan: v ? v.codigo : null };
+      }
+    }
+    return null;
+  }
   async function saldoBling(id) {
     const r = await chamar(() => bling.get(`estoques/saldos?idsProdutos[]=${id}`));
     return ok(r) ? Number(r.json?.data?.[0]?.saldoFisicoTotal ?? 0) || 0 : null;
@@ -158,13 +176,14 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   async function buscar(b = {}) {
     const codigo = txt(b.codigo, 60);
     if (!codigo) throw fail('Bipe ou digite o código.');
-    const mdv = await q('SELECT id,sku,name,stock_quantity,price_cost,ean FROM products WHERE UPPER(TRIM(sku))=UPPER(?) OR TRIM(ean)=? LIMIT 1', [codigo, codigo]);
+    const mdv = await q(`SELECT id,sku,name,stock_quantity,price_cost,ean FROM products WHERE UPPER(TRIM(sku))=UPPER(?) OR TRIM(ean)=?
+      OR (? REGEXP '^[0-9]{8,14}$' AND JSON_VALID(alternative_eans) AND JSON_CONTAINS(alternative_eans, JSON_QUOTE(?))) ORDER BY (UPPER(TRIM(sku))=UPPER(?)) DESC, (TRIM(ean)=?) DESC LIMIT 1`, [codigo, codigo, codigo, codigo, codigo, codigo]); // entrada-ean-v1: EAN alternativo também
     if (mdv[0]) {
       return { existe: 'mdv', produto: { id: mdv[0].id, sku: mdv[0].sku, nome: mdv[0].name, estoqueMdv: Number(mdv[0].stock_quantity) || 0,
         custoAtualCents: mdv[0].price_cost == null ? null : Math.round(Number(mdv[0].price_cost)), ean: mdv[0].ean || null } };
     }
-    const d = (await produtoBling(codigo)) || (codigo !== codigo.toUpperCase() ? await produtoBling(codigo.toUpperCase()) : null);
-    if (!d) return { existe: 'nenhum' };
+    const d = (await produtoBling(codigo)) || (codigo !== codigo.toUpperCase() ? await produtoBling(codigo.toUpperCase()) : null) || (await produtoBlingPorEan(codigo)); // entrada-ean-v1
+    if (!d) return { existe: 'nenhum', ean: /^\d{8,14}$/.test(codigo) };
     const origem = origemDe(d.observacoes);
     const nfs = nfsDe(origem);
     const lote = (await lotes()).find((l) => l.nfs.some((n) => nfs.includes(n))) || null;
@@ -185,6 +204,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         precoVendaCents: Math.round(Number(d.preco || 0) * 100) || null, pesoKg: Number(d.pesoBruto) || null, ean: d.gtin || null,
         precoSiteCents: precoSiteDoLote(lote, d.codigo),
         estoqueBling: await saldoBling(d.id),
+        ...(d.variacaoEan ? { variacaoEan: d.variacaoEan } : {}), // entrada-ean-v1: a variação dona do EAN
       },
       lote,
       categoria,
@@ -887,6 +907,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/entrada/descricao', agente((req) => gravarDescricao(req.body || {})));
     fastify.post('/agent/monitor/seo/notas', agente((req) => gravarNotasSeo(req.body || {}))); // seo-nota-v1
     fastify.get('/agent/monitor/video/pendentes', agente((req) => videosPendentes(req.query || {}))); // vivi-video-economico-v1
+    fastify.get('/agent/monitor/entrada/buscar', agente((req) => buscar(req.query || {}))); // entrada-ean-v1: a mesma busca para os agentes
     fastify.post('/agent/monitor/video/produto', agente((req) => gravarVideoEconomico(req.body || {}))); // vivi-video-economico-v1
   }
 

@@ -4,12 +4,14 @@ import { vpsClient } from './vpsClient';
 export interface LoteFrete { id: string; nome: string; freteCents: number; valorCents: number; nfs: string[]; taxaFrete: number; itens?: { sku: string; nome: string; unitCents: number; qtd: number }[] }
 export interface ConferenciaBusca {
     existe: 'mdv' | 'bling' | 'nenhum';
+    ean?: boolean; // entrada-ean-v1: o código buscado era um EAN
     produto?: {
         id?: string; blingId?: number; sku: string; nome: string; marca?: string | null; ncm?: string | null; foto?: string | null;
         situacao?: string; preCadastro?: boolean; origem?: string | null; formato?: string;
         variacoes?: { blingId: number; sku: string; nome: string; precoSiteCents?: number | null }[];
         precoVendaCents?: number | null; pesoKg?: number | null; ean?: string | null; estoqueBling?: number | null;
         precoSiteCents?: number | null; estoqueMdv?: number; custoAtualCents?: number | null;
+        variacaoEan?: string | null; // entrada-ean-v1: SKU da variação dona do EAN
     };
     lote?: LoteFrete | null;
     categoria?: {

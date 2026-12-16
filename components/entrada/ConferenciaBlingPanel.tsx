@@ -47,6 +47,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const [codigo, setCodigo] = useState('');
     const [busca, setBusca] = useState<ConferenciaBusca | null>(null);
     const [buscando, setBuscando] = useState(false);
+    const [eanBipado, setEanBipado] = useState(''); // entrada-ean-v1: EAN bipado que não achou: já vai preenchido quando achar pelo SKU
     const [cats, setCats] = useState<Cat[]>([]);
     const [lotes, setLotes] = useState<LoteFrete[]>([]);
     const [linhas, setLinhas] = useState<Linha[]>([]);
@@ -116,13 +117,17 @@ export const ConferenciaBlingPanel: React.FC = () => {
         try {
             const r = await entradaConferencia.buscar(c);
             setBusca(r);
+            const ehEan = /^\d{8,14}$/.test(c);
+            const eanPara = (skuEan?: string | null, v?: string) => skuEan || (ehEan && (!r.produto?.variacaoEan || r.produto.variacaoEan === v) ? c : eanBipado);
+            if (r.existe === 'nenhum' && ehEan) setEanBipado(c); else if (r.existe !== 'nenhum') setEanBipado('');
             setLoteId(r.lote?.id || (lotes[0]?.id ?? ''));
             setCategoryId(r.categoria?.sugerida?.id || '');
             if (r.existe === 'bling' && r.produto) {
                 const base = { quantidade: '', precoVenda: reais(r.produto.precoVendaCents), pesoG: r.produto.pesoKg ? String(Math.round(r.produto.pesoKg * 1000)) : '', ean: '', semEan: false };
-                setLinhas(r.produto.formato === 'V' && r.produto.variacoes?.length
-                    ? r.produto.variacoes.map(v => ({ ...base, blingId: v.blingId, sku: v.sku, nome: v.nome, precoSite: reais(v.precoSiteCents) }))
-                    : [{ ...base, blingId: r.produto.blingId!, sku: r.produto.sku, nome: r.produto.nome, precoSite: reais(r.produto.precoSiteCents), quantidade: r.produto.estoqueBling ? String(r.produto.estoqueBling) : '', ean: r.produto.ean || '' }]);
+                const vars = r.produto.variacoes || [];
+                setLinhas(r.produto.formato === 'V' && vars.length
+                    ? vars.map(v => ({ ...base, blingId: v.blingId, sku: v.sku, nome: v.nome, precoSite: reais(v.precoSiteCents), ean: (r.produto!.variacaoEan ? r.produto!.variacaoEan === v.sku : vars.length === 1) ? eanPara(null, v.sku) : '' }))
+                    : [{ ...base, blingId: r.produto.blingId!, sku: r.produto.sku, nome: r.produto.nome, precoSite: reais(r.produto.precoSiteCents), quantidade: r.produto.estoqueBling ? String(r.produto.estoqueBling) : '', ean: eanPara(r.produto.ean) }]);
             }
             if (r.existe === 'mdv' && r.produto) {
                 const achado = lotes.map(l => ({ l, c: precoSiteNoLote(l, r.produto!.sku) })).find(x => x.c);
@@ -257,13 +262,15 @@ export const ConferenciaBlingPanel: React.FC = () => {
         <div className="bg-white border border-emerald-200 rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2 text-emerald-800 font-semibold"><PackageCheck size={18} /> Conferência da chegada</div>
             <form onSubmit={buscar} className="flex gap-2">
-                <input ref={inputRef} value={codigo} onChange={e => setCodigo(e.target.value)} placeholder="Bipe a caixa ou digite o SKU (ex.: LEY-28)" className={campo} autoComplete="off" />
+                <input ref={inputRef} value={codigo} onChange={e => setCodigo(e.target.value)} placeholder="Bipe o EAN da caixa ou digite o SKU (ex.: LEY-28)" className={campo} autoComplete="off" />
                 <button type="submit" disabled={buscando || !codigo.trim()} className="px-3 py-1.5 rounded-md bg-emerald-600 text-white text-sm disabled:opacity-50 flex items-center gap-1">
                     {buscando ? <Loader2 size={16} className="animate-spin" /> : <ScanLine size={16} />} Buscar
                 </button>
             </form>
 
-            {busca?.existe === 'nenhum' && <p className="text-sm text-slate-600">Não achei esse código no MdV nem no Bling.</p>}
+            {busca?.existe === 'nenhum' && (busca.ean
+                ? <p className="text-sm text-slate-600">Esse EAN ainda não está em nenhum cadastro (MdV e Bling).<br />Produto novo de nota ainda não tem EAN: digite o SKU ou o código da nota e o EAN bipado já vai preenchido.</p>
+                : <p className="text-sm text-slate-600">Não achei esse código no MdV nem no Bling.</p>)}
 
             {busca?.existe === 'mdv' && p && (
                 <div className="rounded-md bg-slate-50 border border-slate-200 p-3 text-sm space-y-2">
