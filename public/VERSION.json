@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1223-app-cards-depositos",
+  "version": "v1.2.1224-vivi-canva-antes",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1223-app-cards-depositos",
+  "tag": "v1.2.1224-vivi-canva-antes",
   "release_vps": "/var/www/mdv-site/releases/20261216-184610-v1221-etiqueta-direta",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Gestão MDV 0.18.1: na tela Repartir nos locais, cards dos depósitos (filtro) e cards pequenos de todos os locais para tocar e adicionar (repartir-locais-v2).",
+  "summary": "Vivi: antes de gerar o vídeo econômico procura o vídeo no Canva pelo SKU; achou = puxa de lá; produto que chegou pela Entrada sem vídeo no Canva espera (vivi-canva-antes-v1, painel 1.121.0).",
   "gestao_mdv_android": {
     "version_name": "0.18.1",
     "version_code": 74
@@ -119,17 +119,15 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/MainActivity.kt",
-    "android/admin-estoque/app/build.gradle.kts",
-    "tmp-tests/android-*-static.test.mjs (versão 0.18.1)",
+    "services/entradaConferenciaServer.cjs",
+    "tmp-tests/vivi-canva-antes.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1223-app-cards-depositos.md"
+    "docs/versoes/2026-12-16-v1.2.1224-vivi-canva-antes.md"
   ],
   "validations": [
-    "gradle testDebugUnitTest + assembleDebug",
-    "APK assinado com a debug.keystore do PC (SHA-256 eae684b7…)",
-    "tmp-tests/android-*: ok (menos o contrato vps_server.js = .cjs, que já falhava)"
+    "vivi-canva-antes + video-plataformas + etiqueta-direta",
+    "painel: vivi-canva-1121 + suíte completa"
   ],
   "site_release": {
     "status": "publicada",
@@ -313,10 +311,10 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.120.0",
-    "note": "rolo-painel-v1 (rotas /api/agente/rolo-p50) e duvidas-traco-v1 (Débora)."
+    "version": "1.121.0",
+    "note": "vivi-canva-antes-v1: Canva antes do vídeo econômico."
   },
-  "previous_release": "v1.2.1222-app-repartir-locais.",
+  "previous_release": "v1.2.1223-app-cards-depositos.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

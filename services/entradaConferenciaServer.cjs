@@ -545,7 +545,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const limite = Math.min(Math.max(Number.parseInt(query.limite, 10) || 10, 1), 50);
     const rows = await q(`SELECT p.id, p.sku, p.name, p.images, p.image_url, p.description, p.stock_quantity,
         (SELECT b.name FROM brands b WHERE b.id = p.brand_id LIMIT 1) AS marca,
-        (SELECT COUNT(*) FROM shopee_products sp WHERE sp.product_id = p.id) + (SELECT COUNT(*) FROM mercado_livre_products ml WHERE ml.product_id = p.id COLLATE utf8mb4_unicode_ci) AS anuncios
+        (SELECT COUNT(*) FROM shopee_products sp WHERE sp.product_id = p.id) + (SELECT COUNT(*) FROM mercado_livre_products ml WHERE ml.product_id = p.id COLLATE utf8mb4_unicode_ci) AS anuncios,
+        EXISTS(SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id) AS entrada
       FROM products p WHERE p.status = 'active' AND p.parent_id IS NULL AND COALESCE(p.is_parent, 0) = 0 AND COALESCE(p.is_virtual, 0) = 0
         AND COALESCE(p.video_url, '') = '' AND COALESCE(p.marketing_video_url, '') = '' AND p.sku IS NOT NULL AND p.sku <> ''
         AND NOT (COALESCE(p.is_combo, 0) = 1 AND (SELECT COUNT(DISTINCT pc.child_product_id) FROM product_combos pc WHERE pc.combo_product_id = p.id) = 1) -- kit-video-produto-v1
@@ -554,7 +555,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     for (const r of rows) {
       const fotos = lista(r.images).filter((u) => typeof u === 'string' && /^https:\/\//.test(u) && !/\/bling-/.test(u));
       if (fotos.length < 2) continue; // foto só do fornecedor ou uma foto só: espera o Canva
-      out.push({ productId: String(r.id), sku: String(r.sku), nome: txt(r.name, 120), marca: txt(r.marca, 60) || null, fotos: fotos.slice(0, 4), destaques: destaquesDe(r.description), estoque: Number(r.stock_quantity) || 0 });
+      // vivi-canva-antes-v1: entrada = chegou pela Entrada (o dono faz o vídeo no Canva); a Vivi procura no Canva antes de gerar
+      out.push({ productId: String(r.id), sku: String(r.sku), nome: txt(r.name, 120), marca: txt(r.marca, 60) || null, fotos: fotos.slice(0, 4), destaques: destaquesDe(r.description), estoque: Number(r.stock_quantity) || 0, entrada: !!Number(r.entrada) });
       if (out.length >= limite) break;
     }
     return { itens: out };
@@ -979,6 +981,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.get('/agent/monitor/video/pendentes', agente((req) => videosPendentes(req.query || {}))); // vivi-video-economico-v1
     fastify.get('/agent/monitor/entrada/buscar', agente((req) => buscar(req.query || {}))); // entrada-ean-v1: a mesma busca para os agentes
     fastify.post('/agent/monitor/video/produto', agente((req) => gravarVideoEconomico(req.body || {}))); // vivi-video-economico-v1
+    // vivi-canva-antes-v1 (dono 16/12: "antes de gerar o vídeo, veja se no Canva tem, pois estou fazendo manualmente todos")
+    fastify.post('/agent/monitor/video/canva', agente((req) => midiaCanva({ productId: (req.body || {}).productId, so: 'video' })));
   }
 
   return { foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };

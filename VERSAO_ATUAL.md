@@ -1,3 +1,7 @@
+## v1.2.1224-vivi-canva-antes — 2026-12-16
+- Vídeos: antes de gerar o vídeo econômico, a Vivi procura o vídeo no Canva pelo SKU; se tiver, usa o do Canva.
+- Produto que chegou pela Entrada e ainda não tem vídeo no Canva fica esperando (não gera o econômico); quando o vídeo entra no Canva, ele é puxado.
+
 ## v1.2.1223-app-cards-depositos — 2026-12-16
 - App Gestão MDV 0.18.1 › Repartir nos locais: cards dos depósitos (Todos, Loja Principal, Depósito…) e, embaixo, cards pequenos de todos os locais; tocar adiciona com quantidade.
 
