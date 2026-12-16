@@ -1,3 +1,7 @@
+## v1.2.1225-app-repartir-facil — 2026-12-16
+- App Gestão MDV 0.18.2 › Repartir nos locais: tocar num local da lista o coloca em "Para onde vai" já com o que falta repartir (ex.: 4 na Loja, toca na Caixa 01 → entra com 1).
+- O botão Confirmar mostra "X em N locais" e fica logo abaixo da lista; os cards dos locais ficam embaixo dele.
+
 ## v1.2.1224-vivi-canva-antes — 2026-12-16
 - Vídeos: antes de gerar o vídeo econômico, a Vivi procura o vídeo no Canva pelo SKU; se tiver, usa o do Canva.
 - Produto que chegou pela Entrada e ainda não tem vídeo no Canva fica esperando (não gera o econômico); quando o vídeo entra no Canva, ele é puxado.

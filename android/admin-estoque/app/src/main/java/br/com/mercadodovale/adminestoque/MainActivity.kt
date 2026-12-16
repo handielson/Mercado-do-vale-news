@@ -3543,10 +3543,13 @@ class MainActivity : Activity() {
         }
 
         lateinit var render: () -> Unit
+        var confirmRef: Button? = null
         val updateTotal = {
             val total = quantities.values.sum()
             totalText.text = "Vai para os locais: $total de $available · fica em ${origin.locationName}: ${available - total}"
             totalText.setTextColor(if (total > available) pal.accent(MdvPalette.Tone.DANGER) else pal.text)
+            val locais = quantities.values.count { it > 0 }
+            confirmRef?.text = if (total > 0) "Confirmar: $total em $locais local(is)" else "Confirmar"
         }
         render = {
             targetsBox.removeAllViews()
@@ -3587,11 +3590,16 @@ class MainActivity : Activity() {
                 origin.locationId -> say("${box.displayName} é a origem. Escolha outro local.", MdvPalette.Tone.DANGER)
                 in targets -> say("${box.displayName} já está na lista.", MdvPalette.Tone.INFO)
                 else -> {
+                    // repartir-locais-v3 (dono: "como faz para movimentar 2 para uma caixa e 3 para outra, não achei"): o local tocado
+                    // entra na lista já com o que falta repartir, e a tela sobe até a lista
+                    val falta = (available - quantities.values.sum()).coerceAtLeast(0)
                     targets[box.id] = box
-                    quantities[box.id] = 0
+                    quantities[box.id] = falta
                     render()
                     refreshTiles()
-                    say("${box.displayName} adicionado. Coloque a quantidade.", MdvPalette.Tone.SUCCESS)
+                    say("${box.displayName} entrou na lista com $falta. Ajuste no − / + se precisar.", MdvPalette.Tone.SUCCESS)
+                    Toast.makeText(this, "${box.displayName}: $falta", Toast.LENGTH_SHORT).show()
+                    targetsBox.post { (root.parent as? ScrollView)?.smoothScrollTo(0, (targetsBox.top - dp(80)).coerceAtLeast(0)) }
                 }
             }
         }
@@ -3601,8 +3609,7 @@ class MainActivity : Activity() {
         root.addView(targetsBox)
 
         // Sempre visíveis: pesquisar local e ler o QR do local.
-        val searchCard = sectionCard("Outro local")
-        root.addView(searchCard)
+        val searchCard = sectionCard("Outro local", "Toque no local para ele entrar na lista lá em cima.")
         val query = field("Pesquisar local (nome ou número)")
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         searchCard.addView(button("Ler QR do local") {
@@ -3737,6 +3744,8 @@ class MainActivity : Activity() {
             }
         }
         root.addView(confirm)
+        confirmRef = confirm
+        root.addView(searchCard) // repartir-locais-v3: a lista de locais fica embaixo do Confirmar
         render()
         showContent(root)
 

@@ -1,15 +1,15 @@
 {
-  "version": "v1.2.1224-vivi-canva-antes",
+  "version": "v1.2.1225-app-repartir-facil",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1224-vivi-canva-antes",
+  "tag": "v1.2.1225-app-repartir-facil",
   "release_vps": "/var/www/mdv-site/releases/20261216-184610-v1221-etiqueta-direta",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Vivi: antes de gerar o vídeo econômico procura o vídeo no Canva pelo SKU; achou = puxa de lá; produto que chegou pela Entrada sem vídeo no Canva espera (vivi-canva-antes-v1, painel 1.121.0).",
+  "summary": "Gestão MDV 0.18.2: no Repartir, o local tocado entra na lista já com o que falta repartir; Confirmar mostra \"X em N locais\" e fica acima da lista de locais (repartir-locais-v3).",
   "gestao_mdv_android": {
-    "version_name": "0.18.1",
-    "version_code": 74
+    "version_name": "0.18.2",
+    "version_code": 75
   },
   "android_entregas": {
     "version_name": "1.1.5",
@@ -119,15 +119,17 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/entradaConferenciaServer.cjs",
-    "tmp-tests/vivi-canva-antes.test.cjs",
+    "android/admin-estoque/app/src/main/java/br/com/mercadodovale/adminestoque/MainActivity.kt",
+    "android/admin-estoque/app/build.gradle.kts",
+    "tmp-tests/android-*-static.test.mjs (versão 0.18.2)",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1224-vivi-canva-antes.md"
+    "docs/versoes/2026-12-16-v1.2.1225-app-repartir-facil.md"
   ],
   "validations": [
-    "vivi-canva-antes + video-plataformas + etiqueta-direta",
-    "painel: vivi-canva-1121 + suíte completa"
+    "gradle testDebugUnitTest + assembleDebug",
+    "APK assinado com a debug.keystore do PC (SHA-256 eae684b7…)",
+    "tmp-tests/android-*: ok (menos o contrato vps_server.js = .cjs, que já falhava)"
   ],
   "site_release": {
     "status": "publicada",
@@ -314,7 +316,7 @@
     "version": "1.121.0",
     "note": "vivi-canva-antes-v1: Canva antes do vídeo econômico."
   },
-  "previous_release": "v1.2.1223-app-cards-depositos.",
+  "previous_release": "v1.2.1224-vivi-canva-antes.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
