@@ -47,7 +47,8 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const [codigo, setCodigo] = useState('');
     const [busca, setBusca] = useState<ConferenciaBusca | null>(null);
     const [buscando, setBuscando] = useState(false);
-    const [eanBipado, setEanBipado] = useState(''); // entrada-ean-v1: EAN bipado que não achou: já vai preenchido quando achar pelo SKU
+    const [eanBipado, setEanBipado] = useState('');
+    const [fora, setFora] = useState<{ blingId: string; sku: string; nome: string }[]>([]); // entrada-bling-ativo-v1 // entrada-ean-v1: EAN bipado que não achou: já vai preenchido quando achar pelo SKU
     const [cats, setCats] = useState<Cat[]>([]);
     const [lotes, setLotes] = useState<LoteFrete[]>([]);
     const [linhas, setLinhas] = useState<Linha[]>([]);
@@ -89,6 +90,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
     }, [etiqueta, fila.length]);
     const carregarRolo = () => entradaConferencia.rolo().then(r => { setRolo(r); return r; }).catch(() => null);
     useEffect(() => { void carregarRolo(); }, []);
+    useEffect(() => { entradaConferencia.foraDoMdv().then(r => setFora(r.itens || [])).catch(() => {}); }, [feito]);
     /** Confere o rolo antes de imprimir: falta etiqueta (ou rolo desconhecido) → a janela abre sem imprimir sozinha e avisa. */
     const imprimirConferindo = async (itens: { product: Product; copias: number }[]) => {
         const total = itens.reduce((t, x) => t + x.copias, 0);
@@ -108,11 +110,14 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const catsOrdenadas = useMemo(() => cats.map(c => ({ id: c.id, caminho: caminhoDe(cats, c.id) })).sort((a, b) => a.caminho.localeCompare(b.caminho)), [cats]);
     const lote = lotes.find(l => l.id === loteId) || null;
     const p = busca?.produto;
-    const ehPre = busca?.existe === 'bling' && p && p.preCadastro && p.situacao === 'I';
+    // entrada-bling-ativo-v1: produto ativo no Bling que ainda não está no MdV também é conferido aqui
+    const ativoForaMdv = busca?.existe === 'bling' && !!p && p.situacao === 'A';
+    const ehPre = busca?.existe === 'bling' && p && ((p.preCadastro && p.situacao === 'I') || ativoForaMdv);
 
-    const buscar = async (e?: React.FormEvent) => {
+    const buscar = async (e?: React.FormEvent, cod?: string) => {
         e?.preventDefault();
-        const c = codigo.trim(); if (!c || buscando) return;
+        const c = (cod ?? codigo).trim(); if (!c || buscando) return;
+        if (cod) setCodigo(cod);
         setBuscando(true); setErro(''); setFeito(''); setBusca(null); setPendenteImport(null); setPrevia(null); setPassos([]); setConcluida('');
         try {
             const r = await entradaConferencia.buscar(c);
@@ -268,6 +273,15 @@ export const ConferenciaBlingPanel: React.FC = () => {
                 </button>
             </form>
 
+            {fora.length > 0 && !busca && (
+                <details className="rounded-md border border-amber-200 bg-amber-50 p-2 text-sm">
+                    <summary className="cursor-pointer text-amber-800">⚠️ {fora.length} produto(s) ativo(s) no Bling fora do MdV (estoque mexido no Bling): clique para conferir</summary>
+                    <ul className="mt-2 space-y-1">
+                        {fora.map(x => <li key={x.blingId}><button type="button" onClick={() => void buscar(undefined, x.sku)} className="text-left text-blue-700 underline">{x.sku}</button> · {x.nome}</li>)}
+                    </ul>
+                </details>
+            )}
+
             {busca?.existe === 'nenhum' && (busca.ean
                 ? <p className="text-sm text-slate-600">Esse EAN ainda não está em nenhum cadastro (MdV e Bling).<br />Produto novo de nota ainda não tem EAN: digite o SKU ou o código da nota e o EAN bipado já vai preenchido.</p>
                 : <p className="text-sm text-slate-600">Não achei esse código no MdV nem no Bling.</p>)}
@@ -301,6 +315,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
                         <div className="text-sm">
                             <p className="font-medium">{p.nome}</p>
                             <p className="text-slate-600">{p.sku} · {p.marca || 'sem marca'} · NCM {p.ncm || '—'}{p.origem ? ` · ${p.origem}` : ''}{p.formato === 'V' ? ` · ${linhas.length} variações` : ''}</p>
+                            {ativoForaMdv && <p className="text-amber-700">Ativo no Bling{p.estoqueBling != null ? ` (estoque ${p.estoqueBling})` : ''}, mas ainda fora do MdV: confira e conclua para trazer.</p>}
                         </div>
                     </div>
                     {loteSelect}

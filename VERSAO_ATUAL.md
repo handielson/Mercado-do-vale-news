@@ -1,3 +1,7 @@
+## v1.2.1216-entrada-bling-ativo — 2026-12-16
+- Entrada: produto ativo no Bling que ainda não está no MdV abre a conferência ali mesmo; Concluir traz para o MdV (sem ir à página do Bling).
+- Lista dos ativos no Bling fora do MdV (estoque mexido no Bling), com clique para conferir.
+
 ## v1.2.1215-entrada-ean — 2026-12-16
 - Entrada › Conferência da chegada: bipar o EAN da caixa acha o produto no MdV (também EAN alternativo) e no Bling (produto e variações).
 - EAN que ainda não está em cadastro: aviso, e o EAN bipado já vai preenchido quando achar o produto pelo SKU.

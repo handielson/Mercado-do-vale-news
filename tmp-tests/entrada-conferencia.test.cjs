@@ -41,6 +41,7 @@ function montar({ produto, mdv = [], saldo = 7 } = {}) {
     if (/SELECT id,sku,price_cost FROM products/.test(sql)) return [mdv.filter((x) => x.id === p[0])];
     if (/SELECT id,sku,name[ ,]/.test(sql) || /SELECT id FROM products WHERE UPPER/.test(sql)) return [mdv.filter((x) => x.sku.toUpperCase() === String(p[0]).toUpperCase() || x.ean === p[1])];
     if (/SELECT sku FROM products WHERE TRIM\(ean\)/.test(sql)) return [mdv.filter((x) => x.ean === p[0])];
+    if (/SELECT sku FROM products WHERE bling_id = \? OR UPPER/.test(sql)) return [mdv.filter((x) => String(x.bling_id) === String(p[0]) || x.sku.toUpperCase() === String(p[1]).toUpperCase())]; // entrada-bling-ativo-v1
     if (/SELECT sku FROM products WHERE UPPER\(TRIM\(sku\)\) IN/.test(sql)) return [mdv.filter((x) => p.map((y) => String(y).toUpperCase()).includes(x.sku.toUpperCase()))];
     if (/SELECT name,category_id FROM products/.test(sql)) return [[]];
     if (/FROM categories/.test(sql)) return [[]];
@@ -95,7 +96,8 @@ test('concluir: ativa no Bling com preço, peso e GTIN, sem mandar estoque; guar
 });
 
 test('concluir recusa: ativo no Bling, variação, EAN inválido ou repetido, sem preço do site', async () => {
-  await assert.rejects(montar({ produto: { ...LEY, situacao: 'A' } }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, semEan: true }), /ativo no Bling/);
+  // entrada-bling-ativo-v1: ativo no Bling só é recusado quando já está no MdV (aí é reposição)
+  await assert.rejects(montar({ produto: { ...LEY, situacao: 'A' }, mdv: [{ id: 'x', sku: LEY.codigo }] }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, semEan: true }), /já está no MdV.*use a reposição/);
   await assert.rejects(montar({ produto: { ...LEY, formato: 'V' } }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, semEan: true }), /Preencha as variações/);
   await assert.rejects(montar({ produto: LEY }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, ean: '123' }), /EAN inválido/);
   await assert.rejects(montar({ produto: LEY, mdv: [{ id: 'x', sku: 'OUTRO', ean: '7891234567895' }] }).api.concluir({ blingId: 1, precoSiteCents: 1, precoVendaCents: 1, pesoKg: 1, ean: '7891234567895' }), /já está no produto OUTRO/);

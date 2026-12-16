@@ -38,3 +38,29 @@ test('a tela avisa EAN não achado e já preenche o EAN bipado', () => {
   const s = fs.readFileSync('components/entrada/ConferenciaBlingPanel.tsx', 'utf8');
   assert.match(s, /Esse EAN ainda não está em nenhum cadastro/); assert.match(s, /setEanBipado\(c\)/);
 });
+
+test('entrada-bling-ativo-v1: ativo no Bling e fora do MdV conclui (guarda a observação); já no MdV vai para a reposição', async () => {
+  const puts = [];
+  const mk = (noMdv) => createEntradaConferencia({ pool: { query: async (sql) => {
+    if (/WHERE bling_id = \? OR UPPER/.test(sql)) return [noMdv ? [{ sku: 'LEY-181F' }] : []];
+    return [[]]; } },
+    bling: { get: async (u) => (u.startsWith('produtos/') ? { status: 200, json: { data: { id: 5, codigo: 'LEY-181F', situacao: 'A', formato: 'S', observacoes: 'nota 99' } } } : { status: 200, json: { data: [] } }),
+      put: async (u, b) => { puts.push(b); return { status: 200, json: {} }; } }, manualCost: {}, logger: { error() {}, info() {} }, pausaMs: 0 });
+  const r = await mk(false).concluir({ blingId: 5, precoSiteCents: 1000, precoVendaCents: 2490, pesoKg: 0.06, ean: '6920250723082' });
+  assert.equal(r.ok, true); assert.equal(puts[0].situacao, 'A'); assert.match(puts[0].observacoes, /^nota 99\nConferido na Entrada/);
+  await assert.rejects(mk(true).concluir({ blingId: 5, precoSiteCents: 1000, precoVendaCents: 2490, pesoKg: 0.06, ean: '6920250723082' }), /já está no MdV \(LEY-181F\): use a reposição/);
+  assert.match(fs.readFileSync('components/entrada/ConferenciaBlingPanel.tsx', 'utf8'), /const ativoForaMdv = busca\?\.existe === 'bling' && !!p && p\.situacao === 'A'/);
+});
+
+test('entrada-bling-ativo-v1: lista os ativos no Bling que tiveram estoque mexido e não estão no MdV (família = 1 linha)', async () => {
+  const pool = { query: async (sql) => {
+    if (/FROM bling_stock_webhook_inbox/.test(sql)) return [[{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }]];
+    if (/SELECT bling_id FROM products WHERE bling_id IN/.test(sql)) return [[{ bling_id: '5' }]];
+    return [[]]; } };
+  const det = { 1: { id: 1, codigo: 'LEY-181F', nome: 'Mouse', situacao: 'A' }, 2: { id: 2, codigo: 'PRE1', nome: 'Pré', situacao: 'I' },
+    3: { id: 3, codigo: 'CA-1', nome: 'Cabo 1', situacao: 'A', variacao: { produtoPai: { id: 30 } } }, 4: { id: 4, codigo: 'CA-2', nome: 'Cabo 2', situacao: 'A', variacao: { produtoPai: { id: 30 } } } };
+  const api = createEntradaConferencia({ pool, bling: { get: async (u) => ({ status: 200, json: { data: det[u.split('/')[1]] } }), put() {} }, manualCost: {}, logger: { error() {} }, pausaMs: 0 });
+  const r = await api.foraDoMdv();
+  assert.deepEqual(r.itens.map((x) => x.sku), ['LEY-181F', 'CA-1']);
+  assert.match(fs.readFileSync('components/entrada/ConferenciaBlingPanel.tsx', 'utf8'), /ativo\(s\) no Bling fora do MdV/);
+});

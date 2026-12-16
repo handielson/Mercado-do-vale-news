@@ -168,6 +168,33 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     }
     return null;
   }
+  // entrada-bling-ativo-v1: produtos que tiveram estoque mexido no Bling (webhook) e não estão no MdV. Lista só os ATIVOS no Bling
+  // (o pré-cadastro inativo esperando a chegada é normal). Cache de 10 min.
+  let cacheFora = null;
+  async function foraDoMdv() {
+    if (cacheFora && Date.now() - cacheFora.em < 10 * 60e3) return cacheFora.v;
+    let ids = [];
+    try {
+      ids = (await q(`SELECT DISTINCT REGEXP_SUBSTR(last_error, '[0-9]{8,}') AS id FROM bling_stock_webhook_inbox
+        WHERE last_error LIKE '%não está cadastrado no MdV%' AND received_at > NOW() - INTERVAL 60 DAY`)).map((r) => String(r.id || '')).filter(Boolean);
+    } catch { ids = []; }
+    if (ids.length) {
+      const tem = new Set((await q(`SELECT bling_id FROM products WHERE bling_id IN (${ids.map(() => '?').join(',')})`, ids)).map((r) => String(r.bling_id)));
+      ids = ids.filter((i) => !tem.has(i));
+    }
+    const itens = [];
+    for (const id of ids.slice(0, 40)) {
+      const r = await chamar(() => bling.get(`produtos/${id}`));
+      const d = ok(r) ? r.json?.data : null;
+      if (!d) continue;
+      const pai = d.variacao?.produtoPai?.id ? String(d.variacao.produtoPai.id) : null;
+      if (d.situacao !== 'A') continue;
+      itens.push({ blingId: String(d.id), sku: txt(d.codigo, 60), nome: txt(d.nome, 160), pai });
+    }
+    const v = { itens: itens.filter((x, i, l) => l.findIndex((y) => (y.pai || y.blingId) === (x.pai || x.blingId)) === i) }; // família: uma linha
+    cacheFora = { em: Date.now(), v };
+    return v;
+  }
   async function saldoBling(id) {
     const r = await chamar(() => bling.get(`estoques/saldos?idsProdutos[]=${id}`));
     return ok(r) ? Number(r.json?.data?.[0]?.saldoFisicoTotal ?? 0) || 0 : null;
@@ -286,7 +313,12 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const r0 = await chamar(() => bling.get(`produtos/${blingId}`));
     if (!ok(r0) || !r0.json?.data) throw fail(`Bling: ${erroBling(r0)}`, 502);
     const d = r0.json.data;
-    if (d.situacao !== 'I') throw fail('Este produto já está ativo no Bling: use a reposição.', 409);
+    // entrada-bling-ativo-v1 (dono, 16/12/2026: "ele está ativo no bling, não deveria pegar?"): produto criado/ativado direto no Bling e que
+    // ainda não está no MdV também passa pela conferência (antes só o pré-cadastro inativo; a reposição só serve para quem já está no MdV).
+    if (d.situacao !== 'I') {
+      const noMdv = await q('SELECT sku FROM products WHERE bling_id = ? OR UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [String(blingId), String(d.codigo || '').trim()]);
+      if (noMdv[0]) throw fail(`Este produto já está no MdV (${noMdv[0].sku}): use a reposição.`, 409);
+    }
     if (d.formato === 'V') return concluirVariacoes(d, b, por);
     if (!(precoSite > 0)) throw fail('Informe o preço do site (pedido do fornecedor).');
     if (!(precoVenda > 0)) throw fail('Informe o preço de venda.');
@@ -304,7 +336,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const custo = custoCents(precoSite, taxa);
     const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     const obs = `Conferido na Entrada do MdV em ${hoje}${lote ? ` (lote ${lote.nome})` : ''}: custo R$ ${(custo / 100).toFixed(2).replace('.', ',')} = site + 10% imposto + frete ${(taxa * 100).toFixed(2).replace('.', ',')}%.`;
-    const payload = { ...d, preco: precoVenda / 100, pesoBruto: pesoKg, pesoLiquido: pesoKg, gtin: ean, situacao: 'A', observacoes: obs, midia: midiaPreservada(d) };
+    const payload = { ...d, preco: precoVenda / 100, pesoBruto: pesoKg, pesoLiquido: pesoKg, gtin: ean, situacao: 'A', observacoes: d.situacao !== 'I' && String(d.observacoes || '').trim() ? `${d.observacoes}\n${obs}` : obs, midia: midiaPreservada(d) }; // ativo: guarda a observação que já tinha
     delete payload.estoque;
     const r = await chamar(() => bling.put(`produtos/${blingId}`, payload));
     if (!ok(r)) throw fail(`Bling não aceitou: ${erroBling(r)}`, 502);
@@ -343,7 +375,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     }
     const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     const obs = `Conferido na Entrada do MdV em ${hoje}${lote ? ` (lote ${lote.nome})` : ''}: custo = site + 10% imposto + frete ${(taxa * 100).toFixed(2).replace('.', ',')}%.`;
-    const payload = { ...d, situacao: 'A', observacoes: obs, midia: midiaPreservada(d), preco: Math.max(...linhas.map((l) => l.venda)) / 100,
+    const payload = { ...d, situacao: 'A', observacoes: d.situacao !== 'I' && String(d.observacoes || '').trim() ? `${d.observacoes}\n${obs}` : obs, midia: midiaPreservada(d), preco: Math.max(...linhas.map((l) => l.venda)) / 100,
       variacoes: linhas.map((l) => { const c = { ...l.v, preco: l.venda / 100, pesoBruto: l.peso, pesoLiquido: l.peso, gtin: l.ean, situacao: 'A', midia: midiaPreservada(l.v) }; delete c.estoque; return c; }) };
     delete payload.estoque;
     const r = await chamar(() => bling.put(`produtos/${d.id}`, payload));
@@ -892,6 +924,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/admin/entrada/conferencia/reposicao', opts, responder(async (req) => reposicao(req.body || {}, await quem(req))));
     fastify.post('/admin/entrada/conferencia/categoria-bling', opts, responder((req) => criarCategoriaBling(req.body || {})));
     fastify.get('/admin/entrada/conferencia/lotes', opts, responder(async () => ({ lotes: await lotes() })));
+    fastify.get('/admin/entrada/conferencia/fora-do-mdv', opts, responder(() => foraDoMdv())); // entrada-bling-ativo-v1
     fastify.post('/admin/entrada/conferencia/lotes', opts, responder(async (req) => ({ lote: await criarLote(req.body || {}) })));
     fastify.post('/admin/entrada/conferencia/midia', opts, responder((req) => midiaCanva(req.body || {})));
     fastify.post('/admin/produtos/status', opts, responder((req) => statusProdutos(req.body || {})));
@@ -911,7 +944,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/video/produto', agente((req) => gravarVideoEconomico(req.body || {}))); // vivi-video-economico-v1
   }
 
-  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
+  return { foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
 // vivi-video-economico-v1: até 3 vantagens da descrição (lista depois de "Vantagens"/"Destaques"; senão as 3 primeiras da lista). Pura.
