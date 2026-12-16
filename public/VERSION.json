@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1216-entrada-bling-ativo",
+  "version": "v1.2.1217-entrada-precos",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1216-entrada-bling-ativo",
-  "release_vps": "/var/www/mdv-site/releases/20261216-174208-v1216-entrada-bling-ativo",
+  "tag": "v1.2.1217-entrada-precos",
+  "release_vps": "/var/www/mdv-site/releases/20261216-174636-v1217-entrada-precos",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada: produto ativo no Bling e fora do MdV é conferido e trazido ali mesmo (antes mandava importar pela página do Bling). Lista \"ativos no Bling fora do MdV\" (estoque mexido no Bling, webhook) com clique para conferir (entrada-bling-ativo-v1).",
+  "summary": "Entrada: \"Preço no site\" virou \"Preço de compra (site do fornecedor)\" e \"Preço de venda\" virou \"Preço de venda no MdV\"; a tela pede o preço de compra antes de concluir (entrada-precos-v1). Preço de compra também vem do Bling quando o lote não tem o produto (fornecedor do produto: só preço de compra, nunca o de custo, que já tem os 10%). A API do Bling não devolve o preço do lançamento de estoque.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -119,17 +119,15 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/entradaConferenciaServer.cjs",
-    "services/entradaConferencia.ts",
     "components/entrada/ConferenciaBlingPanel.tsx",
     "tmp-tests/entrada-ean.test.cjs",
-    "tmp-tests/entrada-conferencia.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1216-entrada-bling-ativo.md"
+    "docs/versoes/2026-12-16-v1.2.1217-entrada-precos.md"
   ],
   "validations": [
-    "entrada-ean + entrada-conferencia 24/24",
-    "LEY-181F (6920250723082) ativo no Bling, fora do MdV: 25 produtos do Bling com estoque mexido e fora do MdV no inbox"
+    "entrada-ean + entrada-conferencia 26/26",
+    "API do Bling: estoques, estoques/movimentacoes, estoques/lancamentos e produtos/{id}/estoques = 404; webhook de estoque sem preço"
   ],
   "site_release": {
     "status": "publicada",
@@ -316,7 +314,7 @@
     "version": "1.119.0",
     "note": "cert-caixa-v1: a Cida lê o número da caixa no Bling e confere a Anatel na base oficial."
   },
-  "previous_release": "v1.2.1215-entrada-ean (site + API).",
+  "previous_release": "v1.2.1216-entrada-bling-ativo (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

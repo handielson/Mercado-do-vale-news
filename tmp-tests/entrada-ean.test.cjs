@@ -64,3 +64,20 @@ test('entrada-bling-ativo-v1: lista os ativos no Bling que tiveram estoque mexid
   assert.deepEqual(r.itens.map((x) => x.sku), ['LEY-181F', 'CA-1']);
   assert.match(fs.readFileSync('components/entrada/ConferenciaBlingPanel.tsx', 'utf8'), /ativo\(s\) no Bling fora do MdV/);
 });
+
+test('entrada-precos-v1: os dois preços com nome claro e a tela pede o preço de compra antes de concluir', () => {
+  const s = fs.readFileSync('components/entrada/ConferenciaBlingPanel.tsx', 'utf8');
+  assert.match(s, /Preço de compra \(site do fornecedor\)<input inputMode="decimal" value=\{l\.precoSite\}/);
+  assert.match(s, /Preço de venda no MdV<input/);
+  assert.match(s, /Informe o preço de compra de \$\{l\.sku\}/);
+});
+
+test('entrada-precos-v1: sem o produto no lote, o preço de compra vem do Bling (nunca o preço de custo, que já tem os 10%)', async () => {
+  const { api } = montar({ bling: {
+    'produtos?codigos[]=LEY-181F': { data: [{ id: 7, codigo: 'LEY-181F' }] },
+    'produtos/fornecedores?idProduto=7': { data: [{ padrao: false, precoCompra: 0, precoCusto: 11 }, { padrao: true, precoCompra: 9.5, precoCusto: 10.45 }] },
+    'produtos/7': { data: { id: 7, codigo: 'LEY-181F', nome: 'Mouse', situacao: 'A', formato: 'S', preco: 24.9, fornecedor: { precoCompra: 0, precoCusto: 10.45 } } },
+    'estoques': { data: [{ saldoFisicoTotal: 5 }] }, 'categorias': { data: {} } } });
+  const r = await api.buscar({ codigo: 'LEY-181F' });
+  assert.equal(r.produto.precoSiteCents, 950); assert.equal(r.produto.precoVendaCents, 2490);
+});

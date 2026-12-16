@@ -195,6 +195,17 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     cacheFora = { em: Date.now(), v };
     return v;
   }
+  /** entrada-precos-v1 (dono: "coloque preço de compra, mais esse preço está no bling"; "coloque o preço de compra, pois o de custo ...
+   *  estou colocando lá com os 10% do imposto"): só o PREÇO DE COMPRA do fornecedor no Bling (nunca o preço de custo), em centavos.
+   *  Vem do detalhe (fornecedor.precoCompra) ou do vínculo produto × fornecedor (GET produtos/fornecedores?idProduto=; o padrão primeiro). */
+  const compraDe = (f) => (Number(f?.precoCompra) > 0 ? Math.round(Number(f.precoCompra) * 100) : null);
+  async function compraBling(x) {
+    if (!x?.id) return null;
+    const doDetalhe = compraDe(x.fornecedor) || compraDe(x); if (doDetalhe) return doDetalhe;
+    const r = await chamar(() => bling.get(`produtos/fornecedores?idProduto=${encodeURIComponent(x.id)}`));
+    const l = ok(r) && Array.isArray(r.json?.data) ? r.json.data : [];
+    return compraDe(l.find((f) => f?.padrao && compraDe(f))) || compraDe(l.find((f) => compraDe(f))) || null;
+  }
   async function saldoBling(id) {
     const r = await chamar(() => bling.get(`estoques/saldos?idsProdutos[]=${id}`));
     return ok(r) ? Number(r.json?.data?.[0]?.saldoFisicoTotal ?? 0) || 0 : null;
@@ -227,9 +238,9 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       produto: {
         blingId: d.id, sku: d.codigo, nome: d.nome, marca: txt(d.marca, 60) || null, ncm: d.tributacao?.ncm || null, foto,
         situacao: d.situacao, preCadastro: /aguardando confer[eê]ncia/i.test(String(d.observacoes || '')), origem,
-        formato: d.formato, variacoes: (d.variacoes || []).map((v) => ({ blingId: v.id, sku: v.codigo, nome: v.nome, precoSiteCents: precoSiteDoLote(lote, v.codigo) })),
+        formato: d.formato, variacoes: await Promise.all((d.variacoes || []).map(async (v) => ({ blingId: v.id, sku: v.codigo, nome: v.nome, precoSiteCents: precoSiteDoLote(lote, v.codigo) || (await compraBling(v)) }))),
         precoVendaCents: Math.round(Number(d.preco || 0) * 100) || null, pesoKg: Number(d.pesoBruto) || null, ean: d.gtin || null,
-        precoSiteCents: precoSiteDoLote(lote, d.codigo),
+        precoSiteCents: precoSiteDoLote(lote, d.codigo) || (await compraBling(d)), // entrada-precos-v1: sem o lote, o preço de compra do Bling
         estoqueBling: await saldoBling(d.id),
         ...(d.variacaoEan ? { variacaoEan: d.variacaoEan } : {}), // entrada-ean-v1: a variação dona do EAN
       },
