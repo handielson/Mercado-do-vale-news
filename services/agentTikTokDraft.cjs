@@ -324,6 +324,22 @@ function createAgentTikTok({ pool, tiktok, armazens, listagem, comAtributos, inj
     return { ativos, reprovados, emRevisao };
   }
 
+  // video-plataformas-v1: o produto tem vídeo no TikTok? GET /agent/monitor/tiktok/videos?ids=<tiktok_product_id>,... (só leitura, cache 6 h)
+  const cacheVideoTk = new Map();
+  async function videos(query = {}) {
+    const ids = [...new Set(String(query.ids || '').split(',').map((s) => s.trim()).filter((s) => /^\d{5,25}$/.test(s)))].slice(0, 20);
+    const out = {};
+    await Promise.all(ids.map(async (id) => {
+      const c = cacheVideoTk.get(id);
+      if (c && now() - c.em < 6 * 3600e3) { out[id] = c.v; return; }
+      try {
+        const d = (await tiktok({ method: 'GET', pathname: `/product/202309/products/${encodeURIComponent(id)}`, query: { locale: 'pt-BR' } }))?.data || {};
+        const v = !!(d.video && (d.video.id || d.video.url)); cacheVideoTk.set(id, { em: now(), v }); out[id] = v;
+      } catch { out[id] = null; }
+    }));
+    return { itens: out };
+  }
+
   async function resumo() {
     const st = await q('SELECT status, COUNT(*) AS n FROM tiktok_shop_products GROUP BY status');
     return { porStatus: Object.fromEntries(st.map((x) => [String(x.status || 'SEM'), Number(x.n)])) };
@@ -346,9 +362,10 @@ function createAgentTikTok({ pool, tiktok, armazens, listagem, comAtributos, inj
     fastify.post('/agent/monitor/tiktok/publicar', rota(publicar, 'body'));
     fastify.get('/agent/monitor/tiktok/acompanhar', rota(acompanhar, 'query'));
     fastify.get('/agent/monitor/tiktok/resumo', rota(resumo, 'query'));
+    fastify.get('/agent/monitor/tiktok/videos', rota(videos, 'query')); // video-plataformas-v1
     ensure().catch((e) => logger.warn?.(`[${MARK}] tabela:`, txt(e?.message || e, 120)));
   }
-  return { candidatos, base, categoria, publicar, acompanhar, resumo, register, ensure };
+  return { candidatos, base, categoria, publicar, acompanhar, resumo, videos, register, ensure };
 }
 
 module.exports = { MARK, createAgentTikTok, motivosReprovacao, atributosDaCategoria, escolhasParaApi, situacaoDoVinculo };

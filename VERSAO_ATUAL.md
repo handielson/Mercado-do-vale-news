@@ -1,3 +1,7 @@
+## v1.2.1211-video-plataformas — 2026-12-16
+- Janela de progresso do produto: linha 🎬 vídeo embaixo de Shopee M, Shopee G, Mercado Livre e TikTok (tem, sem, recusado, vai junto).
+- Mercado Livre: link "postar o vídeo no ML" (abre o envio do clip do anúncio) e "baixar o vídeo" do cadastro.
+
 ## v1.2.1210-motivo-plataforma — 2026-12-16
 - Card do produto: cada plataforma diz por que ainda não postou (proposta esperando você, erro na publicação, fora por margem/Anatel, ou ainda não chegou a vez na fila).
 - Vídeo: sem vídeo fica azul (a Vivi monta sozinha); amarelo só quando faltam fotos para ela.

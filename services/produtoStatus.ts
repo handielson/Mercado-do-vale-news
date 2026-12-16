@@ -10,6 +10,9 @@ export interface PassoStatus { id: string; texto: string; estado: EstadoPasso; d
 export function corNotaSeo(nota: number): string {
     return nota >= 85 ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : nota >= 70 ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-rose-100 text-rose-800 border-rose-200';
 }
+// video-plataformas-v1: vídeo em cada plataforma (aberto só na janela de progresso; o ML vem com o link para postar o clip)
+export interface VideoPlataforma { estado: EstadoPasso; det: string; links?: Array<{ texto: string; url: string }> }
+export type VideosPlataformas = Partial<Record<'shopee_m' | 'shopee_g' | 'ml' | 'tiktok', VideoPlataforma>>;
 export interface StatusProduto { sku: string; cor: CorStatus; passos: PassoStatus[] }
 
 const T = { timeoutMs: 60000 };
@@ -48,6 +51,7 @@ export function statusDoProduto(id: string, { fresco = false } = {}): Promise<St
 export const produtoStatusService = {
     acao: (productId: string, acao: 'descricao' | 'midia') =>
         vpsClient.post<{ ok: boolean; acao: string; fotos?: number; video?: string; videoErro?: string }>('/admin/produtos/acao', { productId, acao }, { timeoutMs: 175000 }),
+    videos: (productId: string) => vpsClient.post<{ video: VideosPlataformas | null }>('/admin/produtos/videos', { productId }, T),
     lojas: (ids: string[]) => vpsClient.post<{ itens: Record<string, Array<'M' | 'G'>> }>('/admin/produtos/lojas', { ids }, T),
 };
 

@@ -1,19 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Copy, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { PassoStatus, corDe, logDoProduto, produtoStatusService } from '../../services/produtoStatus';
+import { PassoStatus, VideosPlataformas, corDe, logDoProduto, produtoStatusService } from '../../services/produtoStatus';
 
 // produto-status-v1 (dono, 15/12/2026): progresso do produto com ✅/⚠️/❌/⏳, o porquê, log copiável e os botões
 // (ajustar descrição, puxar fotos e vídeo, postar na Shopee M e G, Mercado Livre, TikTok).
 export const COR_CLASSE: Record<string, string> = { verde: 'bg-emerald-500', amarelo: 'bg-amber-400', vermelho: 'bg-red-500', azul: 'bg-blue-500' };
 export const COR_TEXTO: Record<string, string> = { verde: 'Completo', amarelo: 'Falta alguma coisa', vermelho: 'Com erro', azul: 'Em andamento' };
 const ICONE: Record<string, string> = { ok: '✅', aviso: '⚠️', erro: '❌', fazendo: '⏳' };
+const PLATAFORMAS = ['shopee_m', 'shopee_g', 'ml', 'tiktok'];
 
 export const ProdutoStatusModal: React.FC<{
     aberto: boolean; onFechar: () => void; productId: string; sku: string; nome: string; passos: PassoStatus[];
     onAtualizar: () => void; onShopee: (e: React.MouseEvent) => void; onTikTok: () => void; mlHref: string;
 }> = ({ aberto, onFechar, productId, sku, nome, passos, onAtualizar, onShopee, onTikTok, mlHref }) => {
     const [rodando, setRodando] = useState('');
+    const [videos, setVideos] = useState<VideosPlataformas | null>(null);
+    const [lendoVideos, setLendoVideos] = useState(false);
+    useEffect(() => { // video-plataformas-v1: lê o vídeo de cada anúncio quando a janela abre
+        if (!aberto) return;
+        let vivo = true; setLendoVideos(true);
+        produtoStatusService.videos(productId).then(r => { if (vivo) setVideos(r.video || null); }).catch(() => { if (vivo) setVideos(null); }).finally(() => { if (vivo) setLendoVideos(false); });
+        return () => { vivo = false; };
+    }, [aberto, productId]);
     if (!aberto) return null;
     const cor = corDe(passos);
     const copiar = async (t: string) => { try { await navigator.clipboard.writeText(t); toast.success('Copiado'); } catch { toast.error('Não consegui copiar'); } };
@@ -38,6 +47,15 @@ export const ProdutoStatusModal: React.FC<{
                     {passos.map(x => (
                         <li key={x.id} className={x.estado === 'erro' ? 'text-red-700' : x.estado === 'aviso' ? 'text-amber-800' : ''}>
                             {ICONE[x.estado]} <b>{x.texto}</b>{x.det ? <span className="text-slate-600"> · {x.det}</span> : null}
+                            {PLATAFORMAS.includes(x.id) && (videos?.[x.id as keyof VideosPlataformas] ? (() => {
+                                const v = videos[x.id as keyof VideosPlataformas]!;
+                                return (
+                                    <div className={`ml-6 text-xs ${v.estado === 'erro' ? 'text-red-700' : v.estado === 'aviso' ? 'text-amber-800' : 'text-slate-600'}`} data-testid={`video-${x.id}`}>
+                                        🎬 vídeo: {ICONE[v.estado]} {v.det}
+                                        {(v.links || []).map(l => <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="ml-2 font-medium text-blue-700 underline">{l.texto}</a>)}
+                                    </div>
+                                );
+                            })() : lendoVideos ? <div className="ml-6 text-xs text-slate-400">🎬 vídeo: conferindo…</div> : null)}
                             {x.log && (
                                 <div className="mt-1 flex items-start gap-2 rounded bg-red-50 p-2 text-xs text-red-800">
                                     <pre className="flex-1 whitespace-pre-wrap break-all">{x.log}</pre>

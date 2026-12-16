@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1210-motivo-plataforma",
+  "version": "v1.2.1211-video-plataformas",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1210-motivo-plataforma",
-  "release_vps": "/var/www/mdv-site/releases/20261216-141154-v1210-motivo-plataforma",
+  "tag": "v1.2.1211-video-plataformas",
+  "release_vps": "/var/www/mdv-site/releases/20261216-143531-v1211-video-plataformas",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Card do produto diz o motivo de cada plataforma (situacao-equipe-v1): proposta esperando o dono, erro na publicação, fora por margem/Anatel ou \"ainda não chegou a vez\" (fila pelos mais vendidos). Vídeo sem link fica azul: a Vivi monta sozinha (amarelo só sem 2 fotos). Shopee aprovada com erro na publicação volta para a fila depois de 1 h (painel 1.117.0; LEY-28 entrou na G).",
+  "summary": "Janela de progresso: 🎬 vídeo em cada plataforma (Shopee M/G pelo video_info, ML pela nota do anúncio, TikTok pelo produto). No ML, link para postar o clip do anúncio na Central de vendedores e para baixar o vídeo do cadastro (video-plataformas-v1).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -110,22 +110,25 @@
     "ml_preco_abaixo": "147 anúncios do ML ficam abaixo de 20% com e sem Flex (maioria preço menor que o custo, ex. capinhas R$ 19,99 com custo R$ 25): corrigir preço no ML (Paulo/reajuste) ou o custo no cadastro.",
     "ml_pausados_sem_vinculo": "8 anúncios do ML pausados com estoque e sem vínculo no MdV (Power Bank 50.000, Kit 24 Canetas, Cabo Mini Starlink, Mini Caixa Bluetooth, Suporte Flange Lnbf, Câmera It-blue, Caixa de Som com Alça, Kit 10 Sacos a Vácuo): vincular antes de reativar.",
     "shopee_gtin_00": "16/12 (Nº 2421): 16 anúncios ficaram SEM GTIN na Shopee (lista /root/gtin-scan-backup-20261216.json na VPS). EAN repetido no MdV (não mexido, regra do EAN): 7900016810705 (FBG-7099 e INIUDC4TPCVRM), 7898125805524 (CSPX7VE e CSPX7P5GE na Shopee). Achar o GTIN oficial e voltar.",
-    "video_economico": "495 produtos ativos sem vídeo em 16/12; a Vivi faz 6 a cada 30 min (~12 por hora). Desligar: escritorio-config.json → videoEconomico.ligado = false. Flow/Veo (premium) ainda não implantado."
+    "video_economico": "495 produtos ativos sem vídeo em 16/12; a Vivi faz 6 a cada 30 min (~12 por hora). Desligar: escritorio-config.json → videoEconomico.ligado = false. Flow/Veo (premium) ainda não implantado.",
+    "tiktok_video_equipe": "A equipe do TikTok (painel 1.113.0) publica só com fotos: o vídeo do cadastro ainda não vai junto (precisa do upload de vídeo da API do TikTok).",
+    "ml_clip_400": "Parte dos anúncios do ML responde 400 em /item/{id}/performance: a janela mostra \"não consegui conferir\" com o link de postar."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/entradaConferenciaServer.cjs",
-    "components/products/ProductCard.tsx",
-    "tmp-tests/entrada-conferencia.test.cjs",
-    "tmp-tests/seo-nota.test.cjs",
+    "services/agentShopeeDraft.cjs",
+    "services/agentTikTokDraft.cjs",
+    "services/produtoStatus.ts",
+    "components/products/ProdutoStatusModal.tsx",
+    "tmp-tests/video-plataformas.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1210-motivo-plataforma.md"
+    "docs/versoes/2026-12-16-v1.2.1211-video-plataformas.md"
   ],
   "validations": [
-    "entrada-conferencia + seo-nota 21/21",
-    "painel 944/944",
-    "LEY-28: #908 publicada na Shopee G (item 58225674386)"
+    "video-plataformas 4/4, entrada-conferencia + seo-nota + agent-tiktok 26/26, agent-shopee 26/26",
+    "rotas conferidas na VPS: LEY-28 sem vídeo na M e na G; TikTok ativos com vídeo; ML nao-tem/desconhecido"
   ],
   "site_release": {
     "status": "publicada",
@@ -312,7 +315,7 @@
     "version": "1.117.0",
     "note": "situacao-equipe-v1: POST /api/equipe/situacao; Shopee aprovada com erro na publicação volta à fila depois de 1 h."
   },
-  "previous_release": "v1.2.1209-video-economico (API).",
+  "previous_release": "v1.2.1210-motivo-plataforma (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

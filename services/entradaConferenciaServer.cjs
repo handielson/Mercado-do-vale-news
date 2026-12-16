@@ -512,6 +512,68 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     for (const r of ml) { const o = out.get(dono.get(String(r.product_id))); if (!o) continue; o.ML = true; if (r.last_error && String(r.last_error).trim()) o.mlErro = String(r.last_error).slice(0, 2000); }
     return out;
   }
+  // video-plataformas-v1 (dono, 16/12/2026: "em cada plataforma coloque o status do video e no mercado livre, coloque o link para postar"):
+  // POST /admin/produtos/videos {productId} → vídeo em cada anúncio (Shopee M/G, ML, TikTok). Lê pelas rotas da equipe (inject, só GET).
+  // O ML não aceita vídeo pela API: o link abre o envio do clip do anúncio na Central de vendedores, e o outro baixa o vídeo do cadastro.
+  let appRef = null;
+  async function interno(url) {
+    if (!appRef) return null;
+    try {
+      const r = await appRef.inject({ method: 'GET', url, headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') } });
+      return r.statusCode === 200 ? JSON.parse(r.body) : null;
+    } catch { return null; }
+  }
+  const linkClipMl = (itemId) => `https://vendedores.mercadolivre.com.br/video/creator/upload?item_id=${encodeURIComponent(itemId)}`;
+  function videoDaShopee(lista, res, videoMdv) {
+    if (!lista.length) return null;
+    const v = lista.map((k) => res?.[k]);
+    if (v.some((x) => x === true)) return { estado: 'ok', det: 'tem vídeo' };
+    if (v.every((x) => x === false)) return { estado: 'aviso', det: videoMdv ? 'sem vídeo (o vídeo do cadastro ainda não foi para este anúncio)' : 'sem vídeo (o cadastro também não tem)' };
+    return { estado: 'fazendo', det: 'não consegui conferir agora' };
+  }
+  function videoDoMl(itens, clips, videoMdv) {
+    const baixar = videoMdv ? [{ texto: 'baixar o vídeo', url: videoMdv }] : [];
+    if (!itens.length) return { estado: 'fazendo', det: 'o vídeo é postado depois que o anúncio sair (o ML não aceita vídeo pela API)' };
+    const c = itens.map((i) => ({ itemId: i, ...(clips[i] || {}) }));
+    if (c.some((x) => x.estado === 'tem')) return { estado: 'ok', det: 'tem vídeo' };
+    const alvo = c[0].itemId; const links = [{ texto: 'postar o vídeo no ML', url: linkClipMl(alvo) }, ...baixar];
+    const rec = c.find((x) => x.estado === 'recusado');
+    if (rec) return { estado: 'erro', det: `o ML recusou o vídeo: ${txt(rec.motivo, 200) || 'sem motivo'}`, links: [{ texto: 'postar outro vídeo', url: linkClipMl(rec.itemId) }, ...baixar] };
+    if (c.every((x) => x.estado === 'nao-tem')) return { estado: 'aviso', det: videoMdv ? 'sem vídeo: poste pelo link (o ML só aceita pela Central de vendedores)' : 'sem vídeo (o cadastro também não tem)', links };
+    return { estado: 'fazendo', det: 'não consegui conferir agora (o ML demora até 48 h para mostrar o vídeo novo)', links };
+  }
+  async function videosPlataformas(b = {}) {
+    const id = txt(b.productId, 36);
+    if (!id) throw Object.assign(new Error('Informe o productId.'), { statusCode: 400 });
+    const fam = await q('SELECT id, video_url, marketing_video_url FROM products WHERE id = ? OR parent_id = ?', [id, id]);
+    const ids = fam.map((r) => String(r.id));
+    if (!ids.length) return { video: null };
+    const ph = ids.map(() => '?').join(',');
+    const videoMdv = fam.map((r) => String(r.video_url || r.marketing_video_url || '').trim()).find((u) => /^https:\/\//.test(u)) || null;
+    const sp = await q(`SELECT connection_id, shopee_item_id FROM shopee_products WHERE shopee_item_id > 0 AND COALESCE(status,'') <> 'deleted' AND product_id IN (${ph})`, ids);
+    const ml = await q(`SELECT DISTINCT item_id FROM mercado_livre_products WHERE product_id IN (${ph}) AND item_id LIKE 'MLB%'`, ids);
+    let tk = []; try { tk = await q(`SELECT DISTINCT tiktok_product_id FROM tiktok_shop_products WHERE product_id IN (${ph}) AND status IN ('ACTIVATE','PENDING') AND tiktok_product_id <> ''`, ids); } catch {}
+    const chave = (r) => `${String(r.connection_id || 'primary')}:${r.shopee_item_id}`;
+    const M = [...new Set(sp.filter((r) => String(r.connection_id || 'primary') === 'primary').map(chave))];
+    const G = [...new Set(sp.filter((r) => String(r.connection_id || 'primary') !== 'primary').map(chave))];
+    const mlIds = ml.map((r) => String(r.item_id)).slice(0, 3);
+    const tkIds = tk.map((r) => String(r.tiktok_product_id)).slice(0, 5);
+    const [shop, tik, ...clips] = await Promise.all([
+      M.length || G.length ? interno(`/agent/monitor/shopee/videos?itens=${encodeURIComponent([...M, ...G].join(','))}`) : null,
+      tkIds.length ? interno(`/agent/monitor/tiktok/videos?ids=${encodeURIComponent(tkIds.join(','))}`) : null,
+      ...mlIds.map((i) => interno(`/agent/monitor/ml/clip?itemId=${encodeURIComponent(i)}`)),
+    ]);
+    const naoPostado = { estado: 'fazendo', det: videoMdv ? 'vai junto quando o anúncio sair' : 'o cadastro ainda não tem vídeo (a Vivi monta)' };
+    const tkV = tik?.itens || {};
+    return { video: {
+      shopee_m: videoDaShopee(M, shop?.itens, videoMdv) || naoPostado,
+      shopee_g: videoDaShopee(G, shop?.itens, videoMdv) || naoPostado,
+      ml: videoDoMl(mlIds, Object.fromEntries(mlIds.map((i, n) => [i, clips[n] || {}])), videoMdv),
+      tiktok: !tkIds.length ? { estado: 'fazendo', det: 'o vídeo ainda não vai junto pela equipe do TikTok (só as fotos)' }
+        : tkIds.some((i) => tkV[i] === true) ? { estado: 'ok', det: 'tem vídeo' }
+        : tkIds.every((i) => tkV[i] === false) ? { estado: 'aviso', det: 'sem vídeo no TikTok' } : { estado: 'fazendo', det: 'não consegui conferir agora' },
+    } };
+  }
   async function lojas(b = {}) {
     const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => txt(x, 36)).filter(Boolean))].slice(0, 400);
     const m = await lojasDe(ids);
@@ -752,6 +814,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   }
   function register(fastify, { requireAdminBearerToken, getAuth } = {}) {
     if (!process.env.MDV_TESTE && !register.vigia) { register.vigia = setInterval(() => { viviVigia().catch(() => {}); }, 30 * 60 * 1000); register.vigia.unref?.(); }
+    appRef = fastify; // video-plataformas-v1
     const opts = requireAdminBearerToken ? { preHandler: requireAdminBearerToken } : {};
     const quem = async (req) => { try { const a = getAuth ? await getAuth(req) : null; return a?.customerId ? `admin ${a.customerId}` : 'admin'; } catch { return 'admin'; } };
     const responder = (fn) => async (req, reply) => {
@@ -769,6 +832,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/admin/entrada/conferencia/midia', opts, responder((req) => midiaCanva(req.body || {})));
     fastify.post('/admin/produtos/status', opts, responder((req) => statusProdutos(req.body || {})));
     fastify.post('/admin/produtos/lojas', opts, responder((req) => lojas(req.body || {})));
+    fastify.post('/admin/produtos/videos', opts, responder((req) => videosPlataformas(req.body || {}))); // video-plataformas-v1
     fastify.post('/admin/produtos/acao', opts, responder(async (req) => acaoProduto(req.body || {}, await quem(req))));
     fastify.post('/admin/produtos/kits/descricoes', opts, responder((req) => refazerKits(req.body || {})));
     fastify.get('/admin/entrada/rolo', opts, responder((req) => rolo(req.query || {})));
@@ -781,7 +845,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/video/produto', agente((req) => gravarVideoEconomico(req.body || {}))); // vivi-video-economico-v1
   }
 
-  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
+  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
 // vivi-video-economico-v1: até 3 vantagens da descrição (lista depois de "Vantagens"/"Destaques"; senão as 3 primeiras da lista). Pura.

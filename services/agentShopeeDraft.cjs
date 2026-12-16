@@ -1016,6 +1016,34 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     return { productId: id, publicados, erros: erros.filter((x) => !ok.has(x.conta)), pulados: [], semVideo: [] };
   }
 
+  // video-plataformas-v1 (dono, 16/12/2026: "em cada plataforma coloque o status do video"): o anúncio tem vídeo na Shopee?
+  // GET /agent/monitor/shopee/videos?itens=conta:itemId,... → { itens: { 'conta:itemId': true | false | null } } (só leitura, cache 6 h)
+  const cacheVideoItem = new Map();
+  async function videosDosItens(query = {}) {
+    const pares = [...new Set(String(query.itens || '').split(',').map((s) => s.trim()).filter((s) => /^[\w-]{1,60}:\d{3,20}$/.test(s)))].slice(0, 60);
+    const out = {}; const falta = new Map();
+    for (const k of pares) {
+      const c = cacheVideoItem.get(k);
+      if (c && now() - c.em < 6 * 3600e3) { out[k] = c.v; continue; }
+      const [conta, item] = k.split(':');
+      if (!falta.has(conta)) falta.set(conta, []);
+      falta.get(conta).push(item);
+    }
+    for (const [conta, ids] of falta) {
+      for (let i = 0; i < ids.length; i += 50) {
+        const parte = ids.slice(i, i + 50); let lista = [];
+        try { lista = (await shopee(conta, 'GET', '/api/v2/product/get_item_base_info', { item_id_list: parte.join(',') }))?.response?.item_list || []; } catch {}
+        for (const it of lista) {
+          const k = `${conta}:${it.item_id}`; const v = Array.isArray(it.video_info) && it.video_info.length > 0;
+          cacheVideoItem.set(k, { em: now(), v }); out[k] = v;
+        }
+        for (const id of parte) if (!(`${conta}:${id}` in out)) out[`${conta}:${id}`] = null;
+      }
+    }
+    if (cacheVideoItem.size > 5000) cacheVideoItem.delete(cacheVideoItem.keys().next().value);
+    return { itens: out };
+  }
+
   function register(fastify, { authorize }) {
     app = fastify;
     const rota = (fn, de) => async (req, reply) => {
@@ -1035,6 +1063,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.post('/agent/monitor/shopee/publicar', rota(publicar, 'body'));
     fastify.get('/agent/monitor/shopee/publicacoes', rota(publicacoes, 'query'));
     fastify.post('/agent/monitor/shopee/video', rota(videoEmAnuncios, 'body'));
+    fastify.get('/agent/monitor/shopee/videos', rota(videosDosItens, 'query')); // video-plataformas-v1
     fastify.get('/agent/monitor/shopee/kit/base', rota(kitBase, 'query'));
     fastify.get('/agent/monitor/shopee/kit/candidatos', rota(async (x) => ({ itens: await kitCandidatos(x) }), 'query'));
     fastify.post('/agent/monitor/shopee/kit/publicar', rota(publicarKit, 'body'));
@@ -1045,7 +1074,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/sku-vivo', rota(skuVivo, 'query')); // shopee-sku-vivo-v1
     fastify.get('/agent/monitor/plataformas/comunicados', rota(comunicados, 'query')); // plataformas-comunicados-v1
   }
-  return { contas, candidatos, base, categoria, folha, ehFolha, inmetroNaoAplica, opcaoInmetroNA, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
+  return { videosDosItens, contas, candidatos, base, categoria, folha, ehFolha, inmetroNaoAplica, opcaoInmetroNA, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
 }
 
 module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };
