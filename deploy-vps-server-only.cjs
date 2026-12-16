@@ -1084,6 +1084,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // agent-tiktok-v1 (16/12/2026): rotas da equipe de anúncios para o TikTok Shop
+  if (process.argv.includes('--agent-tiktok-only') || process.argv.includes('--agent-tiktok-check')) {
+    await require('./scripts/deploy-agent-tiktok.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--agent-tiktok-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // agent-shopee-v1 (09/12/2026): rotas da equipe de anúncios para a Shopee (as duas contas)
   if (process.argv.includes('--agent-shopee-only') || process.argv.includes('--agent-shopee-check')) {
     await require('./scripts/deploy-agent-shopee.cjs').deploy({appDir,apiProc,exec,root:__dirname,

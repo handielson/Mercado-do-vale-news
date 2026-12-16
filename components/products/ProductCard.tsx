@@ -395,7 +395,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
     const passosComTikTok: PassoStatus[] | null = statusPassos ? [...statusPassos, {
         id: 'tiktok', texto: 'TikTok',
         estado: isTikTokSynced ? 'ok' : 'fazendo',
-        det: isTikTokSynced ? 'postado' : isTikTokPending ? 'em análise no TikTok' : hasTikTokLink ? 'rascunho vinculado: a equipe do TikTok vai publicar' : 'na fila: a equipe do TikTok vai postar (equipe em montagem)',
+        det: isTikTokSynced ? 'postado' : isTikTokPending ? 'em análise no TikTok' : hasTikTokLink ? 'rascunho vinculado: a equipe do TikTok vai publicar' : 'na fila: a Sabrina da Seleção escolhe e a Lia do Lançamento publica no TikTok',
     }] : null;
     const corStatus = passosComTikTok ? corDe(passosComTikTok) : null;
 

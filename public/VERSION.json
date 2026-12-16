@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1204-venda-link",
+  "version": "v1.2.1205-tiktok-equipe",
   "date": "2026-12-16",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1204-venda-link",
-  "release_vps": "/var/www/mdv-site/releases/20261216-103400-v1204-venda-link",
+  "tag": "v1.2.1205-tiktok-equipe",
+  "release_vps": "/var/www/mdv-site/releases/20261216-084131-v1205-tiktok-equipe",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Aviso de nova venda no admin: o 'Ver no sistema' abre a própria venda (PDV ?sale=, Shopee/TikTok em Vendas ?pedido= com o detalhe aberto, loja online com a busca no pedido). Antes ia para a configuração da Shopee/TikTok.",
+  "summary": "Equipe de anúncios no TikTok Shop (agent-tiktok-v1): rotas /agent/monitor/tiktok/* (candidatos, base, categoria, publicar, acompanhar, resumo) para o painel 1.113.0 (mesma equipe da Shopee + 🎵 Tiago do TikTok). Card: TikTok sem anúncio = 'na fila: a Sabrina escolhe e a Lia publica'.",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -106,22 +106,25 @@
     "shopee_kits_cores": "Famílias de kits criadas no Bling e no MdV em 10/12 (9 pais, 42 cores). Publicar na Shopee por POST /agent/monitor/shopee/kit/familia/publicar {parentId}; os soltos sem venda saem antes (trava contra duplicado).",
     "rolo_p50_loja": "Rolo da P50 da loja começa sem contagem: o dono clica em \"Troquei o rolo\" ou \"Ajustar: restam N\" na Entrada.",
     "ml_flex_producao": "ML Flex (GLAMIR): 896 de 902 ativos com Flex em 15/12; 6 com prazo de produção (kits de Natal e réguas personalizadas) ficam fora por decisão do dono.",
-    "tiktok_equipe": "Equipe do TikTok (publicar como a da Shopee) aprovada e não montada: o card mostra 'na fila: equipe em montagem'.",
+    "tiktok_equipe": "Equipe do TikTok LIGADA em 16/12 (painel 1.113.0, teto 10/dia, 3 propostas esperando). 5 reprovados por Anatel sem número ficam fora até a Cida achar (data/tiktok.json semCertificado). Desligar: node ~/painel-servidor/scripts/tiktok.js desligar.",
     "ml_preco_abaixo": "147 anúncios do ML ficam abaixo de 20% com e sem Flex (maioria preço menor que o custo, ex. capinhas R$ 19,99 com custo R$ 25): corrigir preço no ML (Paulo/reajuste) ou o custo no cadastro.",
     "ml_pausados_sem_vinculo": "8 anúncios do ML pausados com estoque e sem vínculo no MdV (Power Bank 50.000, Kit 24 Canetas, Cabo Mini Starlink, Mini Caixa Bluetooth, Suporte Flange Lnbf, Câmera It-blue, Caixa de Som com Alça, Kit 10 Sacos a Vácuo): vincular antes de reativar."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "components/admin/SaleAlerts.tsx",
-    "pages/admin/sales/SalesPage.tsx",
-    "pages/admin/orders/OnlineOrdersPage.tsx",
-    "tmp-tests/venda-link-static.test.mjs",
+    "services/agentTikTokDraft.cjs",
+    "scripts/deploy-agent-tiktok.cjs",
+    "deploy-vps-server-only.cjs",
+    "tmp-tests/agent-tiktok.test.cjs",
+    "components/products/ProductCard.tsx",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1204-venda-link.md"
+    "docs/versoes/2026-12-16-v1.2.1205-tiktok-equipe.md"
   ],
   "validations": [
-    "venda-link-static 1/1"
+    "agent-tiktok 5/5",
+    "painel 935/935",
+    "rotas conferidas na VPS (resumo, candidatos, base, categoria)"
   ],
   "site_release": {
     "status": "publicada",
@@ -224,7 +227,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "node deploy-vps-server-only.cjs --ncm-auto-only e --pre-cadastro-only (pm2 restart com aviso ao Davi)."
+    "note": "node deploy-vps-server-only.cjs --agent-tiktok-only (bloco agent-tiktok-v1 no server.js de produção, pm2 restart com aviso ao Davi; backup backups/agent-tiktok-*)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -305,10 +308,10 @@
   },
   "painel_release": {
     "status": "publicada",
-    "version": "1.70.1",
-    "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
+    "version": "1.113.0",
+    "note": "Equipe de anúncios no TikTok + 🎵 Tiago do TikTok (revisão a cada 15 min)."
   },
-  "previous_release": "v1.2.1203-shopee-foto-radio (só API).",
+  "previous_release": "v1.2.1204-venda-link (site + release 20261216-103400-v1204-venda-link).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

@@ -1,3 +1,8 @@
+## v1.2.1205-tiktok-equipe — 2026-12-16
+- Equipe de anúncios no TikTok Shop: rotas agent-tiktok-v1 (candidatos, base, categoria, publicar, acompanhar) usadas pelo painel 1.113.0.
+- Rascunho parado/apagado no TikTok é refeito; reprovado volta com o motivo; Anatel/Inmetro sem número fica fora.
+- Card: TikTok sem anúncio mostra quem vai postar (Sabrina escolhe, Lia publica).
+
 ## v1.2.1204-venda-link — 2026-12-16
 - 'Ver no sistema' do aviso de venda abre a venda (PDV, Shopee, TikTok, loja online).
 
