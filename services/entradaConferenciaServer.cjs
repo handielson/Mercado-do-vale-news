@@ -448,6 +448,93 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fetchFn(`${PAINEL()}/api/debora/entrada`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, signal: AbortSignal.timeout(10000) }).catch(() => {});
   }
 
+  // ---------- produto-status-v1 (15/12/2026, dono: ícone no card que muda de cor — verde completo, amarelo faltando, vermelho erro,
+  // azul processando; ao clicar, a lista do progresso com o porquê e o log copiável; vale para todos os produtos).
+  // Também conserta os selos G e M do card (antes o card lia ~4.000 vínculos em 20 pedidos e um pedido com falha apagava todos).
+  const MSG = {
+    bling: 'sem vínculo com o Bling', custo: 'sem custo: a equipe de anúncios não publica sem custo',
+    semFoto: 'sem foto', soBling: 'só a foto do fornecedor (Bling): crie no Canva o design com o SKU no fim do nome e clique em "Puxar fotos e vídeo"',
+    video: 'vídeo não encontrado: crie no Canva um design com "vídeo" e o SKU no fim do nome', curta: 'descrição curta ou do fornecedor: clique em "Ajustar descrição"',
+  };
+  const lista = (v) => { if (Array.isArray(v)) return v; try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
+  const semHtml = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
+  /** Lojas de cada produto (Shopee M/G pelos vínculos e vínculos extras; ML pelos vínculos), com as variações somadas no pai. */
+  async function lojasDe(ids) {
+    const fam = ids.length ? await q(`SELECT id, parent_id FROM products WHERE id IN (${ids.map(() => '?').join(',')}) OR parent_id IN (${ids.map(() => '?').join(',')})`, [...ids, ...ids]) : [];
+    const todos = [...new Set(fam.map((r) => String(r.id)))];
+    const dono = new Map(fam.map((r) => [String(r.id), ids.includes(String(r.id)) ? String(r.id) : String(r.parent_id)]));
+    const out = new Map(ids.map((id) => [id, { M: false, G: false, ML: false, mlErro: null }]));
+    if (!todos.length) return out;
+    const ph = todos.map(() => '?').join(',');
+    const sp = await q(`SELECT product_id, connection_id FROM shopee_products WHERE shopee_item_id > 0 AND COALESCE(status,'') <> 'deleted' AND product_id IN (${ph})`, todos);
+    let ex = []; try { ex = await q(`SELECT product_id, connection_id FROM shopee_stock_extra_links WHERE product_id IN (${ph})`, todos); } catch {}
+    const ml = await q(`SELECT product_id, last_error FROM mercado_livre_products WHERE product_id IN (${ph})`, todos);
+    for (const r of [...sp, ...ex]) { const o = out.get(dono.get(String(r.product_id))); if (o) o[String(r.connection_id || 'primary') === 'primary' ? 'M' : 'G'] = true; }
+    for (const r of ml) { const o = out.get(dono.get(String(r.product_id))); if (!o) continue; o.ML = true; if (r.last_error && String(r.last_error).trim()) o.mlErro = String(r.last_error).slice(0, 2000); }
+    return out;
+  }
+  async function lojas(b = {}) {
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => txt(x, 36)).filter(Boolean))].slice(0, 400);
+    const m = await lojasDe(ids);
+    return { itens: Object.fromEntries([...m].map(([id, o]) => [id, [o.M && 'M', o.G && 'G'].filter(Boolean)])) };
+  }
+  /** Passos de cada produto e a cor do ícone. Pura a partir das linhas (testada). */
+  function passosDoProduto(p, { lojas: l = {}, conf = null, filhos = [] } = {}) {
+    const P = [];
+    const add = (id, texto, estado, det = '', log = '') => P.push({ id, texto, estado, ...(det ? { det } : {}), ...(log ? { log } : {}) });
+    add('bling', 'Bling', p.bling_id ? 'ok' : 'aviso', p.bling_id ? `id ${p.bling_id}` : MSG.bling);
+    add('mdv', 'Cadastro no MdV', 'ok', p.status === 'active' ? 'ativo' : String(p.status || ''));
+    const custoOk = Number(p.price_cost) > 0 || (Number(p.is_parent) === 1 && filhos.length && filhos.every((f) => Number(f.price_cost) > 0));
+    add('custo', 'Custo', custoOk ? 'ok' : 'aviso', custoOk ? '' : MSG.custo);
+    const fotos = [...lista(p.images), ...filhos.flatMap((f) => lista(f.images))].filter((u) => typeof u === 'string' && u);
+    if (!fotos.length && !p.image_url) add('fotos', 'Fotos', 'aviso', MSG.semFoto);
+    else if (fotos.length && fotos.every((u) => /\/bling-/.test(u))) add('fotos', 'Fotos', 'aviso', MSG.soBling);
+    else add('fotos', 'Fotos', 'ok', `${fotos.length || 1} foto(s)`);
+    const video = [p, ...filhos].some((x) => String(x.video_url || x.marketing_video_url || '').trim());
+    add('video', 'Vídeo', video ? 'ok' : 'aviso', video ? '' : MSG.video);
+    const nota = String(conf?.descricao_nota || '');
+    if (conf && !conf.descricao_mdv_em && conf.recente) add('descricao', 'Descrição (Débora)', 'fazendo', 'a Débora está corrigindo');
+    else if (/^pulada:/.test(nota)) add('descricao', 'Descrição (Débora)', 'erro', 'a Débora não conseguiu escrever', nota.replace(/^pulada:\s*/, ''));
+    else if (semHtml(p.description).length < 200) add('descricao', 'Descrição (Débora)', 'aviso', MSG.curta);
+    else add('descricao', 'Descrição (Débora)', 'ok', /^Débora/.test(nota) ? nota : '');
+    add('shopee_m', 'Shopee M', l.M ? 'ok' : 'aviso', l.M ? 'postado' : 'não postado na Shopee M');
+    add('shopee_g', 'Shopee G', l.G ? 'ok' : 'aviso', l.G ? 'postado' : 'não postado na Shopee G');
+    if (l.mlErro) add('ml', 'Mercado Livre', 'erro', 'o anúncio vinculado deu erro na sincronização', l.mlErro);
+    else add('ml', 'Mercado Livre', l.ML ? 'ok' : 'aviso', l.ML ? 'postado' : 'não postado no Mercado Livre');
+    const cor = P.some((x) => x.estado === 'erro') ? 'vermelho' : P.some((x) => x.estado === 'fazendo') ? 'azul' : P.some((x) => x.estado === 'aviso') ? 'amarelo' : 'verde';
+    return { cor, passos: P };
+  }
+  async function statusProdutos(b = {}) {
+    await ensure();
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => txt(x, 36)).filter(Boolean))].slice(0, 200);
+    if (!ids.length) return { itens: {} };
+    const ph = ids.map(() => '?').join(',');
+    const rows = await q(`SELECT id, sku, name, status, bling_id, price_cost, images, image_url, video_url, marketing_video_url, description, is_parent, parent_id FROM products WHERE id IN (${ph})`, ids);
+    const filhos = await q(`SELECT id, parent_id, price_cost, images, video_url, marketing_video_url FROM products WHERE parent_id IN (${ph}) AND status = 'active'`, ids);
+    const confs = await q(`SELECT c.product_id, c.descricao_mdv_em, c.descricao_nota, (c.criado_em > NOW() - INTERVAL 1 DAY) recente FROM entrada_conferencias c
+      JOIN (SELECT product_id, MAX(id) mid FROM entrada_conferencias WHERE product_id IN (${ph}) GROUP BY product_id) u ON u.mid = c.id`, ids);
+    const conf = new Map(confs.map((c) => [String(c.product_id), { ...c, recente: Number(c.recente) === 1 }]));
+    const lj = await lojasDe(ids);
+    const itens = {};
+    for (const p of rows) itens[p.id] = { sku: p.sku, ...passosDoProduto(p, { lojas: lj.get(String(p.id)), conf: conf.get(String(p.id)) || null, filhos: filhos.filter((f) => String(f.parent_id) === String(p.id)) }) };
+    return { itens };
+  }
+  /** Botões do progresso: "Ajustar descrição" (a Débora refaz agora) e "Puxar fotos e vídeo" (a Vivi exporta do Canva). */
+  async function acaoProduto(b = {}, por = '') {
+    await ensure();
+    const productId = txt(b.productId, 36);
+    const [p] = await q('SELECT id, sku FROM products WHERE id=? LIMIT 1', [productId]);
+    if (!p) throw fail('Produto não encontrado.', 404);
+    if (b.acao === 'descricao') {
+      await pool.query(`INSERT INTO entrada_conferencias (sku,bling_id,product_id,preco_site_cents,taxa_frete,custo_cents,preco_venda_cents,peso_kg,ean,lote_id,por)
+        VALUES (?,'',?,0,0,0,0,0,NULL,NULL,?)`, [p.sku, productId, txt(`ajuste da descrição pelo card · ${por}`, 120)]);
+      avisarDebora();
+      return { ok: true, acao: 'descricao' };
+    }
+    if (b.acao === 'midia') return { ok: true, acao: 'midia', ...(await midiaCanva({ productId })) };
+    throw fail('Ação desconhecida.');
+  }
+
   // ---------- rolo-p50-loja-v1 (15/12/2026, dono: "antes de mandar imprimir tem que ver se tem a quantidade de etiqueta para imprimir").
   // A P50 da loja ("P50 Printer", impressão central pelo Lenovo) não tinha contador. Conta = soma das páginas (1 página = 1 etiqueta)
   // dos trabalhos enviados à impressora depois da última troca/ajuste do rolo (tabela central_print_rolls). Sem troca registrada = desconhecido.
@@ -496,6 +583,9 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.get('/admin/entrada/conferencia/lotes', opts, responder(async () => ({ lotes: await lotes() })));
     fastify.post('/admin/entrada/conferencia/lotes', opts, responder(async (req) => ({ lote: await criarLote(req.body || {}) })));
     fastify.post('/admin/entrada/conferencia/midia', opts, responder((req) => midiaCanva(req.body || {})));
+    fastify.post('/admin/produtos/status', opts, responder((req) => statusProdutos(req.body || {})));
+    fastify.post('/admin/produtos/lojas', opts, responder((req) => lojas(req.body || {})));
+    fastify.post('/admin/produtos/acao', opts, responder(async (req) => acaoProduto(req.body || {}, await quem(req))));
     fastify.get('/admin/entrada/rolo', opts, responder((req) => rolo(req.query || {})));
     fastify.post('/admin/entrada/rolo', opts, responder(async (req) => trocarRolo(req.body || {}, await quem(req))));
     const agente = (fn) => responder(async (req) => { if (!chaveAgente(req)) throw fail('chave inválida', 401); return fn(req); });
@@ -503,7 +593,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/entrada/descricao', agente((req) => gravarDescricao(req.body || {})));
   }
 
-  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, register };
+  return { buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, register };
 }
 
 /** Produtos com a descrição da Entrada ainda por fazer (até 1 dia): os candidatos do ML e da Shopee esperam a Débora. */

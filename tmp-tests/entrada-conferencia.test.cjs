@@ -218,3 +218,21 @@ test('collation: product_id da conferência casa com products.id (a falta derrub
   assert.match(s, /product_id CHAR\(36\) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL, preco_site_cents/);
   assert.match(s, /MODIFY product_id CHAR\(36\) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL/);
 });
+
+test('produto-status-v1: passos e cor (verde completo, amarelo faltando, vermelho erro, azul processando)', () => {
+  const { passosDoProduto } = createEntradaConferencia({ pool: { query: async () => [[]] }, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} } });
+  const desc = '<p>' + 'Texto completo do produto. '.repeat(12) + '</p>';
+  const base = { id: 'p1', status: 'active', bling_id: '1', price_cost: 435, images: '["https://x/img-1.png"]', video_url: 'https://videos/x.mp4', description: desc };
+  const tudo = { M: true, G: true, ML: true };
+  assert.equal(passosDoProduto(base, { lojas: tudo }).cor, 'verde');
+  const semVideo = passosDoProduto({ ...base, video_url: null }, { lojas: tudo });
+  assert.equal(semVideo.cor, 'amarelo'); assert.match(semVideo.passos.find((x) => x.id === 'video').det, /vídeo não encontrado/);
+  assert.equal(passosDoProduto({ ...base, images: '["https://x/bling-1-01.jpg"]' }, { lojas: tudo }).passos.find((x) => x.id === 'fotos').estado, 'aviso');
+  assert.equal(passosDoProduto(base, { lojas: tudo, conf: { descricao_mdv_em: null, recente: true } }).cor, 'azul');
+  const erro = passosDoProduto(base, { lojas: { ...tudo, mlErro: 'item.price invalid' } });
+  assert.equal(erro.cor, 'vermelho'); assert.equal(erro.passos.find((x) => x.id === 'ml').log, 'item.price invalid');
+  const pulada = passosDoProduto(base, { lojas: tudo, conf: { descricao_mdv_em: new Date(), descricao_nota: 'pulada: termo proibido' } });
+  assert.equal(pulada.passos.find((x) => x.id === 'descricao').estado, 'erro');
+  const pai = passosDoProduto({ ...base, is_parent: 1, price_cost: 0, images: '[]', image_url: null, video_url: null }, { lojas: tudo, filhos: [{ price_cost: 10, images: '["https://x/img-1.png"]', video_url: 'v' }] });
+  assert.equal(pai.cor, 'verde', 'pai soma o custo, as fotos e o vídeo das variações');
+});

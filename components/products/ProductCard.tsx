@@ -3,6 +3,10 @@ import { ProductConditionBadge } from '../catalog/ProductConditionBadge';
 import React, { useId, useState, useEffect, useRef , type ReactNode } from 'react';
 import { Star, Barcode, ChevronDown, ChevronUp, Copy, Edit, Eye, EyeOff, ImagePlus, MapPin, Package, Trash2, Printer, Power, PowerOff, RefreshCw, Type, Video, VideoOff, Loader2, Tags, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { ProdutoStatusModal, COR_CLASSE, COR_TEXTO } from './ProdutoStatusModal';
+import { statusDoProduto, corDe, type PassoStatus } from '../../services/produtoStatus';
+// produto-status-v1 (dono, 15/12/2026): Shopee, ML e TikTok saem do card e ficam dentro da janela de progresso (ícone colorido).
+const MOSTRAR_ICONES_PLATAFORMAS = false;
 import { Product } from '../../types/product';
 import { Company } from '../../types/company';
 import { ProductStatus } from '../../utils/field-standards';
@@ -370,6 +374,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
     const [shopeeCompany, setShopeeCompany] = useState<Company | null>(null);
     const [shopeeModalProductSource, setShopeeModalProductSource] = useState<Product & Record<string, any>>(product as Product & Record<string, any>);
 
+    const [statusPassos, setStatusPassos] = useState<PassoStatus[] | null>(null);
+    const [statusAberto, setStatusAberto] = useState(false);
+    const carregarStatus = React.useCallback((fresco = false) => {
+        void statusDoProduto(String(product.id), { fresco }).then(s => setStatusPassos(s ? s.passos : null));
+    }, [product.id]);
+    useEffect(() => { carregarStatus(); }, [carregarStatus]);
     const shopeeVisualState = getShopeeButtonVisualState({
         shopee_item_id: shopeeItemId,
         shopee_store_codes: shopeeStoreCodes,
@@ -382,6 +392,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
     );
     const isTikTokSynced = ['ACTIVATE', 'ACTIVE'].includes(currentTikTokStatus);
     const isTikTokPending = currentTikTokStatus === 'PENDING';
+    const passosComTikTok: PassoStatus[] | null = statusPassos ? [...statusPassos, {
+        id: 'tiktok', texto: 'TikTok',
+        estado: isTikTokSynced ? 'ok' : isTikTokPending ? 'fazendo' : 'aviso',
+        det: isTikTokSynced ? 'postado' : isTikTokPending ? 'em análise no TikTok' : hasTikTokLink ? 'rascunho vinculado, ainda não publicado' : 'não postado no TikTok',
+    }] : null;
+    const corStatus = passosComTikTok ? corDe(passosComTikTok) : null;
 
     useEffect(() => {
         setCurrentTikTokProductLink(tiktokProductLink);
@@ -1496,9 +1512,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
                         </button>
 
                         <button
+                            type="button"
+                            onClick={event => { event.stopPropagation(); if (passosComTikTok) setStatusAberto(true); else carregarStatus(true); }}
+                            className="relative shrink-0 p-1.5 max-md:p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50"
+                            title={corStatus ? `Progresso: ${COR_TEXTO[corStatus]}` : 'Carregando o progresso…'}
+                            aria-label={corStatus ? `Progresso do produto: ${COR_TEXTO[corStatus]}` : 'Progresso do produto'}
+                        >
+                            <span className={cn('block h-4 w-4 rounded-full', corStatus ? COR_CLASSE[corStatus] : 'bg-slate-300 animate-pulse')} />
+                        </button>
+
+                        <button
                             onClick={handleOpenShopeeModal}
                             disabled={isPreparingShopeeModal}
                             className={cn(
+                                !MOSTRAR_ICONES_PLATAFORMAS && "hidden",
                                 "relative shrink-0 p-1.5 max-md:p-2.5 rounded-lg transition-all duration-200 group border",
                                 isPreparingShopeeModal
                                     ? "opacity-50 cursor-wait border-slate-200 bg-slate-50"
@@ -1538,6 +1565,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
                             type="button"
                             onClick={handleOpenTikTokPreparation}
                             className={cn(
+                                !MOSTRAR_ICONES_PLATAFORMAS && "hidden",
                                 "relative shrink-0 p-1.5 max-md:p-2.5 rounded-lg transition-all duration-200 group border",
                                 isTikTokSynced
                                     ? "border-cyan-200 bg-slate-950 shadow-[0_0_0_3px_rgba(37,244,238,0.12),0_0_18px_rgba(254,44,85,0.22)]"
@@ -1798,9 +1826,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
                         )}
 
                         <button
+                            type="button"
+                            onClick={event => { event.stopPropagation(); if (passosComTikTok) setStatusAberto(true); else carregarStatus(true); }}
+                            className="relative shrink-0 p-1.5 max-md:p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50"
+                            title={corStatus ? `Progresso: ${COR_TEXTO[corStatus]}` : 'Carregando o progresso…'}
+                            aria-label={corStatus ? `Progresso do produto: ${COR_TEXTO[corStatus]}` : 'Progresso do produto'}
+                        >
+                            <span className={cn('block h-4 w-4 rounded-full', corStatus ? COR_CLASSE[corStatus] : 'bg-slate-300 animate-pulse')} />
+                        </button>
+
+                        <button
                             onClick={handleOpenShopeeModal}
                             disabled={isPreparingShopeeModal}
                             className={cn(
+                                !MOSTRAR_ICONES_PLATAFORMAS && "hidden",
                                 "relative p-1.5 rounded-lg transition-all duration-200 group border",
                                 isPreparingShopeeModal
                                     ? "opacity-50 cursor-wait border-slate-200 bg-slate-50"
@@ -2277,6 +2316,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
                 />
             )}
 
+            <ProdutoStatusModal aberto={statusAberto && !!passosComTikTok} onFechar={() => setStatusAberto(false)} productId={String(product.id)} sku={String(product.sku || '')} nome={String(product.name || '')}
+                passos={passosComTikTok || []} onAtualizar={() => carregarStatus(true)} onShopee={handleOpenShopeeModal} onTikTok={() => setIsTikTokModalOpen(true)}
+                mlHref={`/admin/settings/mercado-livre?productId=${encodeURIComponent(String(product.id))}&sku=${encodeURIComponent(product.sku || '')}`} />
             {isTikTokModalOpen && (
                 <TikTokShopSyncModal
                     productId={currentTikTokProductLink?.product_id || product.id}

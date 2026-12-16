@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1197-entrada-passos-canva",
+  "version": "v1.2.1198-produto-status",
   "date": "2026-12-15",
-  "status": "publicada",
+  "status": "pendente",
   "branch": "main",
-  "tag": "v1.2.1197-entrada-passos-canva",
-  "release_vps": "/var/www/mdv-site/releases/20261215-204805-v1197-entrada-passos",
+  "tag": "v1.2.1198-produto-status",
+  "release_vps": "pendente",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada: lista de passos na tela (Bling, MdV, custo, fotos e vídeo do Canva, rolo, etiquetas, Débora, equipe) até \"Entrada concluída com sucesso\"; fotos de todas as páginas do design do Canva com o SKU no fim do nome (Vivi) e vídeo do design com \"vídeo\" no nome; rolo da P50 da loja com contador (não imprime sozinho sem etiqueta suficiente); janela da etiqueta fecha sozinha e volta para a busca; a Débora corrige a descrição do MdV antes dos candidatos do ML e da Shopee.",
+  "summary": "Card do produto: ícone de progresso (verde completo, amarelo faltando, vermelho erro, azul em andamento) que abre a janela com Bling, MdV, custo, fotos, vídeo, descrição, Shopee M/G, ML e TikTok, o porquê, log copiável e botões (ajustar descrição, puxar fotos e vídeo do Canva, Shopee, ML, TikTok). Ícones da Shopee e do TikTok saem do card. Selos M/G de uma rota só (antes uma falha em ~20 leituras apagava todos).",
   "gestao_mdv_android": {
     "version_name": "0.16.0",
     "version_code": 70
@@ -109,24 +109,21 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/entradaConferenciaServer.cjs",
-    "services/entradaConferencia.ts",
-    "components/entrada/ConferenciaBlingPanel.tsx",
-    "components/products/LabelPrintModal.tsx",
-    "services/agentMercadoLivreDraft.cjs",
-    "services/agentShopeeDraft.cjs",
+    "services/produtoStatus.ts",
+    "services/products.ts",
+    "components/products/ProdutoStatusModal.tsx",
+    "components/products/ProductCard.tsx",
     "tmp-tests/entrada-conferencia.test.cjs",
-    "tmp-tests/entrada-conferencia-site-static.test.mjs",
+    "tmp-tests/produto-status-static.test.mjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-15-v1.2.1197-entrada-passos-canva.md"
+    "docs/versoes/2026-12-15-v1.2.1198-produto-status.md"
   ],
   "validations": [
-    "entrada-conferencia 13/13",
+    "entrada-conferencia 15/15",
     "entrada-conferencia-site-static 8/8",
-    "agent-ml-draft 26/26",
-    "agent-shopee 25/25",
-    "tsc sem erro nos arquivos da entrada",
-    "painel 1.108.0: 922/922"
+    "produto-status-static 3/3",
+    "tsc sem erro nos arquivos alterados"
   ],
   "site_release": {
     "status": "publicada",
@@ -313,7 +310,7 @@
     "version": "1.70.1",
     "note": "Cada proposta numa mensagem separada no WhatsApp; anuncio-shopee no grupo 🛒 Vendas Marketplaces MdV."
   },
-  "previous_release": "v1.2.1196-entrada-variacao-reposicao publicada (site + API).",
+  "previous_release": "v1.2.1197-entrada-passos-canva publicada (site + API).",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

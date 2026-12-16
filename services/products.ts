@@ -7,6 +7,7 @@ import { modelService } from './models';
 import { brandService } from './brands';
 import { getCompanyId } from './companyContext';
 import { ensureTag, parseTagsVenda } from '../utils/cross-sell-tags';
+import { produtoStatusService } from './produtoStatus';
 import { shopeeProductService } from './shopeeProducts';
 import { markLocalNameManaged } from './blingNameSyncPolicy.js';
 import { isLocalCatalogPreviewRuntime } from './localCatalogPreview';
@@ -237,9 +238,24 @@ async function enrichProductsWithShopeeLinks(rows: any[]): Promise<any[]> {
     if (rows.length === 0) return rows;
 
     try {
+        // produto-status-v1: os selos M/G vêm de uma rota só (vínculos + vínculos extras + variações somadas no pai).
+        // Antes eram ~20 leituras de /table-data/shopee_products e uma falha apagava os selos de todos os produtos.
+        const lojasPorProduto = async () => {
+            const ids = rows.map((row) => String(row.id));
+            const map = new Map<string, Array<'M' | 'G'>>();
+            try {
+                for (let i = 0; i < ids.length; i += 400) {
+                    const { itens } = await produtoStatusService.lojas(ids.slice(i, i + 400));
+                    for (const [id, codes] of Object.entries(itens || {})) map.set(id, codes);
+                }
+                return map;
+            } catch {
+                return shopeeProductService.getStoreCodesByProductIdMap();
+            }
+        };
         const [shopeeItemByProductId, shopeeStoreCodesByProductId] = await Promise.all([
-            shopeeProductService.getItemIdByProductIdMap(),
-            shopeeProductService.getStoreCodesByProductIdMap(),
+            shopeeProductService.getItemIdByProductIdMap().catch(() => new Map<string, number>()),
+            lojasPorProduto(),
         ]);
 
         if (shopeeItemByProductId.size === 0 && shopeeStoreCodesByProductId.size === 0) return rows;
