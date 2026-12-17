@@ -1,3 +1,8 @@
+## v1.2.1246-paridade-canais — 2026-12-17
+- Robô: WhatsApp e Facebook/Instagram com as mesmas regras; só muda o nome da plataforma no texto.
+- Facebook/Instagram passa a transcrever áudio, ler imagem com a IA (celular, produto, comprovante, defeito, PayJoy), esperar a rajada de 10 s e mandar o lembrete de 10 min depois da lista de celulares.
+- Regra nova: todo deploy do bot confere os 2 caminhos. Regra só num canal ou "pelo WhatsApp" fixo para o deploy (scripts/lib/n8n-paridade-canais.cjs).
+
 ## v1.2.1245-ultimo-custo-variacao — 2026-12-17
 - Entrada (Bipar celular): "Último custo de compra" diz de qual variação veio (ex.: "· da variação Roxo"). O valor continua sendo o da configuração (RAM + armazenamento).
 - Vai junto no site a v1.2.1244 (Admin > Produtos mais rápido).

@@ -1,9 +1,9 @@
 {
-  "version": "v1.2.1245-ultimo-custo-variacao",
+  "version": "v1.2.1246-paridade-canais",
   "date": "2026-12-17",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1245-ultimo-custo-variacao",
+  "tag": "v1.2.1246-paridade-canais",
   "release_vps": "/var/www/mdv-site/releases/20261217-172019-v1245-ultimo-custo-variacao",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Lista \"não postar nos marketplaces\" do dono (marketplace_nao_postar): ML, Shopee, TikTok e kits pulam o produto e os kits dele; KP-BT9V entrou na lista (#1014/#1017/#1020/#1024/#1027) (nao-postar-v1).",
@@ -115,7 +115,8 @@
     "tiktok_anatel": "16/12: 13 anúncios reprovados no TikTok por código Anatel (TX1302, GLH120100D, UL-100, G63, KD-750, TX-06, KD-754, BM-S103, HWS-887, D06, K9-2IN1-2, LY-13, SWIITG1P). Fila da Cida (8 pesquisas por dia); sem número oficial continuam fora.",
     "inmetro_consulta": "16/12: a consulta do Banco de Registro do Inmetro (registro.inmetro.gov.br/consulta) dá erro até no navegador; o Inmetro da caixa vira proposta ao dono quando a Cida não confirma na web.",
     "kd750_anatel": "KD-750CIN: o Anatel na descrição do Bling (07853-17-05567) é de marca-passo Medtronic (suspenso); as homologações reais do KD-750 na Anatel estão suspensas.",
-    "lote_1512_bling": "Lote 15/12: 10 produtos novos ativos no Bling (CBA-09, LEY-1564, LE-0239, JD-31, LE-535, LB-TWS33, CA38, LEY-181F, MSY-9999, KD-105C) e 23 itens fora do Bling; dono decide (regra: novo fica inativo até a conferência)."
+    "lote_1512_bling": "Lote 15/12: 10 produtos novos ativos no Bling (CBA-09, LEY-1564, LE-0239, JD-31, LE-535, LB-TWS33, CA38, LEY-181F, MSY-9999, KD-105C) e 23 itens fora do Bling; dono decide (regra: novo fica inativo até a conferência).",
+    "payjoy_lembrete_meta": "Ao religar a PayJoy (payjoy-fora-v1): fazer o lembrete de 30 min também no Meta (API, como o phone_catalog de paridade-canais-v1). O de 15 dias o Meta não permite (janela de 24 h)."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
@@ -204,10 +205,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "5e4a274f3071ebc561b4b1bccaa596925dc96b3f1e7c4e14e946083028dbfe7a",
-    "previous_fingerprint": "bf323bf23a9efd3215d74a8ac517bee6ca7e6b9c07f422ea339ef19d5ab31761",
-    "backup": "/root/n8n-backups/meta-attendance-2026-12-16T12-15-01-075Z-3630dbd5.aes256gcm.json",
-    "note": "ficha-indicacao-v1"
+    "fingerprint": "50615426455f92882abac51ac0e5284d67ec00e297f038d2d902719db32301ed",
+    "previous_fingerprint": "5e4a274f3071ebc561b4b1bccaa596925dc96b3f1e7c4e14e946083028dbfe7a",
+    "backup": "ver docs/versoes/2026-12-17-v1.2.1246-paridade-canais.md",
+    "note": "paridade-canais-v1 (scripts/deploy-n8n-paridade-canais.cjs --apply)"
   },
   "db_release": {
     "status": "publicada",
@@ -236,7 +237,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "--entrada-conferencia-only, --agent-ml-draft-only, --agent-shopee-only, --agent-tiktok-only, kits-auto (aviso ao Davi)."
+    "note": "--meta-paridade-only (paridade-canais-v1: áudio, rajada 10 s e lembrete de 10 min no Meta), depois do n8n."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

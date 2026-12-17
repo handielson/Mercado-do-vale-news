@@ -6,6 +6,9 @@ const assert=require('node:assert/strict');
 const avisoManutencao=require('./lib/aviso-manutencao.cjs');
 const {patchWhatsAppWebhookAck,ACK_NAME}=require('./n8n-whatsapp-webhook-ack.cjs');
 const {patchWorkflow,NAMES,NORMALIZE,AGGREGATE,BLOCKED}=require('./build-n8n-meta-attendance.cjs');
+// paridade-canais-v1 (17/12/2026, dono: "quando alterar um fluxo, que seja alterado nas 2"): todo deploy do bot grava pelo casSql;
+// o fluxo novo só é gravado se WhatsApp e Meta seguirem as mesmas regras (scripts/lib/n8n-paridade-canais.cjs).
+const {assertParidadeCanais}=require('./lib/n8n-paridade-canais.cjs');
 const WORKFLOW_ID='SkrkB4vyKVDnQ68t';
 const MAIN='n8n_n8n',RUNNER='n8n_n8n-runner';
 const CREDENTIAL_NAME='Meta Atendimento Interno';
@@ -47,8 +50,9 @@ function createPlan(snapshot){
  return {candidate,alreadyApplied,credential:{id:credential.id,name:credential.name,type:credential.type},
   beforeSha256:fingerprint(snapshot.workflow),afterSha256:fingerprint(candidate)};
 }
-function casSql(snapshot,expected,next){
+function casSql(snapshot,expected,next,{rollback=false}={}){
  assertAligned(snapshot);
+ if(!rollback)assertParidadeCanais(next); // volta (rollback) restaura o que estava no ar
  const id=sqlLiteral(WORKFLOW_ID),version=sqlLiteral(snapshot.workflow.activeVersionId);
  return `BEGIN;
 DO $meta_cas$ DECLARE affected integer; BEGIN
@@ -278,7 +282,7 @@ async function deploy({apply=false,remote,validate=runValidation,buildPlan=creat
   if(stopped){
    for(const service of [MAIN,RUNNER])try{await scale(service,0);}catch{rollbackErrors.push(service+' stop failed');}
    if(mayHaveChanged)try{const current=await remote({mode:'inspect'});const actual=fingerprint(current.workflow);
-    if(actual===plan.afterSha256)await remote({mode:'sql',sql:casSql(snapshot,plan.candidate,snapshot.workflow)});
+    if(actual===plan.afterSha256)await remote({mode:'sql',sql:casSql(snapshot,plan.candidate,snapshot.workflow,{rollback:true})});
     else if(actual!==plan.beforeSha256)throw Error('Concurrent workflow change');
    }catch{rollbackErrors.push('Workflow rollback CAS failed; encrypted backup requires review');}
    try{await start();}catch{rollbackErrors.push('Service recovery failed');}

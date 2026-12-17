@@ -1390,6 +1390,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // paridade-canais-v1: API do Meta com as mesmas regras do WhatsApp (áudio, rajada 10 s, lembrete 10 min). Publicar depois do n8n.
+  if (process.argv.includes('--meta-paridade-only') || process.argv.includes('--meta-paridade-check')) {
+    await require('./scripts/deploy-meta-paridade.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--meta-paridade-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // vitrine-leve-v1 + bling-busca-429-v1: lista da loja mais leve (productReadPrivacy) + 429 do Bling na busca (1 bloco no server.js)
   if (process.argv.includes('--vitrine-leve-only') || process.argv.includes('--vitrine-leve-check')) {
     await require('./scripts/deploy-vitrine-leve.cjs').deploy({appDir,apiProc,exec,root:__dirname,

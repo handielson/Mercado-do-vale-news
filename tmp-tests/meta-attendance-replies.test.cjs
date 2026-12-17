@@ -12,10 +12,10 @@ const event = extra => ({ eventKey: KEY, conversationKey: 'instagram:ig:user:dm'
 const response = (e = event()) => ({ eventKey: e.eventKey, conversationKey: e.conversationKey, messages: [{ type: 'text', text: 'Temos estas opções.' }] });
 const enabledEnv = { META_ATTENDANCE_REPLIES_ENABLED: 'true', META_ATTENDANCE_N8N_URL: 'https://n8n.mercadodovale.com.br/webhook/meta-attendance', META_ATTENDANCE_N8N_KEY: 'synthetic-key-for-tests-only-1234567890' };
 
-function worker({ enabled = true, paused = false, echo = false, conversationPaused = false, newer = false, ready = false, planning = false, sendResult, eventPatch = {}, mediaResult, pauseDuringDownload = false } = {}) {
+function worker({ enabled = true, paused = false, echo = false, conversationPaused = false, newer = false, ready = false, planning = false, sendResult, eventPatch = {}, mediaResult, dueFollowups = [], engineResponse, pauseDuringDownload = false } = {}) {
   const e = event({...eventPatch,...(echo ? { isEcho: true, eventType: 'message_echo', status: 'ignored' } : {})});
   const row = { id: 11, event_key: KEY, received_at: stamp(-9000), normalized_event: JSON.stringify(e) };
-  const calls = { send: [], engine: [], media: [], sql: [], unknownSql: [], released: 0 };
+  const calls = { send: [], engine: [], media: [], sql: [], unknownSql: [], released: 0, followups: [], followupUpdates: [], preferences: [] };
   const jobs = new Map();
   if (ready || planning) jobs.set(KEY, { status: ready ? 'ready' : 'planning', response_json: JSON.stringify(response(e)) });
   const blocks = [];
@@ -49,12 +49,25 @@ function worker({ enabled = true, paused = false, echo = false, conversationPaus
       if (s.startsWith("UPDATE meta_attendance_jobs SET status='completed'")) { jobs.get(KEY).status = 'completed'; return [{ affectedRows: 1 }]; }
       if (s.startsWith('UPDATE meta_attendance_jobs SET status=?')) { jobs.get(KEY).status = args[0]; return [{ affectedRows: 1 }]; }
       if (s.startsWith("UPDATE meta_attendance_jobs SET status='failed'")) { for (const j of jobs.values()) if (j.status === 'planning') j.status = 'failed'; return [{ affectedRows: 1 }]; }
+      // paridade-canais-v1: lembrete depois da lista (mesmo do WhatsApp)
+      if (s.startsWith('CREATE TABLE IF NOT EXISTS meta_attendance_followups')) return [{}];
+      if (s.startsWith('SELECT f.*,e.id AS anchor_id')) return [dueFollowups.filter(f => f.status === 'pending').map(f => ({ ...f, anchor_id: 11, anchor_received_at: stamp(-600000), normalized_event: JSON.stringify(e) }))];
+      if (s.startsWith("UPDATE meta_attendance_followups SET status='cancelled',cancel_reason='nova_lista'")) return [{ affectedRows: 0 }];
+      if (s.startsWith('INSERT INTO meta_attendance_followups')) { calls.followups.push({ conversation: args[0], eventKey: args[1], kind: args[2], delayMinutes: args[3] }); return [{ affectedRows: 1 }]; }
+      if (s.startsWith('SELECT sales_preferences FROM meta_attendance_conversations')) return [[{ sales_preferences: {} }]];
+      if (s.startsWith('UPDATE meta_attendance_conversations SET sales_preferences=?')) { calls.preferences.push(JSON.parse(args[0])); return [{ affectedRows: 1 }]; }
+      if (s.startsWith("UPDATE meta_attendance_followups SET status='cancelled',cancel_reason=?")) { const f = dueFollowups.find(f => f.id === args[1]); if (f) f.status = 'cancelled:' + args[0]; calls.followupUpdates.push(['cancelled', args[0]]); return [{ affectedRows: 1 }]; }
+      if (s.startsWith('SELECT paused_until FROM meta_attendance_conversations')) return [[{ paused_until: conversationPaused ? stamp(60000) : null }]];
+      if (s.startsWith("UPDATE meta_attendance_followups SET status='sending'")) { const f = dueFollowups.find(f => f.id === args[0]); if (!f || f.status !== 'pending') return [{ affectedRows: 0 }]; f.status = 'sending'; return [{ affectedRows: 1 }]; }
+      if (s.startsWith('SELECT COUNT(*) AS n FROM meta_attendance_outbox')) return [[{ n: blocks.filter(b => b.block_index >= 900).length }]];
+      if (s.startsWith('INSERT INTO meta_attendance_outbox')) { blocks.push({ block_index: args[1], message_json: args[2], status: 'sending' }); return [{ affectedRows: 1 }]; }
+      if (s.startsWith('UPDATE meta_attendance_followups SET status=?')) { const f = dueFollowups.find(f => f.id === args[3]); if (f) f.status = args[0]; calls.followupUpdates.push([args[0], args[1]]); return [{ affectedRows: 1 }]; }
       calls.unknownSql.push(s); throw new Error('Mock SQL not implemented');
     },
   };
   const service = createMetaAttendanceReplies({ pool: { ...db, getConnection: async () => db }, env: enabledEnv, now: () => NOW,
     media: { download: async input => { calls.media.push(input); if(pauseDuringDownload)conversationPaused=true; return mediaResult || {ok:true,data:'c3ludGhldGlj',mimeType:'image/png'}; } },
-    fetch: async (url, init) => { calls.engine.push({ url, init }); return { ok: true, json: async () => response(e) }; },
+    fetch: async (url, init) => { calls.engine.push({ url, init }); return { ok: true, json: async () => engineResponse ? engineResponse(e) : response(e) }; },
     transport: { send: async input => { calls.send.push(input); return sendResult || { ok: true, status: 'sent', providerMessageId: 'outbound' }; } },
   });
   return { service, calls, jobs, blocks, row: { ...row, event: e } };
@@ -255,4 +268,71 @@ test('lista longa para Facebook/Instagram só quebra entre produtos', () => {
     assert.match(holder, new RegExp(`🏷️ \\*${brand.replace('/', '\\/')}\\*\\n(?:━+\\n)?${start}\\. `), 'marca fica junto do primeiro item');
   }
   assert.deepEqual(splitMetaText('Oi! Tudo bem?'), ['Oi! Tudo bem?']);
+});
+
+
+// paridade-canais-v1 (17/12/2026): o Facebook/Instagram segue as mesmas regras do WhatsApp.
+const { AUDIO_FALLBACK_TEXT, FOLLOWUP_KINDS, BURST_WAIT_SECONDS } = require('../services/metaAttendanceReplies.cjs');
+const { PHONE_LIST_FOLLOWUP_MESSAGE } = require('../services/autoresponderCatalogPreferences.cjs');
+
+test('paridade: áudio do Meta vai para a transcrição do n8n (como no WhatsApp), sem URL assinada', async () => {
+  const { service, calls, jobs } = worker({ eventPatch: { text: '', attachments: [{ type: 'audio', url: 'https://cdn.fbsbx.com/v/audioclip-1.mp4' }] },
+    mediaResult: { ok: true, data: 'AAAAGGZ0eXBtcDQy', mimeType: 'audio/mp4', fileName: 'meta-audio.mp4' } });
+  await service.tick();
+  assert.equal(calls.media.length, 1); assert.equal(calls.media[0].attachment.type, 'audio'); assert.equal(calls.engine.length, 1);
+  const body = JSON.parse(calls.engine[0].init.body);
+  assert.deepEqual(body.metaAudio, { data: 'AAAAGGZ0eXBtcDQy', mimeType: 'audio/mp4', fileName: 'meta-audio.mp4' });
+  assert.doesNotMatch(calls.engine[0].init.body, /fbsbx/);
+  assert.equal(jobs.get(KEY).status, 'completed'); assert.deepEqual(calls.unknownSql, []);
+});
+
+test('paridade: áudio do Meta que não baixa responde o mesmo texto do WhatsApp', async () => {
+  const { service, calls } = worker({ eventPatch: { text: '', attachments: [{ type: 'audio', url: 'https://cdn.fbsbx.com/v/x.mp4' }] }, mediaResult: { ok: false, code: 'media_download_failed' } });
+  await service.tick();
+  assert.equal(calls.engine.length, 0); assert.equal(calls.send.length, 1);
+  assert.equal(calls.send[0].message.text, AUDIO_FALLBACK_TEXT);
+  assert.equal(AUDIO_FALLBACK_TEXT, 'Recebi seu audio, mas ainda nao consegui transcrever por aqui. Pode me mandar em texto?');
+});
+
+test('paridade: lista de celulares agenda o lembrete de 10 min (mesmo texto do WhatsApp) e ativa preferências', async () => {
+  const { service, calls, jobs } = worker({ engineResponse: e => ({ ...response(e), followups: [{ kind: 'phone_catalog' }] }) });
+  await service.tick();
+  assert.equal(jobs.get(KEY).status, 'completed');
+  assert.deepEqual(calls.followups.map(f => [f.kind, f.delayMinutes, f.eventKey]), [['phone_catalog', 10, KEY]]);
+  assert.equal(calls.preferences[0].active, true); assert.equal(calls.preferences[0].family, 'smartphone');
+  assert.equal(FOLLOWUP_KINDS.phone_catalog.text, PHONE_LIST_FOLLOWUP_MESSAGE);
+  assert.deepEqual(calls.unknownSql, []);
+});
+
+test('paridade: resposta sem lista não agenda lembrete', async () => {
+  const { service, calls } = worker({});
+  await service.tick();
+  assert.deepEqual(calls.followups, []);
+});
+
+test('paridade: lembrete vencido sai pelo Meta e fica na saída do robô (o eco não pausa como se fosse o dono)', async () => {
+  const due = [{ id: 7, conversation_hash: 'c'.repeat(64), event_key: KEY, kind: 'phone_catalog', status: 'pending' }];
+  const { service, calls, blocks } = worker({ ready: true, dueFollowups: due });
+  await service.tick();
+  const lembrete = calls.send.find(x => x.message.text === PHONE_LIST_FOLLOWUP_MESSAGE);
+  assert.ok(lembrete, 'lembrete enviado'); assert.equal(due[0].status, 'sent');
+  const bloco = blocks.find(b => b.block_index === 900);
+  assert.equal(bloco.status, 'sent'); assert.equal(bloco.provider_message_id, 'outbound');
+});
+
+test('paridade: lembrete cancela com mensagem nova, pausa do dono ou robô pausado (como no WhatsApp)', async () => {
+  for (const [config, motivo] of [[{ newer: true }, 'nova_atividade'], [{ conversationPaused: true }, 'atendimento_humano'], [{ paused: true }, 'robo_desligado']]) {
+    const due = [{ id: 8, conversation_hash: 'c'.repeat(64), event_key: KEY, kind: 'phone_catalog', status: 'pending' }];
+    const { service, calls } = worker({ ...config, ready: true, dueFollowups: due });
+    await service.tick();
+    assert.equal(due[0].status, 'cancelled:' + motivo, JSON.stringify(config));
+    assert.equal(calls.send.filter(x => x.message.text === PHONE_LIST_FOLLOWUP_MESSAGE).length, 0);
+  }
+});
+
+test('paridade: rajada espera 10 s antes de responder (WhatsApp: Rajada - Aguardar 10s)', async () => {
+  assert.equal(BURST_WAIT_SECONDS, 10);
+  const { service, calls } = worker({});
+  await service.tick();
+  assert.ok(calls.sql.some(q => q.includes('INTERVAL 10 SECOND') && q.includes('LEFT JOIN meta_attendance_jobs')));
 });

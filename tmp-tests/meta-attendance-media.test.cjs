@@ -152,3 +152,30 @@ test('total deadline bounds stalled fetch and stalled stream with abort', async 
   assert.deepEqual(await stalled.download(fixture()), { ok: false, code: 'media_download_timeout' });
   assert.equal(cancelled, true);
 });
+
+// paridade-canais-v1 (17/12/2026): áudio do Meta é baixado para a mesma transcrição do WhatsApp.
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(12)]);
+const OGG = Buffer.concat([Buffer.from('OggS'), Buffer.alloc(20)]);
+test('paridade: áudio do Messenger (cdn.fbsbx.com) e do Instagram é baixado e conferido pela assinatura', async () => {
+  assert.ok(META_MEDIA_HOSTS.includes('cdn.fbsbx.com'));
+  for (const [url, bytes, mime, ext, outMime] of [
+    ['https://cdn.fbsbx.com/v/t59/audioclip-1.mp4?_nc_cat=1', MP4, 'video/mp4', 'mp4', 'audio/mp4'],
+    [URL_FIXTURE, MP4, 'audio/mp4', 'mp4', 'audio/mp4'],
+    [URL_FIXTURE, OGG, 'audio/ogg', 'ogg', 'audio/ogg'],
+  ]) {
+    const f = fixture({ type: 'audio', url });
+    const calls = [];
+    const media = createMetaAttendanceMedia({ fetch: async (u, o) => { calls.push(o); return response(bytes, { mime }).value; } });
+    const result = await media.download(f);
+    assert.equal(result.ok, true, url + ' ' + mime);
+    assert.equal(result.mimeType, outMime); assert.equal(result.fileExtension, ext); assert.equal(result.fileName, 'meta-audio.' + ext);
+    assert.match(calls[0].headers.Accept, /audio/);
+  }
+});
+test('paridade: áudio com tipo trocado, imagem como áudio ou host estranho é recusado', async () => {
+  const ok = async (bytes, mime, extra = {}) => createMetaAttendanceMedia({ fetch: async () => response(bytes, { mime }).value }).download(fixture({ type: 'audio', ...extra }));
+  assert.equal((await ok(OGG, 'audio/mp4')).code, 'media_signature_mismatch');
+  assert.equal((await ok(PNG, 'image/png')).code, 'media_type_not_supported');
+  assert.equal((await ok(MP4, 'audio/mp4', { url: 'https://evil.cdn.fbsbx.com/a.mp4' })).code, 'media_url_not_allowed');
+  assert.equal((await ok(MP4, 'application/octet-stream')).code, 'media_type_not_supported');
+});

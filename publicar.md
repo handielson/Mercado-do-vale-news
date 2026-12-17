@@ -39,6 +39,16 @@ Nunca usar `git add .` neste projeto. Stagear por arquivo.
 
 **Opção de deploy da API (deploy-flag-guard-v1, 09/12/2026):** `deploy-vps-server-only.cjs` só aceita as opções que ele conhece (`--xxx-only`/`--xxx-check`). Opção errada dá "Opção desconhecida" e não publica nada. Antes, ela caía no deploy COMPLETO, que troca o `server.js` de produção pelo do git e perde os blocos que só existem lá (incidente de 09/12). Confira o nome com `grep -n "'--<nome>" deploy-vps-server-only.cjs`. Deploy completo de propósito: sem nenhuma opção, ou com `--full-deploy-confirmado`.
 
+## Robo: WhatsApp E Facebook/Instagram Iguais (paridade-canais-v1)
+
+Regra do dono (17/12/2026): "quando alterar um fluxo, que seja alterado nas 2".
+
+- O robo do WhatsApp e o do Meta (Messenger/Instagram) sao o MESMO workflow do n8n (`SkrkB4vyKVDnQ68t`). Regra de atendimento nova entra num no compartilhado.
+- Diferencas aceitas ficam em `scripts/lib/n8n-paridade-canais.cjs`, cada uma com o motivo: `TRANSPORTE` (entrada/saida de cada canal, telefone, comandos do dono) e `DESVIOS` (IF "Meta - ...?" que testa `metaAttendance`). Texto ao cliente cita o canal da conversa (`canalNomeV1`), nunca "pelo WhatsApp" fixo.
+- A trava roda sozinha: todo deploy do bot grava pelo `casSql` de `scripts/deploy-n8n-meta-attendance.cjs`, que chama `assertParidadeCanais`. Se um caminho tiver regra que o outro nao tem, o deploy para e diz qual no. Rollback (`{ rollback: true }`) nao e barrado.
+- Regra que depende da API do Meta (`services/metaAttendanceReplies.cjs`, `metaAttendanceMedia.cjs`) vai no mesmo trabalho. Publicar o n8n antes da API quando a API passar a mandar campo novo.
+- Guarda: `tmp-tests/n8n-paridade-canais.test.cjs` (com `MDV_N8N_SALES_SNAPSHOT`) e `tmp-tests/meta-attendance-replies.test.cjs`.
+
 ## Aviso De Manutencao Ao Doutor Davi
 
 Antes de reiniciar ou publicar um sistema, avise o Davi (painel do servidor de casa), para ele nao alertar queda no WhatsApp:
