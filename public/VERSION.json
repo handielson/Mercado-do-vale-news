@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1233-novos-primeiro",
-  "date": "2026-12-16",
+  "version": "v1.2.1234-shopee-trava-fone-apple",
+  "date": "2026-12-17",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1233-novos-primeiro",
+  "tag": "v1.2.1234-shopee-trava-fone-apple",
   "release_vps": "/var/www/mdv-site/releases/20261216-213931-v1231-entrada-variacao-dados",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Filas de postagem: o que entrou pela Entrada nos últimos 7 dias (e os kits feitos com ele) passa na frente na Shopee (avulsos e kits), no TikTok e no ML; na Shopee os kits mais novos vêm antes dos antigos (novos-primeiro-v1).",
+  "summary": "Shopee: fone com Lightning/iPhone/Apple travado (avulso, kit e família) depois que a Shopee removeu o kit FOIPBRAK3 por suspeita de irregularidade; excluir peça de kit nativo passa a ocultar o anúncio (shopee-trava-fone-apple-v1, shopee-ocultar-peca-kit-v1).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -120,17 +120,13 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "services/agentShopeeDraft.cjs",
-    "services/agentTikTokDraft.cjs",
-    "services/agentMercadoLivreDraft.cjs",
-    "tmp-tests/novos-primeiro.test.cjs",
-    "tmp-tests/agent-ml-draft.test.cjs",
+    "tmp-tests/shopee-trava-fone-apple.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-16-v1.2.1233-novos-primeiro.md"
+    "docs/versoes/2026-12-17-v1.2.1234-shopee-trava-fone-apple.md"
   ],
   "validations": [
-    "agent-ml-draft + agent-shopee + agent-tiktok 57/57",
-    "novos-primeiro 1/1"
+    "shopee-trava-fone-apple + agent-shopee + novos-primeiro 29/29"
   ],
   "site_release": {
     "status": "publicada",
@@ -233,7 +229,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "--agent-shopee-only, --agent-tiktok-only, --agent-ml-draft-only (aviso ao Davi)."
+    "note": "--agent-shopee-only (aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -317,7 +313,7 @@
     "version": "1.123.0",
     "note": "kit-situacao-v1."
   },
-  "previous_release": "v1.2.1232-card-kit-estoque.",
+  "previous_release": "v1.2.1233-novos-primeiro.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

@@ -45,6 +45,14 @@ function videosCandidatos(row = {}) {
   return [...new Set(l.map((u) => String(u || '').trim()).filter((u) => { try { const x = new URL(u); return x.protocol === 'https:' && VIDEO_HOSTS.test(x.hostname); } catch { return false; } }))];
 }
 const semAcento = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// shopee-trava-fone-apple-v1 (dono 17/12/2026 00:34, "Faça os 2"): a Shopee removeu os 2 anúncios do kit FOIPBRAK3 (fone Lightning
+// "compatível com iPhone") por "[110] suspeita de irregularidades". Fone de ouvido com Lightning/iPhone/Apple não vai mais para a Shopee
+// (avulso, kit e família). ML e TikTok continuam como estão.
+function travaShopee(row) {
+  const n = semAcento(`${row?.name || ''} ${row?.sku || ''}`);
+  if (/\b(fone|fones|earphone|earpod|headset|auricular)/.test(n) && /(lightning|iphone|apple|\bios\b)/.test(n)) return 'fone com Lightning/iPhone: a Shopee removeu o kit FOIPBRAK3 por suspeita de irregularidade (trava do dono 17/12)';
+  return '';
+}
 
 /** Taxa da Shopee para vendedor CNPJ (Política de Comissão, atualizada em 01/10/2026). Pura. preco em reais.
  *  até R$ 79,99: 20% + R$ 4,50 (abaixo de R$ 9: a parte fixa vira metade do preço); R$ 80–99,99: 14% + R$ 16;
@@ -312,7 +320,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     // novos-primeiro-v1 (dono 16/12, LEY-28K3: "continua sem postar"): o que entrou pela Entrada nos últimos 7 dias (e os kits dele) passa na frente
     const novos = new Set((await q(`SELECT ec.product_id AS id FROM entrada_conferencias ec WHERE ec.criado_em > NOW() - INTERVAL 7 DAY
       UNION SELECT pc.combo_product_id FROM product_combos pc JOIN entrada_conferencias ec ON ec.product_id = pc.child_product_id WHERE ec.criado_em > NOW() - INTERVAL 7 DAY`).catch(() => [])).map((x) => String(x.id)));
-    return rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx))
+    return rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx) && !travaShopee(r))
       .map((r) => ({ r, faltam: todas.filter((c) => !(links.get(String(r.id)) || new Set()).has(c)), vendas30d: vendidos.get(String(r.id)) || 0, peca: pecasKit.has(String(r.id)) }))
       .filter((x) => x.faltam.length)
       .sort((a, b) => (Number(novos.has(String(b.r.id))) - Number(novos.has(String(a.r.id)))) || (Number(b.peca) - Number(a.peca)) || (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)))
@@ -330,6 +338,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const row = rows[0];
     const motivo = motivoExclusao(row, await contexto());
     if (motivo) throw fail(`Produto fora da equipe de anúncios: ${motivo} (celular, tablet e IMEI não são publicados).`, 409);
+    { const t = travaShopee(row); if (t) throw fail(`Produto travado na Shopee: ${t}.`, 409); } // shopee-trava-fone-apple-v1
     const falta = faltaParaAnunciar(row);
     if (falta) throw fail(`Produto ainda não pode virar anúncio: ${falta}.`, 409);
     if (kit && !Number(row.is_combo)) throw fail('Produto não é kit/combo.', 409);
@@ -567,7 +576,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       if (todas.every((c) => ja.has(c.id))) continue;
       let pecas; try { pecas = await pecasDoKit(id); } catch { continue; }
       const [row] = await q(`SELECT ${PRODUTO_SQL} FROM products p WHERE p.id = ?`, [id]);
-      if (!row || faltaParaAnunciar(row) || !(estoqueEfetivo(row) > 0)) continue;
+      if (!row || faltaParaAnunciar(row) || !(estoqueEfetivo(row) > 0) || travaShopee(row)) continue; // shopee-trava-fone-apple-v1
       const porConta = [];
       for (const c of todas) { if (ja.has(c.id)) continue; const { faltam } = await pecasNaConta(pecas, c.id); porConta.push({ id: c.id, nome: c.nome, pronta: !faltam.length, faltamPecas: faltam.map((x) => x.sku) }); }
       out.push({ productId: id, sku: String(row.sku), nome: txt(row.name, 200), estoque: estoqueEfetivo(row), pecas: pecas.map((x) => `${x.qtd}x ${x.sku}`), contas: porConta });
@@ -591,7 +600,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       if (out.length >= limite) break;
       if (pular.has(String(pai.id))) continue;
       const filhos = await q(`SELECT ${PRODUTO_SQL} FROM products p WHERE p.parent_id = ? AND p.status = 'active' AND COALESCE(p.is_combo, 0) = ? ORDER BY p.sku`, [String(pai.id), combo]);
-      const cores = filhos.filter((r) => !faltaParaAnunciar(r) && estoqueEfetivo(r) > 0 && !(variacao && motivoExclusao(r, ctx)));
+      const cores = filhos.filter((r) => !faltaParaAnunciar(r) && estoqueEfetivo(r) > 0 && !(variacao && motivoExclusao(r, ctx)) && !travaShopee(r) && !travaShopee(pai)); // shopee-trava-fone-apple-v1
       if (!cores.length) continue;
       const lig = await q(`SELECT product_id, connection_id FROM shopee_products WHERE product_id IN (?) AND shopee_item_id IS NOT NULL AND COALESCE(status, 'active') NOT IN ('deleted', 'removido')`, [(variacao ? filhos : cores).map((r) => String(r.id))]);
       const porConta = [];
@@ -941,7 +950,19 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     if (!txt(ap.por, 120) || !txt(ap.em, 40)) throw fail('Excluir exige a aprovação registrada (por, em).', 403);
     const s = await itemSituacao(body);
     if (s.existe && s.vendas > 0 && !(body.comVenda === true && String(ap.proposta || '').includes(String(s.itemId)))) throw fail(`O anúncio ${s.itemId} tem ${s.vendas} venda(s): página com venda não se mexe (o dono decide).`, 409);
-    if (s.existe) { const d = await shopee(s.conta, 'POST', '/api/v2/product/delete_item', { item_id: s.itemId }); if (d?.error) throw fail(`Shopee: ${txt(d.message || d.error, 200)}`, 502); }
+    if (s.existe) {
+      const d = await shopee(s.conta, 'POST', '/api/v2/product/delete_item', { item_id: s.itemId });
+      if (d?.error) {
+        // shopee-ocultar-peca-kit-v1: peça de kit nativo não pode ser excluída ("Cannot delete component SKU of a Kit"): o anúncio fica oculto
+        if (/component sku of a kit/i.test(String(d.message || d.error))) {
+          const u = await shopee(s.conta, 'POST', '/api/v2/product/unlist_item', { item_list: [{ item_id: s.itemId, unlist: true }] });
+          if (u?.error || (u?.response?.failure_list || []).length) throw fail(`Shopee (ocultar): ${txt(u?.message || u?.error || JSON.stringify(u?.response?.failure_list), 200)}`, 502);
+          await q("UPDATE shopee_products SET status = 'unlisted', updated_at = NOW() WHERE connection_id = ? AND shopee_item_id = ?", [s.conta, s.itemId]);
+          return { ...s, excluido: false, oculto: true, motivo: txt(body.motivo, 200), porque: 'a Shopee não deixa excluir a peça de um kit: o anúncio ficou oculto' };
+        }
+        throw fail(`Shopee: ${txt(d.message || d.error, 200)}`, 502);
+      }
+    }
     await q("UPDATE shopee_products SET status = 'deleted', updated_at = NOW() WHERE connection_id = ? AND shopee_item_id = ?", [s.conta, s.itemId]);
     return { ...s, excluido: true, motivo: txt(body.motivo, 200) };
   }
@@ -1091,4 +1112,4 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   return { videosDosItens, contas, candidatos, base, categoria, folha, ehFolha, inmetroNaoAplica, opcaoInmetroNA, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
 }
 
-module.exports = { MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };
+module.exports = { travaShopee, MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

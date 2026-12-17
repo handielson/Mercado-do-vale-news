@@ -1,3 +1,7 @@
+## v1.2.1234-shopee-trava-fone-apple — 2026-12-17
+- Shopee: fone de ouvido com Lightning/iPhone/Apple não é mais postado (avulso, kit e família). A Shopee removeu os 2 anúncios do kit FOIPBRAK3 por suspeita de irregularidade.
+- Excluir um anúncio que é peça de um kit da Shopee (a Shopee não deixa) passa a ocultar o anúncio.
+
 ## v1.2.1233-novos-primeiro — 2026-12-16
 - Filas de postagem: produto que entrou pela Entrada nos últimos 7 dias, e os kits feitos com ele, passam na frente na Shopee, no TikTok e no Mercado Livre (antes ia pelos mais vendidos e o novo ficava no fim).
 - Kits na Shopee: os mais novos antes dos antigos.
