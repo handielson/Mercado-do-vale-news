@@ -81,6 +81,21 @@ export const ConferenciaBlingPanel: React.FC = () => {
     // etiqueta-direta-v1: etiquetas que esperam o rolo (sem contagem ou faltando etiqueta). Saem sem abrir janela.
     const [pendentes, setPendentes] = useState<{ product: Product; copias: number }[]>([]);
     const [imprimindo, setImprimindo] = useState(false);
+    const [buscandoCanva, setBuscandoCanva] = useState(false);
+    // entrada-buscar-canva-v1 (dono 17/12/2026: "coloca la a opção de buscar no canva, assim quando eu colocar depois do cadastro ele vai la e pega"):
+    // produto já no MdV → puxa de novo fotos e vídeo do Canva (variação busca o design do pai; página em pé do design = vídeo).
+    const buscarCanva = async (productId: string) => {
+        if (buscandoCanva) return; setBuscandoCanva(true); setErro(''); setFeito('');
+        try {
+            const prod = await productService.getById(productId);
+            const alvo = String((prod as any)?.parent_id || productId);
+            logar(`Canva: buscando para ${alvo === productId ? 'o produto' : 'o produto pai'} (${alvo})`);
+            const m = await entradaConferencia.midia(alvo);
+            const video = m.video === 'ok' ? 'vídeo enviado' : m.video === 'erro' ? `vídeo deu erro (${m.videoErro || '-'})` : 'vídeo não encontrado';
+            logar(`Canva: ${m.design || 'sem design'} · ${m.fotos} foto(s) · ${video}`);
+            setFeito(m.design ? `Canva (${m.design}): ${m.fotos} foto(s) · ${video}.` : `Nenhum design no Canva com o SKU ${m.sku} no fim do nome.`);
+        } catch (err) { falha(err, 'buscar no Canva'); } finally { setBuscandoCanva(false); }
+    };
     // rolo-p50-loja-v1 (dono: "antes de mandar imprimir tem que ver se tem a quantidade de etiqueta"): confere o rolo da P50 da loja
     const [rolo, setRolo] = useState<RoloP50 | null>(null);
     const [roloAviso, setRoloAviso] = useState('');
@@ -367,6 +382,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
                         <button type="button" onClick={verPrevia} className="px-3 py-1.5 rounded-md border border-slate-300 bg-white">Ver custo médio</button>
                         <button type="button" onClick={confirmarReposicao} disabled={!previa || !!etapa} className="px-3 py-1.5 rounded-md bg-emerald-600 text-white disabled:opacity-50">{etapa || 'Confirmar reposição e imprimir'}</button>
                         <button type="button" onClick={async () => { const prod = await productService.getById(p.id!); if (prod) setEtiqueta({ product: prod as Product, copias: 1, auto: false }); }} className="px-3 py-1.5 rounded-md border border-slate-300 bg-white flex items-center gap-1"><Printer size={16} /> Só etiquetas</button>
+                        <button type="button" onClick={() => void buscarCanva(p.id!)} disabled={buscandoCanva} className="px-3 py-1.5 rounded-md border border-slate-300 bg-white flex items-center gap-1 disabled:opacity-50">{buscandoCanva ? <Loader2 size={16} className="animate-spin" /> : '🎨'} {buscandoCanva ? 'Buscando no Canva…' : 'Buscar fotos e vídeo no Canva'}</button>
                     </div>
                 </div>
             )}

@@ -1,3 +1,6 @@
+## v1.2.1243-entrada-buscar-canva — 2026-12-17
+- Entrada: botão "Buscar fotos e vídeo no Canva" para produto que já está no MdV (foto ou vídeo colocado no Canva depois do cadastro). Variação busca o design do pai.
+
 ## v1.2.1242-marca-sandisk — 2026-12-17
 - Marketplaces: SanDisk entra nas marcas bloqueadas (como a JBL). Cartão, pen drive e kit com SanDisk no nome ou na marca não vão para Mercado Livre, Shopee e TikTok.
 
