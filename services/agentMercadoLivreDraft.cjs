@@ -157,6 +157,16 @@ function motivoExclusao(row, { categorias = new Map(), unidades = new Map(), ace
   return '';
 }
 
+// ml-trava-kit-pelicula-capa-v1 (dono 17/12/2026, "3 ok"): o ML marcou "produto falsificado" em 12 anúncios de kit
+// película + capa (15–17/12, Modelo = modelo do celular com marca Genérica). Só no ML, até a correção do Modelo ser conferida:
+// kit com película e capa não vira anúncio novo. Liberar: ML_LIBERA_KIT_PELICULA_CAPA=1 no .env.
+function travaSoMl(row) {
+  if (String(process.env.ML_LIBERA_KIT_PELICULA_CAPA || '') === '1') return '';
+  const n = semAcento(row?.name || '').toLowerCase();
+  if ((Number(row?.is_combo) === 1 || /^kit\b/.test(n)) && /pelicula/.test(n) && /\bcapa|capinha/.test(n)) return 'kit película + capa parado no ML pelo dono (infrações de 15–17/12)';
+  return '';
+}
+
 /** Produto vendável (mesma trava do buildPublication) com estoque, foto, preço e custo (custo menor que o preço). */
 function faltaParaAnunciar(row) {
   if (String(row.status || '') !== 'active') return 'inativo';
@@ -240,7 +250,7 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     const rows = await consulta(`SELECT ${PRODUTO_SQL} FROM products p
       WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0 AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0
         AND NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)`); // entrada-descricao-v1: espera a Débora corrigir a descrição do MdV // kit-um-produto-v1: kit vem só pelo fluxo dos kits
-    const aptos = rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx) && !anunciado(r, links))
+    const aptos = rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx) && !travaSoMl(r) && !anunciado(r, links))
       .map((r) => ({ r, vendas30d: vendidos.get(String(r.id)) || 0 }))
       .sort((a, b) => (Number(novos.has(String(b.r.id))) - Number(novos.has(String(a.r.id)))) || (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)));
     if (!aptos.length) return [];
@@ -281,7 +291,7 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
       (SELECT JSON_EXTRACT(pp.specs, '$.mercado_livre') FROM products pp WHERE pp.id = p.parent_id LIMIT 1) AS ml_parent,
       (SELECT JSON_EXTRACT(m.template_values, '$.mercado_livre') FROM models m WHERE m.id = p.model_id LIMIT 1) AS ml_model,
       (SELECT JSON_OBJECT('category_id', JSON_UNQUOTE(JSON_EXTRACT(c.config, '$.mercado_livre.category_id'))) FROM categories c WHERE c.id = p.category_id LIMIT 1) AS ml_category`);
-    const motivo = motivoExclusao(row, await contexto());
+    const motivo = motivoExclusao(row, await contexto()) || travaSoMl(row);
     if (motivo) throw fail(`Produto fora da equipe de anúncios: ${motivo} (celular, tablet e IMEI não são publicados).`, 409);
     if (anunciado(row, await vinculos())) throw fail('Produto já anunciado no ML (vínculo pelo produto ou pelo SKU).', 409);
     const falta = faltaParaAnunciar(row);
@@ -566,4 +576,4 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   return api;
 }
 
-module.exports = { CERT_ATRIB, certificacoesDe, LIMITES_PRECO, MARK, traduzirCausaMl, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };
+module.exports = { travaSoMl, CERT_ATRIB, certificacoesDe, LIMITES_PRECO, MARK, traduzirCausaMl, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };

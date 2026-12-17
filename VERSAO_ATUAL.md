@@ -1,3 +1,7 @@
+## v1.2.1238-ml-trava-kit-pelicula-capa — 2026-12-17
+- Mercado Livre: kit película + capa parado (não vira anúncio novo) até a correção do Modelo ser conferida. O ML marcou "produto falsificado" em 12 anúncios desses kits (15–17/12).
+- Painel 1.126.0: título sem nome de serviço (Netflix, Amazon, YouTube…) e Modelo = SKU quando tem marca/aparelho/texto longo.
+
 ## v1.2.1237-fila-ocultar — 2026-12-17
 - Fila de postagem (🚀): produto da lista "não postar" some da fila (erros, na vez e esperando). Ex.: KP-BT9V, baterias #956/#957/#967.
 - Erro de um SKU que depois foi publicado também sai da fila (painel 1.124.0).

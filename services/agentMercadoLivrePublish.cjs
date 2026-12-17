@@ -18,7 +18,7 @@
 //   NÃO é reenviado sozinho (pode ter criado o anúncio): fica para conferir na conta;
 // - mesmo produto + tipo já publicado por outra proposta = recusa (evita anúncio repetido).
 // Depois do POST: liga o anúncio ao produto (mercado_livre_products, para a sincronização de estoque) e grava a descrição.
-const { motivoExclusao, faltaParaAnunciar } = require('./agentMercadoLivreDraft.cjs');
+const { motivoExclusao, faltaParaAnunciar, travaSoMl } = require('./agentMercadoLivreDraft.cjs');
 const { comboColunasSql, estoqueEfetivo } = require('./mercadoLivrePublication.cjs'); // kit-um-produto-v1
 
 const TIPOS = ['gold_special', 'gold_pro'];
@@ -63,7 +63,7 @@ function createAgentMlPublish({ pool, request }) {
     const [cats] = await pool.query('SELECT id, name, parent_id FROM categories');
     const [[uni]] = await pool.query('SELECT COUNT(*) AS n FROM units WHERE product_id = ?', [productId]);
     const naoPostar = new Set(((await pool.query('SELECT product_id FROM marketplace_nao_postar').catch(() => [[]]))[0] || []).map((x) => String(x.product_id))); // nao-postar-v1
-    const exclusao = motivoExclusao(produto, { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map([[String(productId), Number(uni?.n || 0)]]), naoPostar });
+    const exclusao = motivoExclusao(produto, { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map([[String(productId), Number(uni?.n || 0)]]), naoPostar }) || travaSoMl(produto);
     if (exclusao) throw fail(`Não publica: ${exclusao}.`);
     const falta = faltaParaAnunciar(produto);
     if (falta) throw fail(`Não publica: ${falta}.`);
