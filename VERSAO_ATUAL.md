@@ -1,3 +1,8 @@
+## v1.2.1240-vitrine-leve-celulares — 2026-12-17
+- Loja: Celulares é a primeira categoria, logo depois de TODOS.
+- Loja: a lista de produtos veio mais leve (sem a descrição repetida catalog_description), carrega mais rápido.
+- Entrada: quando o Bling pede para esperar, a API responde "espere" (429) e a tela tenta de novo, em vez de erro 500.
+
 ## v1.2.1239-vitrine-entrada-bling — 2026-12-17
 - Loja: a lista de produtos espera até 15 s (antes 3,5 s). Com a VPS ocupada a lista vinha vazia ao filtrar e pesquisar. Se não responder, mostra erro em vez de "nenhum produto".
 - Entrada: a busca no Bling espera o limite de pedidos e tenta de novo; a família das variações tenta 3x (LEY-1564 tinha parado com erro 500).

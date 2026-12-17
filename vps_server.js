@@ -12458,6 +12458,11 @@ async function handleBlingApiVps(request, reply) {
       debug.stages.push({ name: 'by_name', queryParam: 'nome', ...summarizeBlingProxyBody(nameBody) });
       debug.stages.push({ name: 'by_sku', queryParam: 'codigo', ...summarizeBlingProxyBody(skuBody) });
 
+      // bling-busca-429-v1 (17/12/2026, LEY-1564): o Bling pediu para esperar → 429 com Retry-After (a tela espera e tenta), não 500
+      if (byName.status === 429 || bySku.status === 429) {
+        reply.header('Retry-After', byName.headers.get('retry-after') || bySku.headers.get('retry-after') || '2');
+        return reply.code(429).send({ error: 'bling_rate_limited', message: 'O Bling pediu para esperar. Tente de novo em alguns segundos.' });
+      }
       const nameData = byName.ok ? (nameBody.json || { data: [] }) : { data: [] };
       const skuData = bySku.ok ? (skuBody.json || { data: [] }) : { data: [] };
       const seen = new Set();

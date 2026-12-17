@@ -171,6 +171,7 @@ export const catalogService = {
                         customerId: filters?.customerId,
                         limit: 2000,
                         compact: useCompactPayload,
+                        vitrine: true,
                     }),
                 ]);
             } else {
@@ -181,6 +182,7 @@ export const catalogService = {
                         customerId: filters?.customerId,
                         limit: 1000,
                         compact: useCompactPayload,
+                        vitrine: true,
                     }),
                 ]);
             }

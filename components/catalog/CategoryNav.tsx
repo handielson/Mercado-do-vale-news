@@ -46,7 +46,9 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
     const safeCategories = Array.isArray(categories) ? categories : [];
     
     // Separação Raízes vs Filhos
-    const rootCategoriesData = safeCategories.filter(c => !c.parent_id);
+    // celulares-primeiro-v1 (dono 17/12/2026: "coloque os celulares para serem a primeira opção"): Celulares logo depois de TODOS
+    const ehCelulares = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase() === 'CELULARES';
+    const rootCategoriesData = safeCategories.filter(c => !c.parent_id).sort((a, b) => Number(ehCelulares(b.name)) - Number(ehCelulares(a.name)));
     const childCategories = safeCategories.filter(c => c.parent_id);
 
     // Identificar qual raiz está ativa (seja ela mesma ou um filho seu)

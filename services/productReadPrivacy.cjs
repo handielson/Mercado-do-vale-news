@@ -20,7 +20,10 @@ function filterProductPrices(value, access) {
     .map(([key, item]) => [key, filterProductPrices(item, access)]));
   // Keep the editor's stored description intact. Public product consumers use
   // the same backend-resolved value as both storefront offer routes.
-  if (value.id && Object.hasOwn(value, 'parent_description')) {
+  if (value.id && Object.hasOwn(value, 'parent_description') && access.semDescricaoCatalogo) {
+    // vitrine-leve-v1 (17/12/2026): a lista da loja (?vitrine=1) não usa catalog_description; ela dobrava o tamanho (≈4 MB)
+    delete projected.parent_description;
+  } else if (value.id && Object.hasOwn(value, 'parent_description')) {
     projected.catalog_description = resolveStorefrontDescription(value);
     delete projected.parent_description;
   }
@@ -40,7 +43,9 @@ function registerProductReadPrivacy(fastify, { getAuth }) {
     reply.header('Vary', 'Authorization, X-Sync-Key, X-Api-Key');
     reply.header('Cache-Control', 'no-store');
     reply.header('CDN-Cache-Control', 'no-store');
-    return filterProductPrices(payload, { isAdmin, isCommercial });
+    const path = String(request.url || '').split('?')[0];
+    const semDescricaoCatalogo = path === '/products' && String(request.query?.vitrine || '') === '1'; // vitrine-leve-v1
+    return filterProductPrices(payload, { isAdmin, isCommercial, semDescricaoCatalogo });
   });
 }
 
