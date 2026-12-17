@@ -1,3 +1,7 @@
+## v1.2.1233-novos-primeiro — 2026-12-16
+- Filas de postagem: produto que entrou pela Entrada nos últimos 7 dias, e os kits feitos com ele, passam na frente na Shopee, no TikTok e no Mercado Livre (antes ia pelos mais vendidos e o novo ficava no fim).
+- Kits na Shopee: os mais novos antes dos antigos.
+
 ## v1.2.1232-card-kit-estoque — 2026-12-16
 - Card do produto: o kit conta o estoque pelo produto avulso (ex.: 6 mouses LEY-28 = 2 kits LEY-28K3); some o falso "sem estoque".
 - No Mercado Livre do kit, o card diz o que está esperando (ex.: a IA estava no limite; tenta de novo na próxima tentativa do dia).

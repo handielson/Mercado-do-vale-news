@@ -309,10 +309,13 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     // shopee-kit-v1: peça de kit/combo primeiro (sem ela o kit não nasce na conta)
     const pecasKit = new Set((await q(`SELECT DISTINCT pc.child_product_id AS id FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id
       WHERE k.status = 'active' AND COALESCE(pc.component_type, 'fixed') = 'fixed'`).catch(() => [])).map((x) => String(x.id)));
+    // novos-primeiro-v1 (dono 16/12, LEY-28K3: "continua sem postar"): o que entrou pela Entrada nos últimos 7 dias (e os kits dele) passa na frente
+    const novos = new Set((await q(`SELECT ec.product_id AS id FROM entrada_conferencias ec WHERE ec.criado_em > NOW() - INTERVAL 7 DAY
+      UNION SELECT pc.combo_product_id FROM product_combos pc JOIN entrada_conferencias ec ON ec.product_id = pc.child_product_id WHERE ec.criado_em > NOW() - INTERVAL 7 DAY`).catch(() => [])).map((x) => String(x.id)));
     return rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx))
       .map((r) => ({ r, faltam: todas.filter((c) => !(links.get(String(r.id)) || new Set()).has(c)), vendas30d: vendidos.get(String(r.id)) || 0, peca: pecasKit.has(String(r.id)) }))
       .filter((x) => x.faltam.length)
-      .sort((a, b) => (Number(b.peca) - Number(a.peca)) || (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)))
+      .sort((a, b) => (Number(novos.has(String(b.r.id))) - Number(novos.has(String(a.r.id)))) || (Number(b.peca) - Number(a.peca)) || (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)))
       .slice(0, limite)
       .map(({ r, faltam, vendas30d, peca }) => ({ pecaDeKit: peca, productId: String(r.id), sku: String(r.sku), nome: txt(r.name, 300), marca: txt(r.brand_name, 120) || null,
         preco: reais(r.price_retail), custo: reais(r.price_cost), estoque: estoqueEfetivo(r), fotos: fotosDe(r), vendas30d, contasFaltando: faltam,
@@ -550,8 +553,13 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     const limite = Math.min(Number.parseInt(query.limite, 10) || 20, 100);
     // shopee-kit-so-kits-v1 (12/12/2026, dono: "quero liberar os kits na shopee" / combos esperam): só kit solto. Combo da Cora (SKU CB…) e
     // kit de cor de uma família (tem pai) ficam de fora: no kit nativo cada cor viraria um anúncio (vão pelo anúncio de família, quando o dono liberar)
-    const ids = (await q(`SELECT DISTINCT pc.combo_product_id AS id FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id
-      WHERE k.status = 'active' AND k.parent_id IS NULL AND k.sku NOT LIKE 'CB%'`)).map((x) => String(x.id));
+    // novos-primeiro-v1 (dono 16/12, LEY-28K3: "continua sem postar"): o que entrou pela Entrada nos últimos 7 dias (e os kits dele) passa na frente; os kits mais novos depois
+    const novosKit = new Set((await q(`SELECT ec.product_id AS id FROM entrada_conferencias ec WHERE ec.criado_em > NOW() - INTERVAL 7 DAY
+      UNION SELECT pc.combo_product_id FROM product_combos pc JOIN entrada_conferencias ec ON ec.product_id = pc.child_product_id WHERE ec.criado_em > NOW() - INTERVAL 7 DAY`).catch(() => [])).map((x) => String(x.id)));
+    const ids = (await q(`SELECT pc.combo_product_id AS id, MAX(k.created_at) AS criado FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id
+      WHERE k.status = 'active' AND k.parent_id IS NULL AND k.sku NOT LIKE 'CB%' GROUP BY pc.combo_product_id`))
+      .sort((a, b) => (Number(novosKit.has(String(b.id))) - Number(novosKit.has(String(a.id)))) || (Date.parse(b.criado || 0) - Date.parse(a.criado || 0)))
+      .map((x) => String(x.id));
     const links = await vinculos(); const todas = await contas(); const out = [];
     for (const id of ids) {
       if (out.length >= limite) break;

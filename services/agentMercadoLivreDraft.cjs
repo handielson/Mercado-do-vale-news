@@ -231,12 +231,15 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     const vendas = await consulta(`SELECT si.product_id, SUM(si.quantity) AS qtd FROM sale_items si JOIN sales s ON s.id = si.sale_id
       WHERE s.created_at >= ? AND s.payment_status = 'paid' GROUP BY si.product_id`, [mysqlUtc(now() - 30 * 86400e3)]);
     const vendidos = new Map(vendas.map((v) => [String(v.product_id), Math.max(0, Math.round(Number(v.qtd) || 0))]));
+    // novos-primeiro-v1 (dono 16/12, LEY-28K3: "continua sem postar"): o que entrou pela Entrada nos últimos 7 dias (e os kits dele) passa na frente
+    const novos = new Set((await consulta(`SELECT ec.product_id AS id FROM entrada_conferencias ec WHERE ec.criado_em > NOW() - INTERVAL 7 DAY
+      UNION SELECT pc.combo_product_id FROM product_combos pc JOIN entrada_conferencias ec ON ec.product_id = pc.child_product_id WHERE ec.criado_em > NOW() - INTERVAL 7 DAY`).catch(() => [])).map((x) => String(x.id)));
     const rows = await consulta(`SELECT ${PRODUTO_SQL} FROM products p
       WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0 AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0
         AND NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)`); // entrada-descricao-v1: espera a Débora corrigir a descrição do MdV // kit-um-produto-v1: kit vem só pelo fluxo dos kits
     const aptos = rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx) && !anunciado(r, links))
       .map((r) => ({ r, vendas30d: vendidos.get(String(r.id)) || 0 }))
-      .sort((a, b) => (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)));
+      .sort((a, b) => (Number(novos.has(String(b.r.id))) - Number(novos.has(String(a.r.id)))) || (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)));
     if (!aptos.length) return [];
     const vendedor = await seller();
     const out = [];

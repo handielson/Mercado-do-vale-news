@@ -140,7 +140,10 @@ function createAgentTikTok({ pool, tiktok, subirVideo = null, armazens, listagem
         semMedidas: !(m.grams && m.height), vendas30d: vendidos.get(String(r.id)) || 0 });
     }
     const ordem = { reprovado: 0, rascunho: 1, novo: 2 };
-    return out.sort((a, b) => (ordem[a.situacao] - ordem[b.situacao]) || (Number(a.semMedidas) - Number(b.semMedidas)) || (b.vendas30d - a.vendas30d) || String(a.sku).localeCompare(String(b.sku)))
+    // novos-primeiro-v1 (dono 16/12, LEY-28K3: "continua sem postar"): o que entrou pela Entrada nos últimos 7 dias (e os kits dele) passa na frente
+    const novos = new Set((await q(`SELECT ec.product_id AS id FROM entrada_conferencias ec WHERE ec.criado_em > NOW() - INTERVAL 7 DAY
+      UNION SELECT pc.combo_product_id FROM product_combos pc JOIN entrada_conferencias ec ON ec.product_id = pc.child_product_id WHERE ec.criado_em > NOW() - INTERVAL 7 DAY`).catch(() => [])).map((x) => String(x.id)));
+    return out.sort((a, b) => (Number(novos.has(b.productId)) - Number(novos.has(a.productId))) || (ordem[a.situacao] - ordem[b.situacao]) || (Number(a.semMedidas) - Number(b.semMedidas)) || (b.vendas30d - a.vendas30d) || String(a.sku).localeCompare(String(b.sku)))
       .slice(0, limite);
   }
 
