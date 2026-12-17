@@ -192,7 +192,15 @@ export const ConferenciaBlingPanel: React.FC = () => {
         // entrada-variacoes-import-v1: o pai sozinho não traz as variações; manda a família do Bling junto (LEY-180 entrou sem LEY-180PRE/BRA)
         let familia = [bp];
         if (bp.formato === 'V' || skus.some(s => s !== sku)) {
-            const achados = await searchBlingProducts(sku);
+            // entrada-bling-429-v1 (17/12/2026, LEY-1564 parou com erro 500 na busca da família): espera e tenta até 3x
+            let achados: Awaited<ReturnType<typeof searchBlingProducts>> = [];
+            for (let tentativa = 1; ; tentativa++) {
+                try { achados = await searchBlingProducts(sku); break; } catch (err) {
+                    logar(`Bling: busca das variações falhou (tentativa ${tentativa}): ${err instanceof Error ? err.message.slice(0, 200) : String(err)}`);
+                    if (tentativa >= 3) throw new Error('O Bling não respondeu a busca das variações. Espere alguns segundos e clique em "Importar de novo".');
+                    await new Promise(r => setTimeout(r, 2000 * tentativa));
+                }
+            }
             const filhos = achados.filter(x => Number(x.variacao?.produtoPai?.id) === Number(bp.id) || (skus.includes(String(x.codigo || '')) && String(x.codigo) !== sku));
             familia = [bp, ...filhos.filter(x => Number(x.id) !== Number(bp.id))];
             logar(`Bling: variações achadas ${filhos.map(x => `${x.codigo}(${x.id},${x.situacao || '-'})`).join(', ') || 'nenhuma'}`);

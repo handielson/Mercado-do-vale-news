@@ -12,6 +12,9 @@ import type { ShippingPriceRange, ShippingPriceRangeInput, ShippingZone, Shippin
 
 const TIMEOUT_MS = 15000; // Increased to 15s to support full catalog downloads
 const PUBLIC_STOREFRONT_TIMEOUT_MS = 3500;
+// vitrine-lista-timeout-v1 (dono 17/12/2026: "caiu as pesquisas e não encontra mais nada filtrando"): a lista de produtos pesa 1–12 MB e
+// levou 3–7 s com a VPS ocupada; com 3,5 s o front desistia e mostrava a loja vazia. Só a lista ganha mais tempo.
+const PUBLIC_PRODUCT_LIST_TIMEOUT_MS = 15000;
 const WRITE_TIMEOUT_MS = 15000;
 const CACHE_DURATION = 60 * 1000; // 1 min (reduzido de 5min para evitar UI stale)
 const VIDEO_CHECK_CACHE_DURATION = 5 * 60 * 1000;
@@ -58,6 +61,7 @@ function isPublicCatalogRead(path: string): boolean {
 }
 
 function getReadTimeoutMs(path: string): number {
+  if (isPublicStorefrontRuntime() && /^\/products(\?|$)/.test(path)) return PUBLIC_PRODUCT_LIST_TIMEOUT_MS;
   return isPublicStorefrontRuntime() && isPublicCatalogRead(path)
     ? PUBLIC_STOREFRONT_TIMEOUT_MS
     : TIMEOUT_MS;

@@ -433,7 +433,8 @@ export const catalogService = {
             throw new Error('Falha ao conectar com o serviço de catálogo integrado.');
         }
 
-        return { products: [], total: 0, hasMore: false };
+        // vitrine-lista-timeout-v1: sem resposta não é "loja sem produto": mostra o erro e deixa tentar de novo
+        throw new Error('O catálogo demorou a responder. Tente novamente.');
     },
 
 

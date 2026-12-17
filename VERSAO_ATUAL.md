@@ -1,3 +1,7 @@
+## v1.2.1239-vitrine-entrada-bling — 2026-12-17
+- Loja: a lista de produtos espera até 15 s (antes 3,5 s). Com a VPS ocupada a lista vinha vazia ao filtrar e pesquisar. Se não responder, mostra erro em vez de "nenhum produto".
+- Entrada: a busca no Bling espera o limite de pedidos e tenta de novo; a família das variações tenta 3x (LEY-1564 tinha parado com erro 500).
+
 ## v1.2.1238-ml-trava-kit-pelicula-capa — 2026-12-17
 - Mercado Livre: kit película + capa parado (não vira anúncio novo) até a correção do Modelo ser conferida. O ML marcou "produto falsificado" em 12 anúncios desses kits (15–17/12).
 - Painel 1.126.0: título sem nome de serviço (Netflix, Amazon, YouTube…) e Modelo = SKU quando tem marca/aparelho/texto longo.

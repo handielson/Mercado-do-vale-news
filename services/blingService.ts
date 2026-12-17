@@ -1009,7 +1009,8 @@ export async function searchBlingProducts(query: string, onProgress?: (p: FetchP
     let page = 1;
 
     do {
-        const res = await fetch(`/api/bling?resource=products&page=${page}&search=${encodeURIComponent(query)}&_t=${Date.now()}`, {
+        // entrada-bling-429-v1 (17/12/2026, LEY-1564): o Bling limita pedidos por segundo; espera e tenta de novo em vez de quebrar a Entrada
+        const res = await fetchWith429Retry(`/api/bling?resource=products&page=${page}&search=${encodeURIComponent(query)}&_t=${Date.now()}`, {
             headers: { 'Authorization': `Bearer ${accessToken}` },
             cache: 'no-store'
         });
