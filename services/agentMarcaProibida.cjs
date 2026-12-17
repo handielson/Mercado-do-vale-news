@@ -9,7 +9,8 @@ const sem = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 function marcaProibida(...textos) { const m = sem(textos.filter(Boolean).join(' · ')).match(MARCA_PROIBIDA); return m ? m[0] : ''; }
 // marca-bloqueada-v1 (14/12/2026, dono: "precisamos rodar uma exclusão e bloquear para novos envios o que tiver com o nome JBL"):
 // marca famosa que o dono não quer nas plataformas (risco de denúncia de marca/produto falsificado). Trava no nome ou na marca do cadastro.
-const MARCA_BLOQUEADA = /\b(jbl)\b/i;
+// marca-bloqueada-sandisk-v1 (17/12/2026, dono: "coloquei uns cartões sandisk, eles são das marcas que não podem ser enviados aos" marketplaces)
+const MARCA_BLOQUEADA = /\b(jbl|san ?disk)\b/i;
 function marcaBloqueada(...textos) { const m = sem(textos.filter(Boolean).join(' · ')).match(MARCA_BLOQUEADA); return m ? m[0] : ''; }
 /** Motivo de marca para o produto não ir para as plataformas, ou ''. */
 function motivoMarca(nome, marca) {

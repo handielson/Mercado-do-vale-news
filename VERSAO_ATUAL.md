@@ -1,3 +1,6 @@
+## v1.2.1242-marca-sandisk — 2026-12-17
+- Marketplaces: SanDisk entra nas marcas bloqueadas (como a JBL). Cartão, pen drive e kit com SanDisk no nome ou na marca não vão para Mercado Livre, Shopee e TikTok.
+
 ## v1.2.1241-ml-modelo-sku — 2026-12-17
 - Mercado Livre: produto ou kit sem Modelo no cadastro vai com o código (SKU) no atributo Modelo, em vez de travar pedindo ao dono (#975 kit 2 balanças SL0363DK2).
 
