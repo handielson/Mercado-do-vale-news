@@ -1,3 +1,7 @@
+## v1.2.1232-card-kit-estoque — 2026-12-16
+- Card do produto: o kit conta o estoque pelo produto avulso (ex.: 6 mouses LEY-28 = 2 kits LEY-28K3); some o falso "sem estoque".
+- No Mercado Livre do kit, o card diz o que está esperando (ex.: a IA estava no limite; tenta de novo na próxima tentativa do dia).
+
 ## v1.2.1231-entrada-variacao-dados — 2026-12-16
 - Entrada: produto com variações (ex.: LEY-180) traz em cada variação a quantidade que está no Bling, o EAN, o peso e o preço de venda.
 - O preço de compra acha o item do pedido mesmo quando o pedido só tem o SKU do pai ("LEY-180 - Mouse…").

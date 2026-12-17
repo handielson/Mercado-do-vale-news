@@ -802,6 +802,17 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const lj = await lojasDe(ids);
     const kits = await kitsDeUmProduto(ids); // kit-video-produto-v1
     const seo = await notasSeoDe(ids);
+    // card-kit-estoque-v1 (dono 16/12, LEY-28K3: "que erro é esse se o produto foi criado e postado, o erro está só no kit?"): kit/combo
+    // não tem estoque próprio no MdV (0); quantos kits dá para montar = menor (estoque do componente ÷ quantidade no kit).
+    const estoqueKit = new Map();
+    try {
+      const comps = await q(`SELECT pc.combo_product_id kit, pc.quantity qtd, ch.stock_quantity est FROM product_combos pc JOIN products ch ON ch.id = pc.child_product_id
+        WHERE pc.combo_product_id IN (${ph}) AND COALESCE(pc.component_type, 'fixed') = 'fixed'`, ids);
+      for (const c of comps) {
+        const n = Math.floor((Number(c.est) || 0) / Math.max(1, Number(c.qtd) || 1));
+        const k = String(c.kit); estoqueKit.set(k, estoqueKit.has(k) ? Math.min(estoqueKit.get(k), n) : n);
+      }
+    } catch {}
     let equipe = {}; // situacao-equipe-v1: o painel diz por que ainda não postou (fora do ar = só a mensagem genérica)
     try {
       const r = await fetchFn(`${PAINEL()}/api/equipe/situacao`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' },
@@ -809,7 +820,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       if (r.ok) equipe = (await r.json()).itens || {};
     } catch {}
     const itens = {};
-    for (const p of rows) itens[p.id] = { sku: p.sku, ...passosDoProduto(p, { lojas: lj.get(String(p.id)), conf: conf.get(String(p.id)) || null, filhos: filhos.filter((f) => String(f.parent_id) === String(p.id)), seo: seo.get(String(p.id)) || null, equipe: equipe[String(p.id)] || null, kit: kits.get(String(p.id)) || null }) };
+    for (const p of rows) itens[p.id] = { sku: p.sku, ...passosDoProduto(estoqueKit.has(String(p.id)) ? { ...p, stock_quantity: Math.max(Number(p.stock_quantity) || 0, estoqueKit.get(String(p.id))) } : p, { lojas: lj.get(String(p.id)), conf: conf.get(String(p.id)) || null, filhos: filhos.filter((f) => String(f.parent_id) === String(p.id)), seo: seo.get(String(p.id)) || null, equipe: equipe[String(p.id)] || null, kit: kits.get(String(p.id)) || null }) };
     return { itens };
   }
   /** Botões do progresso: "Ajustar descrição" (a Débora refaz agora) e "Puxar fotos e vídeo" (a Vivi exporta do Canva). */
