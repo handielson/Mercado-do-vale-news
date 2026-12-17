@@ -1,3 +1,7 @@
+## v1.2.1245-ultimo-custo-variacao — 2026-12-17
+- Entrada (Bipar celular): "Último custo de compra" diz de qual variação veio (ex.: "· da variação Roxo"). O valor continua sendo o da configuração (RAM + armazenamento).
+- Vai junto no site a v1.2.1244 (Admin > Produtos mais rápido).
+
 ## v1.2.1244-produtos-rapido — 2026-12-17
 - Admin > Produtos abre mais rápido: as páginas de produtos vêm de 3 em 3 (antes uma por uma, ~7 s) e a tabela da Shopee é lida uma vez só (antes 3x, 42 leituras).
 

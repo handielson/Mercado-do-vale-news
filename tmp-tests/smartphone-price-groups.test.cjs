@@ -412,3 +412,10 @@ test('inactive duplicate with an old price does not make the group divergent', a
   assert.equal(g.divergent, false);
   assert.equal(g.prices.price_retail, sale.price_retail);
 });
+
+// ultimo-custo-variacao-v1 (dono 17/12/2026: "coloque só a informação que esse valor é da variação roxa")
+test('último custo de compra diz de qual cor veio; a Entrada mostra "da variação"', () => {
+  const fs = require('node:fs');
+  assert.match(fs.readFileSync('services/smartphonePriceGroupsServer.cjs', 'utf8'), /last_purchase_color: \(\(\) => \{ const p = lastPurchase && products\.find\(x => x\.last_unit_purchase === lastPurchase\)/);
+  assert.match(fs.readFileSync('components/entrada/CustoReferencia.tsx', 'utf8'), / · da variação \{g\.last_purchase_color\}/);
+});

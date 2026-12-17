@@ -33,7 +33,7 @@ export function CustoReferencia({ modelId, productId, ram, storage, onUsar }: { 
     <div className="mt-1 space-y-1 rounded-lg bg-slate-50 p-2 text-xs text-slate-700" data-custo-medio>
       {comValor.map(([rotulo, v]) => (
         <div key={rotulo} className="flex items-center justify-between gap-2">
-          <span>{rotulo}: <b>{fmt(v)}</b>{rotulo.startsWith('Último') && g?.last_purchase_at ? ` (${new Date(g.last_purchase_at).toLocaleDateString('pt-BR')})` : ''}</span>
+          <span>{rotulo}: <b>{fmt(v)}</b>{rotulo.startsWith('Último') && g?.last_purchase_at ? ` (${new Date(g.last_purchase_at).toLocaleDateString('pt-BR')})` : ''}{rotulo.startsWith('Último') && g?.last_purchase_color ? <span className="text-slate-500"> · da variação {g.last_purchase_color}</span> : null}</span>
           <button type="button" onClick={() => onUsar(Math.round(Number(v)))} className="rounded border border-blue-200 bg-white px-2 py-0.5 font-semibold text-blue-700 hover:bg-blue-50">Usar</button>
         </div>
       ))}

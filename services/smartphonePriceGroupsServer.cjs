@@ -170,6 +170,8 @@ function presentGroup(config, saved, products, model) {
     cost_average_in_stock: costedStock > 0 ? Math.round(stockCost / costedStock) : null,
     last_purchase_cost: lastPurchase?.cost ?? null,
     last_purchase_at: lastPurchase ? new Date(lastPurchase.time).toISOString() : null,
+    // ultimo-custo-variacao-v1 (dono 17/12/2026: "coloque só a informação que esse valor é da variação roxa"): de qual cor veio a última compra
+    last_purchase_color: (() => { const p = lastPurchase && products.find(x => x.last_unit_purchase === lastPurchase); return p ? (core.object(p.specs).color || core.object(p.specs).cor || '') : null; })() || null,
     products: products.map(p => ({ id: p.id, sku: p.sku, name: p.name, color: core.object(p.specs).color || core.object(p.specs).cor || '',
       stock_quantity: Number(p.stock_quantity || 0), price_cost: p.price_cost == null ? null : Number(p.price_cost), unit_costs: p.unit_costs || [], available_unit_count: p.available_unit_count || 0,
       ...Object.fromEntries(core.SALE_FIELDS.map(f => [f, p[f] == null ? null : Number(p[f])])) })),
