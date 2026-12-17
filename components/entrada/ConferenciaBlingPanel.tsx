@@ -3,7 +3,7 @@ import { Loader2, PackageCheck, Printer, ScanLine } from 'lucide-react';
 import { entradaConferencia, ConferenciaBusca, LoteFrete, ReposicaoPrevia, RoloP50, reaisParaCents, centsParaReais, custoPrevisto, precoSiteNoLote } from '../../services/entradaConferencia';
 import { categoryService } from '../../services/categories';
 import { productService } from '../../services/products';
-import { findBlingProductByExactSku, importBlingProducts, DEFAULT_ENABLED_FIELDS } from '../../services/blingService';
+import { findBlingProductByExactSku, importBlingProducts, searchBlingProducts, DEFAULT_ENABLED_FIELDS } from '../../services/blingService';
 import { LabelPrintModal, imprimirEtiquetaDireto } from '../products/LabelPrintModal';
 import type { Product } from '../../types/product';
 
@@ -57,7 +57,25 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const [rep, setRep] = useState({ quantidade: '', precoSite: '', jaEntrou: true });
     const [previa, setPrevia] = useState<ReposicaoPrevia | null>(null);
     const [etapa, setEtapa] = useState('');
-    const [erro, setErro] = useState('');
+    const [erro, setErroRaw] = useState('');
+    // entrada-log-v1 (dono: "coloque o log copiável para identificar o erro"): tudo o que a Entrada faz fica num log que dá para copiar
+    const [log, setLog] = useState<string[]>([]);
+    const [logCopiado, setLogCopiado] = useState(false);
+    const logar = (t: string) => { const h = new Date().toLocaleTimeString('pt-BR'); console.info('[entrada]', t); setLog(l => [...l.slice(-300), `${h} ${t}`]); };
+    const setErro = (t: string) => { setErroRaw(t); if (t) logar(`ERRO: ${t}`); };
+    const falha = (err: unknown, onde: string) => {
+        const bruto = err instanceof Error ? `${err.message}${err.stack ? `\n    ${err.stack.split('\n').slice(1, 4).map(x => x.trim()).join('\n    ')}` : ''}` : String(err);
+        logar(`FALHA em ${onde}: ${bruto}`); setErroRaw(erroTexto(err));
+    };
+    const copiarLog = async () => {
+        const versao = await fetch('/VERSION.json', { cache: 'no-store' }).then(r => r.json()).then(j => j.version || '?').catch(() => '?');
+        const cab = [`Entrada MdV · ${new Date().toLocaleString('pt-BR')}`, `Versão: ${versao} · ${location.href}`, `Produto: ${busca?.produto?.sku || pendenteImport?.sku || '-'}`, '---'];
+        const texto = [...cab, ...log].join('\n');
+        try { await navigator.clipboard.writeText(texto); } catch {
+            const ta = document.createElement('textarea'); ta.value = texto; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        }
+        setLogCopiado(true); window.setTimeout(() => setLogCopiado(false), 2000);
+    };
     const [pendenteImport, setPendenteImport] = useState<{ sku: string; skus: string[]; categoryId: string; quantidades: Record<string, number> } | null>(null);
     const [feito, setFeito] = useState('');
     // etiqueta-direta-v1: etiquetas que esperam o rolo (sem contagem ou faltando etiqueta). Saem sem abrir janela.
@@ -70,7 +88,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const inputRef = useRef<HTMLInputElement>(null);
     const [passos, setPassos] = useState<Passo[]>([]);
     const [concluida, setConcluida] = useState('');
-    const marcar = (id: string, estado: EstadoPasso, det?: string) => setPassos(ps => ps.map(x => (x.id === id ? { ...x, estado, det } : x)));
+    const marcar = (id: string, estado: EstadoPasso, det?: string) => { logar(`passo ${id}: ${estado}${det ? ` (${det})` : ''}`); setPassos(ps => ps.map(x => (x.id === id ? { ...x, estado, det } : x))); };
     const [etiqueta, setEtiqueta] = useState<{ product: Product; copias: number; auto: boolean } | null>(null);
     const [novoLote, setNovoLote] = useState<{ nome: string; frete: string; valor: string; nfs: string } | null>(null);
 
@@ -122,7 +140,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
             // etiqueta-direta-v1: estava esperando o rolo e agora dá → sai sozinha
             const total = pendentes.reduce((t, x) => t + x.copias, 0);
             if (pendentes.length && r.conhecido && (r.restantes ?? 0) >= total) { marcar('rolo', 'ok', `restam ${r.restantes}, precisa de ${total}`); await mandarEtiquetas(pendentes); }
-        } catch (err) { setErro(erroTexto(err)); }
+        } catch (err) { falha(err, 'entrada'); }
     };
     const catsOrdenadas = useMemo(() => cats.map(c => ({ id: c.id, caminho: caminhoDe(cats, c.id) })).sort((a, b) => a.caminho.localeCompare(b.caminho)), [cats]);
     const lote = lotes.find(l => l.id === loteId) || null;
@@ -162,7 +180,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
                 if (achado) setLoteId(achado.l.id);
                 setRep({ quantidade: '', precoSite: reais(achado?.c), jaEntrou: true });
             }
-        } catch (err) { setErro(erroTexto(err)); } finally { setBuscando(false); }
+        } catch (err) { falha(err, 'entrada'); } finally { setBuscando(false); }
     };
     const mudar = (i: number, campo: keyof Linha, v: string | boolean) => setLinhas(ls => ls.map((l, k) => (k === i ? { ...l, [campo]: v } : l)));
 
@@ -170,13 +188,26 @@ export const ConferenciaBlingPanel: React.FC = () => {
         setEtapa('Trazendo para o MdV…'); marcar('mdv', 'fazendo');
         const bp = await findBlingProductByExactSku(sku);
         if (!bp) { marcar('mdv', 'erro', 'o Bling ainda não devolveu o produto ativo'); throw new Error('O Bling ainda não devolveu o produto ativo. Tente "Importar de novo" em alguns segundos.'); }
-        const res = await importBlingProducts([bp], DEFAULT_ENABLED_FIELDS, catId, () => {});
+        logar(`Bling: ${sku} id ${bp.id} formato ${bp.formato || '-'} situação ${bp.situacao || '-'}`);
+        // entrada-variacoes-import-v1: o pai sozinho não traz as variações; manda a família do Bling junto (LEY-180 entrou sem LEY-180PRE/BRA)
+        let familia = [bp];
+        if (bp.formato === 'V' || skus.some(s => s !== sku)) {
+            const achados = await searchBlingProducts(sku);
+            const filhos = achados.filter(x => Number(x.variacao?.produtoPai?.id) === Number(bp.id) || (skus.includes(String(x.codigo || '')) && String(x.codigo) !== sku));
+            familia = [bp, ...filhos.filter(x => Number(x.id) !== Number(bp.id))];
+            logar(`Bling: variações achadas ${filhos.map(x => `${x.codigo}(${x.id},${x.situacao || '-'})`).join(', ') || 'nenhuma'}`);
+            const faltam = skus.filter(s => s !== sku && !filhos.some(x => String(x.codigo) === s));
+            if (faltam.length) logar(`Bling: não voltaram na busca ${faltam.join(', ')}`);
+        }
+        const res = await importBlingProducts([bp], DEFAULT_ENABLED_FIELDS, catId, () => {}, undefined, false, familia);
+        logar(`Importação: criados ${res.created} · atualizados ${res.updated} · erros ${res.errors?.length || 0}`);
         if (res.errors?.length) { marcar('mdv', 'erro'); throw new Error(`Importação: ${res.errors.map((x) => `${x.sku || x.name}: ${x.reason}`).join('; ')}`); }
         marcar('mdv', 'ok');
         setEtapa('Gravando o custo…'); marcar('custo', 'fazendo');
         const prontos: { product: Product; copias: number }[] = [];
         for (const s of skus) {
             const prod = await productService.getBySku(s);
+            logar(`MdV: ${s} ${prod ? `achado (${prod.id})` : 'não encontrado'}`);
             if (!prod) { marcar('custo', 'erro'); throw new Error(`${s} não apareceu no MdV depois da importação.`); }
             await entradaConferencia.gravarCusto(s, prod.id);
             prontos.push({ product: prod, copias: Math.max(1, quantidades[s] || 1) });
@@ -206,6 +237,8 @@ export const ConferenciaBlingPanel: React.FC = () => {
         for (const l of linhas) if (!(Number(l.quantidade) > 0)) return setErro(`Informe a quantidade de ${l.sku}.`);
         for (const l of linhas) if (!(reaisParaCents(l.precoSite) > 0)) return setErro(`Informe o preço de compra de ${l.sku} (quanto custou no site do fornecedor): é dele que sai o custo.`); // entrada-precos-v1
         setErro(''); setEtapa('Ativando no Bling…'); setConcluida(''); setPassos(PASSOS_NOVO.map(x => ({ ...x }))); marcar('bling', 'fazendo');
+        setLog([]); logar(`Concluir ${p.sku} (formato ${p.formato || '-'}, Bling ${p.blingId}) · lote ${loteId || 'nenhum'} · categoria ${categoryId}`);
+        linhas.forEach(l => logar(`linha ${l.sku}: qtd ${l.quantidade} · compra ${l.precoSite} · venda ${l.precoVenda} · peso ${l.pesoG}g · EAN ${l.semEan ? 'sem' : l.ean || '-'}`));
         const quantidades = Object.fromEntries(linhas.map(l => [l.sku, Number(l.quantidade)]));
         const corpo = (l: Linha) => ({ blingId: l.blingId, precoSiteCents: reaisParaCents(l.precoSite), precoVendaCents: reaisParaCents(l.precoVenda),
             pesoKg: Number(l.pesoG) / 1000, ean: l.semEan ? undefined : l.ean.trim(), semEan: l.semEan });
@@ -216,13 +249,14 @@ export const ConferenciaBlingPanel: React.FC = () => {
             const skus = linhas.map(l => l.sku);
             setPendenteImport({ sku: p.sku, skus, categoryId, quantidades });
             await importarEImprimir(p.sku, skus, categoryId, quantidades);
-        } catch (err) { setErro(erroTexto(err)); setPassos(ps => ps.map(x => (x.estado === 'fazendo' ? { ...x, estado: 'erro' as EstadoPasso } : x))); } finally { setEtapa(''); }
+        } catch (err) { falha(err, 'concluir'); setPassos(ps => ps.map(x => (x.estado === 'fazendo' ? { ...x, estado: 'erro' as EstadoPasso } : x))); } finally { setEtapa(''); }
     };
     const tentarImportar = async () => {
         if (!pendenteImport || etapa) return;
         setErro('');
+        logar(`Importar de novo ${pendenteImport.sku} (${pendenteImport.skus.join(', ')})`);
         try { await importarEImprimir(pendenteImport.sku, pendenteImport.skus, pendenteImport.categoryId, pendenteImport.quantidades); }
-        catch (err) { setErro(erroTexto(err)); } finally { setEtapa(''); }
+        catch (err) { falha(err, 'importar de novo'); } finally { setEtapa(''); }
     };
 
     const criarCategoria = async () => {
@@ -236,13 +270,13 @@ export const ConferenciaBlingPanel: React.FC = () => {
             await entradaConferencia.criarCategoriaBling(nova.nome, pai?.name || busca?.categoria?.bling?.pai || null).catch(() => null);
             await carregarCats(); setCategoryId(criada.id);
             setFeito(`Categoria ${nova.caminho} ${igual ? 'já existia: usando' : 'criada no MdV e no Bling'}.`);
-        } catch (err) { setErro(erroTexto(err)); } finally { setEtapa(''); }
+        } catch (err) { falha(err, 'entrada'); } finally { setEtapa(''); }
     };
 
     const reposicaoBody = () => ({ productId: p!.id!, quantidade: Number(rep.quantidade), precoSiteCents: reaisParaCents(rep.precoSite), loteId: loteId || null, jaEntrou: rep.jaEntrou });
     const verPrevia = async () => {
         if (!p?.id) return; setErro('');
-        try { setPrevia(await entradaConferencia.reposicaoPrevia(reposicaoBody())); } catch (err) { setPrevia(null); setErro(erroTexto(err)); }
+        try { setPrevia(await entradaConferencia.reposicaoPrevia(reposicaoBody())); } catch (err) { setPrevia(null); falha(err, 'prévia'); }
     };
     const confirmarReposicao = async () => {
         if (!p?.id || etapa) return; setErro(''); setEtapa('Gravando o custo médio…'); setConcluida(''); setPassos(PASSOS_REPOSICAO.map(x => ({ ...x }))); marcar('custo', 'fazendo');
@@ -253,7 +287,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
             setFeito(`${p.sku}: custo médio ${centsParaReais(r.custoMedioCents)} gravado.`);
             if (prod) await imprimirConferindo([{ product: prod as Product, copias: Math.max(1, Number(rep.quantidade)) }]);
             setBusca(null); setCodigo(''); setPrevia(null);
-        } catch (err) { setErro(erroTexto(err)); } finally { setEtapa(''); }
+        } catch (err) { falha(err, 'entrada'); } finally { setEtapa(''); }
     };
 
     const salvarLote = async () => {
@@ -262,7 +296,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
             const r = await entradaConferencia.criarLote({ nome: novoLote.nome, freteCents: reaisParaCents(novoLote.frete), valorCents: reaisParaCents(novoLote.valor),
                 nfs: novoLote.nfs.split(/[\s,;]+/).filter(Boolean) });
             setLotes(l => [r.lote, ...l]); setLoteId(r.lote.id); setNovoLote(null);
-        } catch (err) { setErro(erroTexto(err)); }
+        } catch (err) { falha(err, 'entrada'); }
     };
 
     const campo = 'w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm';
@@ -410,6 +444,15 @@ export const ConferenciaBlingPanel: React.FC = () => {
                 </button>
             )}
             {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
+            {log.length > 0 && (
+                <details className="rounded-md border border-slate-200 bg-white text-xs" open={!!erro}>
+                    <summary className="cursor-pointer px-2 py-1 text-slate-600 flex items-center gap-2">
+                        Log da entrada ({log.length})
+                        <button type="button" onClick={e => { e.preventDefault(); void copiarLog(); }} className="ml-auto px-2 py-0.5 rounded border border-slate-300 bg-slate-50">{logCopiado ? 'Copiado ✓' : 'Copiar log'}</button>
+                    </summary>
+                    <pre aria-label="Log da entrada" className="max-h-56 overflow-auto whitespace-pre-wrap px-2 py-1 text-[11px] text-slate-700">{log.join('\n')}</pre>
+                </details>
+            )}
             {feito && <p role="status" className="text-sm text-emerald-700">✅ {feito}</p>}
             <LabelPrintModal isOpen={!!etiqueta} product={etiqueta?.product || null} initialCopies={etiqueta?.copias} autoPrint={etiqueta?.auto}
                 onClose={() => { setEtiqueta(null); void carregarRolo(); }}

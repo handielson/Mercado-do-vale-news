@@ -1,3 +1,7 @@
+## v1.2.1236-entrada-log — 2026-12-17
+- Entrada: log copiável (botão "Copiar log") com cada passo, o que voltou do Bling, a importação e o erro completo.
+- Entrada de produto com variações: a importação leva as variações do Bling junto com o pai (LEY-180 tinha entrado sem LEY-180PRE/BRA e parava em "Gravando o custo").
+
 ## v1.2.1235-nao-postar — 2026-12-17
 - Lista do dono "não postar nos marketplaces": produto na lista (e os kits feitos com ele) não é mais escolhido nem publicado no Mercado Livre, na Shopee e no TikTok, nem vira kit novo.
 - Primeiro da lista: Bateria 9V KP-BT9V (propostas #1014, #1017, #1020, #1024 e #1027).
