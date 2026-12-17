@@ -96,7 +96,8 @@ function createAgentTikTok({ pool, tiktok, subirVideo = null, armazens, listagem
   async function contexto() {
     const cats = await q('SELECT id, name, parent_id FROM categories');
     const uni = await q('SELECT product_id, COUNT(*) AS n FROM units GROUP BY product_id');
-    return { acessorios: new Set([...acessorios].map(String)), categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])) };
+    const np = await q('SELECT product_id FROM marketplace_nao_postar').catch(() => []); // nao-postar-v1
+    return { acessorios: new Set([...acessorios].map(String)), categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])), naoPostar: new Set(np.map((x) => String(x.product_id))) };
   }
   async function vinculos() {
     const l = await q('SELECT product_id, tiktok_product_id, status, last_error FROM tiktok_shop_products');

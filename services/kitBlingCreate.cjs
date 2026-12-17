@@ -91,7 +91,8 @@ function createKitBling({ pool, bling, now = () => Date.now(), logger = console,
     if (!/^\d+$/.test(String(p.bling_id || ''))) throw fail('O avulso não está ligado ao Bling (sem bling_id).', 409);
     const cats = await q('SELECT id, name, parent_id FROM categories');
     const uni = await q('SELECT COUNT(*) AS n FROM units WHERE product_id = ?', [p.id]);
-    const motivo = motivoExclusao(p, { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map([[String(p.id), Number(uni[0]?.n) || 0]]) });
+    const naoPostar = new Set((await q('SELECT product_id FROM marketplace_nao_postar').catch(() => [])).map((x) => String(x.product_id))); // nao-postar-v1
+    const motivo = motivoExclusao(p, { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map([[String(p.id), Number(uni[0]?.n) || 0]]), naoPostar });
     if (motivo) throw fail(`Fora dos kits: ${motivo}.`, 409);
     return p;
   }

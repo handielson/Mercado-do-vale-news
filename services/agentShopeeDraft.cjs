@@ -217,7 +217,8 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   async function contexto() {
     const cats = await q('SELECT id, name, parent_id FROM categories');
     const uni = await q('SELECT product_id, COUNT(*) AS n FROM units GROUP BY product_id');
-    return { acessorios: new Set([...acessorios].map(String)), categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])) };
+    const np = await q('SELECT product_id FROM marketplace_nao_postar').catch(() => []); // nao-postar-v1
+    return { acessorios: new Set([...acessorios].map(String)), categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])), naoPostar: new Set(np.map((x) => String(x.product_id))) };
   }
   async function vinculos() {
     const a = await q('SELECT product_id, connection_id FROM shopee_products');
@@ -569,7 +570,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       WHERE k.status = 'active' AND k.parent_id IS NULL AND k.sku NOT LIKE 'CB%' GROUP BY pc.combo_product_id`))
       .sort((a, b) => (Number(novosKit.has(String(b.id))) - Number(novosKit.has(String(a.id)))) || (Date.parse(b.criado || 0) - Date.parse(a.criado || 0)))
       .map((x) => String(x.id));
-    const links = await vinculos(); const todas = await contas(); const out = [];
+    const links = await vinculos(); const todas = await contas(); const out = []; let ctxKit = null;
     for (const id of ids) {
       if (out.length >= limite) break;
       const ja = links.get(id) || new Set();
@@ -577,6 +578,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       let pecas; try { pecas = await pecasDoKit(id); } catch { continue; }
       const [row] = await q(`SELECT ${PRODUTO_SQL} FROM products p WHERE p.id = ?`, [id]);
       if (!row || faltaParaAnunciar(row) || !(estoqueEfetivo(row) > 0) || travaShopee(row)) continue; // shopee-trava-fone-apple-v1
+      if (motivoExclusao(row, ctxKit || (ctxKit = await contexto()))) continue; // nao-postar-v1: kit na lista do dono
       const porConta = [];
       for (const c of todas) { if (ja.has(c.id)) continue; const { faltam } = await pecasNaConta(pecas, c.id); porConta.push({ id: c.id, nome: c.nome, pronta: !faltam.length, faltamPecas: faltam.map((x) => x.sku) }); }
       out.push({ productId: id, sku: String(row.sku), nome: txt(row.name, 200), estoque: estoqueEfetivo(row), pecas: pecas.map((x) => `${x.qtd}x ${x.sku}`), contas: porConta });

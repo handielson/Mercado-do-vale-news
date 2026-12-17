@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1234-shopee-trava-fone-apple",
+  "version": "v1.2.1235-nao-postar",
   "date": "2026-12-17",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1234-shopee-trava-fone-apple",
+  "tag": "v1.2.1235-nao-postar",
   "release_vps": "/var/www/mdv-site/releases/20261216-213931-v1231-entrada-variacao-dados",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Shopee: fone com Lightning/iPhone/Apple travado (avulso, kit e família) depois que a Shopee removeu o kit FOIPBRAK3 por suspeita de irregularidade; excluir peça de kit nativo passa a ocultar o anúncio (shopee-trava-fone-apple-v1, shopee-ocultar-peca-kit-v1).",
+  "summary": "Lista \"não postar nos marketplaces\" do dono (marketplace_nao_postar): ML, Shopee, TikTok e kits pulam o produto e os kits dele; KP-BT9V entrou na lista (#1014/#1017/#1020/#1024/#1027) (nao-postar-v1).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -119,14 +119,21 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
+    "services/entradaConferenciaServer.cjs",
+    "services/agentMercadoLivreDraft.cjs",
+    "services/agentMercadoLivrePublish.cjs",
     "services/agentShopeeDraft.cjs",
-    "tmp-tests/shopee-trava-fone-apple.test.cjs",
+    "services/agentTikTokDraft.cjs",
+    "services/kitAutoServer.cjs",
+    "services/kitBlingCreate.cjs",
+    "tmp-tests/nao-postar.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-17-v1.2.1234-shopee-trava-fone-apple.md"
+    "docs/versoes/2026-12-17-v1.2.1235-nao-postar.md"
   ],
   "validations": [
-    "shopee-trava-fone-apple + agent-shopee + novos-primeiro 29/29"
+    "nao-postar + agent-ml-draft + agent-shopee + agent-tiktok + shopee-trava-fone-apple 62/62",
+    "kits-auto 16/16, agent-ml-publish"
   ],
   "site_release": {
     "status": "publicada",
@@ -229,7 +236,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "--agent-shopee-only (aviso ao Davi)."
+    "note": "--entrada-conferencia-only, --agent-ml-draft-only, --agent-shopee-only, --agent-tiktok-only, kits-auto (aviso ao Davi)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -313,7 +320,7 @@
     "version": "1.123.0",
     "note": "kit-situacao-v1."
   },
-  "previous_release": "v1.2.1233-novos-primeiro.",
+  "previous_release": "v1.2.1234-shopee-trava-fone-apple.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

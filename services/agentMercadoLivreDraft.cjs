@@ -135,7 +135,9 @@ function fotosDe(row) {
 
 /** Motivo para o produto NÃO virar anúncio (celular, tablet, IMEI...) ou '' se pode.
  *  ctx = {categorias: Map, unidades: Map, acessorios?: Set de ids de categoria de acessório}. */
-function motivoExclusao(row, { categorias = new Map(), unidades = new Map(), acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
+function motivoExclusao(row, { categorias = new Map(), unidades = new Map(), acessorios = ACCESSORY_CATEGORY_IDS, naoPostar = new Set() } = {}) {
+  // nao-postar-v1 (dono 17/12/2026: "não vamos postar, quero que coloque na lista que não vai postar nos marketplaces"): lista do dono
+  if (naoPostar.has(String(row.id)) || (row.parent_id && naoPostar.has(String(row.parent_id)))) return 'na lista do dono: não postar nos marketplaces';
   { const m = require('./agentMarcaProibida.cjs').motivoMarca(row.name, row.brand_name); if (m) return m; } // marca-proibida-v1 + marca-bloqueada-v1 (JBL)
   if (Number(unidades.get(String(row.id)) || 0) > 0) return 'unidade serializada (IMEI/serial)';
   const specs = json(row.specs, {}) || {};
@@ -207,7 +209,8 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
   async function contexto() {
     const cats = await consulta('SELECT id, name, parent_id FROM categories');
     const uni = await consulta('SELECT product_id, COUNT(*) AS n FROM units GROUP BY product_id');
-    return { acessorios, categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])) };
+    const np = await consulta('SELECT product_id FROM marketplace_nao_postar').catch(() => []); // nao-postar-v1
+    return { acessorios, categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])), naoPostar: new Set(np.map((x) => String(x.product_id))) };
   }
   async function vinculos() {
     const rows = await consulta('SELECT product_id, seller_sku FROM mercado_livre_products');

@@ -944,6 +944,39 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     if (!r.ok) throw fail(`painel: ${d?.erro || r.status}`, 502);
     return d;
   }
+  // nao-postar-v1 (dono 17/12/2026, #1014/#1017/#1020/#1024/#1027 KP-BT9V: "não vamos postar, quero que coloque na lista que não vai
+  // postar nos marketplaces"): lista do dono. As equipes (ML, Shopee, TikTok, kits) leem marketplace_nao_postar no motivoExclusao.
+  // Entrar na lista leva junto os kits/combos feitos com o produto. Não mexe em anúncio que já existe.
+  async function ensureNaoPostar() {
+    await pool.query(`CREATE TABLE IF NOT EXISTS marketplace_nao_postar (product_id VARCHAR(36) NOT NULL PRIMARY KEY, sku VARCHAR(100) NULL,
+      motivo VARCHAR(300) NULL, por VARCHAR(120) NULL, origem VARCHAR(36) NULL, criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`);
+  }
+  async function naoPostarLista() {
+    await ensureNaoPostar();
+    return { itens: await q('SELECT product_id productId, sku, motivo, por, origem, criado_em criadoEm FROM marketplace_nao_postar ORDER BY criado_em DESC') };
+  }
+  async function naoPostarAdd(b = {}) {
+    await ensureNaoPostar();
+    const chave = txt(b.productId || b.sku, 100);
+    if (!chave) throw fail('Informe o productId ou o sku.');
+    const [p] = await q('SELECT id, sku FROM products WHERE id = ? OR UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [chave, chave]);
+    if (!p) throw fail('Produto não encontrado.', 404);
+    const motivo = txt(b.motivo, 300) || 'dono: não postar nos marketplaces'; const por = txt(b.por, 120) || 'dono';
+    const kits = await q("SELECT DISTINCT k.id, k.sku FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id WHERE pc.child_product_id = ?", [p.id]);
+    for (const x of [{ id: p.id, sku: p.sku, origem: null }, ...kits.map((k) => ({ id: k.id, sku: k.sku, origem: p.id }))]) {
+      await pool.query('INSERT INTO marketplace_nao_postar (product_id, sku, motivo, por, origem) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE motivo = VALUES(motivo), por = VALUES(por)',
+        [String(x.id), x.sku || null, x.origem ? `kit de ${p.sku}: ${motivo}`.slice(0, 300) : motivo, por, x.origem]);
+    }
+    return { ok: true, sku: p.sku, productId: String(p.id), kits: kits.map((k) => k.sku) };
+  }
+  async function naoPostarRemover(b = {}) {
+    await ensureNaoPostar();
+    const chave = txt(b.productId || b.sku, 100); if (!chave) throw fail('Informe o productId ou o sku.');
+    const [p] = await q('SELECT id FROM products WHERE id = ? OR UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [chave, chave]);
+    if (!p) throw fail('Produto não encontrado.', 404);
+    const [r] = await pool.query('DELETE FROM marketplace_nao_postar WHERE product_id = ? OR origem = ?', [String(p.id), String(p.id)]);
+    return { ok: true, removidos: r.affectedRows };
+  }
   function chaveAgente(req) {
     const certa = Buffer.from(String(process.env.MDV_MONITOR_KEY || ''));
     const veio = Buffer.from(String(req.headers['x-agent-key'] || ''));
@@ -999,6 +1032,9 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.get('/admin/entrada/conferencia/lotes', opts, responder(async () => ({ lotes: await lotes() })));
     fastify.get('/admin/entrada/conferencia/fora-do-mdv', opts, responder(() => foraDoMdv())); // entrada-bling-ativo-v1
     fastify.get('/admin/marketplaces/fila', opts, responder(() => filaMarketplaces())); // fila-marketplaces-v1
+    fastify.get('/admin/marketplaces/nao-postar', opts, responder(() => naoPostarLista())); // nao-postar-v1
+    fastify.post('/admin/marketplaces/nao-postar', opts, responder(async (req) => naoPostarAdd({ ...(req.body || {}), por: await quem(req) })));
+    fastify.post('/admin/marketplaces/nao-postar/remover', opts, responder((req) => naoPostarRemover(req.body || {})));
     fastify.post('/admin/entrada/conferencia/lotes', opts, responder(async (req) => ({ lote: await criarLote(req.body || {}) })));
     fastify.post('/admin/entrada/conferencia/midia', opts, responder((req) => midiaCanva(req.body || {})));
     fastify.post('/admin/produtos/status', opts, responder((req) => statusProdutos(req.body || {})));
@@ -1017,10 +1053,13 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.get('/agent/monitor/entrada/buscar', agente((req) => buscar(req.query || {}))); // entrada-ean-v1: a mesma busca para os agentes
     fastify.post('/agent/monitor/video/produto', agente((req) => gravarVideoEconomico(req.body || {}))); // vivi-video-economico-v1
     // vivi-canva-antes-v1 (dono 16/12: "antes de gerar o vídeo, veja se no Canva tem, pois estou fazendo manualmente todos")
+    fastify.get('/agent/monitor/nao-postar', agente(() => naoPostarLista())); // nao-postar-v1
+    fastify.post('/agent/monitor/nao-postar', agente((req) => naoPostarAdd(req.body || {})));
+    fastify.post('/agent/monitor/nao-postar/remover', agente((req) => naoPostarRemover(req.body || {})));
     fastify.post('/agent/monitor/video/canva', agente((req) => midiaCanva({ productId: (req.body || {}).productId, so: 'video' })));
   }
 
-  return { filaMarketplaces, foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
+  return { naoPostarAdd, naoPostarLista, naoPostarRemover, filaMarketplaces, foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
 // vivi-video-economico-v1: até 3 vantagens da descrição (lista depois de "Vantagens"/"Destaques"; senão as 3 primeiras da lista). Pura.

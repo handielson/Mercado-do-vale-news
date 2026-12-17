@@ -1,3 +1,7 @@
+## v1.2.1235-nao-postar — 2026-12-17
+- Lista do dono "não postar nos marketplaces": produto na lista (e os kits feitos com ele) não é mais escolhido nem publicado no Mercado Livre, na Shopee e no TikTok, nem vira kit novo.
+- Primeiro da lista: Bateria 9V KP-BT9V (propostas #1014, #1017, #1020, #1024 e #1027).
+
 ## v1.2.1234-shopee-trava-fone-apple — 2026-12-17
 - Shopee: fone de ouvido com Lightning/iPhone/Apple não é mais postado (avulso, kit e família). A Shopee removeu os 2 anúncios do kit FOIPBRAK3 por suspeita de irregularidade.
 - Excluir um anúncio que é peça de um kit da Shopee (a Shopee não deixa) passa a ocultar o anúncio.

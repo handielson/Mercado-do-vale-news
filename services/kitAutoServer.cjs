@@ -61,7 +61,8 @@ function createKitAuto({ pool, mlDraft = null, insumos = null, now = () => Date.
     for (const r of neg) for (const it of json(r.itens, []) || []) { const s = String(it?.sku || '').trim().toUpperCase(); if (s) prejuizos.set(s, (prejuizos.get(s) || 0) + 1); }
     let tiktok = null;
     try { const [t] = await consulta("SELECT config FROM channel_fee_settings WHERE channel = 'tiktok'"); tiktok = json(t?.config, null); } catch {}
-    return { rows, ctxExclusao: { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])) },
+    const np = await consulta('SELECT product_id FROM marketplace_nao_postar').catch(() => []); // nao-postar-v1
+    return { rows, ctxExclusao: { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])), naoPostar: new Set(np.map((x) => String(x.product_id))) },
       ctxKit: { combos: mapaCombos, porSku, kitsPorNome }, prejuizos, tiktok, categorias: new Map(cats.map((c) => [String(c.id), c])) };
   }
 

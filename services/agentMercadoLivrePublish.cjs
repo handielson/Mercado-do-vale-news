@@ -62,7 +62,8 @@ function createAgentMlPublish({ pool, request }) {
     if (!produto.sku || produto.sku !== body.sku) throw fail('O SKU do produto mudou desde o rascunho.', 409);
     const [cats] = await pool.query('SELECT id, name, parent_id FROM categories');
     const [[uni]] = await pool.query('SELECT COUNT(*) AS n FROM units WHERE product_id = ?', [productId]);
-    const exclusao = motivoExclusao(produto, { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map([[String(productId), Number(uni?.n || 0)]]) });
+    const naoPostar = new Set(((await pool.query('SELECT product_id FROM marketplace_nao_postar').catch(() => [[]]))[0] || []).map((x) => String(x.product_id))); // nao-postar-v1
+    const exclusao = motivoExclusao(produto, { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map([[String(productId), Number(uni?.n || 0)]]), naoPostar });
     if (exclusao) throw fail(`Não publica: ${exclusao}.`);
     const falta = faltaParaAnunciar(produto);
     if (falta) throw fail(`Não publica: ${falta}.`);
