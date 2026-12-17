@@ -1,3 +1,6 @@
+## v1.2.1244-produtos-rapido — 2026-12-17
+- Admin > Produtos abre mais rápido: as páginas de produtos vêm de 3 em 3 (antes uma por uma, ~7 s) e a tabela da Shopee é lida uma vez só (antes 3x, 42 leituras).
+
 ## v1.2.1243-entrada-buscar-canva — 2026-12-17
 - Entrada: botão "Buscar fotos e vídeo no Canva" para produto que já está no MdV (foto ou vídeo colocado no Canva depois do cadastro). Variação busca o design do pai.
 

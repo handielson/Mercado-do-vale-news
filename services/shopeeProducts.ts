@@ -43,7 +43,18 @@ function byLastSyncedDesc(a: ShopeeProductLink, b: ShopeeProductLink): number {
     return String(b.last_synced_at || '').localeCompare(String(a.last_synced_at || ''));
 }
 
+// shopee-lista-cache-v1 (dono 17/12/2026, tela de Produtos lenta): a tela pedia a tabela inteira 3x ao mesmo tempo (42 leituras).
+// Uma leitura em andamento é compartilhada e o resultado vale 30 s; quem grava (vincular/desvincular) limpa o cache.
+let listaCache: { em: number; p: Promise<ShopeeProductLink[]> } | null = null;
+function limparListaCache() { listaCache = null; }
 async function list(): Promise<ShopeeProductLink[]> {
+    if (listaCache && Date.now() - listaCache.em < 30_000) return listaCache.p;
+    const p = listSemCache();
+    listaCache = { em: Date.now(), p };
+    p.catch(() => { if (listaCache?.p === p) listaCache = null; });
+    return p;
+}
+async function listSemCache(): Promise<ShopeeProductLink[]> {
     const rows: ShopeeProductLink[] = [];
     const pageSize = 200;
 
@@ -121,14 +132,14 @@ async function upsert(link: ShopeeProductLinkInput): Promise<void> {
     };
 
     if (existing) {
-        await vpsClient.patch(
+        limparListaCache(); await vpsClient.patch(
             `/table-data/shopee_products/${encodeURIComponent(String(existing.id))}?pk=id`,
             payload,
         );
         return;
     }
 
-    await vpsClient.post('/table-data/shopee_products', {
+    limparListaCache(); await vpsClient.post('/table-data/shopee_products', {
         id: link.id || crypto.randomUUID(),
         ...payload,
     });
@@ -153,13 +164,13 @@ async function upsertMany(links: ShopeeProductLinkInput[]): Promise<number> {
         await Promise.all(pending.slice(index, index + concurrency).map(async ([key, link]) => {
             const existing = existingByKey.get(key);
             if (existing?.id) {
-                await vpsClient.patch(
+                limparListaCache(); await vpsClient.patch(
                     `/table-data/shopee_products/${encodeURIComponent(String(existing.id))}?pk=id`,
                     link,
                 );
                 return;
             }
-            await vpsClient.post('/table-data/shopee_products', {
+            limparListaCache(); await vpsClient.post('/table-data/shopee_products', {
                 id: link.id || crypto.randomUUID(),
                 ...link,
             });
@@ -173,7 +184,7 @@ async function updateByProductId(productId: string, updates: Partial<ShopeeProdu
     const existing = (await getByProductIds([productId]))
         .find(row => normalizeConnectionId(row.connection_id) === normalizedConnectionId);
     if (!existing?.id) return;
-    await vpsClient.patch(
+    limparListaCache(); await vpsClient.patch(
         `/table-data/shopee_products/${encodeURIComponent(String(existing.id))}?pk=id`,
         { ...updates, connection_id: normalizedConnectionId },
     );
@@ -185,7 +196,7 @@ async function deleteByProductId(productId: string, connectionId = PRIMARY_SHOPE
         .filter(row => normalizeConnectionId(row.connection_id) === normalizedConnectionId);
     for (const link of links) {
         if (!link.id) continue;
-        await vpsClient.delete(`/table-data/shopee_products/${encodeURIComponent(String(link.id))}?pk=id`);
+        limparListaCache(); await vpsClient.delete(`/table-data/shopee_products/${encodeURIComponent(String(link.id))}?pk=id`);
     }
 }
 
@@ -198,7 +209,7 @@ async function deleteByShopeeItemId(itemId: number | string, connectionId = PRIM
 
     for (const link of links) {
         if (!link.id) continue;
-        await vpsClient.delete(`/table-data/shopee_products/${encodeURIComponent(String(link.id))}?pk=id`);
+        limparListaCache(); await vpsClient.delete(`/table-data/shopee_products/${encodeURIComponent(String(link.id))}?pk=id`);
     }
 }
 

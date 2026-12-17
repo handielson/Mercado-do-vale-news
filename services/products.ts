@@ -295,19 +295,22 @@ async function list(): Promise<Product[]> {
         return null;
     };
 
-    for (let offset = 0; offset < maxRecords; offset += pageSize) {
-        const page = await fetchPageWithRetry(offset);
-
-        if (!page) {
-            if (offset === 0) {
-                throw new Error('Falha ao carregar produtos da VPS');
-            }
-            console.warn('[products.list] Interrompido por falha parcial ao carregar página da VPS em offset:', offset);
-            break;
+    // produtos-lista-paralela-v1 (dono 17/12/2026: "veja porque essa pagina demora tanto para abrir"): as 7 páginas iam uma depois
+    // da outra (~1,3 s cada ≈ 7 s). Agora a 1ª sozinha e as próximas de 3 em 3, mantendo a ordem; para na primeira página incompleta.
+    const primeira = await fetchPageWithRetry(0);
+    if (!primeira) throw new Error('Falha ao carregar produtos da VPS');
+    rows.push(...primeira);
+    let acabou = primeira.length < pageSize;
+    const LOTE = 3;
+    for (let offset = pageSize; !acabou && offset < maxRecords; offset += pageSize * LOTE) {
+        const offsets = Array.from({ length: LOTE }, (_, i) => offset + i * pageSize).filter((o) => o < maxRecords);
+        const paginas = await Promise.all(offsets.map((o) => fetchPageWithRetry(o)));
+        for (let i = 0; i < paginas.length; i++) {
+            const page = paginas[i];
+            if (!page) { console.warn('[products.list] Interrompido por falha parcial ao carregar página da VPS em offset:', offsets[i]); acabou = true; break; }
+            rows.push(...page);
+            if (page.length < pageSize) { acabou = true; break; }
         }
-
-        rows.push(...page);
-        if (page.length < pageSize) break;
     }
 
     const enrichedRows = await enrichProductsWithShopeeLinks(rows);
