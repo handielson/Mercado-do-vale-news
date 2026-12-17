@@ -14,6 +14,15 @@ test('a API repassa o resumo do painel com a chave do monitor', async () => {
   assert.match(pedido.u, /\/api\/agente\/fila-marketplaces$/); assert.strictEqual(pedido.o.headers['x-agent-key'], 'k');
   delete process.env.MDV_MONITOR_KEY;
 });
+test('fila-ocultar-v1: manda ao painel os SKUs da lista "não postar" para sumirem da fila', async () => {
+  process.env.MDV_MONITOR_KEY = 'k'; let pedido = null;
+  const pool = { query: async (sql) => (/FROM marketplace_nao_postar/.test(sql) ? [[{ productId: '1', sku: 'KP-BT9V' }, { productId: '2', sku: 'KP-BT9VK2' }]] : [[]]) };
+  const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, pausaMs: 0,
+    fetchFn: async (u, o) => { pedido = { u, o }; return { ok: true, json: async () => ({ plataformas: [], trabalhando: [] }) }; } });
+  await api.filaMarketplaces();
+  assert.match(pedido.u, /\/api\/agente\/fila-marketplaces\?ocultar=KP-BT9V%2CKP-BT9VK2$/);
+  delete process.env.MDV_MONITOR_KEY;
+});
 test('o popup fica embaixo do sino em todas as telas do admin e atualiza a cada 10 s aberto', () => {
   const lay = fs.readFileSync('layouts/AdminLayout.tsx', 'utf8'); const c = fs.readFileSync('components/admin/FilaMarketplaces.tsx', 'utf8');
   assert.match(lay, /<NotificationBell \/>\n\s+<FilaMarketplaces \/>/);

@@ -1,3 +1,7 @@
+## v1.2.1237-fila-ocultar — 2026-12-17
+- Fila de postagem (🚀): produto da lista "não postar" some da fila (erros, na vez e esperando). Ex.: KP-BT9V, baterias #956/#957/#967.
+- Erro de um SKU que depois foi publicado também sai da fila (painel 1.124.0).
+
 ## v1.2.1236-entrada-log — 2026-12-17
 - Entrada: log copiável (botão "Copiar log") com cada passo, o que voltou do Bling, a importação e o erro completo.
 - Entrada de produto com variações: a importação leva as variações do Bling junto com o pai (LEY-180 tinha entrado sem LEY-180PRE/BRA e parava em "Gravando o custo").

@@ -939,7 +939,11 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   }
   // fila-marketplaces-v1 (dono 16/12: "um popup para eu ver como anda essa fila de postagem em tempo real nos marketplaces")
   async function filaMarketplaces() {
-    const r = await fetchFn(`${PAINEL()}/api/agente/fila-marketplaces`, { headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, signal: AbortSignal.timeout(15000) });
+    // fila-ocultar-v1 (dono 17/12/2026: a fila seguia mostrando os erros do KP-BT9V da lista "não postar"): o painel esconde esses SKUs
+    let ocultar = [];
+    try { ocultar = (await naoPostarLista()).itens.map((x) => x.sku).filter(Boolean); } catch {}
+    const qs = ocultar.length ? `?ocultar=${encodeURIComponent(ocultar.slice(0, 500).join(','))}` : '';
+    const r = await fetchFn(`${PAINEL()}/api/agente/fila-marketplaces${qs}`, { headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, signal: AbortSignal.timeout(15000) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw fail(`painel: ${d?.erro || r.status}`, 502);
     return d;
