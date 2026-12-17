@@ -163,7 +163,7 @@ test('base: rascunho do cadastro (porta do createDraft) e recusa celular ou já 
   const b = await api.base({ productId: 'a2' });
   assert.equal(b.productId, 'a2'); assert.equal(b.sku, 'SKU-a2'); assert.equal(b.titulo, 'Carregador Turbo 33W');
   assert.equal(b.descricao, 'Cabo bom'); assert.deepEqual(b.fotos, ['https://img.example/a.png']); assert.equal(b.gtin, '7891234567895');
-  assert.deepEqual(b.atributos, { BRAND: 'Lcx', COLOR: 'Preto' }); assert.equal(b.condicao, 'new'); assert.equal(b.preco, 29.9); assert.equal(b.estoque, 9);
+  assert.deepEqual(b.atributos, { BRAND: 'Lcx', MODEL: 'SKU-A2', COLOR: 'Preto' }); // ml-modelo-sku-v1: sem Modelo no cadastro vai o SKU assert.equal(b.condicao, 'new'); assert.equal(b.preco, 29.9); assert.equal(b.estoque, 9);
   assert.deepEqual(b.medidas, { grams: 100, height: 2, width: 10, length: 15 }); assert.deepEqual(b.garantia, { tipo: 'Garantia do vendedor', tempo: '90 dias' });
   assert.equal(b.custo, undefined, 'base não leva custo (o custo vem em candidatos)');
   await assert.rejects(api.base({ productId: 'ph' }), (e) => e.statusCode === 409 && /celular|tablet|IMEI|aparelho/i.test(e.message));

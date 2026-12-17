@@ -308,7 +308,8 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
       certificacoes: certificacoesDe(row), // agent-ml-certificacao-v1
       atributos: { ...(ml?.attributes || {}), ...(texto(row.brand_name) ? { BRAND: texto(row.brand_name, 120) } : {}),
         ...Object.fromEntries(Object.entries(certificacoesDe(row)).map(([o, v]) => [ATRIB_DO_ORGAO[o], v.numero])),
-        ...(texto(row.model_name) ? { MODEL: texto(row.model_name, 120) } : {}), ...(texto(row.color) ? { COLOR: texto(row.color, 120) } : {}) },
+        // ml-modelo-sku-v1 (dono 17/12/2026, #975 kit SL0363DK2: "ja tem o modelo e travou?"): kit/produto sem Modelo usa o código (SKU)
+        MODEL: texto(row.model_name, 120) || String(row.sku || '').replace(/\s+/g, '').toUpperCase().slice(0, 60), ...(texto(row.color) ? { COLOR: texto(row.color, 120) } : {}) },
       categoriaId: ml?.categoryId || null,
       gtin: validGtin(row.ean) ? String(row.ean).trim() : null,
       condicao: ['new', 'used', 'not_specified'].includes(row.condition) ? row.condition : null,

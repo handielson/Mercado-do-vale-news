@@ -1,3 +1,6 @@
+## v1.2.1241-ml-modelo-sku — 2026-12-17
+- Mercado Livre: produto ou kit sem Modelo no cadastro vai com o código (SKU) no atributo Modelo, em vez de travar pedindo ao dono (#975 kit 2 balanças SL0363DK2).
+
 ## v1.2.1240-vitrine-leve-celulares — 2026-12-17
 - Loja: Celulares é a primeira categoria, logo depois de TODOS.
 - Loja: a lista de produtos veio mais leve (sem a descrição repetida catalog_description), carrega mais rápido.

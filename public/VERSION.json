@@ -1,9 +1,9 @@
 {
-  "version": "v1.2.1240-vitrine-leve-celulares",
+  "version": "v1.2.1241-ml-modelo-sku",
   "date": "2026-12-17",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1240-vitrine-leve-celulares",
+  "tag": "v1.2.1241-ml-modelo-sku",
   "release_vps": "/var/www/mdv-site/releases/20261217-115536-v1240-vitrine-leve-celulares",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Lista \"não postar nos marketplaces\" do dono (marketplace_nao_postar): ML, Shopee, TikTok e kits pulam o produto e os kits dele; KP-BT9V entrou na lista (#1014/#1017/#1020/#1024/#1027) (nao-postar-v1).",
