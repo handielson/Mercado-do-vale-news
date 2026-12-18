@@ -1,3 +1,6 @@
+## v1.2.1256-variacao-fotos-do-pai — 2026-12-18
+- Site (página do produto): cor escolhida que só tem a foto do fornecedor (veio do Bling) mostra essa foto e depois as fotos do produto pai (Canva). Antes a LB-TWS33 preta/branca ficava só com 2 fotos do Bling e as 10 do Canva não apareciam. Cor com foto própria continua só com a dela.
+
 ## v1.2.1255-entrada-qtd-zero — 2026-12-18
 - Entrada: quantidade 0 é aceita (ex.: variação que ainda não chegou). O produto fica cadastrado e ativo, sem imprimir etiqueta; quando chegar, entra pela reposição. Campo vazio continua pedindo a quantidade.
 

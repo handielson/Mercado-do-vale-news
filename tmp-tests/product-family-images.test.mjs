@@ -215,3 +215,15 @@ test('card keeps parent image after color selection while PDP can show the exact
  assert.deepEqual(resolveProductFamilyImages({...product,parent_images:[]},[],true,{parentFirst:true}),['child.jpg']);
  assert.deepEqual(resolveProductFamilyImages(product,[],true),['child.jpg']);
 });
+
+// variacao-bling-mais-pai-v1 (dono 18/12, LB-TWS33): variação só com foto do Bling ganha a galeria do pai (Canva) depois da dela.
+{
+  const { resolveProductFamilyImages: r } = await import('../services/productFamilyImages.js');
+  const pai = ['https://x/products/p/img-1.png', 'https://x/products/p/img-5.png'];
+  const soBling = { id: 'v1', parent_id: 'p', images: ['https://x/products/LB-TWS33PRE/bling-16392353288-01.png'], parent_images: pai };
+  const out = r(soBling, [], true);
+  if (JSON.stringify(out) !== JSON.stringify([soBling.images[0], ...pai])) throw new Error('variação só Bling deve mostrar a dela + a do pai: ' + JSON.stringify(out));
+  const propria = { id: 'v2', parent_id: 'p', images: ['https://x/products/v2/canva-1.png'], parent_images: pai };
+  if (JSON.stringify(r(propria, [], true)) !== JSON.stringify(propria.images)) throw new Error('variação com foto própria continua só com a dela');
+  console.log('variação só com foto do Bling mostra também a galeria do pai');
+}
