@@ -1,3 +1,6 @@
+## v1.2.1255-entrada-qtd-zero — 2026-12-18
+- Entrada: quantidade 0 é aceita (ex.: variação que ainda não chegou). O produto fica cadastrado e ativo, sem imprimir etiqueta; quando chegar, entra pela reposição. Campo vazio continua pedindo a quantidade.
+
 ## v1.2.1254-ean-do-bling — 2026-12-18
 - Etiqueta (tela de imprimir etiqueta do produto): botão "Conferir EAN no Bling". Se o EAN do Bling for diferente e válido, aparece "Usar o do Bling no MdV": o MdV troca o EAN principal e a etiqueta já sai com ele. O EAN antigo continua na lista do produto (a etiqueta já colada ainda passa no PDV).
 - Só troca quando você clica. EAN inválido no Bling não entra.

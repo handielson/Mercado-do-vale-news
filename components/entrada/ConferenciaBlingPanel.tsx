@@ -233,7 +233,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
             logar(`MdV: ${s} ${prod ? `achado (${prod.id})` : 'não encontrado'}`);
             if (!prod) { marcar('custo', 'erro'); throw new Error(`${s} não apareceu no MdV depois da importação.`); }
             await entradaConferencia.gravarCusto(s, prod.id);
-            prontos.push({ product: prod, copias: Math.max(1, quantidades[s] || 1) });
+            prontos.push({ product: prod, copias: Math.max(0, Math.floor(quantidades[s] || 0)) }); // entrada-qtd-zero-v1: 0 = sem etiqueta
         }
         marcar('custo', 'ok');
         setPendenteImport(null);
@@ -251,13 +251,16 @@ export const ConferenciaBlingPanel: React.FC = () => {
         marcar('video', video === 'ok' ? 'ok' : 'aviso', video === 'ok' ? 'enviado' : video === 'erro' ? `não deu: ${falhaMidia}` : 'vídeo não encontrado');
         setEtapa('');
         setFeito(`${sku} conferido.`);
-        await imprimirConferindo(prontos); setBusca(null); setCodigo('');
+        const comEtiqueta = prontos.filter(x => x.copias > 0); // entrada-qtd-zero-v1
+        if (comEtiqueta.length) await imprimirConferindo(comEtiqueta); else logar('Quantidade 0: cadastrado sem etiqueta.');
+        setBusca(null); setCodigo('');
     };
 
     const concluir = async () => {
         if (!p?.blingId || etapa) return;
         if (!categoryId) return setErro('Escolha (ou crie) a categoria.');
-        for (const l of linhas) if (!(Number(l.quantidade) > 0)) return setErro(`Informe a quantidade de ${l.sku}.`);
+        // entrada-qtd-zero-v1 (dono 18/12, LB-TWS33PRE: "tem que aceitar 0, assim já fica cadastrado para quando chegar ele já puxa"): 0 vale (sem etiqueta)
+        for (const l of linhas) if (String(l.quantidade).trim() === '' || !(Number(l.quantidade) >= 0)) return setErro(`Informe a quantidade de ${l.sku} (0 se não chegou).`);
         for (const l of linhas) if (!(reaisParaCents(l.precoSite) > 0)) return setErro(`Informe o preço de compra de ${l.sku} (quanto custou no site do fornecedor): é dele que sai o custo.`); // entrada-precos-v1
         setErro(''); setEtapa('Ativando no Bling…'); setConcluida(''); setPassos(PASSOS_NOVO.map(x => ({ ...x }))); marcar('bling', 'fazendo');
         setLog([]); logar(`Concluir ${p.sku} (formato ${p.formato || '-'}, Bling ${p.blingId}) · lote ${loteId || 'nenhum'} · categoria ${categoryId}`);
