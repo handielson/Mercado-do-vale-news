@@ -184,3 +184,15 @@ test('invalid configuration never emits credentials or performs I/O', async () =
   assert.equal((await transport.send({ event: event(), message: text })).code, 'transport_not_configured');
   assert.equal(calls.length, 0);
 });
+
+// meta-video-v1 (18/12/2026): vídeo da "Nossa indicação" vai como vídeo; antes ia como imagem e a lista parava no meio.
+test('meta-video-v1: vídeo de videos.mercadodovale.com.br vai como anexo de vídeo; outro host continua recusado', async () => {
+  const { transport, calls } = setup();
+  const ok = await transport.send({ event: event(), message: { type: 'video', url: 'https://videos.mercadodovale.com.br/REAL0001-01.mp4' } });
+  assert.equal(ok.ok, true);
+  const body = JSON.parse(calls.at(-1).body);
+  assert.deepEqual(body.message, { attachment: { type: 'video', payload: { url: 'https://videos.mercadodovale.com.br/REAL0001-01.mp4' } } });
+  const fora = setup();
+  assert.equal((await fora.transport.send({ event: event(), message: { type: 'video', url: 'https://evil.example/x.mp4' } })).code, 'invalid_message');
+  assert.equal((await fora.transport.send({ event: event(), message: { type: 'image', url: 'https://videos.mercadodovale.com.br/REAL0001-01.mp4' } })).code, 'invalid_message');
+});

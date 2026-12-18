@@ -1,3 +1,8 @@
+## v1.2.1248-meta-video-auto — 2026-12-18
+- Facebook/Instagram: o vídeo da "Nossa indicação" vai como vídeo. Antes ia como imagem, o envio recusava e a lista de celulares parava no meio (4 conversas de 15 a 17/12).
+- Foto ou vídeo recusado não para mais o resto da resposta.
+- A resposta automática do Meta ("Olá, X! Gostaríamos de fazer um acompanhamento...") no mesmo instante do cliente não pausa mais o robô nem faz a mensagem do cliente ser descartada (4 clientes sem resposta em 17-18/12).
+
 ## v1.2.1247-ml-anuncio-apagado — 2026-12-18
 - Mercado Livre: anúncio que o próprio ML apagou (ou que não existe mais) perde o vínculo sozinho na hora de mandar o estoque. Antes cada mudança no Bling tentava 40x e virava aviso (Nº 2853, kit película + capa Redmi 15C MLB5696984721).
 - O vínculo removido fica guardado em mercado_livre_vinculos_removidos. Anúncio só pausado ou esperando correção continua como antes.

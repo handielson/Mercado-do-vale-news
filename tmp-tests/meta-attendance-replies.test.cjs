@@ -68,7 +68,7 @@ function worker({ enabled = true, paused = false, echo = false, conversationPaus
   const service = createMetaAttendanceReplies({ pool: { ...db, getConnection: async () => db }, env: enabledEnv, now: () => NOW,
     media: { download: async input => { calls.media.push(input); if(pauseDuringDownload)conversationPaused=true; return mediaResult || {ok:true,data:'c3ludGhldGlj',mimeType:'image/png'}; } },
     fetch: async (url, init) => { calls.engine.push({ url, init }); return { ok: true, json: async () => engineResponse ? engineResponse(e) : response(e) }; },
-    transport: { send: async input => { calls.send.push(input); return sendResult || { ok: true, status: 'sent', providerMessageId: 'outbound' }; } },
+    transport: { send: async input => { calls.send.push(input); return (typeof sendResult === 'function' ? sendResult(input) : sendResult) || { ok: true, status: 'sent', providerMessageId: 'outbound' }; } },
   });
   return { service, calls, jobs, blocks, row: { ...row, event: e } };
 }
@@ -335,4 +335,56 @@ test('paridade: rajada espera 10 s antes de responder (WhatsApp: Rajada - Aguard
   const { service, calls } = worker({});
   await service.tick();
   assert.ok(calls.sql.some(q => q.includes('INTERVAL 10 SECOND') && q.includes('LEFT JOIN meta_attendance_jobs')));
+});
+
+// meta-video-v1 + meta-resposta-automatica-v1 (18/12/2026)
+const { AUTO_REPLY_SECONDS } = require('../services/metaAttendanceReplies.cjs');
+test('meta-video-v1: "image" com .mp4 vira bloco de vídeo', () => {
+  const e = event();
+  const blocks = normalizeResponse({ eventKey: e.eventKey, conversationKey: e.conversationKey, messages: [
+    { type: 'image', url: 'https://videos.mercadodovale.com.br/REAL0001-01.mp4' }, { type: 'text', text: 'Realme C73 8GB/256GB' }] }, e);
+  assert.deepEqual(blocks, [{ type: 'video', url: 'https://videos.mercadodovale.com.br/REAL0001-01.mp4' }, { type: 'text', text: 'Realme C73 8GB/256GB' }]);
+});
+test('meta-video-v1: mídia recusada não para o resto da lista', async () => {
+  const { service, calls, jobs } = worker({
+    engineResponse: e => ({ eventKey: e.eventKey, conversationKey: e.conversationKey, messages: [
+      { type: 'text', text: 'Nossa indicação' }, { type: 'image', url: 'https://videos.mercadodovale.com.br/REAL0001-01.mp4' }, { type: 'text', text: 'Realme C73 8GB/256GB' }] }),
+    sendResult: input => input.message.type === 'video' ? { ok: false, status: 'rejected', code: 'invalid_message' } : undefined,
+  });
+  await service.tick();
+  assert.deepEqual(calls.send.map(c => c.message.type), ['text', 'video', 'text']);
+  assert.equal(calls.send[2].message.text, 'Realme C73 8GB/256GB');
+  assert.equal(jobs.get(KEY).status, 'completed');
+  assert.ok(AUTO_REPLY_SECONDS >= 5);
+});
+
+function echoTick(perto) {
+  const e = event({ isEcho: true, eventType: 'message_echo', status: 'ignored', text: 'Olá, Danilo! Gostaríamos de fazer um acompanhamento. Você tem alguma pergunta?', providerEventId: 'auto-1' });
+  const sql = [];
+  const db = { release() {}, query: async (q, args = []) => { const s = q.replace(/\s+/g, ' ').trim(); sql.push([s, args]);
+    if (s.includes('GET_LOCK')) return [[{ acquired: 1 }]];
+    if (s.startsWith('SELECT * FROM meta_attendance_runtime')) return [[runtime]];
+    if (s.startsWith('SELECT e.* FROM meta_attendance_events e JOIN meta_attendance_runtime')) return [[{ id: 12, received_at: stamp(-5000), normalized_event: JSON.stringify(e) }]];
+    if (s.startsWith("SELECT id FROM meta_attendance_events WHERE conversation_key=? AND surface='dm' AND event_type='message' AND ABS")) return [perto ? [{ id: 11 }] : []];
+    if (s.startsWith('SELECT 1 FROM meta_attendance_outbox')) return [[]];
+    if (/^SELECT .*FROM meta_attendance_(events|jobs|followups)/.test(s) || s.startsWith('SELECT f.*')) return [[]];
+    if (s.startsWith('SELECT')) return [[]];
+    return [{ affectedRows: 1 }]; } };
+  const service = createMetaAttendanceReplies({ pool: { ...db, getConnection: async () => db }, env: enabledEnv, now: () => NOW, transport: { send: async () => ({ ok: true }) }, media: { download: async () => ({ ok: false }) } });
+  return { service, sql };
+}
+test('meta-resposta-automatica-v1: mensagem automática do Meta no mesmo segundo do cliente não pausa o robô', async () => {
+  const { service, sql } = echoTick(true);
+  await service.tick();
+  assert.ok(sql.some(([s, a]) => s.startsWith('INSERT IGNORE INTO meta_attendance_jobs') && s.includes("'meta_auto_reply'")), 'marcada como automática');
+  assert.ok(!sql.some(([s]) => s.includes('SET paused_until=DATE_ADD')), 'não pausou');
+  // e não conta como "mensagem mais nova" na hora de responder o cliente
+  const fonte = require('node:fs').readFileSync(require.resolve('../services/metaAttendanceReplies.cjs'), 'utf8');
+  assert.equal((fonte.match(/ja\.error_code='meta_auto_reply'/g) || []).length, 2);
+});
+test('meta-resposta-automatica-v1: resposta de gente (sem cliente nos últimos segundos) continua pausando 2 h', async () => {
+  const { service, sql } = echoTick(false);
+  await service.tick();
+  assert.ok(sql.some(([s]) => s.includes('SET paused_until=DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL 2 HOUR)')));
+  assert.ok(!sql.some(([s]) => s.includes("'meta_auto_reply'")));
 });

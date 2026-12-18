@@ -36,6 +36,17 @@ function imageUrl(value) {
   } catch { return false; }
 }
 
+// meta-video-v1 (18/12/2026): o vídeo da "Nossa indicação" (videos.mercadodovale.com.br/*.mp4) ia como imagem, o envio
+// recusava e a lista parava no meio. Agora vai como vídeo, igual ao WhatsApp.
+function videoUrl(value) {
+  if (typeof value !== 'string' || value.length > 8000) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port && !url.hash
+      && url.hostname === 'videos.mercadodovale.com.br' && /^\/[A-Za-z0-9._-]+\.mp4$/.test(url.pathname);
+  } catch { return false; }
+}
+
 function date(value) {
   return typeof value === 'string' && value.length <= 40 ? Date.parse(value) : NaN;
 }
@@ -75,6 +86,8 @@ function createMetaAttendanceTransport({ fetch: fetchImpl, graphVersion, appId, 
       outgoing = { text: message.text };
     } else if (message?.type === 'image' && imageUrl(message.url)) {
       outgoing = { attachment: { type: 'image', payload: { url: message.url } } };
+    } else if (message?.type === 'video' && videoUrl(message.url)) {
+      outgoing = { attachment: { type: 'video', payload: { url: message.url } } };
     } else return failure('rejected', 'invalid_message');
 
     let row, userToken;

@@ -14,6 +14,7 @@ const ms = value => new Date(value || 0).getTime();
 const AUDIO_FALLBACK_TEXT = 'Recebi seu audio, mas ainda nao consegui transcrever por aqui. Pode me mandar em texto?';
 const FOLLOWUP_KINDS = Object.freeze({ phone_catalog: { delayMinutes: 10, text: PHONE_LIST_FOLLOWUP_MESSAGE } });
 const BURST_WAIT_SECONDS = 10;
+const AUTO_REPLY_SECONDS = 10; // meta-resposta-automatica-v1
 const FOLLOWUP_BLOCK_BASE = 900;
 
 function replyConfig(env = process.env) {
@@ -89,12 +90,14 @@ function normalizeResponse(response, event) {
   if (response.blocked === true) return [];
   const blocks = [];
   for (const message of response.messages) {
-    if (!message || !['text','image'].includes(message.type)) throw bad('invalid_engine_message');
+    if (!message || !['text','image','video'].includes(message.type)) throw bad('invalid_engine_message');
     const text = message.text == null ? '' : message.text;
     if (typeof text !== 'string' || text.length > 50000) throw bad('invalid_engine_text');
-    if (message.type === 'image') {
+    if (message.type === 'image' || message.type === 'video') {
       if (typeof message.url !== 'string') throw bad('invalid_engine_image');
-      blocks.push({type:'image',url:message.url});
+      // meta-video-v1: o n8n manda o vídeo da indicação como "image" com .mp4
+      const video = message.type === 'video' || /\.mp4(?:[?#]|$)/i.test(message.url);
+      blocks.push({type:video?'video':'image',url:message.url});
     }
     // Instagram's smaller text limit applies to both channels (900 Unicode code points).
     for (const part of splitMetaText(text)) blocks.push({type:'text',text:part});
@@ -199,7 +202,7 @@ function createMetaAttendanceReplies({pool, fetch: fetchImpl = globalThis.fetch,
       AND (event_type='message' OR (event_type='message_echo' AND NOT EXISTS
         (SELECT 1 FROM meta_attendance_outbox o JOIN meta_attendance_events origin ON origin.event_key=o.event_key
           WHERE o.provider_message_id=meta_attendance_events.provider_event_id AND o.status='sent'
-          AND origin.channel=meta_attendance_events.channel AND origin.account_id=meta_attendance_events.account_id))) LIMIT 1`,[e.conversationKey,row.id]);
+          AND origin.channel=meta_attendance_events.channel AND origin.account_id=meta_attendance_events.account_id) AND NOT EXISTS (SELECT 1 FROM meta_attendance_jobs ja WHERE ja.event_key=meta_attendance_events.event_key AND ja.error_code='meta_auto_reply'))) LIMIT 1`,[e.conversationKey,row.id]);
     return newer.length===0;
   }
   async function inspectEchoes(db=pool) {
@@ -209,6 +212,13 @@ function createMetaAttendanceReplies({pool, fetch: fetchImpl = globalThis.fetch,
       AND e.surface='dm' AND e.event_type='message_echo' AND j.event_key IS NULL
       AND e.received_at<DATE_SUB(CURRENT_TIMESTAMP(3),INTERVAL 3 SECOND) ORDER BY e.id LIMIT 50`);
     for(const row of echoes){const event=json(row.normalized_event),key=await ensureConversation(event,db);
+      // meta-resposta-automatica-v1 (18/12/2026): "Olá, X! Gostaríamos de fazer um acompanhamento..." é resposta automática
+      // do Meta (anúncio/Business Suite), no mesmo segundo que o cliente. Gente não responde em segundos: não pausa o robô.
+      const [perto]=await db.query(`SELECT id FROM meta_attendance_events WHERE conversation_key=? AND surface='dm' AND event_type='message'
+        AND ABS(TIMESTAMPDIFF(MICROSECOND,received_at,?))<=?*1000000 LIMIT 1`,[event.conversationKey,row.received_at,AUTO_REPLY_SECONDS]);
+      const [ja]=await db.query(`SELECT 1 FROM meta_attendance_outbox o JOIN meta_attendance_events origin ON origin.event_key=o.event_key
+        WHERE o.provider_message_id=? AND o.status='sent' AND origin.channel=? AND origin.account_id=? LIMIT 1`,[event.providerEventId,event.channel,event.accountId]);
+      if(!ja.length&&perto.length){await db.query("INSERT IGNORE INTO meta_attendance_jobs(event_key,conversation_hash,inbox_id,status,error_code) VALUES (?,?,?,'suppressed','meta_auto_reply')",[event.eventKey,key,row.id]);continue;}
       const [sent]=await db.query(`SELECT 1 FROM meta_attendance_outbox o JOIN meta_attendance_events origin ON origin.event_key=o.event_key
         WHERE o.provider_message_id=? AND o.status='sent' AND origin.channel=? AND origin.account_id=? LIMIT 1`,[event.providerEventId,event.channel,event.accountId]);
       if(!sent.length)await db.query(`UPDATE meta_attendance_conversations SET paused_until=DATE_ADD(CURRENT_TIMESTAMP(3),INTERVAL 2 HOUR),paused_by='human',handoff_event_key=NULL WHERE conversation_hash=?`,[key]);
@@ -235,6 +245,8 @@ function createMetaAttendanceReplies({pool, fetch: fetchImpl = globalThis.fetch,
       const status=result.ok?'sent':result.status==='result_unknown'?'result_unknown':'failed';
       await db.query('UPDATE meta_attendance_outbox SET status=?,provider_message_id=?,error_code=? WHERE event_key=? AND block_index=?',
         [status,result.ok?result.providerMessageId:null,result.ok?null:String(result.code||'send_failed').slice(0,80),row.event.eventKey,block.block_index]);
+      // meta-video-v1: foto/vídeo recusado não para a lista no meio; o texto que vem depois continua saindo
+      if(!result.ok&&status==='failed'&&['image','video'].includes(json(block.message_json).type))continue;
       if(!result.ok){await db.query('UPDATE meta_attendance_jobs SET status=?,error_code=? WHERE event_key=?',[status==='result_unknown'?'result_unknown':'failed',String(result.code||'send_failed').slice(0,80),row.event.eventKey]);return;}
     }
     await db.query("UPDATE meta_attendance_jobs SET status='completed' WHERE event_key=?",[row.event.eventKey]);
@@ -294,7 +306,7 @@ function createMetaAttendanceReplies({pool, fetch: fetchImpl = globalThis.fetch,
         AND (event_type='message' OR (event_type='message_echo' AND NOT EXISTS
           (SELECT 1 FROM meta_attendance_outbox o JOIN meta_attendance_events origin ON origin.event_key=o.event_key
             WHERE o.provider_message_id=meta_attendance_events.provider_event_id AND o.status='sent'
-            AND origin.channel=meta_attendance_events.channel AND origin.account_id=meta_attendance_events.account_id))) LIMIT 1`,[event.conversationKey,job.anchor_id]);
+            AND origin.channel=meta_attendance_events.channel AND origin.account_id=meta_attendance_events.account_id) AND NOT EXISTS (SELECT 1 FROM meta_attendance_jobs ja WHERE ja.event_key=meta_attendance_events.event_key AND ja.error_code='meta_auto_reply'))) LIMIT 1`,[event.conversationKey,job.anchor_id]);
       if(newer.length){await cancel('nova_atividade');continue;}
       const [claim]=await db.query("UPDATE meta_attendance_followups SET status='sending' WHERE id=? AND status='pending'",[job.id]);
       if(!claim.affectedRows)continue;
@@ -380,4 +392,4 @@ function createMetaAttendanceReplies({pool, fetch: fetchImpl = globalThis.fetch,
   }
   return {operate,tick,context,canSend,normalizeResponse,scheduleFollowups,runDueFollowups};
 }
-module.exports={createMetaAttendanceReplies,replyConfig,eligibleEvent,normalizeResponse,splitMetaText,AUDIO_FALLBACK_TEXT,FOLLOWUP_KINDS,BURST_WAIT_SECONDS};
+module.exports={createMetaAttendanceReplies,replyConfig,eligibleEvent,normalizeResponse,splitMetaText,AUDIO_FALLBACK_TEXT,FOLLOWUP_KINDS,BURST_WAIT_SECONDS,AUTO_REPLY_SECONDS};

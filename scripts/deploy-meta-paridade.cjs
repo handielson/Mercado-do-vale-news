@@ -7,7 +7,8 @@
 // Uso: node deploy-vps-server-only.cjs --meta-paridade-only   (ou --meta-paridade-check)
 const openAiFinance = require('./deploy-openai-finance.cjs');
 
-const MODULES = ['services/metaAttendanceReplies.cjs', 'services/metaAttendanceMedia.cjs'];
+// v1.2.1248: + metaAttendanceTransport.cjs (vídeo da indicação; resposta automática do Meta não pausa o robô)
+const MODULES = ['services/metaAttendanceReplies.cjs', 'services/metaAttendanceMedia.cjs', 'services/metaAttendanceTransport.cjs'];
 const patch = source => source; // server.js não muda
 
 function deploy(ctx) {
