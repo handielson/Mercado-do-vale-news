@@ -1,3 +1,8 @@
+## v1.2.1253-lista-pelo-robo — 2026-12-18
+- Site (Compartilhar Categoria → "Enviar ao cliente pelo bot"): em celulares e tablets o botão pede a lista ao robô, que manda o mesmo "📱 Orçamento" do WhatsApp (uma fonte só para a lista). Marca e preço máximo dos filtros vão no pedido. O robô fica sabendo da lista e entende o "quero o 2" depois.
+- Cliente com atendente (robô pausado) ou bloqueado: o botão avisa e não manda.
+- Outras categorias continuam como antes.
+
 ## v1.2.1252-shopee-diplex-sem-radio — 2026-12-18
 - Shopee (kits automáticos): chave diplex, misturador/divisor de sinal, splitter, conector F e cabo/plug coaxial respondem "Não" em "Contém Bluetooth, Wi-fi e/ou Tecnologia de Rádio Frequência?" sozinhos. Antes o Kit 5 Chave Diplex (peça CDC) travou nas 2 contas (Nº 2990).
 

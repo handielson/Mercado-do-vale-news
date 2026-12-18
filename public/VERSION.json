@@ -1,10 +1,10 @@
 {
-  "version": "v1.2.1252-shopee-diplex-sem-radio",
+  "version": "v1.2.1253-lista-pelo-robo",
   "date": "2026-12-18",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1252-shopee-diplex-sem-radio",
-  "release_vps": "/var/www/mdv-site/releases/20261217-172019-v1245-ultimo-custo-variacao",
+  "tag": "v1.2.1253-lista-pelo-robo",
+  "release_vps": "/var/www/mdv-site/releases/20261218-162351-v1253-lista-pelo-robo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Lista \"não postar nos marketplaces\" do dono (marketplace_nao_postar): ML, Shopee, TikTok e kits pulam o produto e os kits dele; KP-BT9V entrou na lista (#1014/#1017/#1020/#1024/#1027) (nao-postar-v1).",
   "gestao_mdv_android": {

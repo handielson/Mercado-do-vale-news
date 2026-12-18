@@ -188,6 +188,10 @@ export const n8nBotControlService = {
     });
   },
 
+  // catalog-bot-list-v1: o robô do n8n manda a lista dele (celulares/tablets)
+  requestBotCatalogList(params: { phone: string; categoryId?: string; marcas?: string[]; precoMax?: number }) {
+    return vpsClient.post<{ ok: boolean; phone: string; pedido: string }>('/admin/catalog/bot-list', params);
+  },
   sendCatalogSharePart(params: { phone: string; message: string }) {
     return vpsClient.post<{ ok: boolean; phone: string; waMessageId: string | null }>(
       '/admin/catalog/whatsapp-share', params,

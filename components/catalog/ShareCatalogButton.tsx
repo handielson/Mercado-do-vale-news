@@ -20,6 +20,7 @@ interface ShareCatalogButtonProps {
 }
 
 type ShareScope = 'filtered' | 'complete';
+const BOT_LIST_CATEGORIES = { smartphones: '8b7c4852-c195-4527-8fd7-c3cc2debda42', tablets: 'fd2b4b01-e8d7-4085-848e-18176aa58a66' }; // catalog-bot-list-v1
 
 export function ShareCatalogButton({ categoryId, filteredScope, filteredCount }: ShareCatalogButtonProps) {
     const { customer } = useVpsAuth();
@@ -100,6 +101,25 @@ export function ShareCatalogButton({ categoryId, filteredScope, filteredCount }:
         }
         setIsLoading(true);
         let sent = 0;
+        // catalog-bot-list-v1: celulares e tablets → o robô manda a lista dele (mesmo "📱 Orçamento" do WhatsApp; uma fonte só)
+        if (!categoryId || categoryId === BOT_LIST_CATEGORIES.smartphones || categoryId === BOT_LIST_CATEGORIES.tablets) {
+            try {
+                const filtrado = effectiveScope === 'filtered' && filteredScope;
+                const precoMax = filtrado && filteredScope.priceRange ? Math.round(Number(filteredScope.priceRange[1]) / 100) : undefined;
+                const r = await n8nBotControlService.requestBotCatalogList({ phone: `55${local}`, categoryId, marcas: filtrado ? filteredScope.brands : undefined, precoMax });
+                toast.success('O robô vai mandar a lista ao cliente.');
+                setSendProgress(`Pedido ao robô: "${r.pedido}"`);
+                setShowBotForm(false);
+                setIsOpen(false);
+            } catch (error) {
+                const bruto = String((error as Error)?.message || ''); const msg = bruto.includes(' — ') ? bruto.split(' — ').slice(1).join(' — ').replace(/^\{"error":"|"\}$/g, '') : '';
+                setSendProgress(msg || 'O robô não recebeu o pedido.');
+                toast.error(msg || 'O robô não recebeu o pedido.');
+            } finally {
+                setIsLoading(false);
+            }
+            return;
+        }
         try {
             const parts = splitCatalogMessageForWhatsApp(await generateSelectedMessage());
             if (!parts.length || !parts[0].includes('CATÁLOGO')) throw new Error('Catálogo indisponível.');
@@ -230,7 +250,7 @@ export function ShareCatalogButton({ categoryId, filteredScope, filteredCount }:
                                         <div className="space-y-2 px-1 pb-1 pt-2">
                                             <label htmlFor="catalog-customer-phone" className="block text-xs text-slate-600">Celular do cliente com DDD</label>
                                             <input id="catalog-customer-phone" type="tel" inputMode="tel" autoComplete="tel" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} placeholder="(87) 99999-9999" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900" />
-                                            <p className="text-xs text-slate-600">O bot envia até 3 aparelhos por mensagem, com os preços à vista e no cartão.</p>
+                                            <p className="text-xs text-slate-600">{!categoryId || categoryId === BOT_LIST_CATEGORIES.smartphones || categoryId === BOT_LIST_CATEGORIES.tablets ? 'O robô manda a lista dele, igual no WhatsApp (marca e preço máximo dos filtros vão junto).' : 'O bot envia até 3 aparelhos por mensagem, com os preços à vista e no cartão.'}</p>
                                             {sendProgress && <p role="status" className="text-xs text-slate-700">{sendProgress}</p>}
                                             <button type="button" onClick={handleSendByBot} disabled={isLoading} className="w-full rounded-lg bg-green-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{isLoading ? 'Enviando...' : 'Enviar catálogo'}</button>
                                         </div>

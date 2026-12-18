@@ -1121,6 +1121,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // catalog-bot-list-v1: "Enviar ao cliente pelo bot" do site pede a lista ao robô
+  if (process.argv.includes('--catalog-bot-list-only') || process.argv.includes('--catalog-bot-list-check')) {
+    await require('./scripts/deploy-catalog-bot-list.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--catalog-bot-list-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // brand-order-v1: ordem única das marcas nas listas para clientes
   if (process.argv.includes('--brand-order-only') || process.argv.includes('--brand-order-check')) {
     await require('./scripts/deploy-brand-order.cjs').deploy({appDir,apiProc,exec,root:__dirname,
