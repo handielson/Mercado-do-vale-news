@@ -9738,9 +9738,19 @@ async function handleShopeeActionsVps(request, reply) {
           });
         }
 
+        // shopee-entrega-direta-v1 (18/12/2026): modo de envio pedido pela Shopee (Correios = dropoff; Entrega Direta = coleta na loja)
+        const shipParamResult = await shopeeCatalogGetVps('/api/v2/logistics/get_shipping_parameter', creds, encodeShopeeCatalogParamsVps({
+          order_sn: orderSn,
+          ...(isSplitOrder ? { package_number: resolvedPackageNumber } : {}),
+        })).catch(() => null);
+        const shipMode = require('./services/shopeeShipMode.cjs').escolherModoEnvio(shipParamResult?.data?.error ? null : shipParamResult?.data?.response);
+        if (shipMode.error) {
+          return reply.code(200).send({ error: shipMode.error, message: shipMode.message,
+            details: { package_number: resolvedPackageNumber, info_needed: shipParamResult?.data?.response?.info_needed || null } });
+        }
         const shipOrderPayload = {
           order_sn: orderSn,
-          dropoff: {},
+          ...shipMode.payload,
           ...(isSplitOrder ? { package_number: resolvedPackageNumber } : {}),
         };
         result = await shopeeCatalogPostVps('/api/v2/logistics/ship_order', creds, shipOrderPayload);

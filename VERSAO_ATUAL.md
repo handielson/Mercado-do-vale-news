@@ -1,3 +1,7 @@
+## v1.2.1249-shopee-entrega-direta — 2026-12-18
+- Shopee: pedido da Entrega Direta passa na automação de impressão. "Preparar envio" usa o modo que a Shopee pede: Correios continua levando ao ponto (dropoff); Entrega Direta é coleta na loja (pickup), com o endereço de coleta e o horário recomendado. Depois a etiqueta e o resumo saem como nos outros.
+- Antes o pedido 26121873C8BS25 ficou parado ("This order does not support ship with dropoff").
+
 ## v1.2.1248-meta-video-auto — 2026-12-18
 - Facebook/Instagram: o vídeo da "Nossa indicação" vai como vídeo. Antes ia como imagem, o envio recusava e a lista de celulares parava no meio (4 conversas de 15 a 17/12).
 - Foto ou vídeo recusado não para mais o resto da resposta.

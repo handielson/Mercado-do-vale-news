@@ -1390,6 +1390,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // shopee-entrega-direta-v1: "Preparar envio" da Shopee pelo modo que ela pede (Entrega Direta = coleta).
+  if (process.argv.includes('--shopee-entrega-direta-only') || process.argv.includes('--shopee-entrega-direta-check')) {
+    await require('./scripts/deploy-shopee-entrega-direta.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--shopee-entrega-direta-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // ml-anuncio-apagado-v1: anúncio apagado pelo ML perde o vínculo (estoque do Bling não trava 40x).
   if (process.argv.includes('--ml-anuncio-apagado-only') || process.argv.includes('--ml-anuncio-apagado-check')) {
     await require('./scripts/deploy-ml-anuncio-apagado.cjs').deploy({appDir,apiProc,exec,root:__dirname,
