@@ -1,3 +1,7 @@
+## v1.2.1247-ml-anuncio-apagado — 2026-12-18
+- Mercado Livre: anúncio que o próprio ML apagou (ou que não existe mais) perde o vínculo sozinho na hora de mandar o estoque. Antes cada mudança no Bling tentava 40x e virava aviso (Nº 2853, kit película + capa Redmi 15C MLB5696984721).
+- O vínculo removido fica guardado em mercado_livre_vinculos_removidos. Anúncio só pausado ou esperando correção continua como antes.
+
 ## v1.2.1246-paridade-canais — 2026-12-17
 - Robô: WhatsApp e Facebook/Instagram com as mesmas regras; só muda o nome da plataforma no texto.
 - Facebook/Instagram passa a transcrever áudio, ler imagem com a IA (celular, produto, comprovante, defeito, PayJoy), esperar a rajada de 10 s e mandar o lembrete de 10 min depois da lista de celulares.

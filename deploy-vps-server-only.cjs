@@ -1390,6 +1390,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // ml-anuncio-apagado-v1: anúncio apagado pelo ML perde o vínculo (estoque do Bling não trava 40x).
+  if (process.argv.includes('--ml-anuncio-apagado-only') || process.argv.includes('--ml-anuncio-apagado-check')) {
+    await require('./scripts/deploy-ml-anuncio-apagado.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--ml-anuncio-apagado-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // paridade-canais-v1: API do Meta com as mesmas regras do WhatsApp (áudio, rajada 10 s, lembrete 10 min). Publicar depois do n8n.
   if (process.argv.includes('--meta-paridade-only') || process.argv.includes('--meta-paridade-check')) {
     await require('./scripts/deploy-meta-paridade.cjs').deploy({appDir,apiProc,exec,root:__dirname,

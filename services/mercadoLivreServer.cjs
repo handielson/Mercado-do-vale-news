@@ -1134,9 +1134,31 @@ async function processNotification(pool, eventKey, parsed, { onSale = async () =
   }
 }
 
+// ml-anuncio-apagado-v1 (17/12/2026, aviso Nº 2853, dono: "Faça"): anúncio que o próprio ML apagou (status closed ou
+// sub_status deleted) não recebe mais estoque. Antes o vínculo ficava e cada mudança no Bling tentava 40x e virava aviso.
+// Agora: confere no ML, guarda o vínculo em mercado_livre_vinculos_removidos e tira o vínculo. Anúncio só pausado continua erro.
+function anuncioTalvezApagado(message) {
+  return /status:(?:inactive|closed)|item\.closed|not_modifiable|field_not_updatable|Mercado Livre API 404/i.test(String(message || ''));
+}
+function anuncioApagado(item) {
+  if (!item || typeof item !== 'object') return false;
+  const sub = Array.isArray(item.sub_status) ? item.sub_status : [];
+  return item.status === 'closed' || item.status === 'not_found' || sub.includes('deleted');
+}
+async function desvincularAnuncioApagado(pool, link, item, motivo) {
+  await pool.query(`CREATE TABLE IF NOT EXISTS mercado_livre_vinculos_removidos (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY, product_id VARCHAR(64) NOT NULL, item_id VARCHAR(40) NOT NULL, variation_id VARCHAR(40) NULL,
+    seller_sku VARCHAR(120) NULL, vinculo_json JSON NULL, item_status VARCHAR(40) NULL, motivo TEXT NULL,
+    removido_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_item (item_id)) DEFAULT CHARSET=utf8mb4`);
+  await pool.query('INSERT INTO mercado_livre_vinculos_removidos (product_id,item_id,variation_id,seller_sku,vinculo_json,item_status,motivo) VALUES (?,?,?,?,?,?,?)',
+    [link.product_id, link.item_id, link.variation_id ?? null, link.seller_sku ?? null, JSON.stringify(link),
+      [item.status, ...(Array.isArray(item.sub_status) ? item.sub_status : [])].filter(Boolean).join(',').slice(0, 40), String(motivo || '').slice(0, 1000)]);
+  await pool.query('DELETE FROM mercado_livre_products WHERE product_id=? AND item_id=? AND variation_id=?', [link.product_id, link.item_id, link.variation_id]);
+}
+
 async function syncMercadoLivreStockFromBlingTargets(pool, stockTargets = []) {
   const settings = await loadSettings(pool).catch(() => ({}));
-  const result = { ok: true, enabled: Boolean(settings.stock_sync_enabled), updated: 0, skipped: 0, errors: [] };
+  const result = { ok: true, enabled: Boolean(settings.stock_sync_enabled), updated: 0, skipped: 0, errors: [], unlinked: [] };
   if (!result.enabled || !settings.access_token) return result;
   for (const target of stockTargets) {
     const productId = String(target?.product_id || target?.id || '');
@@ -1156,8 +1178,19 @@ async function syncMercadoLivreStockFromBlingTargets(pool, stockTargets = []) {
         await pool.query('UPDATE mercado_livre_products SET last_synced_at=NOW(), last_error=NULL WHERE product_id=? AND item_id=? AND variation_id=?', [productId, link.item_id, link.variation_id]);
         result.updated += 1;
       } catch (error) {
-        result.ok = false;
         const message = String(error.message || error).slice(0, 1000);
+        if (anuncioTalvezApagado(message)) { // ml-anuncio-apagado-v1
+          // 404 = o ML não tem mais o anúncio (apagado há tempo)
+          const resp = await mlRequest(pool, `/items/${encodeURIComponent(link.item_id)}?attributes=id,status,sub_status`)
+            .catch((e) => (/Mercado Livre API 404/.test(String(e?.message)) ? { naoExiste: true } : null));
+          const item = resp?.naoExiste ? { id: link.item_id, status: 'not_found', sub_status: [] }
+            : (resp && typeof resp.json === 'function' ? await resp.json().catch(() => null) : null);
+          if (anuncioApagado(item)) {
+            const ok = await desvincularAnuncioApagado(pool, { ...link, product_id: productId }, item, message).then(() => true).catch(() => false);
+            if (ok) { result.skipped += 1; result.unlinked.push({ productId, itemId: link.item_id, sku: link.seller_sku || null }); continue; }
+          }
+        }
+        result.ok = false;
         result.errors.push({ productId, itemId: link.item_id, message });
         await pool.query('UPDATE mercado_livre_products SET last_error=? WHERE product_id=? AND item_id=? AND variation_id=?', [message, productId, link.item_id, link.variation_id]).catch(() => {});
       }
@@ -1620,6 +1653,7 @@ module.exports = {
   isErpPriceWriteEnabled,
   requireMercadoLivreErpRead,
   syncMercadoLivreStockFromBlingTargets,
+  anuncioApagado, anuncioTalvezApagado, // ml-anuncio-apagado-v1
   mlRequest, // marketplace-auto-link-v1
   parseNotificationResource,
   classifyShipment,
