@@ -18,12 +18,6 @@ export function resolveProductFamilyImages(product, candidates = [], selectedVar
   let specs = product.specs;
   if (typeof specs === 'string') { try { specs = JSON.parse(specs); } catch { specs = {}; } }
   const ownImages = productImageList(product.images, product.image_url);
-  // variacao-bling-mais-pai-v1 (dono 18/12, LB-TWS33): variação só com a foto do fornecedor que veio do Bling ("/bling-") mostra ela
-  // primeiro e depois a galeria do pai (fotos do Canva). Por quê: a cor escolhida ficava só com 2 fotos do Bling e as 10 do Canva sumiam.
-  const soBling = ownImages.length > 0 && ownImages.every(url => /\/bling-\d+/.test(url));
-  if (!parentFirst && selectedVariation && specs?._inherit_parent_images !== true && soBling && parentImages.length) {
-    return [...new Set([...ownImages, ...parentImages])];
-  }
   if (!parentFirst && selectedVariation && specs?._inherit_parent_images !== true && ownImages.length) return ownImages;
   if (parentImages.length) return parentImages;
   if (selectedVariation && ownImages.length) return ownImages;

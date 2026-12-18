@@ -1,3 +1,6 @@
+## v1.2.1257-volta-fotos-por-sku — 2026-12-18
+- Desfeita a v1.2.1256: cada cor volta a mostrar só as fotos do próprio SKU (dono: "agora mostra todas as fotos independe do sku").
+
 ## v1.2.1256-variacao-fotos-do-pai — 2026-12-18
 - Site (página do produto): cor escolhida que só tem a foto do fornecedor (veio do Bling) mostra essa foto e depois as fotos do produto pai (Canva). Antes a LB-TWS33 preta/branca ficava só com 2 fotos do Bling e as 10 do Canva não apareciam. Cor com foto própria continua só com a dela.
 
