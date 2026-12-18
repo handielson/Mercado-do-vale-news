@@ -1,3 +1,6 @@
+## v1.2.1250-shopee-entrega-direta-etiqueta — 2026-12-18
+- Impressão automática da Shopee: pedido da Entrega Direta imprime só a etiqueta (1ª página), sem declaração, com o cabeçalho de sempre (QR, código de separação, pedido e logomarca).
+
 ## v1.2.1249-shopee-entrega-direta — 2026-12-18
 - Shopee: pedido da Entrega Direta passa na automação de impressão. "Preparar envio" usa o modo que a Shopee pede: Correios continua levando ao ponto (dropoff); Entrega Direta é coleta na loja (pickup), com o endereço de coleta e o horário recomendado. Depois a etiqueta e o resumo saem como nos outros.
 - Antes o pedido 26121873C8BS25 ficou parado ("This order does not support ship with dropoff").

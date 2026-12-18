@@ -104,7 +104,7 @@ test('ligado nos três caminhos (Shopee M/G, Mercado Livre, TikTok) e na via da 
   const ler = (f) => fs.readFileSync(path.join(__dirname, '..', 'scripts', f), 'utf8');
   const shopee = ler('shopee-auto-print.cjs');
   assert.match(shopee, /carimbarEtiqueta\(etiqueta, shopeeSeparationCode\(connection, orderSn\), \{ canal: shopeeCanal\(connection\), pedido: orderSn \}\)/); // v3: QR
-  assert.equal((shopee.match(/writeShopeeThermalLabel\(\{ pdfBuffer: document\.buffer, connection, labelPath(?:: tempPdfPath)?, orderSn \}\)/g) || []).length, 2);
+  assert.equal((shopee.match(/writeShopeeThermalLabel\(\{ pdfBuffer: document\.buffer, connection, labelPath(?:: tempPdfPath)?, orderSn(?:, soEtiqueta)? \}\)/g) || []).length, 2);
   assert.match(shopee, /separationCode: shopeeSeparationCode\(connection, orderSn\)/);
   const ml = ler('mercado-livre-print-agent.cjs');
   assert.match(ml, /carimbarEtiqueta\(buffer, codigoMercadoLivre\(job\), \{ canal: 'mercado-livre', pedido: pedidoMercadoLivre\(job\)/); // v3: QR

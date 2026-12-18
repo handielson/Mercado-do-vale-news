@@ -42,3 +42,34 @@ test('Atualizar servico: npm.cmd roda com shell no Windows (evita spawn EINVAL)'
   const restart = src.slice(src.indexOf('async function restartPrinterServiceAfterUpdate'), src.indexOf('async function getCompanySettings'));
   assert.equal((restart.match(/shell: process\.platform === 'win32'/g) || []).length, 2);
 });
+
+// shopee-entrega-direta-v1 (18/12/2026): Entrega Direta (PJ) imprime só a 1ª página, sem declaração, com o cabeçalho.
+const { ehEntregaDireta, shopeeOrderEhEntregaDireta } = require('../scripts/shopee-auto-print.cjs');
+test('Entrega Direta: reconhece o canal pelo pedido da Shopee', async () => {
+  assert.equal(ehEntregaDireta({ shipping_carrier: 'Entrega Direta' }), true);
+  assert.equal(ehEntregaDireta({ checkout_shipping_carrier: 'Entrega direta' }), true);
+  assert.equal(ehEntregaDireta({ shipping_carrier: 'Correios' }), false);
+  const call = async () => ({ ok: true, status: 200, data: { response: { order_list: [{ shipping_carrier: 'Entrega Direta' }] } } });
+  assert.equal(await shopeeOrderEhEntregaDireta({ id: 'primary' }, '26121873C8BS25', call), true);
+  assert.equal(await shopeeOrderEhEntregaDireta({ id: 'primary' }, 'X', async () => { throw new Error('fora'); }), false);
+});
+test('Entrega Direta (PJ): etiqueta só com a 1ª página e o cabeçalho (QR + logomarca)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ed-label-'));
+  const antes = { f: process.env.MDV_ETIQUETA_FAIXA, r: process.env.MDV_CODIGOS_SEPARACAO };
+  process.env.MDV_ETIQUETA_FAIXA = '1'; process.env.MDV_CODIGOS_SEPARACAO = path.join(dir, 'registro.json');
+  try {
+    const labelPath = path.join(dir, '26121873C8BS25_etiqueta-10x15.pdf');
+    await writeShopeeThermalLabel({ pdfBuffer: await twoPagePdf(), connection: { id: 'primary', sellerType: 'business' }, labelPath, orderSn: '26121873C8BS25', soEtiqueta: true });
+    assert.equal(await pages(labelPath), 1);
+    const doc = await PDFDocument.load(fs.readFileSync(labelPath));
+    const xo = doc.getPage(0).node.Resources().lookup(require('pdf-lib').PDFName.of('XObject'));
+    assert.ok(xo && xo.keys().length >= 2, 'etiqueta + logomarca na página (cabeçalho da faixa)');
+    // sem Entrega Direta (Correios): as páginas seguem como antes
+    const p2 = path.join(dir, 'outro_etiqueta-10x15.pdf');
+    await writeShopeeThermalLabel({ pdfBuffer: await twoPagePdf(), connection: { id: 'primary', sellerType: 'business' }, labelPath: p2, orderSn: 'OUTRO1' });
+    assert.equal(await pages(p2), 2);
+  } finally {
+    if (antes.f === undefined) delete process.env.MDV_ETIQUETA_FAIXA; else process.env.MDV_ETIQUETA_FAIXA = antes.f;
+    if (antes.r === undefined) delete process.env.MDV_CODIGOS_SEPARACAO; else process.env.MDV_CODIGOS_SEPARACAO = antes.r;
+  }
+});

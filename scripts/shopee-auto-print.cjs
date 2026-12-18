@@ -912,8 +912,23 @@ function shopeeSeparationCode(connection, orderSn) {
     return codigoSeparacao({ canal: shopeeCanal(connection), pedido: orderSn, base: orderSn });
 }
 
-async function writeShopeeThermalLabel({ pdfBuffer, connection, labelPath, orderSn = '' }) {
+// shopee-entrega-direta-v1 (18/12/2026, dono: "para entrega direta na shopee não precisa incluir a declaração dos correios"):
+// pedido da Entrega Direta (a Shopee busca na loja) imprime só a 1ª página (a etiqueta), com o cabeçalho de sempre.
+function ehEntregaDireta(order) {
+    return /entrega\s+direta/i.test(`${order?.shipping_carrier || ''} ${order?.checkout_shipping_carrier || ''}`);
+}
+async function shopeeOrderEhEntregaDireta(connection, orderSn, callAction = callVpsShopeeAction) {
+    try {
+        const detail = await callAction('get_order_detail', { order_sn_list: orderSn }, connection.id);
+        return isVpsActionSuccess(detail) && ehEntregaDireta(detail.data?.response?.order_list?.[0]);
+    } catch { return false; }
+}
+
+async function writeShopeeThermalLabel({ pdfBuffer, connection, labelPath, orderSn = '', soEtiqueta = false }) {
     let labelSource = pdfBuffer;
+    if (soEtiqueta && connection?.sellerType !== 'individual') {
+        labelSource = await keepFirstPdfPages(pdfBuffer, 1);
+    }
     if (connection?.sellerType === 'individual') {
         const originalPath = labelPath.replace(/_etiqueta-10x15\.pdf$/, '_documento-shopee-original.pdf');
         if (originalPath === labelPath) throw new Error('Nome do arquivo de etiqueta inválido.');
@@ -1182,7 +1197,9 @@ async function processShopeePrintConnection(settings, connection, ptp) {
 
                 currentStage = 'label_print';
                 const labelPath = path.join(shippingLabelsDir, `${filePrefix}${orderSn}_etiqueta-10x15.pdf`);
-                await writeShopeeThermalLabel({ pdfBuffer: document.buffer, connection, labelPath, orderSn });
+                const soEtiqueta = await shopeeOrderEhEntregaDireta(connection, orderSn); // shopee-entrega-direta-v1
+                if (soEtiqueta) console.log(`[${connection.displayName}] ${orderSn}: Entrega Direta, imprime só a etiqueta (sem declaração).`);
+                await writeShopeeThermalLabel({ pdfBuffer: document.buffer, connection, labelPath, orderSn, soEtiqueta });
                 await ptp.print(labelPath, {
                     printer: settings.shopee_printer_thermal,
                     paperSize: '4x6',
@@ -1333,6 +1350,8 @@ if (require.main === module) startShopeeAutoPrintService();
 module.exports = {
     interventionInstructions,
     writeShopeeThermalLabel,
+    ehEntregaDireta,
+    shopeeOrderEhEntregaDireta,
     prepareShopeeOrderShipment,
     listShopeeOrdersToPrint,
     orderPrintStatePaths,
