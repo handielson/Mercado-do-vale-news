@@ -1,3 +1,7 @@
+## v1.2.1254-ean-do-bling — 2026-12-18
+- Etiqueta (tela de imprimir etiqueta do produto): botão "Conferir EAN no Bling". Se o EAN do Bling for diferente e válido, aparece "Usar o do Bling no MdV": o MdV troca o EAN principal e a etiqueta já sai com ele. O EAN antigo continua na lista do produto (a etiqueta já colada ainda passa no PDV).
+- Só troca quando você clica. EAN inválido no Bling não entra.
+
 ## v1.2.1253-lista-pelo-robo — 2026-12-18
 - Site (Compartilhar Categoria → "Enviar ao cliente pelo bot"): em celulares e tablets o botão pede a lista ao robô, que manda o mesmo "📱 Orçamento" do WhatsApp (uma fonte só para a lista). Marca e preço máximo dos filtros vão no pedido. O robô fica sabendo da lista e entende o "quero o 2" depois.
 - Cliente com atendente (robô pausado) ou bloqueado: o botão avisa e não manda.

@@ -1121,6 +1121,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // ean-bling-v1: "Conferir EAN no Bling" na etiqueta
+  if (process.argv.includes('--ean-bling-only') || process.argv.includes('--ean-bling-check')) {
+    await require('./scripts/deploy-ean-bling.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--ean-bling-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // catalog-bot-list-v1: "Enviar ao cliente pelo bot" do site pede a lista ao robô
   if (process.argv.includes('--catalog-bot-list-only') || process.argv.includes('--catalog-bot-list-check')) {
     await require('./scripts/deploy-catalog-bot-list.cjs').deploy({appDir,apiProc,exec,root:__dirname,

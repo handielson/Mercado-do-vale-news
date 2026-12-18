@@ -6,6 +6,7 @@ import { jsPDF } from 'jspdf';
 import JsBarcode from 'jsbarcode';
 import { Product } from '../../types/product';
 import { labelPrintTemplatesService } from '../../services/labelPrintTemplatesService';
+import { vpsClient } from '../../services/vpsClient'; // ean-bling-v1
 
 interface LabelPrintModalProps {
     isOpen: boolean;
@@ -429,6 +430,28 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
         product?.eans && product.eans.length > 0 ? product.eans[0] : product?.sku || ''
     );
     const [copies, setCopies] = useState<number>(1);
+    // ean-bling-v1 (dono 18/12): EAN errado no Bling → corrige lá e aqui "Conferir EAN no Bling" / "Usar o do Bling" troca no MdV
+    type EanBling = { mdv: string | null; bling: string | null; blingValido: boolean; igual: boolean; aplicado?: boolean; antigo?: string | null };
+    const [eanBling, setEanBling] = useState<EanBling | null>(null);
+    const [eanBlingMsg, setEanBlingMsg] = useState('');
+    const [eanBlingBusy, setEanBlingBusy] = useState(false);
+    const conferirEanBling = async (aplicar: boolean) => {
+        if (!product?.id) return;
+        setEanBlingBusy(true); setEanBlingMsg('');
+        try {
+            const r = await vpsClient.post<EanBling>('/admin/produtos/ean-bling', { productId: product.id, aplicar });
+            setEanBling(r);
+            if (aplicar && r.aplicado && r.bling) {
+                setBarcodeValue(r.bling);
+                setEanBlingMsg(`EAN trocado no MdV: ${r.antigo || '(vazio)'} → ${r.bling}. O antigo continua passando no PDV.`);
+            } else if (r.igual) setEanBlingMsg('O EAN do MdV já é igual ao do Bling.');
+            else if (!r.bling) setEanBlingMsg('O Bling está sem EAN nesse produto.');
+            else if (!r.blingValido) setEanBlingMsg(`O EAN do Bling (${r.bling}) não é válido: confira no Bling.`);
+        } catch (e) {
+            const bruto = String((e as Error)?.message || '');
+            setEanBlingMsg(bruto.includes(' — ') ? bruto.split(' — ').slice(1).join(' — ').replace(/^\{"error":"|"\}$/g, '') : 'Não consegui conferir no Bling.');
+        } finally { setEanBlingBusy(false); }
+    };
     const [sizeId, setSizeId] = useState<string>(() => getPreferredLabelSizeId());
     const [labelSizes, setLabelSizes] = useState<LabelSize[]>([]);
     const [labelSizesError, setLabelSizesError] = useState('');
@@ -675,6 +698,20 @@ export const LabelPrintModal: React.FC<LabelPrintModalProps> = ({ isOpen, onClos
                                 onChange={(e) => setBarcodeValue(e.target.value)}
                                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-mono"
                             />
+                            {product?.id && (
+                                <div className="mt-2 space-y-1 text-xs">
+                                    <button type="button" onClick={() => conferirEanBling(false)} disabled={eanBlingBusy} className="rounded-md border border-slate-300 px-2 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                                        {eanBlingBusy ? 'Conferindo…' : 'Conferir EAN no Bling'}
+                                    </button>
+                                    {eanBling && !eanBling.igual && eanBling.bling && eanBling.blingValido && !eanBling.aplicado && (
+                                        <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900">
+                                            <p>MdV: <span className="font-mono">{eanBling.mdv || '(vazio)'}</span> · Bling: <span className="font-mono">{eanBling.bling}</span></p>
+                                            <button type="button" onClick={() => conferirEanBling(true)} disabled={eanBlingBusy} className="mt-1 rounded-md bg-amber-600 px-2 py-1 font-semibold text-white disabled:opacity-50">Usar o do Bling no MdV</button>
+                                        </div>
+                                    )}
+                                    {eanBlingMsg && <p role="status" className="text-slate-600">{eanBlingMsg}</p>}
+                                </div>
+                            )}
                         </div>
 
                         <div>
