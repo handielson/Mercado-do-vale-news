@@ -1,3 +1,6 @@
+## v1.2.1251-celular-teto-classificador — 2026-12-18
+- Robô (WhatsApp e Facebook/Instagram, nó compartilhado): pedido de celular com teto de preço que o classificador entendeu ("celulares até R$ 900") lista os celulares do mais barato dentro do teto, mesmo com erro de digitação ("Queria célula") ou palavras soltas ("a mim", "ae", "me manda modelos"). Antes buscava o texto, achava 0 e chamava atendente (Diego, +55 87 8815-8681, 18/12 10:18).
+
 ## v1.2.1250-shopee-entrega-direta-etiqueta — 2026-12-18
 - Impressão automática da Shopee: pedido da Entrega Direta imprime só a etiqueta (1ª página), sem declaração, com o cabeçalho de sempre (QR, código de separação, pedido e logomarca).
 
