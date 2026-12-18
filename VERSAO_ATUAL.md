@@ -1,3 +1,6 @@
+## v1.2.1252-shopee-diplex-sem-radio — 2026-12-18
+- Shopee (kits automáticos): chave diplex, misturador/divisor de sinal, splitter, conector F e cabo/plug coaxial respondem "Não" em "Contém Bluetooth, Wi-fi e/ou Tecnologia de Rádio Frequência?" sozinhos. Antes o Kit 5 Chave Diplex (peça CDC) travou nas 2 contas (Nº 2990).
+
 ## v1.2.1251-celular-teto-classificador — 2026-12-18
 - Robô (WhatsApp e Facebook/Instagram, nó compartilhado): pedido de celular com teto de preço que o classificador entendeu ("celulares até R$ 900") lista os celulares do mais barato dentro do teto, mesmo com erro de digitação ("Queria célula") ou palavras soltas ("a mim", "ae", "me manda modelos"). Antes buscava o texto, achava 0 e chamava atendente (Diego, +55 87 8815-8681, 18/12 10:18).
 

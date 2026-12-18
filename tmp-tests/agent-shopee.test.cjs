@@ -583,3 +583,11 @@ test('shopee-sem-radio-v2 + shopee-familia-foto-cor-v1: "compatível com Echo" n
   assert.match(s, /falta foto da cor \$\{semFoto\.map/);
   assert.match(s, /if \(!opcoes\.every\(\(o\) => o\.image\)\) for \(const o of opcoes\) delete o\.image;/);
 });
+
+test('shopee-sem-radio-v1 (Nº 2990): diplex e peças coaxiais passivas sem rádio; antena e transmissor continuam com o dono', () => {
+  const ag = createAgentShopee({ pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  for (const n of ['Chave Diplex Misturador de Sinal 40~2150MHz Compatível com cabos coaxiais e sistemas de TV e RF',
+    'Kit 5 Chave Diplex Misturador de Sinal 40~2150MHz Compatível com cabos coaxiais e sistemas de TV e RF',
+    'Divisor de Sinal Coaxial 1x2', 'Conector F Compressão RG6 Kit 10', 'Cabo Coaxial RG6 10 metros']) assert.equal(ag.semRadio(n), true, n);
+  for (const n of ['Transmissor de Áudio e Vídeo Sem Fio', 'Receptor de Sinal Wi-Fi USB']) assert.equal(ag.semRadio(n), false, n);
+});

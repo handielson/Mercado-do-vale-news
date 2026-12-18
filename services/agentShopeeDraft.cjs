@@ -519,7 +519,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   // shopee-sem-radio-v2 (16/12/2026, Nº 2376, dono: "não contém nada, é só um produto 3d"): o que vem depois de "compatível com" é o
   // aparelho de quem usa (Echo Dot, celular...), não o produto: só a parte de antes conta para "tem rádio". Produto impresso em 3D, ferramenta
   // manual (estilete, broca, alicate) e adaptador/benjamin de tomada também não têm rádio.
-  const RE_SEM_RADIO_2 = /\b(impress[aã]o 3d|impresso em 3d|3d petg|pla|petg|estiletes?|brocas?|alicates?|chaves? de fenda|benjamin|adaptador(?:es)? (?:de )?tomada|plugue?s? adaptador|filtro de linha)\b/i;
+  const RE_SEM_RADIO_2 = /\b(impress[aã]o 3d|impresso em 3d|3d petg|pla|petg|estiletes?|brocas?|alicates?|chaves? de fenda|benjamin|adaptador(?:es)? (?:de )?tomada|plugue?s? adaptador|filtro de linha|diplex|misturador(?:es)? de sinal|divisor(?:es)? de sinal|splitter|conector(?:es)? f|cabos? coaxia(?:l|is)|plugs? coaxia(?:l|is))\b/i; // Nº 2990 (dono 18/12: diplex/coaxial passivo não tem rádio)
   const semRadio = (nome) => { const n = String(nome || ''); const produto = n.replace(/\b(compat[ií]vel com|compat[ií]veis com)\b[\s\S]*$/i, '');
     return (RE_SEM_RADIO.test(n) || RE_SEM_RADIO_2.test(n)) && !RE_COM_RADIO.test(produto); };
   // shopee-inmetro-na-balanca-v1 (13/12/2026, Nº 1865, dono escolheu a opção 1): balança de COZINHA (uso em casa, a pilha) não tem registro
