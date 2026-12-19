@@ -1,3 +1,6 @@
+## v1.2.1264-precos-cards-maiores — 2026-12-19
+- Pesquisa no AliExpress: cartões maiores, em pé, com a foto quadrada ocupando a largura do cartão (2 por linha no celular, 3 no notebook, 4 em tela grande).
+
 ## v1.2.1263-precos-foto-aliexpress — 2026-12-19 (API + painel 1.131.2)
 - Pesquisa no AliExpress: a foto vinha como o selo "Choice"/"Marcas+" ou vazia. Agora a Pietra passa cartão por cartão para a foto carregar e pega a foto do produto (ignora selos), e a API não grava selo como foto e limpa os que ficaram. Teste real: 40 de 40 anúncios com foto.
 

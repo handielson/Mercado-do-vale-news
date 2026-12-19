@@ -16,3 +16,6 @@ console.log('histórico ao clicar');
 // preco-monitor-v4: pesquisa no AliExpress, excluir e link semelhante
 for (const t of ['PesquisaAliExpress', "'/admin/precos/buscas'", 'Excluir (não é o mesmo)', '/semelhante`', "acao(r, 'acompanhar')", 'Ver excluídos']) assert.ok(pg.includes(t), t);
 console.log('pesquisa no AliExpress na página');
+// v1.2.1264: cartões maiores na pesquisa (foto quadrada na largura toda)
+assert.ok(pg.includes('aspect-square w-full') && pg.includes('xl:grid-cols-4'), 'cartão grande');
+console.log('cartões grandes na pesquisa');

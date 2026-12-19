@@ -183,21 +183,22 @@ function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: ()
       {erro && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{erro}</p>}
 
       {visiveis.length > 0 && (
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        // v1.2.1264 (dono 19/12: "coloque cards maiores para aumentar a foto"): cartão em pé, foto quadrada ocupando a largura
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
           {visiveis.map((r) => {
             const total = r.mon_preco_cents != null ? r.mon_preco_cents + (r.mon_frete_cents ?? 0) + (r.mon_impostos_cents ?? 0) : null;
             return (
-              <div key={r.id} className={`flex gap-2 rounded-xl border p-2 ${r.situacao === 'acompanhando' ? 'border-green-300 bg-green-50/40' : 'border-slate-200'}`}>
-                <a href={r.url} target="_blank" rel="noreferrer" className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-50">
-                  {r.foto_url ? <img src={r.foto_url} alt={r.titulo || 'Anúncio'} className="h-full w-full object-contain" loading="lazy" referrerPolicy="no-referrer" /> : <ImageOff className="h-5 w-5 text-slate-300" />}
+              <div key={r.id} className={`flex flex-col overflow-hidden rounded-xl border ${r.situacao === 'acompanhando' ? 'border-green-300 bg-green-50/40' : 'border-slate-200 bg-white'}`}>
+                <a href={r.url} target="_blank" rel="noreferrer" className="flex aspect-square w-full items-center justify-center overflow-hidden bg-slate-50">
+                  {r.foto_url ? <img src={r.foto_url} alt={r.titulo || 'Anúncio'} className="h-full w-full object-contain transition-transform hover:scale-105" loading="lazy" referrerPolicy="no-referrer" /> : <ImageOff className="h-10 w-10 text-slate-300" />}
                 </a>
-                <div className="min-w-0 flex-1">
-                  <a href={r.url} target="_blank" rel="noreferrer" className="line-clamp-2 text-xs font-medium text-slate-800 hover:underline">{r.titulo || r.url}</a>
-                  <p className="text-sm font-bold text-slate-900">{r.preco_cents != null ? brl(r.preco_cents) : total != null ? brl(total) : '—'}
+                <div className="flex min-w-0 flex-1 flex-col p-2">
+                  <a href={r.url} target="_blank" rel="noreferrer" className="line-clamp-2 text-xs font-medium text-slate-800 hover:underline" title={r.titulo || r.url}>{r.titulo || r.url}</a>
+                  <p className="mt-1 text-base font-bold text-slate-900">{r.preco_cents != null ? brl(r.preco_cents) : total != null ? brl(total) : '—'}
                     {r.origem === 'manual' && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] font-normal text-slate-600">semelhante</span>}</p>
                   <p className="truncate text-[11px] text-slate-500">{[r.vendidos && `${r.vendidos} vendidos`, r.nota && `nota ${r.nota}`, r.frete_info].filter(Boolean).join(' · ')}</p>
                   {r.situacao === 'acompanhando' && total != null && <p className="text-[11px] text-green-800">Com frete e impostos: {brl(total)}</p>}
-                  <div className="mt-1 flex gap-1 text-[11px]">
+                  <div className="mt-auto flex flex-wrap gap-1 pt-2 text-[11px]">
                     {r.situacao === 'excluido' ? (
                       <button type="button" onClick={() => acao(r, 'voltar')} className="rounded border border-slate-300 px-1.5 py-0.5">Voltar</button>
                     ) : (
