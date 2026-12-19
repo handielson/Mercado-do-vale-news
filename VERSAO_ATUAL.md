@@ -1,3 +1,6 @@
+## v1.2.1263-precos-foto-aliexpress — 2026-12-19 (API + painel 1.131.2)
+- Pesquisa no AliExpress: a foto vinha como o selo "Choice"/"Marcas+" ou vazia. Agora a Pietra passa cartão por cartão para a foto carregar e pega a foto do produto (ignora selos), e a API não grava selo como foto e limpa os que ficaram. Teste real: 40 de 40 anúncios com foto.
+
 ## v1.2.1262-precos-pesquisa-aliexpress — 2026-12-19
 - Acompanhamento de preços: campo "Pesquisar no AliExpress" (nome do produto e, se quiser, nosso SKU). A 💲 Pietra pesquisa no servidor de casa em até 1 min e a página mostra os anúncios do mais barato para o mais caro, com foto, preço, vendidos e nota.
 - Cada anúncio tem "Acompanhar" (entra no monitor com frete e impostos) e "Excluir (não é o mesmo)". Excluído não volta quando pesquisa de novo; dá para ver e "Voltar".

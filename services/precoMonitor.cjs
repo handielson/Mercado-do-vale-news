@@ -175,12 +175,14 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     const lista = Array.isArray(b.resultados) ? b.resultados.slice(0, 60) : [];
     if (b.erro && !lista.length) { await q(`UPDATE preco_buscas SET status = 'erro', erro = ?, concluida_em = NOW() WHERE id = ?`, [txt(b.erro, 300), bu.id]); return { ok: true, novos: 0 }; }
     let novos = 0;
+    // v1.2.1263 (dono: "não está captando a foto do produto"): tira o selo "Choice"/"Marcas+" (/110x42.png) que ficou como foto
+    await q(`UPDATE preco_busca_resultados SET foto_url = NULL WHERE busca_id = ? AND foto_url REGEXP '/[0-9]+x[0-9]+[.](png|jpe?g|webp|gif)$'`, [bu.id]);
     for (const [i, r] of lista.entries()) {
       const url = txt(r.url, 1000); if (!siteDoLink(url)) continue;
-      const foto = /^https:\/\//.test(String(r.fotoUrl || '')) ? txt(r.fotoUrl, 600) : null;
+      const foto = /^https:\/\//.test(String(r.fotoUrl || '')) && !/\/\d+x\d+\.(png|jpe?g|webp|gif)$/i.test(String(r.fotoUrl)) ? txt(r.fotoUrl, 600) : null;
       const pc = Number.isInteger(r.precoCents) && r.precoCents > 0 ? r.precoCents : null;
       const x = await q(`INSERT INTO preco_busca_resultados (busca_id, chave, url, titulo, foto_url, preco_cents, frete_info, vendidos, nota, posicao, visto_em) VALUES (?,?,?,?,?,?,?,?,?,?,NOW())
-        ON DUPLICATE KEY UPDATE titulo = VALUES(titulo), foto_url = COALESCE(VALUES(foto_url), foto_url), preco_cents = COALESCE(VALUES(preco_cents), preco_cents),
+        ON DUPLICATE KEY UPDATE titulo = VALUES(titulo), foto_url = COALESCE(VALUES(foto_url), IF(foto_url REGEXP '/[0-9]+x[0-9]+[.](png|jpe?g|webp|gif)$', NULL, foto_url)), preco_cents = COALESCE(VALUES(preco_cents), preco_cents),
         frete_info = VALUES(frete_info), vendidos = VALUES(vendidos), nota = VALUES(nota), posicao = VALUES(posicao), visto_em = NOW()`,
         [bu.id, chaveDoLink(url), url, txt(r.titulo, 255) || null, foto, pc, txt(r.freteInfo, 120) || null, txt(r.vendidos, 40) || null, txt(r.nota, 10) || null, i + 1]);
       if (x.affectedRows === 1) novos++;

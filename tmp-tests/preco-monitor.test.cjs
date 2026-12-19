@@ -122,3 +122,13 @@ test('pesquisa: cria pendente, agente pega, grava resultados sem repetir; exclui
   await assert.rejects(() => api.semelhante(3, { url: 'sem link' }), /link completo/);
   await assert.rejects(() => api.acaoResultado(9, { acao: 'x' }), /inválida/);
 });
+
+// v1.2.1263: foto do selo não entra e é limpa
+test('pesquisa: selo "Choice" (/110x42.png) não vira foto e o antigo é limpo', async () => {
+  const sqls = [];
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/^SELECT \* FROM preco_buscas WHERE id/.test(sql)) return [[{ id: 4 }]]; if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
+  const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: {} });
+  await api.resultadoBusca({ id: 4, resultados: [{ url: 'https://pt.aliexpress.com/item/5.html', titulo: 'x', fotoUrl: 'https://ae-pic-a1.aliexpress-media.com/kf/S135/110x42.png' }] });
+  assert.ok(sqls.some(([s, a]) => /SET foto_url = NULL WHERE busca_id = \?/.test(s) && a[0] === 4));
+  assert.equal(sqls.find(([s]) => /^INSERT INTO preco_busca_resultados/.test(s))[1][4], null);
+});
