@@ -1,3 +1,8 @@
+## v1.2.1270-precos-por-site-ml — 2026-12-19 (site + API + painel 1.134.1)
+- Itens em acompanhamento separados por site (Mercado Livre, Shopee, Amazon, AliExpress, outras), cada bloco com o número de itens e o menor valor final.
+- Mercado Livre: link de catálogo sem vencedor agora tenta o anúncio do link; o ML não libera para o sistema o preço de anúncio de outro vendedor (403), então o card mostra isso claramente, com foto e nome do catálogo.
+- A pausa do AliExpress (captcha) fica gravada: reiniciar o painel não faz a Pietra tentar de novo nem repetir o aviso.
+
 ## v1.2.1269-precos-pesquise-aqui — 2026-12-19 (site + API + painel 1.133.0/1.134.0)
 - "Pesquise aqui": uma pesquisa procura em todos os sites ligados e mostra o resultado separado por site (com o motivo quando um site não respondeu). Começa com AliExpress e Amazon. "Sites cadastrados / cadastrar mais": liga/desliga, tira e cadastra site novo com o link de busca usando {termo}.
 - Amazon: a busca já traz o frete ("Entrega GRÁTIS"/"Entrega R$ X"), então o valor final aparece na hora, sem abrir anúncio. Sites cadastrados por você usam leitura automática (pode precisar de ajuste por site). Mercado Livre e Shopee explicam que pedem verificação/login.

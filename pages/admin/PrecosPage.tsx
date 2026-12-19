@@ -398,6 +398,12 @@ export default function PrecosPage({ modo = 'pesquisa' }: { modo?: 'pesquisa' | 
     // v1.2.1268: ordem pelo valor final; "Menor preço" vem ligado
     .sort((a, b) => (ordem === 'recente' ? Date.parse(b.mudou_em || b.conferido_em || '0') - Date.parse(a.mudou_em || a.conferido_em || '0')
       : ((totalItem(a) ?? 9e9) - (totalItem(b) ?? 9e9)) * (ordem === 'maior' && totalItem(a) != null && totalItem(b) != null ? -1 : 1))), [itens, filtro, ordem]);
+  const ORDEM_SITES = ['mercadolivre', 'shopee', 'amazon', 'aliexpress', 'outro'];
+  const porSite = useMemo(() => {
+    const m = new Map<string, Item[]>();
+    for (const it of lista) { const k = SITES[it.site] ? it.site : 'outro'; if (!m.has(k)) m.set(k, []); m.get(k)!.push(it); }
+    return [...m.entries()].sort(([a], [b]) => ORDEM_SITES.indexOf(a) - ORDEM_SITES.indexOf(b));
+  }, [lista]);
   const campo = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
 
   return (
@@ -446,8 +452,17 @@ export default function PrecosPage({ modo = 'pesquisa' }: { modo?: 'pesquisa' | 
         <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{itens.length ? 'Nenhum item nesse filtro.' : 'Cole um link acima para começar.'}</p>
       ) : (
         // v1.2.1268 (dono 19/12: "coloque no mesmo formato de card"): mesmo cartão da pesquisa — foto quadrada grande no topo
+        // v1.2.1270 (dono 19/12: "temos que separar por site o acompanhamento"): um bloco por site, cada um na ordem escolhida
+        <div className="space-y-5">
+        {porSite.map(([chaveSite, doSite]) => (
+        <section key={chaveSite} className="space-y-2">
+          <div className="flex flex-wrap items-baseline gap-2 border-b border-slate-200 pb-1">
+            <h3 className="font-semibold text-slate-900">{(SITES[chaveSite] || SITES.outro).nome}</h3>
+            <span className="text-xs text-slate-500">{doSite.length} item(ns)</span>
+            {doSite.some((x) => totalItem(x) != null) && <span className="text-xs text-green-700">menor: {brl(Math.min(...doSite.map((x) => totalItem(x) ?? 9e9)))}</span>}
+          </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-          {lista.map((it) => {
+          {doSite.map((it) => {
             const s = SITES[it.site] || SITES.outro;
             const dif = it.preco_anterior_cents != null && it.preco_cents != null ? it.preco_cents - it.preco_anterior_cents : 0;
             const pct = dif && it.preco_anterior_cents ? Math.round((dif / it.preco_anterior_cents) * 1000) / 10 : 0;
@@ -498,6 +513,9 @@ export default function PrecosPage({ modo = 'pesquisa' }: { modo?: 'pesquisa' | 
               </div>
             );
           })}
+        </div>
+        </section>
+        ))}
         </div>
       )}
       {historicoDe != null && <JanelaHistorico id={historicoDe} fechar={fecharHistorico} />}

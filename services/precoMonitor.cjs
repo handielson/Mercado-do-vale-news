@@ -298,14 +298,22 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     if (!it) throw fail('Item não encontrado.', 404);
     const ml = idMercadoLivre(it.url);
     if (!ml) return { precoCents: null, erro: 'não achei o código MLB no link' };
-    const get = async (p) => { const r = await mlRequest(p); const j = await r.json().catch(() => ({})); return { status: r.status, j }; };
+    // v1.2.1270: o ML responde 403 para anúncio de outro vendedor (só libera o nosso e o vencedor do catálogo); vira status em vez de erro
+    const get = async (p) => { try { const r = await mlRequest(p); const j = await r.json().catch(() => ({})); return { status: r.status, j }; }
+      catch (e) { const m = /API (\d{3})/.exec(String(e?.message || '')); if (m) return { status: Number(m[1]), j: {} }; throw e; } };
+    const SEM_ACESSO = 'o Mercado Livre não libera para o sistema o preço de anúncio de outro vendedor (só o do vencedor do catálogo)';
     if (ml.tipo === 'produto') {
       const { status, j } = await get(`/products/${ml.id}`);
       if (status !== 200) return { precoCents: null, erro: `ML respondeu ${status}` };
-      const w = j.buy_box_winner; return { precoCents: w?.price ? Math.round(w.price * 100) : null, titulo: txt(j.name, 255), erro: w?.price ? null : 'catálogo sem vendedor ganhando agora',
-        fotoUrl: txt(j.pictures?.[0]?.url, 600) || null, ...freteMl(w?.shipping) };
+      const w = j.buy_box_winner; const foto = txt(j.pictures?.[0]?.secure_url || j.pictures?.[0]?.url, 600) || null;
+      if (w?.price) return { precoCents: Math.round(w.price * 100), titulo: txt(j.name, 255), erro: null, fotoUrl: foto, ...freteMl(w?.shipping) };
+      // sem vencedor: tenta o anúncio que veio no link (pdp_filters=item_id:MLB...)
+      const iid = /item_id(?::|%3A|=)(MLB\d{6,})/i.exec(it.url)?.[1];
+      if (iid) { const x = await get(`/items/${iid}`); if (x.status === 200 && x.j.price) return { precoCents: Math.round(x.j.price * 100), titulo: txt(x.j.title || j.name, 255), erro: null, fotoUrl: foto, ...freteMl(x.j.shipping) }; }
+      return { precoCents: null, titulo: txt(j.name, 255), fotoUrl: foto, erro: `catálogo sem vencedor agora e ${SEM_ACESSO}` };
     }
     const { status, j } = await get(`/items/${ml.id}`);
+    if (status === 403) return { precoCents: null, erro: SEM_ACESSO };
     if (status !== 200) return { precoCents: null, erro: `ML respondeu ${status}` };
     const extra = { fotoUrl: txt(j.pictures?.[0]?.secure_url || j.pictures?.[0]?.url || j.thumbnail, 600) || null, ...freteMl(j.shipping) };
     if (j.status && j.status !== 'active') return { precoCents: j.price ? Math.round(j.price * 100) : null, titulo: txt(j.title, 255), erro: `anúncio ${j.status}`, ...extra };
@@ -322,8 +330,9 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     if (agora == null) {
       const n = Number(it.erros_seguidos || 0) + 1;
       // erro: tenta de novo no intervalo normal; depois de 6 seguidos, espaça para 3 h
-      await q(`UPDATE preco_monitor_itens SET erro = ?, erros_seguidos = ?, conferido_em = NOW(), titulo = ?, proximo_em = NOW() + INTERVAL ? MINUTE WHERE id = ?`,
-        [txt(b.erro || 'não consegui ler o preço', 300), n, titulo, n >= 6 ? 180 : it.intervalo_min, it.id]);
+      const fotoE = /^https:\/\//.test(String(b.fotoUrl || '')) ? txt(b.fotoUrl, 600) : null; // v1.2.1270: sem preço, mas a foto e o nome entram
+      await q(`UPDATE preco_monitor_itens SET erro = ?, erros_seguidos = ?, conferido_em = NOW(), titulo = ?, foto_url = COALESCE(foto_url, ?), proximo_em = NOW() + INTERVAL ? MINUTE WHERE id = ?`,
+        [txt(b.erro || 'não consegui ler o preço', 300), n, titulo, fotoE, n >= 6 ? 180 : it.intervalo_min, it.id]);
       return { ok: true, erro: true, errosSeguidos: n, item: { id: it.id, url: it.url, site: it.site, apelido: it.apelido, titulo } };
     }
     const av = avaliar(it.preco_cents, agora, it.alvo_cents);

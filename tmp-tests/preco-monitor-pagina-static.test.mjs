@@ -34,3 +34,6 @@ console.log('itens acompanhados em cartão, menor preço primeiro');
 // v1.2.1269: "Pesquise aqui" em todos os sites cadastrados, separado por site, com cadastro de sites
 for (const t of ['Pesquise aqui', 'function SitesCadastrados', "'/admin/precos/sites'", 'gruposPorSite', '{termo}', 'Cadastrar site']) assert.ok(pg.includes(t), t);
 console.log('pesquisa em todos os sites, separada por site');
+// v1.2.1270: acompanhamento separado por site
+assert.ok(pg.includes('const porSite = useMemo') && pg.includes("ORDEM_SITES = ['mercadolivre', 'shopee', 'amazon', 'aliexpress', 'outro']"), 'separado por site');
+console.log('acompanhamento separado por site');

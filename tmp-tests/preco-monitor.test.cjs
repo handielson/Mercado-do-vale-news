@@ -215,3 +215,15 @@ test('pesquisa por site: grava site, status de cada site e o valor final quando 
   await api.resultadoBusca({ id: 7, fim: true });
   assert.ok(sqls.some(([s, a]) => /^UPDATE preco_buscas SET status = \?/.test(s) && a[0] === 'pronta'));
 });
+
+// v1.2.1270: catálogo do ML sem vencedor + anúncio de outro vendedor (403): erro claro, mas foto e nome entram
+test('ML: catálogo sem vencedor e 403 no anúncio → explica e devolve a foto', async () => {
+  const item = { id: 15, url: 'https://www.mercadolivre.com.br/realme-c73/p/MLB62149637?pdp_filters=item_id:MLB5606854773' };
+  const pool = { query: async (sql) => (/^SELECT id, url FROM preco_monitor_itens/.test(sql) ? [[item]] : [[]]) };
+  const mlRequest = async (p) => { if (p.startsWith('/products/')) return { status: 200, json: async () => ({ name: 'Realme C73', buy_box_winner: null, pictures: [{ secure_url: 'https://http2.mlstatic.com/r.jpg' }] }) };
+    throw new Error('Mercado Livre API 403: {"error":"access_denied"}'); };
+  const api = m.createPrecoMonitor({ pool, mlRequest, logger: {} });
+  const r = await api.precoMl({ id: 15 });
+  assert.equal(r.precoCents, null); assert.equal(r.fotoUrl, 'https://http2.mlstatic.com/r.jpg'); assert.equal(r.titulo, 'Realme C73');
+  assert.match(r.erro, /sem vencedor.*outro vendedor/);
+});
