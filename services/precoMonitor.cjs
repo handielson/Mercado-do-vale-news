@@ -48,6 +48,11 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
       KEY idx_proximo (ativo, proximo_em)) DEFAULT CHARSET=utf8mb4`);
     await pool.query(`CREATE TABLE IF NOT EXISTS preco_monitor_historico (id BIGINT AUTO_INCREMENT PRIMARY KEY, item_id INT NOT NULL, preco_cents INT NOT NULL,
       em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_item (item_id, em)) DEFAULT CHARSET=utf8mb4`);
+    // preco-monitor-v2 (dono 19/12: "coloque a foto do anúncio e vamos colocar o valor do frete e dos impostos")
+    const [cols] = await pool.query(`SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'preco_monitor_itens'`);
+    const tem = new Set(cols.map((x) => x.c));
+    const novas = [['foto_url', 'VARCHAR(600) NULL'], ['frete_cents', 'INT NULL'], ['impostos_cents', 'INT NULL'], ['frete_info', 'VARCHAR(160) NULL']].filter(([c]) => !tem.has(c));
+    if (novas.length) await pool.query(`ALTER TABLE preco_monitor_itens ${novas.map(([c, t]) => `ADD COLUMN ${c} ${t}`).join(', ')}`);
   })().catch((e) => { pronto = null; throw e; }));
   const q = async (sql, args) => { await garantir(); const [r] = await pool.query(sql, args); return r; };
 
@@ -104,13 +109,18 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     if (ml.tipo === 'produto') {
       const { status, j } = await get(`/products/${ml.id}`);
       if (status !== 200) return { precoCents: null, erro: `ML respondeu ${status}` };
-      const w = j.buy_box_winner; return { precoCents: w?.price ? Math.round(w.price * 100) : null, titulo: txt(j.name, 255), erro: w?.price ? null : 'catálogo sem vendedor ganhando agora' };
+      const w = j.buy_box_winner; return { precoCents: w?.price ? Math.round(w.price * 100) : null, titulo: txt(j.name, 255), erro: w?.price ? null : 'catálogo sem vendedor ganhando agora',
+        fotoUrl: txt(j.pictures?.[0]?.url, 600) || null, ...freteMl(w?.shipping) };
     }
     const { status, j } = await get(`/items/${ml.id}`);
     if (status !== 200) return { precoCents: null, erro: `ML respondeu ${status}` };
-    if (j.status && j.status !== 'active') return { precoCents: j.price ? Math.round(j.price * 100) : null, titulo: txt(j.title, 255), erro: `anúncio ${j.status}` };
-    return { precoCents: j.price ? Math.round(j.price * 100) : null, titulo: txt(j.title, 255), erro: null };
+    const extra = { fotoUrl: txt(j.pictures?.[0]?.secure_url || j.pictures?.[0]?.url || j.thumbnail, 600) || null, ...freteMl(j.shipping) };
+    if (j.status && j.status !== 'active') return { precoCents: j.price ? Math.round(j.price * 100) : null, titulo: txt(j.title, 255), erro: `anúncio ${j.status}`, ...extra };
+    return { precoCents: j.price ? Math.round(j.price * 100) : null, titulo: txt(j.title, 255), erro: null, ...extra };
   }
+  // ML não tem imposto (compra nacional). Frete: grátis = 0; pago depende do CEP de quem compra, então fica sem valor.
+  function freteMl(sh) { return sh?.free_shipping ? { freteCents: 0, impostosCents: 0, freteInfo: 'Frete grátis' } : { freteCents: null, impostosCents: 0, freteInfo: sh ? 'frete pago (depende do CEP)' : null }; }
+  const centsOuNull = (v) => (Number.isInteger(v) && v >= 0 && v < 1e8 ? v : null);
   async function resultado(b = {}) {
     const [it] = await q('SELECT * FROM preco_monitor_itens WHERE id = ?', [Number(b.id)]);
     if (!it) throw fail('Item não encontrado.', 404);
@@ -125,6 +135,11 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     }
     const av = avaliar(it.preco_cents, agora, it.alvo_cents);
     const primeira = it.preco_cents == null;
+    const frete = centsOuNull(b.freteCents); const impostos = centsOuNull(b.impostosCents);
+    const foto = /^https:\/\//.test(String(b.fotoUrl || '')) ? txt(b.fotoUrl, 600) : it.foto_url;
+    await q('UPDATE preco_monitor_itens SET foto_url = ?, frete_cents = ?, impostos_cents = ?, frete_info = ? WHERE id = ?',
+      [foto || null, frete, impostos, txt(b.freteInfo, 160) || null, it.id]);
+    const totalCents = agora + (frete || 0) + (impostos || 0);
     await q(`UPDATE preco_monitor_itens SET preco_anterior_cents = IF(? , preco_cents, preco_anterior_cents), preco_cents = ?, conferido_em = NOW(),
       mudou_em = IF(?, NOW(), mudou_em), erro = NULL, erros_seguidos = 0, titulo = ?, proximo_em = NOW() + INTERVAL ? MINUTE WHERE id = ?`,
       [av.mudou ? 1 : 0, agora, av.mudou || primeira ? 1 : 0, titulo, it.intervalo_min, it.id]);
@@ -132,7 +147,7 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     let nosso = null;
     if (it.product_id) { const [p] = await q('SELECT sku, price_retail FROM products WHERE id = ?', [it.product_id]); if (p) nosso = { sku: p.sku, precoCents: Number(p.price_retail) || null }; }
     if (av.mudou || av.alvo) logger.info?.(`[${MARK}] #${it.id} ${it.site}: ${it.preco_cents} → ${agora}${av.alvo ? ' (alvo)' : ''}`);
-    return { ok: true, ...av, primeira, antes: it.preco_cents, agora, alvoCents: it.alvo_cents, nosso,
+    return { ok: true, ...av, primeira, antes: it.preco_cents, agora, alvoCents: it.alvo_cents, nosso, freteCents: frete, impostosCents: impostos, totalCents,
       item: { id: it.id, url: it.url, site: it.site, apelido: it.apelido, titulo } };
   }
 

@@ -7,3 +7,6 @@ assert.ok(readFileSync('infra/nginx/mdv-site-production.conf', 'utf8').includes(
 const pg = readFileSync('pages/admin/PrecosPage.tsx', 'utf8');
 for (const t of ["'/admin/precos'", 'conferirAgora', 'alvoReais', '/apagar']) assert.ok(pg.includes(t), t);
 console.log('página de acompanhamento de preços ligada');
+// preco-monitor-v2: foto, frete, impostos e total na página
+for (const t of ['foto_url', 'frete_cents', 'impostos_cents', 'Total:', 'Impostos:']) assert.ok(pg.includes(t), t);
+console.log('foto, frete e impostos na página');

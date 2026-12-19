@@ -1,3 +1,8 @@
+## v1.2.1260-precos-foto-frete-impostos — 2026-12-19
+- Acompanhamento de preços: cada item mostra a foto do anúncio, o frete, os impostos estimados e o total (preço + frete + impostos).
+- AliExpress: lê "Padrão: R$ X · Do China" e "R$ X+ em impostos estimados". Amazon/lojas nacionais: "Frete grátis"/"Entrega R$ X". Mercado Livre: foto e frete grátis pela API, sem imposto; frete pago depende do CEP e fica "frete pago (depende do CEP)".
+- Os avisos da 💲 Pietra trazem "Frete · Impostos · Total". Painel 1.130.0.
+
 ## v1.2.1259-precos-collation — 2026-12-19 (só API)
 - Acompanhamento de preços: a lista dava erro de "collation" ao juntar com products (preco_monitor_itens em utf8mb4_0900_ai_ci, products em utf8mb4_unicode_ci), então a página ficava vazia depois de colar o link. JOIN com COLLATE utf8mb4_unicode_ci nos dois lados. O link do dono (AliExpress) já tinha sido salvo e lido (R$ 58,49).
 

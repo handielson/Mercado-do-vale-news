@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Loader2, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import { ExternalLink, ImageOff, Loader2, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
 
 // preco-monitor-v1 (19/12/2026). Dono: "consigo fazer um agente para monitorar um preço de um produto em tempo real igual a muse ai faz?"
@@ -11,6 +11,8 @@ type Item = {
   id: number; url: string; site: string; apelido: string | null; titulo: string | null; ativo: number; alvo_cents: number | null;
   preco_cents: number | null; preco_anterior_cents: number | null; conferido_em: string | null; mudou_em: string | null; erro: string | null;
   product_sku: string | null; product_name: string | null; product_price_cents: number | null; intervalo_min: number; historico: Ponto[];
+  // preco-monitor-v2: foto do anúncio, frete e impostos
+  foto_url?: string | null; frete_cents?: number | null; impostos_cents?: number | null; frete_info?: string | null;
 };
 const SITES: Record<string, { nome: string; cor: string }> = {
   mercadolivre: { nome: 'Mercado Livre', cor: 'bg-yellow-100 text-yellow-900' }, shopee: { nome: 'Shopee', cor: 'bg-orange-100 text-orange-800' },
@@ -118,9 +120,15 @@ export default function PrecosPage() {
             const dif = it.preco_anterior_cents != null && it.preco_cents != null ? it.preco_cents - it.preco_anterior_cents : 0;
             const pct = dif && it.preco_anterior_cents ? Math.round((dif / it.preco_anterior_cents) * 1000) / 10 : 0;
             const noAlvo = it.alvo_cents != null && it.preco_cents != null && it.preco_cents <= it.alvo_cents;
+            const temExtra = it.frete_cents != null || (it.impostos_cents ?? 0) > 0;
+            const total = it.preco_cents != null ? it.preco_cents + (it.frete_cents ?? 0) + (it.impostos_cents ?? 0) : null;
             return (
               <div key={it.id} className={`rounded-2xl border bg-white p-4 ${it.ativo ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}>
                 <div className="flex flex-wrap items-start gap-3">
+                  <a href={it.url} target="_blank" rel="noreferrer" className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                    {it.foto_url ? <img src={it.foto_url} alt={it.apelido || it.titulo || 'Foto do anúncio'} className="h-full w-full object-contain" loading="lazy" referrerPolicy="no-referrer" />
+                      : <ImageOff className="h-6 w-6 text-slate-300" aria-label="Sem foto ainda" />}
+                  </a>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cor}`}>{s.nome}</span>
@@ -144,6 +152,12 @@ export default function PrecosPage() {
                         {brl(it.preco_anterior_cents)} → {brl(it.preco_cents)} ({pct > 0 ? '+' : ''}{String(pct).replace('.', ',')}%)
                       </p>
                     )}
+                    <p className="text-xs text-slate-600">
+                      Frete: {it.frete_cents == null ? (it.frete_info || 'não informado') : it.frete_cents === 0 ? 'grátis' : brl(it.frete_cents)}
+                      {it.frete_cents ? <span className="text-slate-400">{it.frete_info ? ` (${it.frete_info})` : ''}</span> : null}
+                    </p>
+                    <p className="text-xs text-slate-600">Impostos: {it.impostos_cents ? `${brl(it.impostos_cents)} (estimado)` : it.impostos_cents === 0 ? 'não tem' : '—'}</p>
+                    {temExtra && <p className="text-sm font-bold text-slate-900">Total: {brl(total)}</p>}
                     <p className="text-xs text-slate-500">Alvo: {it.alvo_cents ? brl(it.alvo_cents) : '—'}</p>
                     {it.product_sku && <p className="text-xs text-slate-500">Nosso ({it.product_sku}): {brl(it.product_price_cents)}</p>}
                   </div>

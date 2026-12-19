@@ -40,3 +40,28 @@ test('resultado grava o histórico e devolve a mudança; erro não apaga o preç
   assert.equal(e.erro, true);
   assert.ok(!sqls.slice(-1)[0][0].includes('preco_cents = ?'));
 });
+
+// preco-monitor-v2: foto, frete e impostos ("coloque a foto do anúncio e vamos colocar o valor do frete e dos impostos")
+test('resultado grava foto, frete e impostos e devolve o total', async () => {
+  const item = { id: 8, url: 'https://pt.aliexpress.com/item/1.html', site: 'aliexpress', preco_cents: null, alvo_cents: null, intervalo_min: 30, erros_seguidos: 0, product_id: null, foto_url: null };
+  const sqls = [];
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/^SELECT \* FROM preco_monitor_itens/.test(sql)) return [[item]]; return [[]]; } };
+  const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: { info() {}, error() {} } });
+  const r = await api.resultado({ id: 8, precoCents: 5849, freteCents: 3341, impostosCents: 1463, freteInfo: 'Padrão · Do China', fotoUrl: 'https://ae-pic-a1.aliexpress-media.com/kf/x.jpg' });
+  assert.equal(r.totalCents, 5849 + 3341 + 1463);
+  const up = sqls.find(([s]) => /SET foto_url = \?, frete_cents/.test(s));
+  assert.deepEqual(up[1], ['https://ae-pic-a1.aliexpress-media.com/kf/x.jpg', 3341, 1463, 'Padrão · Do China', 8]);
+  assert.ok(sqls.some(([s]) => /ALTER TABLE preco_monitor_itens ADD COLUMN foto_url/.test(s)));
+  const z = await api.resultado({ id: 8, precoCents: 5849, fotoUrl: 'javascript:alert(1)' }); // foto que não é https não entra; frete desconhecido fica vazio
+  assert.equal(z.totalCents, 5849);
+  assert.deepEqual(sqls.filter(([s]) => /SET foto_url/.test(s)).pop()[1].slice(0, 3), [null, null, null]);
+});
+
+test('ML: frete grátis vira 0, sem imposto, foto do anúncio', async () => {
+  const item = { id: 9, url: 'https://produto.mercadolivre.com.br/MLB-8191043094-x' };
+  const pool = { query: async (sql) => (/^SELECT id, url FROM preco_monitor_itens/.test(sql) ? [[item]] : [[]]) };
+  const mlRequest = async () => ({ status: 200, json: async () => ({ status: 'active', price: 44.9, title: 'Película', pictures: [{ secure_url: 'https://http2.mlstatic.com/a.jpg' }], shipping: { free_shipping: true } }) });
+  const api = m.createPrecoMonitor({ pool, mlRequest, logger: {} });
+  const r = await api.precoMl({ id: 9 });
+  assert.equal(r.precoCents, 4490); assert.equal(r.freteCents, 0); assert.equal(r.impostosCents, 0); assert.equal(r.fotoUrl, 'https://http2.mlstatic.com/a.jpg');
+});
