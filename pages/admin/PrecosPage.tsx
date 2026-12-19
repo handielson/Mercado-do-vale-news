@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, History, ImageOff, Link2, Loader2, Search, X, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import { Check, Globe, History, ImageOff, Link2, Loader2, Search, X, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { vpsClient } from '@/services/vpsClient';
 
@@ -128,14 +128,18 @@ function JanelaHistorico({ id, fechar }: { id: number; fechar: () => void }) {
 
 // preco-monitor-v4 (dono 19/12: "crie o campo para o aliexpress, e deixe a opção de excluir, pois pode não ser o mesmo,
 // coloque a opção de colocar link de anúncio semelhante"). A Pietra faz a pesquisa no servidor de casa (até 1 min).
-type Resultado = { id: number; url: string; titulo: string | null; foto_url: string | null; preco_cents: number | null; frete_info: string | null; vendidos: string | null;
+type Resultado = { site_id?: number | null; site_nome?: string | null; id: number; url: string; titulo: string | null; foto_url: string | null; preco_cents: number | null; frete_info: string | null; vendidos: string | null;
   nota: string | null; situacao: 'novo' | 'excluido' | 'acompanhando'; origem: 'busca' | 'manual'; item_id: number | null;
   mon_preco_cents: number | null; mon_frete_cents: number | null; mon_impostos_cents: number | null;
   // v1.2.1265: frete e impostos lidos no próprio anúncio pela Pietra
   det_preco_cents?: number | null; det_frete_cents?: number | null; det_impostos_cents?: number | null; det_frete_info?: string | null; det_em?: string | null; det_erro?: string | null };
 /** Valor final do anúncio da pesquisa: preço do anúncio + frete + impostos (só quando a Pietra já abriu o anúncio). */
 const finalDe = (r: Resultado) => (r.det_em && r.det_preco_cents ? r.det_preco_cents + (r.det_frete_cents ?? 0) + (r.det_impostos_cents ?? 0) : null);
-type Busca = { id: number; termo: string; status: 'pendente' | 'procurando' | 'pronta' | 'erro'; erro: string | null; product_sku: string | null; concluida_em: string | null; resultados: Resultado[] };
+type Busca = { id: number; termo: string; status: 'pendente' | 'procurando' | 'pronta' | 'erro'; erro: string | null; product_sku: string | null; concluida_em: string | null; resultados: Resultado[];
+  sites_status?: string | null };
+// v1.2.1269: sites cadastrados ("coloque a opção de cadastrar mais")
+type Site = { id: number; nome: string; chave: string; url_busca: string; ativo: number };
+const statusDosSites = (b: Busca): Record<string, { nome: string; n: number; erro: string | null }> => { try { return JSON.parse(b.sites_status || '{}'); } catch { return {}; } };
 
 function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: () => Promise<void>; mudouMonitor: () => void }) {
   const [verExcluidos, setVerExcluidos] = useState(false);
@@ -150,12 +154,21 @@ function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: ()
   const visiveis = b.resultados.filter((r) => (verExcluidos ? r.situacao === 'excluido' : r.situacao !== 'excluido'))
     .sort((x, y) => (x.origem === 'manual' ? -1 : 0) - (y.origem === 'manual' ? -1 : 0) || (finalDe(x) ?? x.preco_cents ?? 9e9) - (finalDe(y) ?? y.preco_cents ?? 9e9));
   const calculando = b.resultados.filter((r) => r.situacao !== 'excluido' && r.origem === 'busca' && !r.det_em).length;
+  const st = statusDosSites(b);
+  const nomeDe = (r: Resultado) => (r.origem === 'manual' ? 'Semelhantes que você colou' : r.site_nome || 'AliExpress');
+  const gruposPorSite: [string, Resultado[], { nome: string; n: number; erro: string | null } | undefined][] = (() => {
+    const m = new Map<string, Resultado[]>();
+    for (const r of visiveis) { const k = nomeDe(r); if (!m.has(k)) m.set(k, []); m.get(k)!.push(r); }
+    if (!verExcluidos) for (const v of Object.values(st)) if (v?.nome && !m.has(v.nome)) m.set(v.nome, []); // site sem anúncio aparece com o motivo
+    const porNome = new Map(Object.values(st).map((v) => [v.nome, v]));
+    return [...m.entries()].sort(([a], [c]) => (a.startsWith('Semelhantes') ? -1 : c.startsWith('Semelhantes') ? 1 : 0))
+      .map(([k, rs]) => [k, rs, porNome.get(k)] as [string, Resultado[], { nome: string; n: number; erro: string | null } | undefined]);
+  })();
   const nExcl = b.resultados.filter((r) => r.situacao === 'excluido').length;
   const rodando = b.status === 'pendente' || b.status === 'procurando';
   return (
     <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">AliExpress</span>
         <h3 className="font-semibold text-slate-900">"{b.termo}"</h3>
         {b.product_sku && <span className="text-xs text-slate-500">nosso SKU {b.product_sku}</span>}
         {rodando && <span className="flex items-center gap-1 text-xs text-blue-700"><Loader2 className="h-3.5 w-3.5 animate-spin" /> pesquisando (até 1 min)…</span>}
@@ -177,10 +190,19 @@ function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: ()
       </form>
       {erro && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{erro}</p>}
 
-      {visiveis.length > 0 && (
+      {/* v1.2.1269 (dono 19/12: "ao pesquisar, mostra a pesquisa separado por site"): um bloco por site, com o status de cada um */}
+      {gruposPorSite.map(([nomeSite, doSite, st]) => (
+        <div key={nomeSite} className="space-y-2">
+          <div className="flex flex-wrap items-baseline gap-2 border-b border-slate-200 pb-1">
+            <h4 className="font-semibold text-slate-900">{nomeSite}</h4>
+            <span className="text-xs text-slate-500">{doSite.length} anúncio(s)</span>
+            {st?.erro && !doSite.length && <span className="text-xs text-amber-700">{st.erro}</span>}
+            {doSite.some((r) => r.origem === 'busca' && !r.det_em) && <span className="text-xs text-blue-700">calculando frete e impostos de {doSite.filter((r) => r.origem === 'busca' && !r.det_em).length}</span>}
+          </div>
+      {doSite.length > 0 && (
         // v1.2.1264 (dono 19/12: "coloque cards maiores para aumentar a foto"): cartão em pé, foto quadrada ocupando a largura
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-          {visiveis.map((r) => {
+          {doSite.map((r) => {
             const total = r.mon_preco_cents != null ? r.mon_preco_cents + (r.mon_frete_cents ?? 0) + (r.mon_impostos_cents ?? 0) : null;
             return (
               <div key={r.id} className={`flex flex-col overflow-hidden rounded-xl border ${r.situacao === 'acompanhando' ? 'border-green-300 bg-green-50/40' : 'border-slate-200 bg-white'}`}>
@@ -232,7 +254,48 @@ function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: ()
           })}
         </div>
       )}
+        </div>
+      ))}
       {nExcl > 0 && <button type="button" onClick={() => setVerExcluidos(!verExcluidos)} className="text-xs text-slate-500 underline">{verExcluidos ? 'Voltar para os anúncios' : `Ver excluídos (${nExcl})`}</button>}
+    </div>
+  );
+}
+
+function SitesCadastrados() {
+  const [sites, setSites] = useState<Site[]>([]);
+  const [aberto, setAberto] = useState(false);
+  const [novo, setNovo] = useState({ nome: '', urlBusca: '' });
+  const [erro, setErro] = useState(''); const [ocupado, setOcupado] = useState(false);
+  const carregar = useCallback(async () => { try { const r = await vpsClient.get<{ sites: Site[] }>('/admin/precos/sites'); setSites(r.sites || []); } catch (e) { setErro(erroTexto(e)); } }, []);
+  useEffect(() => { void carregar(); }, [carregar]);
+  const fazer = async (fn: () => Promise<unknown>) => { setOcupado(true); setErro(''); try { await fn(); await carregar(); } catch (e) { setErro(erroTexto(e)); } finally { setOcupado(false); } };
+  const ligados = sites.filter((x) => x.ativo);
+  const aviso: Record<string, string> = { mercadolivre: 'pede verificação para robô', shopee: 'pede login', generico: 'leitura automática (pode precisar de ajuste)' };
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+      <button type="button" onClick={() => setAberto(!aberto)} className="flex w-full items-center gap-2 text-left text-slate-700">
+        <Globe className="h-4 w-4" /> Pesquisa em: <b>{ligados.map((x) => x.nome).join(', ') || 'nenhum site ligado'}</b>
+        <span className="ml-auto text-xs text-blue-700 underline">{aberto ? 'fechar' : 'sites cadastrados / cadastrar mais'}</span>
+      </button>
+      {aberto && (
+        <div className="mt-3 space-y-2">
+          {sites.map((x) => (
+            <div key={x.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={!!x.ativo} disabled={ocupado} onChange={() => fazer(() => vpsClient.post(`/admin/precos/sites/${x.id}`, { ativo: !x.ativo }))} /> <b>{x.nome}</b></label>
+              <span className="truncate text-xs text-slate-500">{x.url_busca}</span>
+              {aviso[x.chave] && <span className="text-xs text-amber-700">{aviso[x.chave]}</span>}
+              <button type="button" disabled={ocupado} onClick={() => { if (window.confirm(`Tirar o site ${x.nome} da pesquisa?`)) void fazer(() => vpsClient.post(`/admin/precos/sites/${x.id}/apagar`, {})); }} className="ml-auto text-xs text-red-600">Tirar</button>
+            </div>
+          ))}
+          <form onSubmit={(e) => { e.preventDefault(); void fazer(async () => { await vpsClient.post('/admin/precos/sites', novo); setNovo({ nome: '', urlBusca: '' }); }); }} className="grid gap-2 md:grid-cols-[1fr_3fr_auto]">
+            <input className="rounded-lg border border-slate-300 px-3 py-1.5" placeholder="Nome do site (ex.: Gimix)" value={novo.nome} onChange={(e) => setNovo({ ...novo, nome: e.target.value })} />
+            <input className="rounded-lg border border-slate-300 px-3 py-1.5" placeholder="Link de busca com {termo} (ex.: https://www.loja.com.br/busca?q={termo})" value={novo.urlBusca} onChange={(e) => setNovo({ ...novo, urlBusca: e.target.value })} />
+            <button type="submit" disabled={ocupado || !novo.nome.trim() || !novo.urlBusca.includes('{termo}')} className="flex items-center justify-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-white disabled:opacity-50"><Plus className="h-4 w-4" /> Cadastrar site</button>
+          </form>
+          <p className="text-xs text-slate-500">Como pegar o link: pesquise qualquer coisa no site, copie o endereço da página de resultados e troque o que você pesquisou por {'{termo}'}.</p>
+          {erro && <p role="alert" className="text-xs text-red-700">{erro}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -262,7 +325,8 @@ function PesquisaAliExpress({ mudouMonitor }: { mudouMonitor: () => void }) {
   };
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-bold text-slate-900">Pesquisar no AliExpress</h2>
+      <h2 className="text-lg font-bold text-slate-900">Pesquise aqui</h2>
+      <SitesCadastrados />
       <form onSubmit={pesquisar} className="grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[2fr_1fr_auto]">
         <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Nome do produto (ex.: fone Lenovo LP40)" value={termo} onChange={(e) => setTermo(e.target.value)} />
         <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Nosso SKU (opcional)" value={sku} onChange={(e) => setSku(e.target.value)} />

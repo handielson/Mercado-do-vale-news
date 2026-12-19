@@ -31,7 +31,7 @@ test('avisos: mudou, alvo atingido só quando cruza, valores em reais', () => {
 test('resultado grava o histórico e devolve a mudança; erro não apaga o preço', async () => {
   const item = { id: 7, url: 'https://x', site: 'outro', apelido: null, titulo: null, preco_cents: 10000, alvo_cents: 9000, intervalo_min: 30, erros_seguidos: 0, product_id: null };
   const sqls = [];
-  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/^SELECT \* FROM preco_monitor_itens/.test(sql)) return [[item]]; return [[]]; } };
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/COUNT\(\*\) n FROM preco_sites/.test(sql)) return [[{ n: 2 }]]; if (/^SELECT \* FROM preco_monitor_itens/.test(sql)) return [[item]]; return [[]]; } };
   const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: { info() {}, error() {} } });
   const r = await api.resultado({ id: 7, precoCents: 8900, titulo: 'Fone' });
   assert.equal(r.mudou, true); assert.equal(r.alvo, true); assert.equal(r.antes, 10000); assert.equal(r.agora, 8900);
@@ -45,7 +45,7 @@ test('resultado grava o histórico e devolve a mudança; erro não apaga o preç
 test('resultado grava foto, frete e impostos e devolve o total', async () => {
   const item = { id: 8, url: 'https://pt.aliexpress.com/item/1.html', site: 'aliexpress', preco_cents: null, alvo_cents: null, intervalo_min: 30, erros_seguidos: 0, product_id: null, foto_url: null };
   const sqls = [];
-  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/^SELECT \* FROM preco_monitor_itens/.test(sql)) return [[item]]; return [[]]; } };
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/COUNT\(\*\) n FROM preco_sites/.test(sql)) return [[{ n: 2 }]]; if (/^SELECT \* FROM preco_monitor_itens/.test(sql)) return [[item]]; return [[]]; } };
   const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: { info() {}, error() {} } });
   const r = await api.resultado({ id: 8, precoCents: 5849, freteCents: 3341, impostosCents: 1463, freteInfo: 'Padrão · Do China', fotoUrl: 'https://ae-pic-a1.aliexpress-media.com/kf/x.jpg' });
   assert.equal(r.totalCents, 5849 + 3341 + 1463);
@@ -70,7 +70,7 @@ test('ML: frete grátis vira 0, sem imposto, foto do anúncio', async () => {
 test('histórico: grava quando muda frete/impostos e a rota devolve todos os pontos', async () => {
   const item = { id: 5, url: 'https://ae', site: 'aliexpress', preco_cents: 5849, frete_cents: 3341, impostos_cents: 1463, alvo_cents: null, intervalo_min: 30, erros_seguidos: 0, product_id: null };
   const sqls = [];
-  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/^SELECT \* FROM preco_monitor_itens/.test(sql) || /FROM preco_monitor_itens WHERE id = \?/.test(sql)) return [[item]];
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/COUNT\(\*\) n FROM preco_sites/.test(sql)) return [[{ n: 2 }]]; if (/^SELECT \* FROM preco_monitor_itens/.test(sql) || /FROM preco_monitor_itens WHERE id = \?/.test(sql)) return [[item]];
     if (/FROM preco_monitor_historico WHERE item_id = \? ORDER BY em DESC/.test(sql)) return [[{ preco_cents: 5849, frete_cents: 3341, impostos_cents: 1463, em: '2026-12-19' }]]; return [[]]; } };
   const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: { info() {} } });
   await api.resultado({ id: 5, precoCents: 5849, freteCents: 3341, impostosCents: 1463 });
@@ -92,7 +92,7 @@ test('chave do anúncio: id do AliExpress, senão link sem parâmetros', () => {
 test('pesquisa: cria pendente, agente pega, grava resultados sem repetir; excluir; acompanhar; semelhante', async () => {
   const sqls = []; const bus = { id: 3, termo: 'lenovo lp40', product_id: null };
   let monitor = null;
-  const pool = { query: async (sql, args) => { sqls.push([sql, args]);
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/COUNT\(\*\) n FROM preco_sites/.test(sql)) return [[{ n: 2 }]];
     if (/^SELECT id, termo, site FROM preco_buscas/.test(sql)) return [[{ id: 3, termo: 'lenovo lp40', site: 'aliexpress' }]];
     if (/^SELECT \* FROM preco_buscas WHERE id/.test(sql)) return [[bus]];
     if (/^INSERT INTO preco_busca_resultados/.test(sql)) return [{ affectedRows: args[2].includes('111') ? 1 : 2 }];
@@ -126,7 +126,7 @@ test('pesquisa: cria pendente, agente pega, grava resultados sem repetir; exclui
 // v1.2.1263: foto do selo não entra e é limpa
 test('pesquisa: selo "Choice" (/110x42.png) não vira foto e o antigo é limpo', async () => {
   const sqls = [];
-  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/^SELECT \* FROM preco_buscas WHERE id/.test(sql)) return [[{ id: 4 }]]; if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/COUNT\(\*\) n FROM preco_sites/.test(sql)) return [[{ n: 2 }]]; if (/^SELECT \* FROM preco_buscas WHERE id/.test(sql)) return [[{ id: 4 }]]; if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
   const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: {} });
   await api.resultadoBusca({ id: 4, resultados: [{ url: 'https://pt.aliexpress.com/item/5.html', titulo: 'x', fotoUrl: 'https://ae-pic-a1.aliexpress-media.com/kf/S135/110x42.png' }] });
   assert.ok(sqls.some(([s, a]) => /SET foto_url = NULL WHERE busca_id = \?/.test(s) && a[0] === 4));
@@ -136,7 +136,7 @@ test('pesquisa: selo "Choice" (/110x42.png) não vira foto e o antigo é limpo',
 // v1.2.1265: valor final no card (frete + impostos lidos no anúncio)
 test('detalhe do resultado: fila marca pedido; grava frete e impostos; preço mudou na busca refaz', async () => {
   const sqls = [];
-  const pool = { query: async (sql, args) => { sqls.push([sql, args]);
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/COUNT\(\*\) n FROM preco_sites/.test(sql)) return [[{ n: 2 }]];
     if (/^SELECT r\.id, r\.url FROM preco_busca_resultados/.test(sql)) return [[{ id: 11, url: 'https://pt.aliexpress.com/item/1.html' }]];
     if (/^SELECT id, foto_url FROM preco_busca_resultados/.test(sql)) return [[{ id: 11, foto_url: null }]];
     if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
@@ -157,7 +157,7 @@ test('detalhe do resultado: fila marca pedido; grava frete e impostos; preço mu
 // v1.2.1267: uma pesquisa por vez
 test('pesquisa: só uma por vez (409 enquanto outra roda) e o agente pega 1', async () => {
   const sqls = [];
-  const pool = { query: async (sql, args) => { sqls.push([sql, args]);
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/COUNT\(\*\) n FROM preco_sites/.test(sql)) return [[{ n: 2 }]];
     if (/status IN \('pendente', 'procurando'\)/.test(sql)) return [[{ id: 1, termo: 'usb bambulab' }]];
     if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
   const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: {} });
@@ -170,7 +170,7 @@ test('pesquisa: só uma por vez (409 enquanto outra roda) e o agente pega 1', as
 // v1.2.1268: acompanhar da pesquisa leva a foto e o título; lista usa a foto da pesquisa enquanto não leu o anúncio
 test('acompanhar leva a foto da pesquisa; lista cai na foto da pesquisa', async () => {
   const sqls = [];
-  const pool = { query: async (sql, args) => { sqls.push([sql, args]);
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/COUNT\(\*\) n FROM preco_sites/.test(sql)) return [[{ n: 2 }]];
     if (/^SELECT r\.\*, b\.product_id/.test(sql)) return [[{ id: 9, busca_id: 3, url: 'https://pt.aliexpress.com/item/111.html', titulo: 'LP40', foto_url: 'https://ae/f.jpg', product_id: null, termo: 'lp40' }]];
     if (/^INSERT INTO preco_monitor_itens/.test(sql)) return [{ insertId: 50 }];
     if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
@@ -180,4 +180,38 @@ test('acompanhar leva a foto da pesquisa; lista cai na foto da pesquisa', async 
   assert.equal(ins[1][3], 'LP40'); assert.equal(ins[1][4], 'https://ae/f.jpg');
   await api.listar();
   assert.ok(sqls.some(([s]) => /COALESCE\(i\.foto_url, \(SELECT r\.foto_url FROM preco_busca_resultados r WHERE r\.item_id = i\.id/.test(s)));
+});
+
+// v1.2.1269: "Pesquise aqui" em todos os sites cadastrados, separado por site
+test('sites: valida o link de busca com {termo}; acha a chave pelo endereço', async () => {
+  const sqls = [];
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1, insertId: 3 }]; } };
+  const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: {} });
+  await assert.rejects(() => api.criarSite({ nome: 'Loja', urlBusca: 'https://www.loja.com.br/busca?q=fone' }), /\{termo\}/);
+  await assert.rejects(() => api.criarSite({ nome: 'Loja', urlBusca: 'loja.com/{termo}' }), /https/);
+  await api.criarSite({ nome: 'Gimix', urlBusca: 'https://www.gimix.com.br/busca?q={termo}' });
+  await api.criarSite({ nome: 'Amazon 2', urlBusca: 'https://www.amazon.com.br/s?k={termo}' });
+  const ins = sqls.filter(([s, a]) => /^INSERT INTO preco_sites/.test(s) && a).map(([, a]) => a[1]);
+  assert.deepEqual(ins, ['generico', 'amazon']);
+  assert.equal(m.chaveDoLink('https://www.amazon.com.br/Carregador-X/dp/B0FXMS31ZM/ref=sr_1'), 'amz:B0FXMS31ZM');
+});
+
+test('pesquisa por site: grava site, status de cada site e o valor final quando a busca já traz o frete; fim fecha', async () => {
+  const sqls = []; let bus = { id: 7, sites_status: null };
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]);
+    if (/^SELECT \* FROM preco_buscas WHERE id/.test(sql)) return [[bus]];
+    if (/^UPDATE preco_buscas SET sites_status/.test(sql)) { bus = { ...bus, sites_status: args[0] }; return [{ affectedRows: 1 }]; }
+    if (/COUNT\(\*\) n FROM preco_busca_resultados/.test(sql)) return [[{ n: 1 }]];
+    if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
+  const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: {} });
+  await api.resultadoBusca({ id: 7, siteId: 2, siteNome: 'Amazon', resultados: [{ url: 'https://www.amazon.com.br/x/dp/B0FXMS31ZM', titulo: 'Carregador', precoCents: 17575, freteCents: 0, freteInfo: 'Entrega GRÁTIS' }] });
+  await api.resultadoBusca({ id: 7, siteId: 1, siteNome: 'AliExpress', resultados: [], erro: 'o AliExpress pediu verificação (captcha)' });
+  const st = JSON.parse(bus.sites_status);
+  assert.deepEqual(st['2'], { nome: 'Amazon', n: 1, erro: null }); assert.match(st['1'].erro, /captcha/);
+  const ins = sqls.find(([s]) => /^INSERT INTO preco_busca_resultados/.test(s));
+  assert.match(ins[0], /NOW\(\),NOW\(\)\)/); // det_em = agora
+  assert.deepEqual(ins[1].slice(10), [2, 'Amazon', 17575, 0, 0, 'Entrega GRÁTIS']);
+  assert.equal(sqls.filter(([s]) => /SET status = 'pronta'/.test(s)).length, 0); // só fecha no fim
+  await api.resultadoBusca({ id: 7, fim: true });
+  assert.ok(sqls.some(([s, a]) => /^UPDATE preco_buscas SET status = \?/.test(s) && a[0] === 'pronta'));
 });

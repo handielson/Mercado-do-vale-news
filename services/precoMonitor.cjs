@@ -32,6 +32,7 @@ const txt = (v, n = 200) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0,
 /** Chave do anúncio para não repetir (id do item no AliExpress; senão o link sem parâmetros). Pura. */
 function chaveDoLink(url) {
   const s = String(url || ''); const ae = /aliexpress\.[a-z.]+\/item\/(\d+)/i.exec(s); if (ae) return `ae:${ae[1]}`;
+  const amz = /amazon\.[a-z.]+\/(?:[^?#]*\/)?(?:dp|gp\/product)\/([A-Z0-9]{10})/i.exec(s); if (amz) return `amz:${amz[1].toUpperCase()}`;
   return s.split(/[?#]/)[0].slice(0, 80);
 }
 /** O que avisar depois de uma leitura nova. Pura. */
@@ -78,6 +79,18 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     const novasR = [['det_preco_cents', 'INT NULL'], ['det_frete_cents', 'INT NULL'], ['det_impostos_cents', 'INT NULL'], ['det_frete_info', 'VARCHAR(120) NULL'],
       ['det_em', 'DATETIME NULL'], ['det_pedido_em', 'DATETIME NULL'], ['det_erro', 'VARCHAR(200) NULL']].filter(([c]) => !temR.has(c));
     if (novasR.length) await pool.query(`ALTER TABLE preco_busca_resultados ${novasR.map(([c, t]) => `ADD COLUMN ${c} ${t}`).join(', ')}`);
+    // v1.2.1269 (dono 19/12: "coloca pesquise aqui, aí ele pesquisa em todos os sites cadastrados, e coloque a opção de cadastrar mais";
+    // "ao pesquisar, mostra a pesquisa separado por site"): sites cadastrados e o site de cada resultado
+    await pool.query(`CREATE TABLE IF NOT EXISTS preco_sites (id INT AUTO_INCREMENT PRIMARY KEY, nome VARCHAR(60) NOT NULL, chave VARCHAR(20) NOT NULL,
+      url_busca VARCHAR(500) NOT NULL, ativo TINYINT NOT NULL DEFAULT 1, criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    const [[nSites]] = await pool.query('SELECT COUNT(*) n FROM preco_sites');
+    if (!Number(nSites?.n)) await pool.query(`INSERT INTO preco_sites (nome, chave, url_busca) VALUES ('AliExpress', 'aliexpress', 'https://pt.aliexpress.com/w/wholesale-{termo}.html'),
+      ('Amazon', 'amazon', 'https://www.amazon.com.br/s?k={termo}')`);
+    const temR2 = new Set((await pool.query(`SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'preco_busca_resultados'`))[0].map((x) => x.c));
+    const novasR2 = [['site_id', 'INT NULL'], ['site_nome', 'VARCHAR(60) NULL']].filter(([c]) => !temR2.has(c));
+    if (novasR2.length) await pool.query(`ALTER TABLE preco_busca_resultados ${novasR2.map(([c, t]) => `ADD COLUMN ${c} ${t}`).join(', ')}`);
+    const temB = new Set((await pool.query(`SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'preco_buscas'`))[0].map((x) => x.c));
+    if (!temB.has('sites_status')) await pool.query('ALTER TABLE preco_buscas ADD COLUMN sites_status TEXT NULL');
   })().catch((e) => { pronto = null; throw e; }));
   const q = async (sql, args) => { await garantir(); const [r] = await pool.query(sql, args); return r; };
 
@@ -136,13 +149,40 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     const por = new Map(ids.map((id) => [id, []])); for (const r of rs) por.get(r.busca_id)?.push(r);
     return { buscas: bs.map((b) => ({ ...b, resultados: por.get(b.id) || [] })) };
   }
+  // ---- sites cadastrados (v1.2.1269) ----
+  function chaveDoSite(url) { const h = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
+    return /aliexpress/.test(h) ? 'aliexpress' : /amazon\./.test(h) ? 'amazon' : /mercadoli(vre|bre)/.test(h) ? 'mercadolivre' : /shopee/.test(h) ? 'shopee' : 'generico'; }
+  async function sites() { return { sites: await q('SELECT id, nome, chave, url_busca, ativo FROM preco_sites ORDER BY id') }; }
+  function validarUrlBusca(u) {
+    const url = txt(u, 500);
+    if (!/^https:\/\/[^\s]+$/i.test(url)) throw fail('Cole o link de busca completo (https://...).');
+    if (!url.includes('{termo}')) throw fail('No link de busca, troque o que você pesquisou por {termo}. Ex.: https://www.loja.com.br/busca?q={termo}');
+    return url;
+  }
+  async function criarSite(b = {}) {
+    const nome = txt(b.nome, 60); if (nome.length < 2) throw fail('Dê um nome para o site.');
+    const url = validarUrlBusca(b.urlBusca);
+    const r = await q('INSERT INTO preco_sites (nome, chave, url_busca) VALUES (?, ?, ?)', [nome, chaveDoSite(url), url]);
+    return { ok: true, id: r.insertId };
+  }
+  async function editarSite(id, b = {}) {
+    const sets = []; const args = [];
+    if ('ativo' in b) { sets.push('ativo = ?'); args.push(b.ativo ? 1 : 0); }
+    if ('nome' in b) { const n = txt(b.nome, 60); if (n.length < 2) throw fail('Dê um nome para o site.'); sets.push('nome = ?'); args.push(n); }
+    if ('urlBusca' in b) { const u = validarUrlBusca(b.urlBusca); sets.push('url_busca = ?', 'chave = ?'); args.push(u, chaveDoSite(u)); }
+    if (!sets.length) throw fail('Nada para mudar.');
+    await q(`UPDATE preco_sites SET ${sets.join(', ')} WHERE id = ?`, [...args, Number(id)]); return { ok: true };
+  }
+  async function apagarSite(id) { await q('DELETE FROM preco_sites WHERE id = ?', [Number(id)]); return { ok: true }; }
   async function criarBusca(b = {}, quem = 'admin') {
     const termo = txt(b.termo, 160); if (termo.length < 3) throw fail('Escreva o nome do produto para pesquisar (3 letras ou mais).');
     const [rodando] = await q(`SELECT id, termo FROM preco_buscas WHERE status IN ('pendente', 'procurando') LIMIT 1`);
     if (rodando) throw fail(`Uma pesquisa por vez: espere "${rodando.termo}" terminar.`, 409);
     let productId = null;
     if (b.sku) { const [p] = await q('SELECT id FROM products WHERE sku = ? LIMIT 1', [txt(b.sku, 60)]); if (!p) throw fail('SKU não encontrado no MdV.'); productId = p.id; }
-    const r = await q(`INSERT INTO preco_buscas (termo, site, product_id, status, pedida_em, criado_por) VALUES (?, 'aliexpress', ?, 'pendente', NOW(), ?)`, [termo, productId, txt(quem, 120)]);
+    const [[ativos]] = await q('SELECT COUNT(*) n FROM preco_sites WHERE ativo = 1').then((r) => [r]);
+    if (!Number(ativos?.n)) throw fail('Nenhum site ligado. Ligue ou cadastre um site para pesquisar.');
+    const r = await q(`INSERT INTO preco_buscas (termo, site, product_id, status, pedida_em, criado_por) VALUES (?, 'todos', ?, 'pendente', NOW(), ?)`, [termo, productId, txt(quem, 120)]);
     return { ok: true, id: r.insertId };
   }
   async function refazerBusca(id) {
@@ -180,13 +220,29 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
   }
   async function filaBuscas() {
     const bs = await q(`SELECT id, termo, site FROM preco_buscas WHERE status = 'pendente' OR (status = 'procurando' AND pedida_em < NOW() - INTERVAL 15 MINUTE) ORDER BY pedida_em LIMIT 1`); // v1.2.1267: uma pesquisa por vez
-    if (bs.length) await q(`UPDATE preco_buscas SET status = 'procurando', pedida_em = NOW() WHERE id IN (${bs.map(() => '?').join(',')})`, bs.map((x) => x.id));
-    return { buscas: bs };
+    if (bs.length) await q(`UPDATE preco_buscas SET status = 'procurando', pedida_em = NOW(), sites_status = NULL WHERE id IN (${bs.map(() => '?').join(',')})`, bs.map((x) => x.id));
+    const ss = bs.length ? await q('SELECT id, nome, chave, url_busca FROM preco_sites WHERE ativo = 1 ORDER BY id') : [];
+    return { buscas: bs.map((b) => ({ ...b, sites: ss })) };
   }
   async function resultadoBusca(b = {}) {
     const [bu] = await q('SELECT * FROM preco_buscas WHERE id = ?', [Number(b.id)]); if (!bu) throw fail('Pesquisa não encontrada.', 404);
+    // v1.2.1269: o agente manda um site por vez ({siteId, siteNome}) e no fim {fim: true}; sem siteId é o jeito antigo (pesquisa inteira)
+    if (b.fim) {
+      const st = (() => { try { return JSON.parse(bu.sites_status || '{}'); } catch { return {}; } })();
+      const [[n]] = await q("SELECT COUNT(*) n FROM preco_busca_resultados WHERE busca_id = ? AND situacao <> 'excluido'", [bu.id]).then((r) => [r]);
+      const erros = Object.values(st).filter((v) => v && v.erro).length;
+      await q(`UPDATE preco_buscas SET status = ?, erro = ?, concluida_em = NOW() WHERE id = ?`,
+        [Number(n?.n) ? 'pronta' : 'erro', Number(n?.n) ? null : (erros ? 'nenhum site respondeu' : 'nenhum anúncio encontrado'), bu.id]);
+      return { ok: true };
+    }
     const lista = Array.isArray(b.resultados) ? b.resultados.slice(0, 60) : [];
-    if (b.erro && !lista.length) { await q(`UPDATE preco_buscas SET status = 'erro', erro = ?, concluida_em = NOW() WHERE id = ?`, [txt(b.erro, 300), bu.id]); return { ok: true, novos: 0 }; }
+    const porSite = b.siteId != null;
+    if (porSite) {
+      const st = (() => { try { return JSON.parse(bu.sites_status || '{}'); } catch { return {}; } })();
+      st[String(b.siteId)] = { nome: txt(b.siteNome, 60), n: lista.length, erro: lista.length ? null : txt(b.erro || 'nenhum anúncio', 200) };
+      await q('UPDATE preco_buscas SET sites_status = ? WHERE id = ?', [JSON.stringify(st), bu.id]);
+      bu.sites_status = JSON.stringify(st);
+    } else if (b.erro && !lista.length) { await q(`UPDATE preco_buscas SET status = 'erro', erro = ?, concluida_em = NOW() WHERE id = ?`, [txt(b.erro, 300), bu.id]); return { ok: true, novos: 0 }; }
     let novos = 0;
     // v1.2.1263 (dono: "não está captando a foto do produto"): tira o selo "Choice"/"Marcas+" (/110x42.png) que ficou como foto
     await q(`UPDATE preco_busca_resultados SET foto_url = NULL WHERE busca_id = ? AND foto_url REGEXP '/[0-9]+x[0-9]+[.](png|jpe?g|webp|gif)$'`, [bu.id]);
@@ -194,13 +250,22 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
       const url = txt(r.url, 1000); if (!siteDoLink(url)) continue;
       const foto = /^https:\/\//.test(String(r.fotoUrl || '')) && !/\/\d+x\d+\.(png|jpe?g|webp|gif)$/i.test(String(r.fotoUrl)) ? txt(r.fotoUrl, 600) : null;
       const pc = Number.isInteger(r.precoCents) && r.precoCents > 0 ? r.precoCents : null;
-      const x = await q(`INSERT INTO preco_busca_resultados (busca_id, chave, url, titulo, foto_url, preco_cents, frete_info, vendidos, nota, posicao, visto_em) VALUES (?,?,?,?,?,?,?,?,?,?,NOW())
+      // Amazon e outros já trazem o frete na busca: aí o valor final sai sem abrir o anúncio
+      const frete = centsOuNull(r.freteCents); const imp = r.freteCents != null ? (centsOuNull(r.impostosCents) ?? 0) : null;
+      const temDet = pc != null && frete != null;
+      const x = await q(`INSERT INTO preco_busca_resultados (busca_id, chave, url, titulo, foto_url, preco_cents, frete_info, vendidos, nota, posicao, site_id, site_nome,
+        det_preco_cents, det_frete_cents, det_impostos_cents, det_frete_info, det_em, visto_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,${temDet ? 'NOW()' : 'NULL'},NOW())
         ON DUPLICATE KEY UPDATE det_em = IF(VALUES(preco_cents) IS NULL OR VALUES(preco_cents) <=> preco_cents, det_em, NULL), titulo = VALUES(titulo), foto_url = COALESCE(VALUES(foto_url), IF(foto_url REGEXP '/[0-9]+x[0-9]+[.](png|jpe?g|webp|gif)$', NULL, foto_url)), preco_cents = COALESCE(VALUES(preco_cents), preco_cents),
-        frete_info = VALUES(frete_info), vendidos = VALUES(vendidos), nota = VALUES(nota), posicao = VALUES(posicao), visto_em = NOW()`,
-        [bu.id, chaveDoLink(url), url, txt(r.titulo, 255) || null, foto, pc, txt(r.freteInfo, 120) || null, txt(r.vendidos, 40) || null, txt(r.nota, 10) || null, i + 1]);
+        frete_info = VALUES(frete_info), vendidos = VALUES(vendidos), nota = VALUES(nota), posicao = VALUES(posicao), site_id = COALESCE(VALUES(site_id), site_id), site_nome = COALESCE(VALUES(site_nome), site_nome),
+        det_preco_cents = IF(VALUES(det_em) IS NULL, det_preco_cents, VALUES(det_preco_cents)), det_frete_cents = IF(VALUES(det_em) IS NULL, det_frete_cents, VALUES(det_frete_cents)),
+        det_impostos_cents = IF(VALUES(det_em) IS NULL, det_impostos_cents, VALUES(det_impostos_cents)), det_frete_info = IF(VALUES(det_em) IS NULL, det_frete_info, VALUES(det_frete_info)),
+        visto_em = NOW()`,
+        [bu.id, chaveDoLink(url), url, txt(r.titulo, 255) || null, foto, pc, txt(r.freteInfo, 120) || null, txt(r.vendidos, 40) || null, txt(r.nota, 10) || null, i + 1,
+          porSite ? Number(b.siteId) : null, porSite ? txt(b.siteNome, 60) || null : null,
+          temDet ? pc : null, temDet ? frete : null, temDet ? imp : null, temDet ? txt(r.freteInfo, 120) || null : null]);
       if (x.affectedRows === 1) novos++;
     }
-    await q(`UPDATE preco_buscas SET status = 'pronta', erro = ?, concluida_em = NOW() WHERE id = ?`, [lista.length ? null : 'nenhum anúncio encontrado', bu.id]);
+    if (!porSite) await q(`UPDATE preco_buscas SET status = 'pronta', erro = ?, concluida_em = NOW() WHERE id = ?`, [lista.length ? null : 'nenhum anúncio encontrado', bu.id]);
     return { ok: true, novos, total: lista.length };
   }
   async function filaDetalhes(query = {}) {
@@ -293,6 +358,10 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     fastify.post('/admin/precos/:id/apagar', opts, responder((req) => apagar(req.params.id)));
     fastify.get('/admin/precos/:id/historico', opts, responder((req) => historico(req.params.id)));
     fastify.get('/admin/precos/buscas', opts, responder(() => buscas()));
+    fastify.get('/admin/precos/sites', opts, responder(() => sites()));
+    fastify.post('/admin/precos/sites', opts, responder((req) => criarSite(req.body || {})));
+    fastify.post('/admin/precos/sites/:id', opts, responder((req) => editarSite(req.params.id, req.body || {})));
+    fastify.post('/admin/precos/sites/:id/apagar', opts, responder((req) => apagarSite(req.params.id)));
     fastify.post('/admin/precos/buscas', opts, responder(async (req) => criarBusca(req.body || {}, await quem(req))));
     fastify.post('/admin/precos/buscas/:id/refazer', opts, responder((req) => refazerBusca(req.params.id)));
     fastify.post('/admin/precos/buscas/:id/apagar', opts, responder((req) => apagarBusca(req.params.id)));
@@ -311,7 +380,7 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     fastify.get('/agent/monitor/precos/buscas/detalhes/fila', agente((req) => filaDetalhes(req.query || {})));
     fastify.post('/agent/monitor/precos/buscas/detalhes', agente((req) => detalheResultado(req.body || {})));
   }
-  return { listar, criar, editar, apagar, historico, buscas, criarBusca, refazerBusca, apagarBusca, acaoResultado, semelhante, filaBuscas, resultadoBusca, filaDetalhes, detalheResultado, fila, precoMl, resultado, register };
+  return { listar, criar, editar, apagar, historico, buscas, sites, criarSite, editarSite, apagarSite, criarBusca, refazerBusca, apagarBusca, acaoResultado, semelhante, filaBuscas, resultadoBusca, filaDetalhes, detalheResultado, fila, precoMl, resultado, register };
 }
 
 module.exports = { MARK, createPrecoMonitor, siteDoLink, idMercadoLivre, chaveDoLink, avaliar, cents };

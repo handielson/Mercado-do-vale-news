@@ -31,3 +31,6 @@ console.log('página de itens em acompanhamento');
 // v1.2.1268: itens acompanhados no mesmo cartão e "Menor preço" ligado
 assert.ok(pg.includes("useState<'menor' | 'maior' | 'recente'>('menor')") && pg.includes('<option value="menor">Menor preço</option>') && pg.includes('const totalItem'), 'ordem menor preço');
 console.log('itens acompanhados em cartão, menor preço primeiro');
+// v1.2.1269: "Pesquise aqui" em todos os sites cadastrados, separado por site, com cadastro de sites
+for (const t of ['Pesquise aqui', 'function SitesCadastrados', "'/admin/precos/sites'", 'gruposPorSite', '{termo}', 'Cadastrar site']) assert.ok(pg.includes(t), t);
+console.log('pesquisa em todos os sites, separada por site');

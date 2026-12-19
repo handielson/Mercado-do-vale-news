@@ -1,3 +1,8 @@
+## v1.2.1269-precos-pesquise-aqui — 2026-12-19 (site + API + painel 1.133.0/1.134.0)
+- "Pesquise aqui": uma pesquisa procura em todos os sites ligados e mostra o resultado separado por site (com o motivo quando um site não respondeu). Começa com AliExpress e Amazon. "Sites cadastrados / cadastrar mais": liga/desliga, tira e cadastra site novo com o link de busca usando {termo}.
+- Amazon: a busca já traz o frete ("Entrega GRÁTIS"/"Entrega R$ X"), então o valor final aparece na hora, sem abrir anúncio. Sites cadastrados por você usam leitura automática (pode precisar de ajuste por site). Mercado Livre e Shopee explicam que pedem verificação/login.
+- Grupo do WhatsApp 💲 MdV · Preços: todos os avisos da Pietra vão só nele, cada um numa mensagem, em blocos com quebra de linha.
+
 ## v1.2.1268-precos-acompanhados-cards — 2026-12-19
 - Itens em acompanhamento: mesmo cartão da pesquisa (foto quadrada grande, valor final = preço + frete + impostos, conta embaixo, variação, alvo, botões). "Ordenar: Menor preço" já vem ligado (também Maior preço e Mudou por último).
 - Fotos: item que veio da pesquisa leva a foto e o título do cartão; enquanto a Pietra não lê o anúncio (o AliExpress está pedindo captcha), a lista usa a foto da pesquisa. Os 12 itens sem foto passaram a ter.

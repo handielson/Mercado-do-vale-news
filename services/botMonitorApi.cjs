@@ -71,7 +71,7 @@ const digits = (value) => String(value ?? '').replace(/\D/g, '');
 // grupo-marketplaces-v1 (09/12/2026, dono): rascunhos de anúncio da Shopee vão no grupo de Vendas Marketplaces MdV.
 // grupos-dois-v1 (10/12/2026, dono: "não estou gostando de tantos grupos"): 📥 MdV · Precisa de você (o que espera resposta) e
 // 📊 MdV · Resultados (o que saiu sozinho). Os setores antigos continuam aceitos (o painel deixa de usar; o de vendas fica só com vendas e etiquetas).
-const GROUP_SETORES = ['atendimento', 'sistema', 'kits', 'marketplaces', 'precisa', 'resultados', 'gcode']; // email-gcode-v1: + 📧 Email GCode
+const GROUP_SETORES = ['atendimento', 'sistema', 'kits', 'marketplaces', 'precisa', 'resultados', 'gcode', 'precos']; // email-gcode-v1: + 📧 Email GCode; v1.2.1269: + 💲 Preços (avisos da Pietra, dono: "cria um grupo só para esses avisos")
 // email-gcode-v1: e-mail chega completo (até ~15 mil letras) e não conta no limite de 30 avisos/hora (tem o próprio: 40/hora)
 const MAX_TEXTO_GCODE = 15000;
 const LIMITE_HORA_GCODE = 40;
