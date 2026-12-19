@@ -1,3 +1,8 @@
+## v1.2.1258-acompanhamento-precos — 2026-12-19
+- Nova página Admin > Acompanhamento de preços (/admin/precos): cola o link (Mercado Livre, Shopee, Amazon, AliExpress, fornecedor ou outra loja), apelido, nosso SKU e "avisar abaixo de R$". Mostra preço atual, anterior, % de mudança, alvo, nosso preço, histórico (30 dias) e "Conferir agora", "Pausar", "Tirar".
+- 💲 Pietra dos Preços (painel 1.129.0, servidor de casa): ML pela API oficial a cada 5 min; Amazon, AliExpress e outras lojas abrindo a página num navegador a cada 30 min. Mudou ou ficou abaixo do alvo → aviso no 📊 Resultados; 6 leituras seguidas sem preço → 📥 Precisa de você.
+- Shopee pede login para abrir produto: hoje aparece "Sem leitura".
+
 ## v1.2.1257-volta-fotos-por-sku — 2026-12-18
 - Desfeita a v1.2.1256: cada cor volta a mostrar só as fotos do próprio SKU (dono: "agora mostra todas as fotos independe do sku").
 

@@ -1,0 +1,9 @@
+// preco-monitor-v1 (19/12/2026): página separada /admin/precos no menu, na rota e no nginx.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+assert.ok(readFileSync('routes/index.tsx', 'utf8').includes('path: "/admin/precos"'));
+assert.ok(readFileSync('layouts/AdminLayout.tsx', 'utf8').includes("to: '/admin/precos'"));
+assert.ok(readFileSync('infra/nginx/mdv-site-production.conf', 'utf8').includes('admin/precos'));
+const pg = readFileSync('pages/admin/PrecosPage.tsx', 'utf8');
+for (const t of ["'/admin/precos'", 'conferirAgora', 'alvoReais', '/apagar']) assert.ok(pg.includes(t), t);
+console.log('página de acompanhamento de preços ligada');

@@ -147,6 +147,7 @@ const MarketplaceReturnsPage = lazy(() => import('../pages/admin/sales/Marketpla
 const InsumosPage = lazy(() => import('../pages/admin/settings/InsumosPage')); // insumos-envio-v1
 const ImagensComplementaresPage = lazy(() => import('../pages/admin/settings/ImagensComplementaresPage')); // imagens-complementares-v1
 const LeitorPcPage = lazy(() => import('../pages/admin/LeitorPcPage')); // leitor-pc-v1
+const PrecosPage = lazy(() => import('../pages/admin/PrecosPage')); // preco-monitor-v1
 const TelegramAgentesPage = lazy(() => import('../pages/admin/TelegramAgentesPage')); // telegram-agentes-v1
 const TvLojaPage = lazy(() => import('../pages/display/TvLojaPage')); // tv-loja-v1
 const TvLojaControlePage = lazy(() => import('../pages/admin/TvLojaControlePage')); // tv-loja-v1
@@ -377,6 +378,14 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute requireAdmin={true}>
         <AdminLayout><TelegramAgentesPage /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/admin/precos", // preco-monitor-v1: acompanhamento de preços (página separada)
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><PrecosPage /></AdminLayout>
       </ProtectedRoute>
     )
   },

@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { PackageMinus, LayoutDashboard, ShoppingBag, Settings, Store, Users, ClipboardList, LogOut, Package, Tags, Shield, BadgeCheck, Smartphone, Palette, HardDrive, MemoryStick, GitBranch, BatteryCharging, FileText, BookOpen, CreditCard, ShoppingCart, Image, Database, Truck, MessageCircle, Ticket, Coins, Bot, Megaphone, Tag, MessageSquareDashed, Link2, Globe, Banknote, Search, Star, Activity, Server, Heart, Barcode, Boxes, Printer, Mail, DatabaseBackup, QrCode, AlertTriangle, Wrench, PanelLeftClose, PanelLeftOpen, Menu as MenuIcon, X, Camera, ChevronDown, FilePenLine, Warehouse, ListChecks, BadgePercent, Wallet, ShieldCheck, Percent, Layers, ShoppingBasket, Music2, Handshake, Send, Landmark, UserCog, Calculator, Tv, Cloud, CloudCog, PackagePlus, RotateCcw } from 'lucide-react';
+import { PackageMinus, LayoutDashboard, ShoppingBag, Settings, Store, Users, ClipboardList, LogOut, Package, Tags, Shield, BadgeCheck, Smartphone, Palette, HardDrive, MemoryStick, GitBranch, BatteryCharging, FileText, BookOpen, CreditCard, ShoppingCart, Image, Database, Truck, MessageCircle, Ticket, Coins, Bot, Megaphone, Tag, MessageSquareDashed, Link2, Globe, Banknote, Search, Star, Activity, Server, Heart, Barcode, Boxes, Printer, Mail, DatabaseBackup, QrCode, AlertTriangle, Wrench, PanelLeftClose, PanelLeftOpen, Menu as MenuIcon, X, Camera, ChevronDown, FilePenLine, Warehouse, ListChecks, BadgePercent, Wallet, ShieldCheck, Percent, Layers, ShoppingBasket, Music2, Handshake, Send, Landmark, UserCog, Calculator, Tv, Cloud, CloudCog, PackagePlus, RotateCcw , LineChart } from 'lucide-react';
 
 import { useVpsAuth } from '../contexts/VpsAuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -172,6 +172,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
         { to: '/admin/leitor-pc', icon: <Camera size={18} />, label: 'Leitor do PC (celular)', keywords: 'leitor scanner codigo barras usb celular pc bipar imei ean ler texto etiqueta' }, // leitor-pc-v1
         { to: '/admin/products/labels', icon: <Barcode size={18} />, label: 'Etiquetas', keywords: 'imprimir etiqueta codigo barras ean sku' },
         { to: '/admin/inventory/print-list', icon: <ListChecks size={18} />, label: 'Lista de Impressão', keywords: 'lista de impressao separacao caixa imprimir ean sku conferencia' },
+        { to: '/admin/precos', icon: <LineChart size={18} />, label: 'Acompanhamento de preços', keywords: 'preco precos concorrente monitorar acompanhar mercado livre shopee amazon aliexpress fornecedor alvo pietra' }, // preco-monitor-v1
         { to: '/admin/products/offers', icon: <BadgePercent size={18} />, label: 'Ofertas', keywords: 'kits anuncios shopee marketplace combos' },
       ]
     },

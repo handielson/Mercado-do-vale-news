@@ -1121,6 +1121,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // preco-monitor-v1: acompanhamento de preços
+  if (process.argv.includes('--preco-monitor-only') || process.argv.includes('--preco-monitor-check')) {
+    await require('./scripts/deploy-preco-monitor.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--preco-monitor-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // ean-bling-v1: "Conferir EAN no Bling" na etiqueta
   if (process.argv.includes('--ean-bling-only') || process.argv.includes('--ean-bling-check')) {
     await require('./scripts/deploy-ean-bling.cjs').deploy({appDir,apiProc,exec,root:__dirname,

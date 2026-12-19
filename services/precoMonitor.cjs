@@ -1,0 +1,161 @@
+'use strict';
+// preco-monitor-v1 (19/12/2026, dono: "consigo fazer um agente para monitorar um preço de um produto em tempo real igual a muse ai faz?"
+// → "vamos criar uma página de acompanhamento de preços" → "quero uma página separada"; Admin do MdV; Mercado Livre, Shopee,
+// Amazon/outras lojas, fornecedores e AliExpress; avisar em qualquer mudança e abaixo de um valor).
+// Aqui: o cadastro dos links e o histórico (MySQL), a página do admin (/admin/precos) e as rotas do agente 💲 (painel do servidor de casa).
+// Quem confere: o agente no servidor de casa (internet de casa + navegador de verdade). O Mercado Livre bloqueia a página para robô,
+// então o preço do ML sai pela API oficial (rota /agent/monitor/precos/ml, com o token da loja).
+const MARK = 'preco-monitor-v1';
+const crypto = require('node:crypto');
+
+/** Site do link e o intervalo de conferência (min). Pura. */
+function siteDoLink(url) {
+  let u; try { u = new URL(String(url || '').trim()); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const h = u.hostname.toLowerCase();
+  if (/mercadoli(vre|bre)\.com|mlstatic|meli\.la/.test(h)) return { site: 'mercadolivre', intervalo: 5 };
+  if (/shopee\.com|shope\.ee/.test(h)) return { site: 'shopee', intervalo: 30 };
+  if (/amazon\.|amzn\./.test(h)) return { site: 'amazon', intervalo: 30 };
+  if (/aliexpress\.|s\.click\.aliexpress/.test(h)) return { site: 'aliexpress', intervalo: 30 };
+  return { site: 'outro', intervalo: 30 };
+}
+/** Id do Mercado Livre no link: item (MLB-123) ou produto de catálogo (/p/MLB123). Pura. */
+function idMercadoLivre(url) {
+  const s = String(url || '');
+  const p = /\/p\/(MLB\d{5,})/i.exec(s); if (p) return { tipo: 'produto', id: p[1].toUpperCase() };
+  const i = /(MLB)-?(\d{6,})/i.exec(s); if (i) return { tipo: 'item', id: `MLB${i[2]}` };
+  const w = /[?&#](?:wid|item_id)=(MLB\d{6,})/i.exec(s); if (w) return { tipo: 'item', id: w[1].toUpperCase() };
+  return null;
+}
+const cents = (v) => { const n = Number(String(v ?? '').replace(/[^\d.,]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 && n < 1e6 ? Math.round(n * 100) : null; };
+const txt = (v, n = 200) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+/** O que avisar depois de uma leitura nova. Pura. */
+function avaliar(antes, agora, alvoCents) {
+  const mudou = antes != null && agora != null && antes !== agora;
+  const alvo = alvoCents > 0 && agora != null && agora <= alvoCents && !(antes != null && antes <= alvoCents);
+  const pct = mudou && antes ? Math.round(((agora - antes) / antes) * 1000) / 10 : null;
+  return { mudou, alvo, pct };
+}
+
+function createPrecoMonitor({ pool, mlRequest, logger = console }) {
+  const fail = (m, statusCode = 400) => Object.assign(new Error(m), { statusCode });
+  let pronto = null;
+  const garantir = () => (pronto ||= (async () => {
+    await pool.query(`CREATE TABLE IF NOT EXISTS preco_monitor_itens (id INT AUTO_INCREMENT PRIMARY KEY, url VARCHAR(1000) NOT NULL, site VARCHAR(20) NOT NULL,
+      apelido VARCHAR(160) NULL, titulo VARCHAR(255) NULL, product_id VARCHAR(36) NULL, alvo_cents INT NULL, ativo TINYINT NOT NULL DEFAULT 1,
+      intervalo_min INT NOT NULL DEFAULT 30, preco_cents INT NULL, preco_anterior_cents INT NULL, conferido_em DATETIME NULL, mudou_em DATETIME NULL,
+      proximo_em DATETIME NULL, erro VARCHAR(300) NULL, erros_seguidos INT NOT NULL DEFAULT 0, criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, criado_por VARCHAR(120) NULL,
+      KEY idx_proximo (ativo, proximo_em)) DEFAULT CHARSET=utf8mb4`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS preco_monitor_historico (id BIGINT AUTO_INCREMENT PRIMARY KEY, item_id INT NOT NULL, preco_cents INT NOT NULL,
+      em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY idx_item (item_id, em)) DEFAULT CHARSET=utf8mb4`);
+  })().catch((e) => { pronto = null; throw e; }));
+  const q = async (sql, args) => { await garantir(); const [r] = await pool.query(sql, args); return r; };
+
+  async function listar() {
+    const itens = await q(`SELECT i.*, p.sku AS product_sku, p.name AS product_name, p.price_retail AS product_price_cents
+      FROM preco_monitor_itens i LEFT JOIN products p ON p.id = i.product_id ORDER BY i.ativo DESC, i.mudou_em DESC, i.id DESC LIMIT 500`);
+    const ids = itens.map((x) => x.id);
+    const hist = ids.length ? await q(`SELECT item_id, preco_cents, em FROM preco_monitor_historico WHERE item_id IN (${ids.map(() => '?').join(',')})
+      AND em > NOW() - INTERVAL 30 DAY ORDER BY em`, ids) : [];
+    const porItem = new Map(); for (const h of hist) { if (!porItem.has(h.item_id)) porItem.set(h.item_id, []); porItem.get(h.item_id).push({ preco: h.preco_cents, em: h.em }); }
+    return { itens: itens.map((x) => ({ ...x, historico: porItem.get(x.id) || [] })) };
+  }
+  async function criar(b = {}, quem = 'admin') {
+    const url = txt(b.url, 1000); const s = siteDoLink(url);
+    if (!s) throw fail('Cole o link completo do produto (https://...).');
+    const [dup] = await q('SELECT id FROM preco_monitor_itens WHERE url = ? LIMIT 1', [url]);
+    if (dup) throw fail(`Esse link já está no acompanhamento (#${dup.id}).`, 409);
+    let productId = null;
+    if (b.sku) { const [p] = await q('SELECT id FROM products WHERE sku = ? LIMIT 1', [txt(b.sku, 60)]); if (!p) throw fail('SKU não encontrado no MdV.'); productId = p.id; }
+    const alvo = b.alvoReais != null && b.alvoReais !== '' ? cents(b.alvoReais) : null;
+    const r = await q(`INSERT INTO preco_monitor_itens (url, site, apelido, product_id, alvo_cents, intervalo_min, proximo_em, criado_por) VALUES (?,?,?,?,?,?,NOW(),?)`,
+      [url, s.site, txt(b.apelido, 160) || null, productId, alvo, s.intervalo, txt(quem, 120)]);
+    return { ok: true, id: r.insertId, site: s.site };
+  }
+  async function editar(id, b = {}) {
+    const sets = []; const args = [];
+    if ('alvoReais' in b) { sets.push('alvo_cents = ?'); args.push(b.alvoReais === '' || b.alvoReais == null ? null : cents(b.alvoReais)); }
+    if ('apelido' in b) { sets.push('apelido = ?'); args.push(txt(b.apelido, 160) || null); }
+    if ('ativo' in b) { sets.push('ativo = ?'); args.push(b.ativo ? 1 : 0); }
+    if ('sku' in b) {
+      let pid = null; if (b.sku) { const [p] = await q('SELECT id FROM products WHERE sku = ? LIMIT 1', [txt(b.sku, 60)]); if (!p) throw fail('SKU não encontrado no MdV.'); pid = p.id; }
+      sets.push('product_id = ?'); args.push(pid);
+    }
+    if (b.conferirAgora) sets.push('proximo_em = NOW()');
+    if (!sets.length) throw fail('Nada para mudar.');
+    await q(`UPDATE preco_monitor_itens SET ${sets.join(', ')} WHERE id = ?`, [...args, Number(id)]);
+    return { ok: true };
+  }
+  async function apagar(id) { await q('DELETE FROM preco_monitor_historico WHERE item_id = ?', [Number(id)]); await q('DELETE FROM preco_monitor_itens WHERE id = ?', [Number(id)]); return { ok: true }; }
+
+  // ---- agente (servidor de casa) ----
+  async function fila(query = {}) {
+    const lim = Math.min(Math.max(Number(query.limite) || 20, 1), 100);
+    const itens = await q(`SELECT id, url, site FROM preco_monitor_itens WHERE ativo = 1 AND (proximo_em IS NULL OR proximo_em <= NOW())
+      ORDER BY (site = 'mercadolivre') DESC, proximo_em LIMIT ?`, [lim]);
+    return { itens };
+  }
+  async function precoMl(b = {}) {
+    const [it] = await q('SELECT id, url FROM preco_monitor_itens WHERE id = ?', [Number(b.id)]);
+    if (!it) throw fail('Item não encontrado.', 404);
+    const ml = idMercadoLivre(it.url);
+    if (!ml) return { precoCents: null, erro: 'não achei o código MLB no link' };
+    const get = async (p) => { const r = await mlRequest(p); const j = await r.json().catch(() => ({})); return { status: r.status, j }; };
+    if (ml.tipo === 'produto') {
+      const { status, j } = await get(`/products/${ml.id}`);
+      if (status !== 200) return { precoCents: null, erro: `ML respondeu ${status}` };
+      const w = j.buy_box_winner; return { precoCents: w?.price ? Math.round(w.price * 100) : null, titulo: txt(j.name, 255), erro: w?.price ? null : 'catálogo sem vendedor ganhando agora' };
+    }
+    const { status, j } = await get(`/items/${ml.id}`);
+    if (status !== 200) return { precoCents: null, erro: `ML respondeu ${status}` };
+    if (j.status && j.status !== 'active') return { precoCents: j.price ? Math.round(j.price * 100) : null, titulo: txt(j.title, 255), erro: `anúncio ${j.status}` };
+    return { precoCents: j.price ? Math.round(j.price * 100) : null, titulo: txt(j.title, 255), erro: null };
+  }
+  async function resultado(b = {}) {
+    const [it] = await q('SELECT * FROM preco_monitor_itens WHERE id = ?', [Number(b.id)]);
+    if (!it) throw fail('Item não encontrado.', 404);
+    const agora = Number.isInteger(b.precoCents) && b.precoCents > 0 ? b.precoCents : null;
+    const titulo = txt(b.titulo, 255) || it.titulo;
+    if (agora == null) {
+      const n = Number(it.erros_seguidos || 0) + 1;
+      // erro: tenta de novo no intervalo normal; depois de 6 seguidos, espaça para 3 h
+      await q(`UPDATE preco_monitor_itens SET erro = ?, erros_seguidos = ?, conferido_em = NOW(), titulo = ?, proximo_em = NOW() + INTERVAL ? MINUTE WHERE id = ?`,
+        [txt(b.erro || 'não consegui ler o preço', 300), n, titulo, n >= 6 ? 180 : it.intervalo_min, it.id]);
+      return { ok: true, erro: true, errosSeguidos: n, item: { id: it.id, url: it.url, site: it.site, apelido: it.apelido, titulo } };
+    }
+    const av = avaliar(it.preco_cents, agora, it.alvo_cents);
+    const primeira = it.preco_cents == null;
+    await q(`UPDATE preco_monitor_itens SET preco_anterior_cents = IF(? , preco_cents, preco_anterior_cents), preco_cents = ?, conferido_em = NOW(),
+      mudou_em = IF(?, NOW(), mudou_em), erro = NULL, erros_seguidos = 0, titulo = ?, proximo_em = NOW() + INTERVAL ? MINUTE WHERE id = ?`,
+      [av.mudou ? 1 : 0, agora, av.mudou || primeira ? 1 : 0, titulo, it.intervalo_min, it.id]);
+    if (av.mudou || primeira) await q('INSERT INTO preco_monitor_historico (item_id, preco_cents) VALUES (?, ?)', [it.id, agora]);
+    let nosso = null;
+    if (it.product_id) { const [p] = await q('SELECT sku, price_retail FROM products WHERE id = ?', [it.product_id]); if (p) nosso = { sku: p.sku, precoCents: Number(p.price_retail) || null }; }
+    if (av.mudou || av.alvo) logger.info?.(`[${MARK}] #${it.id} ${it.site}: ${it.preco_cents} → ${agora}${av.alvo ? ' (alvo)' : ''}`);
+    return { ok: true, ...av, primeira, antes: it.preco_cents, agora, alvoCents: it.alvo_cents, nosso,
+      item: { id: it.id, url: it.url, site: it.site, apelido: it.apelido, titulo } };
+  }
+
+  function register(fastify, { requireAdminBearerToken, getAuth }) {
+    const responder = (fn) => async (req, reply) => {
+      try { return await fn(req); } catch (e) { if (!e.statusCode) logger.error?.(`[${MARK}] ${e.message}`); return reply.code(e.statusCode || 500).send({ error: e.statusCode ? e.message : 'Falha no acompanhamento de preços.' }); }
+    };
+    const opts = { preHandler: requireAdminBearerToken };
+    const quem = async (req) => { try { const a = await getAuth?.(req); return a?.email || a?.name || 'admin'; } catch { return 'admin'; } };
+    fastify.get('/admin/precos', opts, responder(() => listar()));
+    fastify.post('/admin/precos', opts, responder(async (req) => criar(req.body || {}, await quem(req))));
+    fastify.post('/admin/precos/:id', opts, responder((req) => editar(req.params.id, req.body || {})));
+    fastify.post('/admin/precos/:id/apagar', opts, responder((req) => apagar(req.params.id)));
+    const chave = (req) => {
+      const certa = Buffer.from(String(process.env.MDV_MONITOR_KEY || '')); const veio = Buffer.from(String(req.headers['x-agent-key'] || ''));
+      return certa.length > 0 && veio.length === certa.length && crypto.timingSafeEqual(veio, certa);
+    };
+    const agente = (fn) => responder(async (req) => { if (!chave(req)) throw fail('chave inválida', 401); return fn(req); });
+    fastify.get('/agent/monitor/precos/fila', agente((req) => fila(req.query || {})));
+    fastify.post('/agent/monitor/precos/ml', agente((req) => precoMl(req.body || {})));
+    fastify.post('/agent/monitor/precos/resultado', agente((req) => resultado(req.body || {})));
+  }
+  return { listar, criar, editar, apagar, fila, precoMl, resultado, register };
+}
+
+module.exports = { MARK, createPrecoMonitor, siteDoLink, idMercadoLivre, avaliar, cents };

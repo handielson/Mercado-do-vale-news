@@ -1,0 +1,169 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ExternalLink, Loader2, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import { vpsClient } from '@/services/vpsClient';
+
+// preco-monitor-v1 (19/12/2026). Dono: "consigo fazer um agente para monitorar um preço de um produto em tempo real igual a muse ai faz?"
+// → "vamos criar uma página de acompanhamento de preços" → "quero uma página separada".
+// Você cola o link (Mercado Livre, Shopee, Amazon, AliExpress, fornecedor ou outra loja); a 💲 Pietra (servidor de casa) confere o preço
+// (ML a cada 5 min, os outros a cada 30 min) e avisa no WhatsApp quando muda ou fica abaixo do alvo.
+type Ponto = { preco: number; em: string };
+type Item = {
+  id: number; url: string; site: string; apelido: string | null; titulo: string | null; ativo: number; alvo_cents: number | null;
+  preco_cents: number | null; preco_anterior_cents: number | null; conferido_em: string | null; mudou_em: string | null; erro: string | null;
+  product_sku: string | null; product_name: string | null; product_price_cents: number | null; intervalo_min: number; historico: Ponto[];
+};
+const SITES: Record<string, { nome: string; cor: string }> = {
+  mercadolivre: { nome: 'Mercado Livre', cor: 'bg-yellow-100 text-yellow-900' }, shopee: { nome: 'Shopee', cor: 'bg-orange-100 text-orange-800' },
+  amazon: { nome: 'Amazon', cor: 'bg-slate-800 text-white' }, aliexpress: { nome: 'AliExpress', cor: 'bg-red-100 text-red-700' }, outro: { nome: 'Outra loja', cor: 'bg-slate-100 text-slate-700' },
+};
+const brl = (c: number | null | undefined) => (c == null ? '—' : (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+const quando = (d: string | null) => {
+  if (!d) return 'ainda não conferiu';
+  const s = Math.max(0, Math.round((Date.now() - Date.parse(d)) / 1000));
+  return s < 60 ? 'agora' : s < 3600 ? `há ${Math.round(s / 60)} min` : s < 86400 ? `há ${Math.round(s / 3600)} h` : new Date(d).toLocaleString('pt-BR');
+};
+const erroTexto = (e: unknown) => {
+  const t = e instanceof Error ? e.message : String(e); const d = t.split(' — ').slice(1).join(' — ');
+  try { return JSON.parse(d).error || d || t; } catch { return d || t; }
+};
+
+function Grafico({ pontos }: { pontos: Ponto[] }) {
+  if (pontos.length < 2) return <div className="h-10 text-xs text-slate-400">histórico aparece quando o preço mudar</div>;
+  const vs = pontos.map((p) => p.preco); const min = Math.min(...vs); const max = Math.max(...vs); const w = 180; const h = 40;
+  const xs = (i: number) => (i / (pontos.length - 1)) * w; const ys = (v: number) => (max === min ? h / 2 : h - ((v - min) / (max - min)) * (h - 6) - 3);
+  const d = pontos.map((p, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)},${ys(p.preco).toFixed(1)}`).join(' ');
+  const caiu = vs[vs.length - 1] <= vs[0];
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-10 w-44" role="img" aria-label={`Histórico: de ${brl(vs[0])} a ${brl(vs[vs.length - 1])}`}>
+      <path d={d} fill="none" stroke={caiu ? '#16a34a' : '#dc2626'} strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export default function PrecosPage() {
+  const [itens, setItens] = useState<Item[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState('');
+  const [novo, setNovo] = useState({ url: '', apelido: '', sku: '', alvoReais: '' });
+  const [salvando, setSalvando] = useState(false);
+  const [filtro, setFiltro] = useState<'todos' | 'mudou' | 'alvo' | 'erro'>('todos');
+
+  const carregar = useCallback(async () => {
+    try { const r = await vpsClient.get<{ itens: Item[] }>('/admin/precos'); setItens(r.itens || []); setErro(''); }
+    catch (e) { setErro(erroTexto(e)); } finally { setCarregando(false); }
+  }, []);
+  useEffect(() => { void carregar(); const t = window.setInterval(() => { void carregar(); }, 60000); return () => window.clearInterval(t); }, [carregar]);
+
+  const adicionar = async (ev: React.FormEvent) => {
+    ev.preventDefault(); if (!novo.url.trim()) return;
+    setSalvando(true); setErro('');
+    try { await vpsClient.post('/admin/precos', novo); setNovo({ url: '', apelido: '', sku: '', alvoReais: '' }); await carregar(); }
+    catch (e) { setErro(erroTexto(e)); } finally { setSalvando(false); }
+  };
+  const mudar = async (id: number, corpo: Record<string, unknown>) => {
+    try { await vpsClient.post(`/admin/precos/${id}`, corpo); await carregar(); } catch (e) { setErro(erroTexto(e)); }
+  };
+  const apagar = async (it: Item) => {
+    if (!window.confirm(`Tirar do acompanhamento?\n${it.apelido || it.titulo || it.url}\nO histórico dele também sai.`)) return;
+    try { await vpsClient.post(`/admin/precos/${it.id}/apagar`, {}); await carregar(); } catch (e) { setErro(erroTexto(e)); }
+  };
+  const editarAlvo = (it: Item) => {
+    const v = window.prompt('Avisar quando ficar abaixo de (R$). Deixe vazio para tirar o alvo.', it.alvo_cents ? String(it.alvo_cents / 100).replace('.', ',') : '');
+    if (v === null) return; void mudar(it.id, { alvoReais: v.trim() });
+  };
+  const editarSku = (it: Item) => {
+    const v = window.prompt('SKU do nosso produto para comparar (vazio tira).', it.product_sku || '');
+    if (v === null) return; void mudar(it.id, { sku: v.trim() });
+  };
+
+  const lista = useMemo(() => itens.filter((it) => (filtro === 'mudou' ? it.preco_anterior_cents != null && it.preco_anterior_cents !== it.preco_cents
+    : filtro === 'alvo' ? it.alvo_cents != null && it.preco_cents != null && it.preco_cents <= it.alvo_cents
+      : filtro === 'erro' ? Boolean(it.erro) : true)), [itens, filtro]);
+  const campo = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5 p-4">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Acompanhamento de preços</h1>
+        <p className="text-sm text-slate-600">A 💲 Pietra confere o preço (Mercado Livre a cada 5 min, os outros sites a cada 30 min) e avisa no WhatsApp quando muda ou fica abaixo do alvo.</p>
+      </div>
+
+      <form onSubmit={adicionar} className="grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+        <input className={campo} placeholder="Link do produto (Mercado Livre, Shopee, Amazon, AliExpress, fornecedor...)" value={novo.url} onChange={(e) => setNovo({ ...novo, url: e.target.value })} />
+        <input className={campo} placeholder="Apelido (opcional)" value={novo.apelido} onChange={(e) => setNovo({ ...novo, apelido: e.target.value })} />
+        <input className={campo} placeholder="Nosso SKU (opcional)" value={novo.sku} onChange={(e) => setNovo({ ...novo, sku: e.target.value })} />
+        <input className={campo} inputMode="decimal" placeholder="Avisar abaixo de R$ (opcional)" value={novo.alvoReais} onChange={(e) => setNovo({ ...novo, alvoReais: e.target.value })} />
+        <button type="submit" disabled={salvando || !novo.url.trim()} className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          {salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Acompanhar
+        </button>
+      </form>
+
+      {erro && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {([['todos', 'Todos'], ['mudou', 'Mudou de preço'], ['alvo', 'Abaixo do alvo'], ['erro', 'Sem leitura']] as const).map(([k, rotulo]) => (
+          <button key={k} type="button" onClick={() => setFiltro(k)} className={`rounded-full border px-3 py-1 ${filtro === k ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-300 text-slate-600'}`}>{rotulo}</button>
+        ))}
+        <button type="button" onClick={() => { setCarregando(true); void carregar(); }} className="ml-auto flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1 text-slate-600">
+          <RefreshCw className="h-4 w-4" /> Atualizar
+        </button>
+      </div>
+
+      {carregando && !itens.length ? <p className="text-sm text-slate-500">Carregando…</p> : !lista.length ? (
+        <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{itens.length ? 'Nenhum item nesse filtro.' : 'Cole um link acima para começar.'}</p>
+      ) : (
+        <div className="space-y-3">
+          {lista.map((it) => {
+            const s = SITES[it.site] || SITES.outro;
+            const dif = it.preco_anterior_cents != null && it.preco_cents != null ? it.preco_cents - it.preco_anterior_cents : 0;
+            const pct = dif && it.preco_anterior_cents ? Math.round((dif / it.preco_anterior_cents) * 1000) / 10 : 0;
+            const noAlvo = it.alvo_cents != null && it.preco_cents != null && it.preco_cents <= it.alvo_cents;
+            return (
+              <div key={it.id} className={`rounded-2xl border bg-white p-4 ${it.ativo ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}>
+                <div className="flex flex-wrap items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cor}`}>{s.nome}</span>
+                      {!it.ativo && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">pausado</span>}
+                      {noAlvo && <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">🔔 abaixo do alvo</span>}
+                    </div>
+                    <a href={it.url} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1 font-semibold text-slate-900 hover:underline">
+                      <span className="truncate">{it.apelido || it.titulo || it.url}</span><ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                    </a>
+                    {it.apelido && it.titulo && <p className="truncate text-xs text-slate-500">{it.titulo}</p>}
+                    <p className="mt-1 text-xs text-slate-500">
+                      Conferido {quando(it.conferido_em)}{it.mudou_em ? ` · último preço novo ${quando(it.mudou_em)}` : ''}
+                    </p>
+                    {it.erro && <p className="mt-1 text-xs text-red-600">Sem leitura: {it.erro}</p>}
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-bold text-slate-900">{brl(it.preco_cents)}</p>
+                    {dif !== 0 && (
+                      <p className={`flex items-center justify-end gap-1 text-sm ${dif < 0 ? 'text-green-700' : 'text-red-600'}`}>
+                        {dif < 0 ? <TrendingDown className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />}
+                        {brl(it.preco_anterior_cents)} → {brl(it.preco_cents)} ({pct > 0 ? '+' : ''}{String(pct).replace('.', ',')}%)
+                      </p>
+                    )}
+                    <p className="text-xs text-slate-500">Alvo: {it.alvo_cents ? brl(it.alvo_cents) : '—'}</p>
+                    {it.product_sku && <p className="text-xs text-slate-500">Nosso ({it.product_sku}): {brl(it.product_price_cents)}</p>}
+                  </div>
+                  <Grafico pontos={it.historico} />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                  <button type="button" onClick={() => mudar(it.id, { conferirAgora: true })} className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1"><RefreshCw className="h-3.5 w-3.5" /> Conferir agora</button>
+                  <button type="button" onClick={() => editarAlvo(it)} className="rounded-lg border border-slate-300 px-2 py-1">Alvo</button>
+                  <button type="button" onClick={() => editarSku(it)} className="rounded-lg border border-slate-300 px-2 py-1">Nosso SKU</button>
+                  <button type="button" onClick={() => mudar(it.id, { ativo: !it.ativo })} className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1">
+                    {it.ativo ? <><Pause className="h-3.5 w-3.5" /> Pausar</> : <><Play className="h-3.5 w-3.5" /> Retomar</>}
+                  </button>
+                  <button type="button" onClick={() => apagar(it)} className="ml-auto flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-red-600"><Trash2 className="h-3.5 w-3.5" /> Tirar</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <p className="text-xs text-slate-500">"Conferir agora" entra na próxima passada da Pietra (até 5 min). Shopee costuma pedir login: se aparecer "Sem leitura", é isso.</p>
+    </div>
+  );
+}
