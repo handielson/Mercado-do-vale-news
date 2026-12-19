@@ -8,7 +8,7 @@ const pg = readFileSync('pages/admin/PrecosPage.tsx', 'utf8');
 for (const t of ["'/admin/precos'", 'conferirAgora', 'alvoReais', '/apagar']) assert.ok(pg.includes(t), t);
 console.log('página de acompanhamento de preços ligada');
 // preco-monitor-v2: foto, frete, impostos e total na página
-for (const t of ['foto_url', 'frete_cents', 'impostos_cents', 'Total:', 'Impostos:']) assert.ok(pg.includes(t), t);
+for (const t of ['foto_url', 'frete_cents', 'impostos_cents', 'Valor final', '+ impostos']) assert.ok(pg.includes(t), t);
 console.log('foto, frete e impostos na página');
 // preco-monitor-v3: histórico ao clicar
 for (const t of ['JanelaHistorico', '/historico`', 'setHistoricoDe(it.id)', 'Menor total']) assert.ok(pg.includes(t), t);
@@ -28,3 +28,6 @@ assert.ok(readFileSync('layouts/AdminLayout.tsx', 'utf8').includes("to: '/admin/
 assert.ok(readFileSync('infra/nginx/mdv-site-production.conf', 'utf8').includes('admin/precos/acompanhando'));
 for (const t of ["modo = 'pesquisa'", 'Itens em acompanhamento (', 'Pesquisas anteriores', 'Uma pesquisa por vez']) assert.ok(pg.includes(t), t);
 console.log('página de itens em acompanhamento');
+// v1.2.1268: itens acompanhados no mesmo cartão e "Menor preço" ligado
+assert.ok(pg.includes("useState<'menor' | 'maior' | 'recente'>('menor')") && pg.includes('<option value="menor">Menor preço</option>') && pg.includes('const totalItem'), 'ordem menor preço');
+console.log('itens acompanhados em cartão, menor preço primeiro');

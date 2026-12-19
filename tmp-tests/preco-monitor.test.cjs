@@ -166,3 +166,18 @@ test('pesquisa: só uma por vez (409 enquanto outra roda) e o agente pega 1', as
   await api.filaBuscas();
   assert.ok(sqls.some(([s]) => /ORDER BY pedida_em LIMIT 1`?/.test(s) || /ORDER BY pedida_em LIMIT 1/.test(s)));
 });
+
+// v1.2.1268: acompanhar da pesquisa leva a foto e o título; lista usa a foto da pesquisa enquanto não leu o anúncio
+test('acompanhar leva a foto da pesquisa; lista cai na foto da pesquisa', async () => {
+  const sqls = [];
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]);
+    if (/^SELECT r\.\*, b\.product_id/.test(sql)) return [[{ id: 9, busca_id: 3, url: 'https://pt.aliexpress.com/item/111.html', titulo: 'LP40', foto_url: 'https://ae/f.jpg', product_id: null, termo: 'lp40' }]];
+    if (/^INSERT INTO preco_monitor_itens/.test(sql)) return [{ insertId: 50 }];
+    if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
+  const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: {} });
+  await api.acaoResultado(9, { acao: 'acompanhar' });
+  const ins = sqls.find(([s]) => /^INSERT INTO preco_monitor_itens/.test(s));
+  assert.equal(ins[1][3], 'LP40'); assert.equal(ins[1][4], 'https://ae/f.jpg');
+  await api.listar();
+  assert.ok(sqls.some(([s]) => /COALESCE\(i\.foto_url, \(SELECT r\.foto_url FROM preco_busca_resultados r WHERE r\.item_id = i\.id/.test(s)));
+});

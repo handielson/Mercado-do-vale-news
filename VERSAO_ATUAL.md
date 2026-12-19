@@ -1,3 +1,7 @@
+## v1.2.1268-precos-acompanhados-cards — 2026-12-19
+- Itens em acompanhamento: mesmo cartão da pesquisa (foto quadrada grande, valor final = preço + frete + impostos, conta embaixo, variação, alvo, botões). "Ordenar: Menor preço" já vem ligado (também Maior preço e Mudou por último).
+- Fotos: item que veio da pesquisa leva a foto e o título do cartão; enquanto a Pietra não lê o anúncio (o AliExpress está pedindo captcha), a lista usa a foto da pesquisa. Os 12 itens sem foto passaram a ter.
+
 ## v1.2.1267-precos-itens-acompanhados — 2026-12-19
 - Página própria "Itens em acompanhamento" (Admin > Produtos & Estoque, /admin/precos/acompanhando): lista, filtros, histórico. A página "Acompanhamento de preços" (/admin/precos) fica com a pesquisa; abas no topo para trocar entre as duas, com o número de itens acompanhados.
 - Pesquisa no AliExpress: uma por vez. Enquanto uma roda, o botão Pesquisar fica travado (a API recusa outra) e a Pietra pega 1 pesquisa por rodada. A tela mostra só a pesquisa atual; as anteriores ficam em "Pesquisas anteriores".

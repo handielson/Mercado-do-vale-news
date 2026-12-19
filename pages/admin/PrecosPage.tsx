@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, ExternalLink, History, ImageOff, Link2, Loader2, Search, X, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import { Check, History, ImageOff, Link2, Loader2, Search, X, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { vpsClient } from '@/services/vpsClient';
 
@@ -29,19 +29,6 @@ const erroTexto = (e: unknown) => {
   const t = e instanceof Error ? e.message : String(e); const d = t.split(' — ').slice(1).join(' — ');
   try { return JSON.parse(d).error || d || t; } catch { return d || t; }
 };
-
-function Grafico({ pontos }: { pontos: Ponto[] }) {
-  if (pontos.length < 2) return <div className="h-10 text-xs text-slate-400">histórico aparece quando o preço mudar</div>;
-  const vs = pontos.map((p) => p.preco); const min = Math.min(...vs); const max = Math.max(...vs); const w = 180; const h = 40;
-  const xs = (i: number) => (i / (pontos.length - 1)) * w; const ys = (v: number) => (max === min ? h / 2 : h - ((v - min) / (max - min)) * (h - 6) - 3);
-  const d = pontos.map((p, i) => `${i ? 'L' : 'M'}${xs(i).toFixed(1)},${ys(p.preco).toFixed(1)}`).join(' ');
-  const caiu = vs[vs.length - 1] <= vs[0];
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-10 w-44" role="img" aria-label={`Histórico: de ${brl(vs[0])} a ${brl(vs[vs.length - 1])}`}>
-      <path d={d} fill="none" stroke={caiu ? '#16a34a' : '#dc2626'} strokeWidth="2" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 // preco-monitor-v3 (dono 19/12: "vamos criar o histórico ao clicar"): janela com o gráfico grande e a tabela de cada mudança.
 type PontoH = { preco_cents: number; frete_cents: number | null; impostos_cents: number | null; em: string };
@@ -299,6 +286,9 @@ function PesquisaAliExpress({ mudouMonitor }: { mudouMonitor: () => void }) {
 
 // v1.2.1267 (dono 19/12: "vamos criar a página para ver os itens que estão em acompanhamento"): /admin/precos = pesquisa;
 // /admin/precos/acompanhando = itens acompanhados (lista, filtros, histórico).
+/** Valor final do item acompanhado: preço + frete + impostos (o que se sabe). */
+const totalItem = (it: Item) => (it.preco_cents == null ? null : it.preco_cents + (it.frete_cents ?? 0) + (it.impostos_cents ?? 0));
+
 export default function PrecosPage({ modo = 'pesquisa' }: { modo?: 'pesquisa' | 'acompanhando' }) {
   const [itens, setItens] = useState<Item[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -307,6 +297,7 @@ export default function PrecosPage({ modo = 'pesquisa' }: { modo?: 'pesquisa' | 
   const [salvando, setSalvando] = useState(false);
   const [filtro, setFiltro] = useState<'todos' | 'mudou' | 'alvo' | 'erro'>('todos');
   const [historicoDe, setHistoricoDe] = useState<number | null>(null);
+  const [ordem, setOrdem] = useState<'menor' | 'maior' | 'recente'>('menor');
   const fecharHistorico = useCallback(() => setHistoricoDe(null), []);
 
   const carregar = useCallback(async () => {
@@ -339,7 +330,10 @@ export default function PrecosPage({ modo = 'pesquisa' }: { modo?: 'pesquisa' | 
 
   const lista = useMemo(() => itens.filter((it) => (filtro === 'mudou' ? it.preco_anterior_cents != null && it.preco_anterior_cents !== it.preco_cents
     : filtro === 'alvo' ? it.alvo_cents != null && it.preco_cents != null && it.preco_cents <= it.alvo_cents
-      : filtro === 'erro' ? Boolean(it.erro) : true)), [itens, filtro]);
+      : filtro === 'erro' ? Boolean(it.erro) : true))
+    // v1.2.1268: ordem pelo valor final; "Menor preço" vem ligado
+    .sort((a, b) => (ordem === 'recente' ? Date.parse(b.mudou_em || b.conferido_em || '0') - Date.parse(a.mudou_em || a.conferido_em || '0')
+      : ((totalItem(a) ?? 9e9) - (totalItem(b) ?? 9e9)) * (ordem === 'maior' && totalItem(a) != null && totalItem(b) != null ? -1 : 1))), [itens, filtro, ordem]);
   const campo = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
 
   return (
@@ -374,7 +368,12 @@ export default function PrecosPage({ modo = 'pesquisa' }: { modo?: 'pesquisa' | 
         {([['todos', 'Todos'], ['mudou', 'Mudou de preço'], ['alvo', 'Abaixo do alvo'], ['erro', 'Sem leitura']] as const).map(([k, rotulo]) => (
           <button key={k} type="button" onClick={() => setFiltro(k)} className={`rounded-full border px-3 py-1 ${filtro === k ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-300 text-slate-600'}`}>{rotulo}</button>
         ))}
-        <button type="button" onClick={() => { setCarregando(true); void carregar(); }} className="ml-auto flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1 text-slate-600">
+        <label className="ml-auto flex items-center gap-1 text-slate-600">Ordenar:
+          <select className="rounded-lg border border-slate-300 px-2 py-1" value={ordem} onChange={(e) => setOrdem(e.target.value as 'menor' | 'maior' | 'recente')}>
+            <option value="menor">Menor preço</option><option value="maior">Maior preço</option><option value="recente">Mudou por último</option>
+          </select>
+        </label>
+        <button type="button" onClick={() => { setCarregando(true); void carregar(); }} className="flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1 text-slate-600">
           <RefreshCw className="h-4 w-4" /> Atualizar
         </button>
       </div>
@@ -382,64 +381,55 @@ export default function PrecosPage({ modo = 'pesquisa' }: { modo?: 'pesquisa' | 
       {carregando && !itens.length ? <p className="text-sm text-slate-500">Carregando…</p> : !lista.length ? (
         <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{itens.length ? 'Nenhum item nesse filtro.' : 'Cole um link acima para começar.'}</p>
       ) : (
-        <div className="space-y-3">
+        // v1.2.1268 (dono 19/12: "coloque no mesmo formato de card"): mesmo cartão da pesquisa — foto quadrada grande no topo
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
           {lista.map((it) => {
             const s = SITES[it.site] || SITES.outro;
             const dif = it.preco_anterior_cents != null && it.preco_cents != null ? it.preco_cents - it.preco_anterior_cents : 0;
             const pct = dif && it.preco_anterior_cents ? Math.round((dif / it.preco_anterior_cents) * 1000) / 10 : 0;
             const noAlvo = it.alvo_cents != null && it.preco_cents != null && it.preco_cents <= it.alvo_cents;
-            const temExtra = it.frete_cents != null || (it.impostos_cents ?? 0) > 0;
-            const total = it.preco_cents != null ? it.preco_cents + (it.frete_cents ?? 0) + (it.impostos_cents ?? 0) : null;
+            const total = totalItem(it);
             return (
-              <div key={it.id} className={`rounded-2xl border bg-white p-4 ${it.ativo ? 'border-slate-200' : 'border-slate-200 opacity-60'}`}>
-                <div className="flex flex-wrap items-start gap-3">
-                  <a href={it.url} target="_blank" rel="noreferrer" className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                    {it.foto_url ? <img src={it.foto_url} alt={it.apelido || it.titulo || 'Foto do anúncio'} className="h-full w-full object-contain" loading="lazy" referrerPolicy="no-referrer" />
-                      : <ImageOff className="h-6 w-6 text-slate-300" aria-label="Sem foto ainda" />}
+              <div key={it.id} className={`flex flex-col overflow-hidden rounded-xl border bg-white ${noAlvo ? 'border-green-400' : 'border-slate-200'} ${it.ativo ? '' : 'opacity-60'}`}>
+                <div className="relative">
+                  <a href={it.url} target="_blank" rel="noreferrer" className="flex aspect-square w-full items-center justify-center overflow-hidden bg-slate-50">
+                    {it.foto_url ? <img src={it.foto_url} alt={it.apelido || it.titulo || 'Foto do anúncio'} className="h-full w-full object-contain transition-transform hover:scale-105" loading="lazy" referrerPolicy="no-referrer" />
+                      : <ImageOff className="h-10 w-10 text-slate-300" aria-label="Sem foto ainda" />}
                   </a>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cor}`}>{s.nome}</span>
-                      {!it.ativo && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">pausado</span>}
-                      {noAlvo && <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">🔔 abaixo do alvo</span>}
-                    </div>
-                    <a href={it.url} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1 font-semibold text-slate-900 hover:underline">
-                      <span className="truncate">{it.apelido || it.titulo || it.url}</span><ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                    </a>
-                    {it.apelido && it.titulo && <p className="truncate text-xs text-slate-500">{it.titulo}</p>}
-                    <p className="mt-1 text-xs text-slate-500">
-                      Conferido {quando(it.conferido_em)}{it.mudou_em ? ` · último preço novo ${quando(it.mudou_em)}` : ''}
-                    </p>
-                    {it.erro && <p className="mt-1 text-xs text-red-600">Sem leitura: {it.erro}</p>}
+                  <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${s.cor}`}>{s.nome}</span>
+                    {!it.ativo && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px]">pausado</span>}
+                    {noAlvo && <span className="rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold text-green-800">🔔 abaixo do alvo</span>}
                   </div>
-                  <div className="text-right">
-                    <button type="button" onClick={() => setHistoricoDe(it.id)} className="text-2xl font-bold text-slate-900 hover:underline" title="Ver histórico">{brl(it.preco_cents)}</button>
-                    {dif !== 0 && (
-                      <p className={`flex items-center justify-end gap-1 text-sm ${dif < 0 ? 'text-green-700' : 'text-red-600'}`}>
-                        {dif < 0 ? <TrendingDown className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />}
-                        {brl(it.preco_anterior_cents)} → {brl(it.preco_cents)} ({pct > 0 ? '+' : ''}{String(pct).replace('.', ',')}%)
-                      </p>
-                    )}
-                    <p className="text-xs text-slate-600">
-                      Frete: {it.frete_cents == null ? (it.frete_info || 'não informado') : it.frete_cents === 0 ? 'grátis' : brl(it.frete_cents)}
-                      {it.frete_cents ? <span className="text-slate-400">{it.frete_info ? ` (${it.frete_info})` : ''}</span> : null}
-                    </p>
-                    <p className="text-xs text-slate-600">Impostos: {it.impostos_cents ? `${brl(it.impostos_cents)} (estimado)` : it.impostos_cents === 0 ? 'não tem' : '—'}</p>
-                    {temExtra && <p className="text-sm font-bold text-slate-900">Total: {brl(total)}</p>}
-                    <p className="text-xs text-slate-500">Alvo: {it.alvo_cents ? brl(it.alvo_cents) : '—'}</p>
-                    {it.product_sku && <p className="text-xs text-slate-500">Nosso ({it.product_sku}): {brl(it.product_price_cents)}</p>}
-                  </div>
-                  <button type="button" onClick={() => setHistoricoDe(it.id)} className="rounded-lg p-1 hover:bg-slate-50" title="Ver histórico"><Grafico pontos={it.historico} /></button>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                  <button type="button" onClick={() => mudar(it.id, { conferirAgora: true })} className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1"><RefreshCw className="h-3.5 w-3.5" /> Conferir agora</button>
-                  <button type="button" onClick={() => setHistoricoDe(it.id)} className="flex items-center gap-1 rounded-lg border border-blue-300 px-2 py-1 text-blue-700"><History className="h-3.5 w-3.5" /> Histórico</button>
-                  <button type="button" onClick={() => editarAlvo(it)} className="rounded-lg border border-slate-300 px-2 py-1">Alvo</button>
-                  <button type="button" onClick={() => editarSku(it)} className="rounded-lg border border-slate-300 px-2 py-1">Nosso SKU</button>
-                  <button type="button" onClick={() => mudar(it.id, { ativo: !it.ativo })} className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1">
-                    {it.ativo ? <><Pause className="h-3.5 w-3.5" /> Pausar</> : <><Play className="h-3.5 w-3.5" /> Retomar</>}
+                <div className="flex min-w-0 flex-1 flex-col p-2">
+                  <a href={it.url} target="_blank" rel="noreferrer" className="line-clamp-2 text-xs font-medium text-slate-800 hover:underline" title={it.titulo || it.url}>{it.apelido || it.titulo || it.url}</a>
+                  <button type="button" onClick={() => setHistoricoDe(it.id)} className="mt-1 text-left" title="Ver histórico">
+                    <p className="text-[11px] text-slate-500">Valor final</p>
+                    <p className="text-lg font-bold leading-tight text-slate-900">{brl(total)}</p>
+                    <p className="text-[11px] text-slate-600">
+                      {brl(it.preco_cents)} + frete {it.frete_cents == null ? '?' : it.frete_cents === 0 ? 'grátis' : brl(it.frete_cents)} + impostos {it.impostos_cents ? brl(it.impostos_cents) : it.impostos_cents === 0 ? 'R$ 0' : '?'}
+                    </p>
                   </button>
-                  <button type="button" onClick={() => apagar(it)} className="ml-auto flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-red-600"><Trash2 className="h-3.5 w-3.5" /> Tirar</button>
+                  {dif !== 0 && (
+                    <p className={`flex items-center gap-1 text-[11px] ${dif < 0 ? 'text-green-700' : 'text-red-600'}`}>
+                      {dif < 0 ? <TrendingDown className="h-3.5 w-3.5" /> : <TrendingUp className="h-3.5 w-3.5" />}
+                      {brl(it.preco_anterior_cents)} → {brl(it.preco_cents)} ({pct > 0 ? '+' : ''}{String(pct).replace('.', ',')}%)
+                    </p>
+                  )}
+                  <p className="text-[11px] text-slate-500">Alvo: {it.alvo_cents ? brl(it.alvo_cents) : '—'}{it.product_sku ? ` · Nosso (${it.product_sku}): ${brl(it.product_price_cents)}` : ''}</p>
+                  <p className="text-[11px] text-slate-400">Conferido {quando(it.conferido_em)}</p>
+                  {it.erro && <p className="text-[11px] text-red-600">Sem leitura: {it.erro}</p>}
+                  <div className="mt-auto flex flex-wrap gap-1 pt-2 text-[11px]">
+                    <button type="button" onClick={() => setHistoricoDe(it.id)} className="flex items-center gap-1 rounded bg-blue-600 px-1.5 py-0.5 text-white"><History className="h-3 w-3" /> Histórico</button>
+                    <button type="button" onClick={() => mudar(it.id, { conferirAgora: true })} className="flex items-center gap-1 rounded border border-slate-300 px-1.5 py-0.5" title="Conferir agora"><RefreshCw className="h-3 w-3" /> Conferir</button>
+                    <button type="button" onClick={() => editarAlvo(it)} className="rounded border border-slate-300 px-1.5 py-0.5">Alvo</button>
+                    <button type="button" onClick={() => editarSku(it)} className="rounded border border-slate-300 px-1.5 py-0.5">SKU</button>
+                    <button type="button" onClick={() => mudar(it.id, { ativo: !it.ativo })} className="flex items-center gap-1 rounded border border-slate-300 px-1.5 py-0.5">
+                      {it.ativo ? <><Pause className="h-3 w-3" /> Pausar</> : <><Play className="h-3 w-3" /> Retomar</>}
+                    </button>
+                    <button type="button" onClick={() => apagar(it)} className="flex items-center gap-1 rounded border border-red-200 px-1.5 py-0.5 text-red-600"><Trash2 className="h-3 w-3" /> Tirar</button>
+                  </div>
                 </div>
               </div>
             );

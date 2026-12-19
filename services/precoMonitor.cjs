@@ -82,7 +82,9 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
   const q = async (sql, args) => { await garantir(); const [r] = await pool.query(sql, args); return r; };
 
   async function listar() {
-    const itens = await q(`SELECT i.*, p.sku AS product_sku, p.name AS product_name, p.price_retail AS product_price_cents
+    // v1.2.1268 (dono: "as fotos não estão vindo em todos os anúncios"): sem foto lida ainda → usa a foto do cartão da pesquisa
+    const itens = await q(`SELECT i.*, COALESCE(i.foto_url, (SELECT r.foto_url FROM preco_busca_resultados r WHERE r.item_id = i.id AND r.foto_url IS NOT NULL ORDER BY r.id DESC LIMIT 1)) AS foto_url,
+      COALESCE(i.titulo, (SELECT r.titulo FROM preco_busca_resultados r WHERE r.item_id = i.id AND r.titulo IS NOT NULL ORDER BY r.id DESC LIMIT 1)) AS titulo, p.sku AS product_sku, p.name AS product_name, p.price_retail AS product_price_cents
       FROM preco_monitor_itens i LEFT JOIN products p ON p.id COLLATE utf8mb4_unicode_ci = i.product_id COLLATE utf8mb4_unicode_ci ORDER BY i.ativo DESC, i.mudou_em DESC, i.id DESC LIMIT 500`);
     const ids = itens.map((x) => x.id);
     const hist = ids.length ? await q(`SELECT item_id, preco_cents, em FROM preco_monitor_historico WHERE item_id IN (${ids.map(() => '?').join(',')})
@@ -148,12 +150,12 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     if (rodando) throw fail(`Uma pesquisa por vez: espere "${rodando.termo}" terminar.`, 409);
     await q(`UPDATE preco_buscas SET status = 'pendente', erro = NULL, pedida_em = NOW() WHERE id = ?`, [Number(id)]); return { ok: true }; }
   async function apagarBusca(id) { await q('DELETE FROM preco_busca_resultados WHERE busca_id = ?', [Number(id)]); await q('DELETE FROM preco_buscas WHERE id = ?', [Number(id)]); return { ok: true }; }
-  async function acompanharUrl(url, apelido, productId, quem) {
+  async function acompanharUrl(url, apelido, productId, quem, extra = {}) {
     const [ja] = await q('SELECT id FROM preco_monitor_itens WHERE url = ? LIMIT 1', [url]);
-    if (ja) return ja.id;
+    if (ja) { if (extra.foto) await q('UPDATE preco_monitor_itens SET foto_url = COALESCE(foto_url, ?) WHERE id = ?', [extra.foto, ja.id]); return ja.id; }
     const s = siteDoLink(url); if (!s) throw fail('Link inválido. Cole o link completo (https://...).');
-    const r = await q(`INSERT INTO preco_monitor_itens (url, site, apelido, product_id, intervalo_min, proximo_em, criado_por) VALUES (?,?,?,?,?,NOW(),?)`,
-      [url, s.site, txt(apelido, 160) || null, productId || null, s.intervalo, txt(quem, 120)]);
+    const r = await q(`INSERT INTO preco_monitor_itens (url, site, apelido, titulo, foto_url, product_id, intervalo_min, proximo_em, criado_por) VALUES (?,?,?,?,?,?,?,NOW(),?)`,
+      [url, s.site, txt(apelido, 160) || null, txt(extra.titulo, 255) || null, extra.foto || null, productId || null, s.intervalo, txt(quem, 120)]);
     return r.insertId;
   }
   async function acaoResultado(rid, b = {}, quem = 'admin') {
@@ -162,7 +164,7 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     if (b.acao === 'excluir') { await q(`UPDATE preco_busca_resultados SET situacao = 'excluido' WHERE id = ?`, [r.id]); return { ok: true }; }
     if (b.acao === 'voltar') { await q(`UPDATE preco_busca_resultados SET situacao = IF(item_id IS NULL, 'novo', 'acompanhando') WHERE id = ?`, [r.id]); return { ok: true }; }
     if (b.acao === 'acompanhar') {
-      const itemId = await acompanharUrl(r.url, r.titulo || r.termo, r.product_id, quem);
+      const itemId = await acompanharUrl(r.url, null, r.product_id, quem, { titulo: r.titulo || r.termo, foto: r.foto_url });
       await q(`UPDATE preco_busca_resultados SET situacao = 'acompanhando', item_id = ? WHERE id = ?`, [itemId, r.id]);
       return { ok: true, itemId };
     }
