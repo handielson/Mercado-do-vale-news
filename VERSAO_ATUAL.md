@@ -1,3 +1,6 @@
+## v1.2.1272-bot-estado-timeout-lista — 2026-12-19 (n8n)
+- Robô (cliente +55 87 9186-4929): pediu "a lista de celulares atualizada", o robô montou a lista, mas a gravação do estado da conversa na API demorou mais de 30 s e a lista foi descartada. Agora timeout da API não derruba a lista de celulares (pedido, PayJoy e atendimento humano seguem como antes). WhatsApp e Facebook/Instagram usam o mesmo nó.
+
 ## v1.2.1271-bot-rajada-poco71 — 2026-12-19 (n8n + API; painel 1.135.0)
 - Robô (conversa do Natan, +55 64 9269-9672): "poco 71" agora acha o Poco C71 (marca + número sem a letra procura o código da marca). E "O poco c71 / Pode me mandar foto, / ?" voltou a mandar as fotos: o "?" no fim da rajada derrubava a resposta inteira.
 - Acompanhamento de preços: AliExpress em modo devagar (última tentativa) — 1 anúncio a cada 15 min, itens de 6 em 6 h, pausa de 12 h depois de captcha.
