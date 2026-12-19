@@ -1,3 +1,6 @@
+## v1.2.1266-precos-captcha-aliexpress — 2026-12-19 (site + painel 1.132.1)
+- AliExpress passou a pedir captcha (reCAPTCHA "punish") ao abrir anúncios depois de muitas aberturas seguidas (pesquisa + 10 anúncios acompanhados + 5 por minuto). A 💲 Pietra não tenta passar o captcha: ao ver o pedido, fica 3 h sem abrir páginas do AliExpress, avisa uma vez no 📥 Precisa de você e não grava erro. O cálculo de frete/impostos dos cards caiu para 1 anúncio por minuto. Texto do aviso na página ajustado.
+
 ## v1.2.1265-precos-valor-final — 2026-12-19
 - Pesquisa no AliExpress: cada card mostra o "Valor final" (preço + frete + impostos) e a conta embaixo. A busca do AliExpress não mostra imposto, então a 💲 Pietra abre cada anúncio (5 por minuto) e lê o frete e o imposto estimado. Enquanto isso aparece "calculando frete e impostos…". Os cards ficam do menor para o maior valor final.
 
