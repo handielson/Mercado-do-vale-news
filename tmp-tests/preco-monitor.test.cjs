@@ -7,7 +7,7 @@ test('site do link e intervalo', () => {
   assert.deepEqual(m.siteDoLink('https://produto.mercadolivre.com.br/MLB-8191043094-fone'), { site: 'mercadolivre', intervalo: 5 });
   assert.equal(m.siteDoLink('https://shopee.com.br/product/1/2').site, 'shopee');
   assert.equal(m.siteDoLink('https://www.amazon.com.br/dp/B0X').site, 'amazon');
-  assert.equal(m.siteDoLink('https://pt.aliexpress.com/item/100.html').site, 'aliexpress');
+  assert.equal(m.siteDoLink('https://pt.aliexpress.com/item/100.html').site, 'aliexpress'); assert.equal(m.siteDoLink('https://pt.aliexpress.com/item/100.html').intervalo, 360);
   assert.equal(m.siteDoLink('https://www.gimix.com.br/produto/x').site, 'outro');
   assert.equal(m.siteDoLink('mercadolivre'), null);
 });

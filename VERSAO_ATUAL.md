@@ -1,3 +1,7 @@
+## v1.2.1271-bot-rajada-poco71 — 2026-12-19 (n8n + API; painel 1.135.0)
+- Robô (conversa do Natan, +55 64 9269-9672): "poco 71" agora acha o Poco C71 (marca + número sem a letra procura o código da marca). E "O poco c71 / Pode me mandar foto, / ?" voltou a mandar as fotos: o "?" no fim da rajada derrubava a resposta inteira.
+- Acompanhamento de preços: AliExpress em modo devagar (última tentativa) — 1 anúncio a cada 15 min, itens de 6 em 6 h, pausa de 12 h depois de captcha.
+
 ## v1.2.1272-bling-links-todas-rotas — 2026-12-19
 - As rotas fiscal e de dimensões e o plantão de peso passam pelo preservador de mídia do Bling. A expansão de uma família de combos preserva a mídia própria do pai.
 

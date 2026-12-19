@@ -16,7 +16,7 @@ function siteDoLink(url) {
   if (/mercadoli(vre|bre)\.com|mlstatic|meli\.la/.test(h)) return { site: 'mercadolivre', intervalo: 5 };
   if (/shopee\.com|shope\.ee/.test(h)) return { site: 'shopee', intervalo: 30 };
   if (/amazon\.|amzn\./.test(h)) return { site: 'amazon', intervalo: 30 };
-  if (/aliexpress\.|s\.click\.aliexpress/.test(h)) return { site: 'aliexpress', intervalo: 30 };
+  if (/aliexpress\.|s\.click\.aliexpress/.test(h)) return { site: 'aliexpress', intervalo: 360 }; // v1.2.1271: AliExpress de 6 em 6 h (captcha)
   return { site: 'outro', intervalo: 30 };
 }
 /** Id do Mercado Livre no link: item (MLB-123) ou produto de catálogo (/p/MLB123). Pura. */
