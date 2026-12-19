@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, History, ImageOff, Loader2, X, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import { Check, ExternalLink, History, ImageOff, Link2, Loader2, Search, X, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
 
 // preco-monitor-v1 (19/12/2026). Dono: "consigo fazer um agente para monitorar um preço de um produto em tempo real igual a muse ai faz?"
@@ -138,6 +138,120 @@ function JanelaHistorico({ id, fechar }: { id: number; fechar: () => void }) {
   );
 }
 
+// preco-monitor-v4 (dono 19/12: "crie o campo para o aliexpress, e deixe a opção de excluir, pois pode não ser o mesmo,
+// coloque a opção de colocar link de anúncio semelhante"). A Pietra faz a pesquisa no servidor de casa (até 1 min).
+type Resultado = { id: number; url: string; titulo: string | null; foto_url: string | null; preco_cents: number | null; frete_info: string | null; vendidos: string | null;
+  nota: string | null; situacao: 'novo' | 'excluido' | 'acompanhando'; origem: 'busca' | 'manual'; item_id: number | null;
+  mon_preco_cents: number | null; mon_frete_cents: number | null; mon_impostos_cents: number | null };
+type Busca = { id: number; termo: string; status: 'pendente' | 'procurando' | 'pronta' | 'erro'; erro: string | null; product_sku: string | null; concluida_em: string | null; resultados: Resultado[] };
+
+function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: () => Promise<void>; mudouMonitor: () => void }) {
+  const [verExcluidos, setVerExcluidos] = useState(false);
+  const [link, setLink] = useState('');
+  const [ocupado, setOcupado] = useState<number | string | null>(null);
+  const [erro, setErro] = useState('');
+  const fazer = async (chave: number | string, fn: () => Promise<unknown>, monitor = false) => {
+    setOcupado(chave); setErro('');
+    try { await fn(); await recarregar(); if (monitor) mudouMonitor(); } catch (e) { setErro(erroTexto(e)); } finally { setOcupado(null); }
+  };
+  const acao = (r: Resultado, a: string) => fazer(r.id, () => vpsClient.post(`/admin/precos/resultados/${r.id}`, { acao: a }), a === 'acompanhar');
+  const visiveis = b.resultados.filter((r) => (verExcluidos ? r.situacao === 'excluido' : r.situacao !== 'excluido'));
+  const nExcl = b.resultados.filter((r) => r.situacao === 'excluido').length;
+  const rodando = b.status === 'pendente' || b.status === 'procurando';
+  return (
+    <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">AliExpress</span>
+        <h3 className="font-semibold text-slate-900">"{b.termo}"</h3>
+        {b.product_sku && <span className="text-xs text-slate-500">nosso SKU {b.product_sku}</span>}
+        {rodando && <span className="flex items-center gap-1 text-xs text-blue-700"><Loader2 className="h-3.5 w-3.5 animate-spin" /> pesquisando (até 1 min)…</span>}
+        {b.status === 'erro' && <span className="text-xs text-red-600">Não deu: {b.erro}</span>}
+        {b.status === 'pronta' && <span className="text-xs text-slate-500">{b.resultados.length - nExcl} anúncio(s){b.erro ? ` · ${b.erro}` : ''}</span>}
+        <div className="ml-auto flex gap-2 text-xs">
+          <button type="button" disabled={rodando} onClick={() => fazer('refazer', () => vpsClient.post(`/admin/precos/buscas/${b.id}/refazer`, {}))} className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" /> Pesquisar de novo</button>
+          <button type="button" onClick={() => { if (window.confirm(`Apagar a pesquisa "${b.termo}"? Os anúncios que você já acompanha continuam no acompanhamento.`)) void fazer('apagar', () => vpsClient.post(`/admin/precos/buscas/${b.id}/apagar`, {})); }} className="flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-red-600"><Trash2 className="h-3.5 w-3.5" /> Apagar</button>
+        </div>
+      </div>
+
+      <form onSubmit={(e) => { e.preventDefault(); if (!link.trim()) return; void fazer('link', async () => { await vpsClient.post(`/admin/precos/buscas/${b.id}/semelhante`, { url: link.trim() }); setLink(''); }, true); }}
+        className="flex flex-wrap gap-2">
+        <input className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm" placeholder="Colar link de anúncio semelhante (qualquer site)" value={link} onChange={(e) => setLink(e.target.value)} />
+        <button type="submit" disabled={!link.trim() || ocupado === 'link'} className="flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-sm text-white disabled:opacity-50">
+          {ocupado === 'link' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />} Adicionar semelhante
+        </button>
+      </form>
+      {erro && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{erro}</p>}
+
+      {visiveis.length > 0 && (
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {visiveis.map((r) => {
+            const total = r.mon_preco_cents != null ? r.mon_preco_cents + (r.mon_frete_cents ?? 0) + (r.mon_impostos_cents ?? 0) : null;
+            return (
+              <div key={r.id} className={`flex gap-2 rounded-xl border p-2 ${r.situacao === 'acompanhando' ? 'border-green-300 bg-green-50/40' : 'border-slate-200'}`}>
+                <a href={r.url} target="_blank" rel="noreferrer" className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-50">
+                  {r.foto_url ? <img src={r.foto_url} alt={r.titulo || 'Anúncio'} className="h-full w-full object-contain" loading="lazy" referrerPolicy="no-referrer" /> : <ImageOff className="h-5 w-5 text-slate-300" />}
+                </a>
+                <div className="min-w-0 flex-1">
+                  <a href={r.url} target="_blank" rel="noreferrer" className="line-clamp-2 text-xs font-medium text-slate-800 hover:underline">{r.titulo || r.url}</a>
+                  <p className="text-sm font-bold text-slate-900">{r.preco_cents != null ? brl(r.preco_cents) : total != null ? brl(total) : '—'}
+                    {r.origem === 'manual' && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] font-normal text-slate-600">semelhante</span>}</p>
+                  <p className="truncate text-[11px] text-slate-500">{[r.vendidos && `${r.vendidos} vendidos`, r.nota && `nota ${r.nota}`, r.frete_info].filter(Boolean).join(' · ')}</p>
+                  {r.situacao === 'acompanhando' && total != null && <p className="text-[11px] text-green-800">Com frete e impostos: {brl(total)}</p>}
+                  <div className="mt-1 flex gap-1 text-[11px]">
+                    {r.situacao === 'excluido' ? (
+                      <button type="button" onClick={() => acao(r, 'voltar')} className="rounded border border-slate-300 px-1.5 py-0.5">Voltar</button>
+                    ) : (
+                      <>
+                        {r.situacao === 'acompanhando'
+                          ? <span className="flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-green-800"><Check className="h-3 w-3" /> Acompanhando</span>
+                          : <button type="button" disabled={ocupado === r.id} onClick={() => acao(r, 'acompanhar')} className="rounded bg-blue-600 px-1.5 py-0.5 text-white disabled:opacity-50">Acompanhar</button>}
+                        <button type="button" disabled={ocupado === r.id} onClick={() => acao(r, 'excluir')} className="rounded border border-red-200 px-1.5 py-0.5 text-red-600" title="Não é o mesmo produto">Excluir (não é o mesmo)</button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {nExcl > 0 && <button type="button" onClick={() => setVerExcluidos(!verExcluidos)} className="text-xs text-slate-500 underline">{verExcluidos ? 'Voltar para os anúncios' : `Ver excluídos (${nExcl})`}</button>}
+    </div>
+  );
+}
+
+function PesquisaAliExpress({ mudouMonitor }: { mudouMonitor: () => void }) {
+  const [lista, setLista] = useState<Busca[]>([]);
+  const [termo, setTermo] = useState(''); const [sku, setSku] = useState('');
+  const [enviando, setEnviando] = useState(false); const [erro, setErro] = useState('');
+  const recarregar = useCallback(async () => {
+    try { const r = await vpsClient.get<{ buscas: Busca[] }>('/admin/precos/buscas'); setLista(r.buscas || []); } catch (e) { setErro(erroTexto(e)); }
+  }, []);
+  useEffect(() => { void recarregar(); }, [recarregar]);
+  const rodando = lista.some((b) => b.status === 'pendente' || b.status === 'procurando');
+  useEffect(() => { if (!rodando) return undefined; const t = window.setInterval(() => { void recarregar(); }, 5000); return () => window.clearInterval(t); }, [rodando, recarregar]);
+  const pesquisar = async (e: React.FormEvent) => {
+    e.preventDefault(); if (termo.trim().length < 3) return;
+    setEnviando(true); setErro('');
+    try { await vpsClient.post('/admin/precos/buscas', { termo: termo.trim(), sku: sku.trim() }); setTermo(''); setSku(''); await recarregar(); }
+    catch (er) { setErro(erroTexto(er)); } finally { setEnviando(false); }
+  };
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-bold text-slate-900">Pesquisar no AliExpress</h2>
+      <form onSubmit={pesquisar} className="grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[2fr_1fr_auto]">
+        <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Nome do produto (ex.: fone Lenovo LP40)" value={termo} onChange={(e) => setTermo(e.target.value)} />
+        <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Nosso SKU (opcional)" value={sku} onChange={(e) => setSku(e.target.value)} />
+        <button type="submit" disabled={enviando || termo.trim().length < 3} className="flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Pesquisar
+        </button>
+      </form>
+      {erro && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
+      {lista.map((b) => <CartaoBusca key={b.id} b={b} recarregar={recarregar} mudouMonitor={mudouMonitor} />)}
+    </section>
+  );
+}
+
 export default function PrecosPage() {
   const [itens, setItens] = useState<Item[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -199,6 +313,9 @@ export default function PrecosPage() {
       </form>
 
       {erro && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
+
+      <PesquisaAliExpress mudouMonitor={() => { void carregar(); }} />
+      <h2 className="pt-2 text-lg font-bold text-slate-900">Acompanhando</h2>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {([['todos', 'Todos'], ['mudou', 'Mudou de preço'], ['alvo', 'Abaixo do alvo'], ['erro', 'Sem leitura']] as const).map(([k, rotulo]) => (

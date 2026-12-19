@@ -82,3 +82,43 @@ test('histórico: grava quando muda frete/impostos e a rota devolve todos os pon
   assert.equal(h.item.id, 5); assert.equal(h.pontos.length, 1);
   await assert.rejects(() => m.createPrecoMonitor({ pool: { query: async () => [[]] }, mlRequest: async () => ({}) }).historico(99), /não encontrado/);
 });
+
+// preco-monitor-v4: pesquisa no AliExpress, excluir e link semelhante
+test('chave do anúncio: id do AliExpress, senão link sem parâmetros', () => {
+  assert.equal(m.chaveDoLink('https://pt.aliexpress.com/item/1005012519323759.html?algo=1'), 'ae:1005012519323759');
+  assert.equal(m.chaveDoLink('https://www.amazon.com.br/dp/B0X?ref=1'), 'https://www.amazon.com.br/dp/B0X');
+});
+
+test('pesquisa: cria pendente, agente pega, grava resultados sem repetir; excluir; acompanhar; semelhante', async () => {
+  const sqls = []; const bus = { id: 3, termo: 'lenovo lp40', product_id: null };
+  let monitor = null;
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]);
+    if (/^SELECT id, termo, site FROM preco_buscas/.test(sql)) return [[{ id: 3, termo: 'lenovo lp40', site: 'aliexpress' }]];
+    if (/^SELECT \* FROM preco_buscas WHERE id/.test(sql)) return [[bus]];
+    if (/^INSERT INTO preco_busca_resultados/.test(sql)) return [{ affectedRows: args[2].includes('111') ? 1 : 2 }];
+    if (/^SELECT r\.\*, b\.product_id/.test(sql)) return [[{ id: 9, busca_id: 3, url: 'https://pt.aliexpress.com/item/111.html', titulo: 'LP40', product_id: null, termo: 'lenovo lp40' }]];
+    if (/^SELECT id FROM preco_monitor_itens WHERE url/.test(sql)) return [monitor ? [monitor] : []];
+    if (/^INSERT INTO preco_monitor_itens/.test(sql)) { monitor = { id: 77 }; return [{ insertId: 77 }]; }
+    if (/^INSERT INTO preco_buscas/.test(sql)) return [{ insertId: 3 }];
+    return [[]]; } };
+  const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: {} });
+  await assert.rejects(() => api.criarBusca({ termo: 'ab' }), /3 letras/);
+  assert.equal((await api.criarBusca({ termo: 'lenovo lp40' })).id, 3);
+  const f = await api.filaBuscas(); assert.equal(f.buscas[0].id, 3);
+  assert.ok(sqls.some(([s]) => /SET status = 'procurando'/.test(s)));
+  const r = await api.resultadoBusca({ id: 3, resultados: [
+    { url: 'https://pt.aliexpress.com/item/111.html', titulo: 'LP40', fotoUrl: 'https://x/a.jpg', precoCents: 4161 },
+    { url: 'https://pt.aliexpress.com/item/222.html', titulo: 'LP40 b', fotoUrl: 'javascript:x', precoCents: 4499 },
+    { url: 'nada', titulo: 'ruim' }] });
+  assert.equal(r.novos, 1); assert.equal(r.total, 3);
+  const ins = sqls.filter(([s]) => /^INSERT INTO preco_busca_resultados/.test(s));
+  assert.equal(ins.length, 2); assert.equal(ins[0][1][1], 'ae:111'); assert.equal(ins[1][1][4], null); // foto que não é https não entra
+  assert.ok(/ON DUPLICATE KEY UPDATE titulo/.test(ins[0][0]) && !/situacao/.test(ins[0][0].split('ON DUPLICATE')[1])); // repetir não desfaz o "excluir"
+  await api.acaoResultado(9, { acao: 'excluir' });
+  assert.ok(sqls.some(([s, a]) => /SET situacao = 'excluido'/.test(s) && a[0] === 9));
+  const ac = await api.acaoResultado(9, { acao: 'acompanhar' }); assert.equal(ac.itemId, 77);
+  assert.equal((await api.acaoResultado(9, { acao: 'acompanhar' })).itemId, 77); // não duplica
+  const se = await api.semelhante(3, { url: 'https://www.amazon.com.br/dp/B0SEM' }); assert.equal(se.itemId, 77);
+  await assert.rejects(() => api.semelhante(3, { url: 'sem link' }), /link completo/);
+  await assert.rejects(() => api.acaoResultado(9, { acao: 'x' }), /inválida/);
+});

@@ -13,3 +13,6 @@ console.log('foto, frete e impostos na página');
 // preco-monitor-v3: histórico ao clicar
 for (const t of ['JanelaHistorico', '/historico`', 'setHistoricoDe(it.id)', 'Menor total']) assert.ok(pg.includes(t), t);
 console.log('histórico ao clicar');
+// preco-monitor-v4: pesquisa no AliExpress, excluir e link semelhante
+for (const t of ['PesquisaAliExpress', "'/admin/precos/buscas'", 'Excluir (não é o mesmo)', '/semelhante`', "acao(r, 'acompanhar')", 'Ver excluídos']) assert.ok(pg.includes(t), t);
+console.log('pesquisa no AliExpress na página');

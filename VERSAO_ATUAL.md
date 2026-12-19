@@ -1,3 +1,8 @@
+## v1.2.1262-precos-pesquisa-aliexpress — 2026-12-19
+- Acompanhamento de preços: campo "Pesquisar no AliExpress" (nome do produto e, se quiser, nosso SKU). A 💲 Pietra pesquisa no servidor de casa em até 1 min e a página mostra os anúncios do mais barato para o mais caro, com foto, preço, vendidos e nota.
+- Cada anúncio tem "Acompanhar" (entra no monitor com frete e impostos) e "Excluir (não é o mesmo)". Excluído não volta quando pesquisa de novo; dá para ver e "Voltar".
+- Cada pesquisa tem o campo "Colar link de anúncio semelhante" (qualquer site): entra no monitor e aparece na pesquisa marcado "semelhante".
+
 ## v1.2.1261-precos-historico — 2026-12-19
 - Acompanhamento de preços: botão "Histórico" (e clicar no preço ou no gráfico pequeno) abre uma janela com menor/maior total, gráfico de preço e total e a tabela de cada mudança (preço, frete, impostos, total, quanto mudou).
 - O histórico agora guarda também frete e impostos, e entra uma linha nova quando o frete ou o imposto mudam, mesmo com o preço igual.
