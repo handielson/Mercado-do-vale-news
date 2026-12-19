@@ -1,3 +1,7 @@
+## v1.2.1261-precos-historico — 2026-12-19
+- Acompanhamento de preços: botão "Histórico" (e clicar no preço ou no gráfico pequeno) abre uma janela com menor/maior total, gráfico de preço e total e a tabela de cada mudança (preço, frete, impostos, total, quanto mudou).
+- O histórico agora guarda também frete e impostos, e entra uma linha nova quando o frete ou o imposto mudam, mesmo com o preço igual.
+
 ## v1.2.1260-precos-foto-frete-impostos — 2026-12-19
 - Acompanhamento de preços: cada item mostra a foto do anúncio, o frete, os impostos estimados e o total (preço + frete + impostos).
 - AliExpress: lê "Padrão: R$ X · Do China" e "R$ X+ em impostos estimados". Amazon/lojas nacionais: "Frete grátis"/"Entrega R$ X". Mercado Livre: foto e frete grátis pela API, sem imposto; frete pago depende do CEP e fica "frete pago (depende do CEP)".

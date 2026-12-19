@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, ImageOff, Loader2, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import { ExternalLink, History, ImageOff, Loader2, X, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
 import { vpsClient } from '@/services/vpsClient';
 
 // preco-monitor-v1 (19/12/2026). Dono: "consigo fazer um agente para monitorar um preço de um produto em tempo real igual a muse ai faz?"
@@ -12,7 +12,7 @@ type Item = {
   preco_cents: number | null; preco_anterior_cents: number | null; conferido_em: string | null; mudou_em: string | null; erro: string | null;
   product_sku: string | null; product_name: string | null; product_price_cents: number | null; intervalo_min: number; historico: Ponto[];
   // preco-monitor-v2: foto do anúncio, frete e impostos
-  foto_url?: string | null; frete_cents?: number | null; impostos_cents?: number | null; frete_info?: string | null;
+  foto_url?: string | null; frete_cents?: number | null; impostos_cents?: number | null; frete_info?: string | null; criado_em?: string;
 };
 const SITES: Record<string, { nome: string; cor: string }> = {
   mercadolivre: { nome: 'Mercado Livre', cor: 'bg-yellow-100 text-yellow-900' }, shopee: { nome: 'Shopee', cor: 'bg-orange-100 text-orange-800' },
@@ -42,6 +42,102 @@ function Grafico({ pontos }: { pontos: Ponto[] }) {
   );
 }
 
+// preco-monitor-v3 (dono 19/12: "vamos criar o histórico ao clicar"): janela com o gráfico grande e a tabela de cada mudança.
+type PontoH = { preco_cents: number; frete_cents: number | null; impostos_cents: number | null; em: string };
+type RespHist = { item: Item; pontos: PontoH[] };
+const totalDe = (p: { preco_cents: number | null; frete_cents?: number | null; impostos_cents?: number | null }) =>
+  p.preco_cents == null ? null : p.preco_cents + (p.frete_cents ?? 0) + (p.impostos_cents ?? 0);
+
+function GraficoGrande({ pontos }: { pontos: PontoH[] }) {
+  const asc = [...pontos].reverse();
+  if (asc.length < 2) return <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Ainda só tem uma leitura. O gráfico aparece quando o preço, o frete ou os impostos mudarem.</p>;
+  const w = 640; const h = 200; const pad = 36;
+  const ts = asc.map((p) => Date.parse(p.em)); const t0 = Math.min(...ts); const t1 = Math.max(...ts);
+  const series = [
+    { nome: 'Total', cor: '#1d4ed8', vals: asc.map((p) => totalDe(p) as number) },
+    { nome: 'Preço', cor: '#16a34a', vals: asc.map((p) => p.preco_cents) },
+  ];
+  const todos = series.flatMap((x) => x.vals); const min = Math.min(...todos); const max = Math.max(...todos);
+  const X = (t: number) => pad + (t1 === t0 ? (w - pad * 2) / 2 : ((t - t0) / (t1 - t0)) * (w - pad * 2));
+  const Y = (v: number) => (max === min ? h / 2 : h - pad / 2 - ((v - min) / (max - min)) * (h - pad));
+  // degrau: o preço vale até a próxima mudança
+  const linha = (vals: number[]) => vals.map((v, i) => (i ? `H${X(ts[i]).toFixed(1)}V${Y(v).toFixed(1)}` : `M${X(ts[0]).toFixed(1)},${Y(v).toFixed(1)}`)).join('') + `H${(w - pad).toFixed(1)}`;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full" role="img" aria-label="Histórico de preço e total">
+        {[min, max].map((v) => <g key={v}><line x1={pad} x2={w - pad} y1={Y(v)} y2={Y(v)} stroke="#e2e8f0" /><text x={2} y={Y(v) + 4} fontSize="10" fill="#64748b">{brl(v).replace('R$', '').trim()}</text></g>)}
+        {series.map((x) => <path key={x.nome} d={linha(x.vals)} fill="none" stroke={x.cor} strokeWidth="2.5" />)}
+        <text x={pad} y={h - 2} fontSize="10" fill="#64748b">{new Date(t0).toLocaleDateString('pt-BR')}</text>
+        <text x={w - pad} y={h - 2} fontSize="10" fill="#64748b" textAnchor="end">{new Date(t1).toLocaleDateString('pt-BR')}</text>
+      </svg>
+      <div className="flex gap-4 text-xs">{series.map((x) => <span key={x.nome} className="flex items-center gap-1"><span className="inline-block h-2 w-4 rounded" style={{ background: x.cor }} />{x.nome}</span>)}</div>
+    </div>
+  );
+}
+
+function JanelaHistorico({ id, fechar }: { id: number; fechar: () => void }) {
+  const [dados, setDados] = useState<RespHist | null>(null);
+  const [erro, setErro] = useState('');
+  useEffect(() => { vpsClient.get<RespHist>(`/admin/precos/${id}/historico`).then(setDados).catch((e) => setErro(erroTexto(e))); }, [id]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [fechar]);
+  const it = dados?.item; const pts = dados?.pontos || [];
+  const totais = pts.map((p) => totalDe(p) as number);
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4" onClick={fechar} role="dialog" aria-modal="true" aria-label="Histórico de preço">
+      <div className="mt-8 w-full max-w-3xl space-y-4 rounded-2xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3">
+          {it?.foto_url && <img src={it.foto_url} alt="" className="h-16 w-16 rounded-lg border object-contain" referrerPolicy="no-referrer" />}
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold text-slate-900">Histórico</h2>
+            <p className="truncate text-sm text-slate-600">{it?.apelido || it?.titulo || it?.url}</p>
+            {it?.criado_em && <p className="text-xs text-slate-500">Acompanhando desde {new Date(it.criado_em).toLocaleString('pt-BR')}</p>}
+          </div>
+          <button type="button" onClick={fechar} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100" aria-label="Fechar"><X className="h-5 w-5" /></button>
+        </div>
+        {erro && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
+        {!dados && !erro && <p className="text-sm text-slate-500">Carregando…</p>}
+        {dados && (
+          <>
+            {totais.length > 0 && (
+              <div className="grid grid-cols-3 gap-2 text-center">
+                {[['Menor total', Math.min(...totais)], ['Maior total', Math.max(...totais)], ['Total agora', totalDe(it as Item)]].map(([r, v]) => (
+                  <div key={r as string} className="rounded-xl bg-slate-50 p-2"><p className="text-xs text-slate-500">{r}</p><p className="font-bold text-slate-900">{brl(v as number)}</p></div>
+                ))}
+              </div>
+            )}
+            <GraficoGrande pontos={pts} />
+            <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-200">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-slate-50 text-left text-xs text-slate-500">
+                  <tr><th className="p-2">Quando</th><th className="p-2 text-right">Preço</th><th className="p-2 text-right">Frete</th><th className="p-2 text-right">Impostos</th><th className="p-2 text-right">Total</th><th className="p-2 text-right">Mudou</th></tr>
+                </thead>
+                <tbody>
+                  {pts.map((p, i) => {
+                    const ant = pts[i + 1]; const t = totalDe(p) as number; const ta = ant ? (totalDe(ant) as number) : null; const d = ta == null ? 0 : t - ta;
+                    return (
+                      <tr key={`${p.em}-${i}`} className="border-t border-slate-100">
+                        <td className="p-2 text-slate-600">{new Date(p.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                        <td className="p-2 text-right">{brl(p.preco_cents)}</td>
+                        <td className="p-2 text-right">{p.frete_cents == null ? '—' : p.frete_cents === 0 ? 'grátis' : brl(p.frete_cents)}</td>
+                        <td className="p-2 text-right">{p.impostos_cents ? brl(p.impostos_cents) : '—'}</td>
+                        <td className="p-2 text-right font-semibold">{brl(t)}</td>
+                        <td className={`p-2 text-right ${d < 0 ? 'text-green-700' : d > 0 ? 'text-red-600' : 'text-slate-400'}`}>
+                          {ta == null ? 'início' : d === 0 ? '—' : `${d > 0 ? '+' : ''}${brl(d)} (${d > 0 ? '+' : ''}${String(Math.round((d / ta) * 1000) / 10).replace('.', ',')}%)`}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-slate-500">Cada linha é uma mudança de preço, frete ou impostos. Leituras iguais à anterior não entram.</p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function PrecosPage() {
   const [itens, setItens] = useState<Item[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -49,6 +145,8 @@ export default function PrecosPage() {
   const [novo, setNovo] = useState({ url: '', apelido: '', sku: '', alvoReais: '' });
   const [salvando, setSalvando] = useState(false);
   const [filtro, setFiltro] = useState<'todos' | 'mudou' | 'alvo' | 'erro'>('todos');
+  const [historicoDe, setHistoricoDe] = useState<number | null>(null);
+  const fecharHistorico = useCallback(() => setHistoricoDe(null), []);
 
   const carregar = useCallback(async () => {
     try { const r = await vpsClient.get<{ itens: Item[] }>('/admin/precos'); setItens(r.itens || []); setErro(''); }
@@ -145,7 +243,7 @@ export default function PrecosPage() {
                     {it.erro && <p className="mt-1 text-xs text-red-600">Sem leitura: {it.erro}</p>}
                   </div>
                   <div className="text-right">
-                    <p className="text-2xl font-bold text-slate-900">{brl(it.preco_cents)}</p>
+                    <button type="button" onClick={() => setHistoricoDe(it.id)} className="text-2xl font-bold text-slate-900 hover:underline" title="Ver histórico">{brl(it.preco_cents)}</button>
                     {dif !== 0 && (
                       <p className={`flex items-center justify-end gap-1 text-sm ${dif < 0 ? 'text-green-700' : 'text-red-600'}`}>
                         {dif < 0 ? <TrendingDown className="h-4 w-4" /> : <TrendingUp className="h-4 w-4" />}
@@ -161,10 +259,11 @@ export default function PrecosPage() {
                     <p className="text-xs text-slate-500">Alvo: {it.alvo_cents ? brl(it.alvo_cents) : '—'}</p>
                     {it.product_sku && <p className="text-xs text-slate-500">Nosso ({it.product_sku}): {brl(it.product_price_cents)}</p>}
                   </div>
-                  <Grafico pontos={it.historico} />
+                  <button type="button" onClick={() => setHistoricoDe(it.id)} className="rounded-lg p-1 hover:bg-slate-50" title="Ver histórico"><Grafico pontos={it.historico} /></button>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
                   <button type="button" onClick={() => mudar(it.id, { conferirAgora: true })} className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1"><RefreshCw className="h-3.5 w-3.5" /> Conferir agora</button>
+                  <button type="button" onClick={() => setHistoricoDe(it.id)} className="flex items-center gap-1 rounded-lg border border-blue-300 px-2 py-1 text-blue-700"><History className="h-3.5 w-3.5" /> Histórico</button>
                   <button type="button" onClick={() => editarAlvo(it)} className="rounded-lg border border-slate-300 px-2 py-1">Alvo</button>
                   <button type="button" onClick={() => editarSku(it)} className="rounded-lg border border-slate-300 px-2 py-1">Nosso SKU</button>
                   <button type="button" onClick={() => mudar(it.id, { ativo: !it.ativo })} className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1">
@@ -177,6 +276,7 @@ export default function PrecosPage() {
           })}
         </div>
       )}
+      {historicoDe != null && <JanelaHistorico id={historicoDe} fechar={fecharHistorico} />}
       <p className="text-xs text-slate-500">"Conferir agora" entra na próxima passada da Pietra (até 5 min). Shopee costuma pedir login: se aparecer "Sem leitura", é isso.</p>
     </div>
   );

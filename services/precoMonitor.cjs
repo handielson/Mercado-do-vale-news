@@ -53,6 +53,11 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     const tem = new Set(cols.map((x) => x.c));
     const novas = [['foto_url', 'VARCHAR(600) NULL'], ['frete_cents', 'INT NULL'], ['impostos_cents', 'INT NULL'], ['frete_info', 'VARCHAR(160) NULL']].filter(([c]) => !tem.has(c));
     if (novas.length) await pool.query(`ALTER TABLE preco_monitor_itens ${novas.map(([c, t]) => `ADD COLUMN ${c} ${t}`).join(', ')}`);
+    // preco-monitor-v3 (dono 19/12: "vamos criar o histórico ao clicar"): histórico guarda também frete e impostos
+    const [ch] = await pool.query(`SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'preco_monitor_historico'`);
+    const temH = new Set(ch.map((x) => x.c));
+    const novasH = [['frete_cents', 'INT NULL'], ['impostos_cents', 'INT NULL']].filter(([c]) => !temH.has(c));
+    if (novasH.length) await pool.query(`ALTER TABLE preco_monitor_historico ${novasH.map(([c, t]) => `ADD COLUMN ${c} ${t}`).join(', ')}`);
   })().catch((e) => { pronto = null; throw e; }));
   const q = async (sql, args) => { await garantir(); const [r] = await pool.query(sql, args); return r; };
 
@@ -90,6 +95,13 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     if (!sets.length) throw fail('Nada para mudar.');
     await q(`UPDATE preco_monitor_itens SET ${sets.join(', ')} WHERE id = ?`, [...args, Number(id)]);
     return { ok: true };
+  }
+  async function historico(id) {
+    const [it] = await q(`SELECT id, url, site, apelido, titulo, foto_url, preco_cents, frete_cents, impostos_cents, frete_info, alvo_cents, criado_em, conferido_em
+      FROM preco_monitor_itens WHERE id = ?`, [Number(id)]);
+    if (!it) throw fail('Item não encontrado.', 404);
+    const pontos = await q('SELECT preco_cents, frete_cents, impostos_cents, em FROM preco_monitor_historico WHERE item_id = ? ORDER BY em DESC, id DESC LIMIT 2000', [it.id]);
+    return { item: it, pontos };
   }
   async function apagar(id) { await q('DELETE FROM preco_monitor_historico WHERE item_id = ?', [Number(id)]); await q('DELETE FROM preco_monitor_itens WHERE id = ?', [Number(id)]); return { ok: true }; }
 
@@ -143,7 +155,9 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     await q(`UPDATE preco_monitor_itens SET preco_anterior_cents = IF(? , preco_cents, preco_anterior_cents), preco_cents = ?, conferido_em = NOW(),
       mudou_em = IF(?, NOW(), mudou_em), erro = NULL, erros_seguidos = 0, titulo = ?, proximo_em = NOW() + INTERVAL ? MINUTE WHERE id = ?`,
       [av.mudou ? 1 : 0, agora, av.mudou || primeira ? 1 : 0, titulo, it.intervalo_min, it.id]);
-    if (av.mudou || primeira) await q('INSERT INTO preco_monitor_historico (item_id, preco_cents) VALUES (?, ?)', [it.id, agora]);
+    // grava no histórico quando muda o preço, o frete ou os impostos (o que se sabe; vazio não conta como mudança)
+    const mudouExtra = (frete != null && frete !== it.frete_cents) || (impostos != null && impostos !== it.impostos_cents);
+    if (av.mudou || primeira || mudouExtra) await q('INSERT INTO preco_monitor_historico (item_id, preco_cents, frete_cents, impostos_cents) VALUES (?, ?, ?, ?)', [it.id, agora, frete, impostos]);
     let nosso = null;
     if (it.product_id) { const [p] = await q('SELECT sku, price_retail FROM products WHERE id = ?', [it.product_id]); if (p) nosso = { sku: p.sku, precoCents: Number(p.price_retail) || null }; }
     if (av.mudou || av.alvo) logger.info?.(`[${MARK}] #${it.id} ${it.site}: ${it.preco_cents} → ${agora}${av.alvo ? ' (alvo)' : ''}`);
@@ -161,6 +175,7 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     fastify.post('/admin/precos', opts, responder(async (req) => criar(req.body || {}, await quem(req))));
     fastify.post('/admin/precos/:id', opts, responder((req) => editar(req.params.id, req.body || {})));
     fastify.post('/admin/precos/:id/apagar', opts, responder((req) => apagar(req.params.id)));
+    fastify.get('/admin/precos/:id/historico', opts, responder((req) => historico(req.params.id)));
     const chave = (req) => {
       const certa = Buffer.from(String(process.env.MDV_MONITOR_KEY || '')); const veio = Buffer.from(String(req.headers['x-agent-key'] || ''));
       return certa.length > 0 && veio.length === certa.length && crypto.timingSafeEqual(veio, certa);
@@ -170,7 +185,7 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     fastify.post('/agent/monitor/precos/ml', agente((req) => precoMl(req.body || {})));
     fastify.post('/agent/monitor/precos/resultado', agente((req) => resultado(req.body || {})));
   }
-  return { listar, criar, editar, apagar, fila, precoMl, resultado, register };
+  return { listar, criar, editar, apagar, historico, fila, precoMl, resultado, register };
 }
 
 module.exports = { MARK, createPrecoMonitor, siteDoLink, idMercadoLivre, avaliar, cents };

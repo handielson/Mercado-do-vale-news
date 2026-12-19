@@ -65,3 +65,20 @@ test('ML: frete grátis vira 0, sem imposto, foto do anúncio', async () => {
   const r = await api.precoMl({ id: 9 });
   assert.equal(r.precoCents, 4490); assert.equal(r.freteCents, 0); assert.equal(r.impostosCents, 0); assert.equal(r.fotoUrl, 'https://http2.mlstatic.com/a.jpg');
 });
+
+// preco-monitor-v3: histórico ao clicar
+test('histórico: grava quando muda frete/impostos e a rota devolve todos os pontos', async () => {
+  const item = { id: 5, url: 'https://ae', site: 'aliexpress', preco_cents: 5849, frete_cents: 3341, impostos_cents: 1463, alvo_cents: null, intervalo_min: 30, erros_seguidos: 0, product_id: null };
+  const sqls = [];
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]); if (/^SELECT \* FROM preco_monitor_itens/.test(sql) || /FROM preco_monitor_itens WHERE id = \?/.test(sql)) return [[item]];
+    if (/FROM preco_monitor_historico WHERE item_id = \? ORDER BY em DESC/.test(sql)) return [[{ preco_cents: 5849, frete_cents: 3341, impostos_cents: 1463, em: '2026-12-19' }]]; return [[]]; } };
+  const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: { info() {} } });
+  await api.resultado({ id: 5, precoCents: 5849, freteCents: 3341, impostosCents: 1463 });
+  assert.equal(sqls.filter(([s]) => /INSERT INTO preco_monitor_historico/.test(s)).length, 0); // nada mudou
+  await api.resultado({ id: 5, precoCents: 5849, freteCents: 2990, impostosCents: 1463 });
+  const ins = sqls.filter(([s]) => /INSERT INTO preco_monitor_historico/.test(s));
+  assert.equal(ins.length, 1); assert.deepEqual(ins[0][1], [5, 5849, 2990, 1463]);
+  const h = await api.historico(5);
+  assert.equal(h.item.id, 5); assert.equal(h.pontos.length, 1);
+  await assert.rejects(() => m.createPrecoMonitor({ pool: { query: async () => [[]] }, mlRequest: async () => ({}) }).historico(99), /não encontrado/);
+});

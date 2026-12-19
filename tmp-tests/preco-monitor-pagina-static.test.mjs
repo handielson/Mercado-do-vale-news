@@ -10,3 +10,6 @@ console.log('página de acompanhamento de preços ligada');
 // preco-monitor-v2: foto, frete, impostos e total na página
 for (const t of ['foto_url', 'frete_cents', 'impostos_cents', 'Total:', 'Impostos:']) assert.ok(pg.includes(t), t);
 console.log('foto, frete e impostos na página');
+// preco-monitor-v3: histórico ao clicar
+for (const t of ['JanelaHistorico', '/historico`', 'setHistoricoDe(it.id)', 'Menor total']) assert.ok(pg.includes(t), t);
+console.log('histórico ao clicar');
