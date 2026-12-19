@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ExternalLink, History, ImageOff, Link2, Loader2, Search, X, Pause, Play, Plus, RefreshCw, Trash2, TrendingDown, TrendingUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { vpsClient } from '@/services/vpsClient';
 
 // preco-monitor-v1 (19/12/2026). Dono: "consigo fazer um agente para monitorar um preço de um produto em tempo real igual a muse ai faz?"
@@ -257,8 +258,11 @@ function PesquisaAliExpress({ mudouMonitor }: { mudouMonitor: () => void }) {
     try { const r = await vpsClient.get<{ buscas: Busca[] }>('/admin/precos/buscas'); setLista(r.buscas || []); } catch (e) { setErro(erroTexto(e)); }
   }, []);
   useEffect(() => { void recarregar(); }, [recarregar]);
+  // v1.2.1267 (dono: "tem 2 pesquisas ao mesmo tempo? deixe só 1 por vez"): uma pesquisa por vez na tela; as anteriores ficam no seletor
+  const [vendo, setVendo] = useState<number | null>(null);
+  const atual = lista.find((b) => b.id === vendo) || lista[0] || null;
   const rodando = lista.some((b) => b.status === 'pendente' || b.status === 'procurando');
-  const calculando = lista.some((b) => b.resultados.some((r) => r.situacao !== 'excluido' && r.origem === 'busca' && !r.det_em));
+  const calculando = !!atual?.resultados.some((r) => r.situacao !== 'excluido' && r.origem === 'busca' && !r.det_em);
   useEffect(() => {
     if (!rodando && !calculando) return undefined;
     const t = window.setInterval(() => { void recarregar(); }, rodando ? 5000 : 20000); return () => window.clearInterval(t);
@@ -266,7 +270,7 @@ function PesquisaAliExpress({ mudouMonitor }: { mudouMonitor: () => void }) {
   const pesquisar = async (e: React.FormEvent) => {
     e.preventDefault(); if (termo.trim().length < 3) return;
     setEnviando(true); setErro('');
-    try { await vpsClient.post('/admin/precos/buscas', { termo: termo.trim(), sku: sku.trim() }); setTermo(''); setSku(''); await recarregar(); }
+    try { await vpsClient.post('/admin/precos/buscas', { termo: termo.trim(), sku: sku.trim() }); setTermo(''); setSku(''); setVendo(null); await recarregar(); }
     catch (er) { setErro(erroTexto(er)); } finally { setEnviando(false); }
   };
   return (
@@ -275,17 +279,27 @@ function PesquisaAliExpress({ mudouMonitor }: { mudouMonitor: () => void }) {
       <form onSubmit={pesquisar} className="grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[2fr_1fr_auto]">
         <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Nome do produto (ex.: fone Lenovo LP40)" value={termo} onChange={(e) => setTermo(e.target.value)} />
         <input className="rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Nosso SKU (opcional)" value={sku} onChange={(e) => setSku(e.target.value)} />
-        <button type="submit" disabled={enviando || termo.trim().length < 3} className="flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={enviando || rodando || termo.trim().length < 3} title={rodando ? 'Espere a pesquisa atual terminar' : undefined} className="flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
           {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Pesquisar
         </button>
       </form>
       {erro && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
-      {lista.map((b) => <CartaoBusca key={b.id} b={b} recarregar={recarregar} mudouMonitor={mudouMonitor} />)}
+      {rodando && <p className="text-xs text-slate-500">Uma pesquisa por vez: espere a atual terminar para pesquisar outra.</p>}
+      {lista.length > 1 && (
+        <label className="flex items-center gap-2 text-sm text-slate-600">Pesquisas anteriores:
+          <select className="rounded-lg border border-slate-300 px-2 py-1 text-sm" value={atual?.id ?? ''} onChange={(e) => setVendo(Number(e.target.value))}>
+            {lista.map((b) => <option key={b.id} value={b.id}>"{b.termo}"{b.status === 'pronta' ? ` · ${b.resultados.filter((r) => r.situacao !== 'excluido').length} anúncios` : ` · ${b.status}`}</option>)}
+          </select>
+        </label>
+      )}
+      {atual && <CartaoBusca key={atual.id} b={atual} recarregar={recarregar} mudouMonitor={mudouMonitor} />}
     </section>
   );
 }
 
-export default function PrecosPage() {
+// v1.2.1267 (dono 19/12: "vamos criar a página para ver os itens que estão em acompanhamento"): /admin/precos = pesquisa;
+// /admin/precos/acompanhando = itens acompanhados (lista, filtros, histórico).
+export default function PrecosPage({ modo = 'pesquisa' }: { modo?: 'pesquisa' | 'acompanhando' }) {
   const [itens, setItens] = useState<Item[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -331,8 +345,14 @@ export default function PrecosPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Acompanhamento de preços</h1>
+        <h1 className="text-2xl font-bold text-slate-900">{modo === 'acompanhando' ? 'Itens em acompanhamento' : 'Acompanhamento de preços'}</h1>
         <p className="text-sm text-slate-600">A 💲 Pietra confere o preço (Mercado Livre a cada 5 min, os outros sites a cada 30 min) e avisa no WhatsApp quando muda ou fica abaixo do alvo.</p>
+        <nav className="mt-3 flex gap-2 text-sm" aria-label="Acompanhamento de preços">
+          <Link to="/admin/precos" className={`rounded-full border px-3 py-1 ${modo === 'pesquisa' ? 'border-red-600 bg-red-50 text-red-700' : 'border-slate-300 text-slate-600'}`}>Pesquisar</Link>
+          <Link to="/admin/precos/acompanhando" className={`rounded-full border px-3 py-1 ${modo === 'acompanhando' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-300 text-slate-600'}`}>
+            Itens em acompanhamento ({itens.length})
+          </Link>
+        </nav>
       </div>
 
       <form onSubmit={adicionar} className="grid gap-2 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[2fr_1fr_1fr_1fr_auto]">
@@ -347,8 +367,8 @@ export default function PrecosPage() {
 
       {erro && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
 
-      <PesquisaAliExpress mudouMonitor={() => { void carregar(); }} />
-      <h2 className="pt-2 text-lg font-bold text-slate-900">Acompanhando</h2>
+      {modo === 'pesquisa' && <PesquisaAliExpress mudouMonitor={() => { void carregar(); }} />}
+      {modo === 'acompanhando' && (<>
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {([['todos', 'Todos'], ['mudou', 'Mudou de preço'], ['alvo', 'Abaixo do alvo'], ['erro', 'Sem leitura']] as const).map(([k, rotulo]) => (
@@ -428,6 +448,7 @@ export default function PrecosPage() {
       )}
       {historicoDe != null && <JanelaHistorico id={historicoDe} fechar={fecharHistorico} />}
       <p className="text-xs text-slate-500">"Conferir agora" entra na próxima passada da Pietra (até 5 min). Shopee costuma pedir login: se aparecer "Sem leitura", é isso.</p>
+      </>)}
     </div>
   );
 }

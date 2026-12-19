@@ -136,12 +136,17 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
   }
   async function criarBusca(b = {}, quem = 'admin') {
     const termo = txt(b.termo, 160); if (termo.length < 3) throw fail('Escreva o nome do produto para pesquisar (3 letras ou mais).');
+    const [rodando] = await q(`SELECT id, termo FROM preco_buscas WHERE status IN ('pendente', 'procurando') LIMIT 1`);
+    if (rodando) throw fail(`Uma pesquisa por vez: espere "${rodando.termo}" terminar.`, 409);
     let productId = null;
     if (b.sku) { const [p] = await q('SELECT id FROM products WHERE sku = ? LIMIT 1', [txt(b.sku, 60)]); if (!p) throw fail('SKU não encontrado no MdV.'); productId = p.id; }
     const r = await q(`INSERT INTO preco_buscas (termo, site, product_id, status, pedida_em, criado_por) VALUES (?, 'aliexpress', ?, 'pendente', NOW(), ?)`, [termo, productId, txt(quem, 120)]);
     return { ok: true, id: r.insertId };
   }
-  async function refazerBusca(id) { await q(`UPDATE preco_buscas SET status = 'pendente', erro = NULL, pedida_em = NOW() WHERE id = ?`, [Number(id)]); return { ok: true }; }
+  async function refazerBusca(id) {
+    const [rodando] = await q(`SELECT id, termo FROM preco_buscas WHERE status IN ('pendente', 'procurando') AND id <> ? LIMIT 1`, [Number(id)]);
+    if (rodando) throw fail(`Uma pesquisa por vez: espere "${rodando.termo}" terminar.`, 409);
+    await q(`UPDATE preco_buscas SET status = 'pendente', erro = NULL, pedida_em = NOW() WHERE id = ?`, [Number(id)]); return { ok: true }; }
   async function apagarBusca(id) { await q('DELETE FROM preco_busca_resultados WHERE busca_id = ?', [Number(id)]); await q('DELETE FROM preco_buscas WHERE id = ?', [Number(id)]); return { ok: true }; }
   async function acompanharUrl(url, apelido, productId, quem) {
     const [ja] = await q('SELECT id FROM preco_monitor_itens WHERE url = ? LIMIT 1', [url]);
@@ -172,7 +177,7 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     return { ok: true, itemId };
   }
   async function filaBuscas() {
-    const bs = await q(`SELECT id, termo, site FROM preco_buscas WHERE status = 'pendente' OR (status = 'procurando' AND pedida_em < NOW() - INTERVAL 15 MINUTE) ORDER BY pedida_em LIMIT 2`);
+    const bs = await q(`SELECT id, termo, site FROM preco_buscas WHERE status = 'pendente' OR (status = 'procurando' AND pedida_em < NOW() - INTERVAL 15 MINUTE) ORDER BY pedida_em LIMIT 1`); // v1.2.1267: uma pesquisa por vez
     if (bs.length) await q(`UPDATE preco_buscas SET status = 'procurando', pedida_em = NOW() WHERE id IN (${bs.map(() => '?').join(',')})`, bs.map((x) => x.id));
     return { buscas: bs };
   }

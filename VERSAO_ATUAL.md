@@ -1,3 +1,7 @@
+## v1.2.1267-precos-itens-acompanhados — 2026-12-19
+- Página própria "Itens em acompanhamento" (Admin > Produtos & Estoque, /admin/precos/acompanhando): lista, filtros, histórico. A página "Acompanhamento de preços" (/admin/precos) fica com a pesquisa; abas no topo para trocar entre as duas, com o número de itens acompanhados.
+- Pesquisa no AliExpress: uma por vez. Enquanto uma roda, o botão Pesquisar fica travado (a API recusa outra) e a Pietra pega 1 pesquisa por rodada. A tela mostra só a pesquisa atual; as anteriores ficam em "Pesquisas anteriores".
+
 ## v1.2.1266-precos-captcha-aliexpress — 2026-12-19 (site + painel 1.132.1)
 - AliExpress passou a pedir captcha (reCAPTCHA "punish") ao abrir anúncios depois de muitas aberturas seguidas (pesquisa + 10 anúncios acompanhados + 5 por minuto). A 💲 Pietra não tenta passar o captcha: ao ver o pedido, fica 3 h sem abrir páginas do AliExpress, avisa uma vez no 📥 Precisa de você e não grava erro. O cálculo de frete/impostos dos cards caiu para 1 anúncio por minuto. Texto do aviso na página ajustado.
 

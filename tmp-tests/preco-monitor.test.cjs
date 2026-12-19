@@ -153,3 +153,16 @@ test('detalhe do resultado: fila marca pedido; grava frete e impostos; preço mu
     await api.resultadoBusca({ id: 4, resultados: [{ url: 'https://pt.aliexpress.com/item/5.html', titulo: 'x', precoCents: 100 }] }); return sqls.find(([s]) => /^INSERT INTO preco_busca_resultados/.test(s))[0]; })();
   assert.ok(/det_em = IF\(VALUES\(preco_cents\) IS NULL OR VALUES\(preco_cents\) <=> preco_cents, det_em, NULL\), titulo/.test(ins)); // vem antes de trocar o preço
 });
+
+// v1.2.1267: uma pesquisa por vez
+test('pesquisa: só uma por vez (409 enquanto outra roda) e o agente pega 1', async () => {
+  const sqls = [];
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]);
+    if (/status IN \('pendente', 'procurando'\)/.test(sql)) return [[{ id: 1, termo: 'usb bambulab' }]];
+    if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
+  const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: {} });
+  await assert.rejects(() => api.criarBusca({ termo: 'fone lenovo' }), (e) => e.statusCode === 409 && /espere "usb bambulab"/.test(e.message));
+  await assert.rejects(() => api.refazerBusca(2), (e) => e.statusCode === 409);
+  await api.filaBuscas();
+  assert.ok(sqls.some(([s]) => /ORDER BY pedida_em LIMIT 1`?/.test(s) || /ORDER BY pedida_em LIMIT 1/.test(s)));
+});

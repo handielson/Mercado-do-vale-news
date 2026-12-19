@@ -22,3 +22,9 @@ console.log('cartões grandes na pesquisa');
 // v1.2.1265: valor final no card (preço + frete + impostos)
 for (const t of ['finalDe', 'Valor final', 'calculando frete e impostos', 'det_impostos_cents']) assert.ok(pg.includes(t), t);
 console.log('valor final no card');
+// v1.2.1267: página dos itens em acompanhamento e uma pesquisa por vez
+assert.ok(readFileSync('routes/index.tsx', 'utf8').includes('path: "/admin/precos/acompanhando"'));
+assert.ok(readFileSync('layouts/AdminLayout.tsx', 'utf8').includes("to: '/admin/precos/acompanhando'"));
+assert.ok(readFileSync('infra/nginx/mdv-site-production.conf', 'utf8').includes('admin/precos/acompanhando'));
+for (const t of ["modo = 'pesquisa'", 'Itens em acompanhamento (', 'Pesquisas anteriores', 'Uma pesquisa por vez']) assert.ok(pg.includes(t), t);
+console.log('página de itens em acompanhamento');

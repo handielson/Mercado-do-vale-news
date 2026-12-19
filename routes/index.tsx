@@ -382,6 +382,14 @@ export const router = createBrowserRouter([
     )
   },
   {
+    path: "/admin/precos/acompanhando", // v1.2.1267: itens em acompanhamento (página própria)
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><PrecosPage modo="acompanhando" /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
     path: "/admin/precos", // preco-monitor-v1: acompanhamento de preços (página separada)
     element: (
       <ProtectedRoute requireAdmin={true}>

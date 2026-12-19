@@ -172,6 +172,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
         { to: '/admin/leitor-pc', icon: <Camera size={18} />, label: 'Leitor do PC (celular)', keywords: 'leitor scanner codigo barras usb celular pc bipar imei ean ler texto etiqueta' }, // leitor-pc-v1
         { to: '/admin/products/labels', icon: <Barcode size={18} />, label: 'Etiquetas', keywords: 'imprimir etiqueta codigo barras ean sku' },
         { to: '/admin/inventory/print-list', icon: <ListChecks size={18} />, label: 'Lista de Impressão', keywords: 'lista de impressao separacao caixa imprimir ean sku conferencia' },
+        { to: '/admin/precos/acompanhando', icon: <LineChart size={18} />, label: 'Itens em acompanhamento', keywords: 'preco precos acompanhando acompanhados monitor historico concorrente pietra' }, // v1.2.1267
         { to: '/admin/precos', icon: <LineChart size={18} />, label: 'Acompanhamento de preços', keywords: 'preco precos concorrente monitorar acompanhar mercado livre shopee amazon aliexpress fornecedor alvo pietra' }, // preco-monitor-v1
         { to: '/admin/products/offers', icon: <BadgePercent size={18} />, label: 'Ofertas', keywords: 'kits anuncios shopee marketplace combos' },
       ]
