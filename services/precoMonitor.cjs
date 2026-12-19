@@ -53,7 +53,7 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
 
   async function listar() {
     const itens = await q(`SELECT i.*, p.sku AS product_sku, p.name AS product_name, p.price_retail AS product_price_cents
-      FROM preco_monitor_itens i LEFT JOIN products p ON p.id = i.product_id ORDER BY i.ativo DESC, i.mudou_em DESC, i.id DESC LIMIT 500`);
+      FROM preco_monitor_itens i LEFT JOIN products p ON p.id COLLATE utf8mb4_unicode_ci = i.product_id COLLATE utf8mb4_unicode_ci ORDER BY i.ativo DESC, i.mudou_em DESC, i.id DESC LIMIT 500`);
     const ids = itens.map((x) => x.id);
     const hist = ids.length ? await q(`SELECT item_id, preco_cents, em FROM preco_monitor_historico WHERE item_id IN (${ids.map(() => '?').join(',')})
       AND em > NOW() - INTERVAL 30 DAY ORDER BY em`, ids) : [];

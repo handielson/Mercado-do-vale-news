@@ -1,3 +1,6 @@
+## v1.2.1259-precos-collation — 2026-12-19 (só API)
+- Acompanhamento de preços: a lista dava erro de "collation" ao juntar com products (preco_monitor_itens em utf8mb4_0900_ai_ci, products em utf8mb4_unicode_ci), então a página ficava vazia depois de colar o link. JOIN com COLLATE utf8mb4_unicode_ci nos dois lados. O link do dono (AliExpress) já tinha sido salvo e lido (R$ 58,49).
+
 ## v1.2.1258-acompanhamento-precos — 2026-12-19
 - Nova página Admin > Acompanhamento de preços (/admin/precos): cola o link (Mercado Livre, Shopee, Amazon, AliExpress, fornecedor ou outra loja), apelido, nosso SKU e "avisar abaixo de R$". Mostra preço atual, anterior, % de mudança, alvo, nosso preço, histórico (30 dias) e "Conferir agora", "Pausar", "Tirar".
 - 💲 Pietra dos Preços (painel 1.129.0, servidor de casa): ML pela API oficial a cada 5 min; Amazon, AliExpress e outras lojas abrindo a página num navegador a cada 30 min. Mudou ou ficou abaixo do alvo → aviso no 📊 Resultados; 6 leituras seguidas sem preço → 📥 Precisa de você.
