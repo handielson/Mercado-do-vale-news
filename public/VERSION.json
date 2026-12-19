@@ -1,7 +1,7 @@
 {
   "version": "v1.2.1271-bling-links",
   "date": "2026-12-19",
-  "status": "preparada",
+  "status": "publicada",
   "branch": "main",
   "tag": "v1.2.1271-bling-links",
   "release_vps": "/var/www/mdv-site/releases/20261219-183309-bling-links",
@@ -235,9 +235,9 @@
     ]
   },
   "api_release": {
-    "status": "preparada",
+    "status": "publicada",
     "service": "mdv-api",
-    "note": "--ncm-auto-only; somente services/blingMidia.cjs alterado"
+    "note": "Deploy seletivo --ncm-auto-only, backup /var/www/mdv-api/backups/ncm-auto-1797705265000; /status ok, mysql.ok=true."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
