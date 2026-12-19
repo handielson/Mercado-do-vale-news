@@ -73,6 +73,14 @@ export const SaleAlerts: React.FC = () => {
   if (!alerts.length) return null;
   return (
     <div className="fixed bottom-4 right-4 z-[180] max-h-[80vh] w-[min(24rem,calc(100vw-2rem))] space-y-2 overflow-y-auto" role="status" aria-live="polite">
+      {/* limpar-avisos-v1 (19/12/2026, dono: "colocar a opção de limpar todas"): fecha todos os avisos de venda de uma vez */}
+      {alerts.length > 1 && (
+        <div className="sticky top-0 z-10 flex justify-end">
+          <button type="button" onClick={() => setAlerts([])} className="flex items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow hover:bg-slate-100">
+            <X size={14} /> Limpar todas ({alerts.length})
+          </button>
+        </div>
+      )}
       {alerts.map((alert) => {
         const channel = CHANNELS[alert.channel];
         if (!channel) return null;

@@ -1,3 +1,6 @@
+## v1.2.1273-avisos-limpar-todas — 2026-12-19
+- Avisos de "Nova venda" no Admin: com 2 ou mais avisos aparece o botão "Limpar todas (N)" no topo, que fecha todos de uma vez.
+
 ## v1.2.1272-bot-estado-timeout-lista — 2026-12-19 (n8n)
 - Robô (cliente +55 87 9186-4929): pediu "a lista de celulares atualizada", o robô montou a lista, mas a gravação do estado da conversa na API demorou mais de 30 s e a lista foi descartada. Agora timeout da API não derruba a lista de celulares (pedido, PayJoy e atendimento humano seguem como antes). WhatsApp e Facebook/Instagram usam o mesmo nó.
 
