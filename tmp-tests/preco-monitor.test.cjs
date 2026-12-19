@@ -113,7 +113,7 @@ test('pesquisa: cria pendente, agente pega, grava resultados sem repetir; exclui
   assert.equal(r.novos, 1); assert.equal(r.total, 3);
   const ins = sqls.filter(([s]) => /^INSERT INTO preco_busca_resultados/.test(s));
   assert.equal(ins.length, 2); assert.equal(ins[0][1][1], 'ae:111'); assert.equal(ins[1][1][4], null); // foto que não é https não entra
-  assert.ok(/ON DUPLICATE KEY UPDATE titulo/.test(ins[0][0]) && !/situacao/.test(ins[0][0].split('ON DUPLICATE')[1])); // repetir não desfaz o "excluir"
+  assert.ok(/ON DUPLICATE KEY UPDATE .*titulo = VALUES/.test(ins[0][0]) && !/situacao/.test(ins[0][0].split('ON DUPLICATE')[1])); // repetir não desfaz o "excluir"
   await api.acaoResultado(9, { acao: 'excluir' });
   assert.ok(sqls.some(([s, a]) => /SET situacao = 'excluido'/.test(s) && a[0] === 9));
   const ac = await api.acaoResultado(9, { acao: 'acompanhar' }); assert.equal(ac.itemId, 77);
@@ -131,4 +131,25 @@ test('pesquisa: selo "Choice" (/110x42.png) não vira foto e o antigo é limpo',
   await api.resultadoBusca({ id: 4, resultados: [{ url: 'https://pt.aliexpress.com/item/5.html', titulo: 'x', fotoUrl: 'https://ae-pic-a1.aliexpress-media.com/kf/S135/110x42.png' }] });
   assert.ok(sqls.some(([s, a]) => /SET foto_url = NULL WHERE busca_id = \?/.test(s) && a[0] === 4));
   assert.equal(sqls.find(([s]) => /^INSERT INTO preco_busca_resultados/.test(s))[1][4], null);
+});
+
+// v1.2.1265: valor final no card (frete + impostos lidos no anúncio)
+test('detalhe do resultado: fila marca pedido; grava frete e impostos; preço mudou na busca refaz', async () => {
+  const sqls = [];
+  const pool = { query: async (sql, args) => { sqls.push([sql, args]);
+    if (/^SELECT r\.id, r\.url FROM preco_busca_resultados/.test(sql)) return [[{ id: 11, url: 'https://pt.aliexpress.com/item/1.html' }]];
+    if (/^SELECT id, foto_url FROM preco_busca_resultados/.test(sql)) return [[{ id: 11, foto_url: null }]];
+    if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; } };
+  const api = m.createPrecoMonitor({ pool, mlRequest: async () => ({}), logger: {} });
+  const f = await api.filaDetalhes({ limite: 5 });
+  assert.equal(f.resultados[0].id, 11);
+  assert.ok(sqls.some(([s, a]) => /SET det_pedido_em = NOW\(\)/.test(s) && a[0] === 11));
+  await api.detalheResultado({ id: 11, precoCents: 1899, freteCents: 0, impostosCents: 475, freteInfo: 'Frete grátis', fotoUrl: 'https://ae/f.jpg' });
+  const up = sqls.find(([s]) => /SET det_preco_cents = \?/.test(s));
+  assert.deepEqual(up[1], [1899, 0, 475, 'Frete grátis', null, 'https://ae/f.jpg', 11]);
+  await api.detalheResultado({ id: 11, precoCents: null, erro: 'o site pediu verificação' });
+  assert.equal(sqls.filter(([s]) => /SET det_preco_cents = \?/.test(s)).pop()[1][4], 'o site pediu verificação');
+  const ins = await (async () => { sqls.length = 0; pool.query = async (sql, args) => { sqls.push([sql, args]); if (/^SELECT \* FROM preco_buscas WHERE id/.test(sql)) return [[{ id: 4 }]]; if (/^(SELECT|CREATE)/.test(sql)) return [[]]; return [{ affectedRows: 1 }]; };
+    await api.resultadoBusca({ id: 4, resultados: [{ url: 'https://pt.aliexpress.com/item/5.html', titulo: 'x', precoCents: 100 }] }); return sqls.find(([s]) => /^INSERT INTO preco_busca_resultados/.test(s))[0]; })();
+  assert.ok(/det_em = IF\(VALUES\(preco_cents\) IS NULL OR VALUES\(preco_cents\) <=> preco_cents, det_em, NULL\), titulo/.test(ins)); // vem antes de trocar o preço
 });

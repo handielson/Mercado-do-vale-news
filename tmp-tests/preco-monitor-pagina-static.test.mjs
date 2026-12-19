@@ -19,3 +19,6 @@ console.log('pesquisa no AliExpress na página');
 // v1.2.1264: cartões maiores na pesquisa (foto quadrada na largura toda)
 assert.ok(pg.includes('aspect-square w-full') && pg.includes('xl:grid-cols-4'), 'cartão grande');
 console.log('cartões grandes na pesquisa');
+// v1.2.1265: valor final no card (preço + frete + impostos)
+for (const t of ['finalDe', 'Valor final', 'calculando frete e impostos', 'det_impostos_cents']) assert.ok(pg.includes(t), t);
+console.log('valor final no card');

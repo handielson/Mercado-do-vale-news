@@ -72,6 +72,12 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
       titulo VARCHAR(255) NULL, foto_url VARCHAR(600) NULL, preco_cents INT NULL, frete_info VARCHAR(120) NULL, vendidos VARCHAR(40) NULL, nota VARCHAR(10) NULL,
       situacao VARCHAR(12) NOT NULL DEFAULT 'novo', origem VARCHAR(10) NOT NULL DEFAULT 'busca', item_id INT NULL, posicao INT NULL,
       criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, visto_em DATETIME NULL, UNIQUE KEY uq_busca_chave (busca_id, chave), KEY idx_busca (busca_id)) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    // v1.2.1265 (dono 19/12: "coloque no card o valor final, com o frete mais impostos"): a Pietra abre cada anúncio e traz frete e impostos
+    const [cr] = await pool.query(`SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'preco_busca_resultados'`);
+    const temR = new Set(cr.map((x) => x.c));
+    const novasR = [['det_preco_cents', 'INT NULL'], ['det_frete_cents', 'INT NULL'], ['det_impostos_cents', 'INT NULL'], ['det_frete_info', 'VARCHAR(120) NULL'],
+      ['det_em', 'DATETIME NULL'], ['det_pedido_em', 'DATETIME NULL'], ['det_erro', 'VARCHAR(200) NULL']].filter(([c]) => !temR.has(c));
+    if (novasR.length) await pool.query(`ALTER TABLE preco_busca_resultados ${novasR.map(([c, t]) => `ADD COLUMN ${c} ${t}`).join(', ')}`);
   })().catch((e) => { pronto = null; throw e; }));
   const q = async (sql, args) => { await garantir(); const [r] = await pool.query(sql, args); return r; };
 
@@ -182,13 +188,29 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
       const foto = /^https:\/\//.test(String(r.fotoUrl || '')) && !/\/\d+x\d+\.(png|jpe?g|webp|gif)$/i.test(String(r.fotoUrl)) ? txt(r.fotoUrl, 600) : null;
       const pc = Number.isInteger(r.precoCents) && r.precoCents > 0 ? r.precoCents : null;
       const x = await q(`INSERT INTO preco_busca_resultados (busca_id, chave, url, titulo, foto_url, preco_cents, frete_info, vendidos, nota, posicao, visto_em) VALUES (?,?,?,?,?,?,?,?,?,?,NOW())
-        ON DUPLICATE KEY UPDATE titulo = VALUES(titulo), foto_url = COALESCE(VALUES(foto_url), IF(foto_url REGEXP '/[0-9]+x[0-9]+[.](png|jpe?g|webp|gif)$', NULL, foto_url)), preco_cents = COALESCE(VALUES(preco_cents), preco_cents),
+        ON DUPLICATE KEY UPDATE det_em = IF(VALUES(preco_cents) IS NULL OR VALUES(preco_cents) <=> preco_cents, det_em, NULL), titulo = VALUES(titulo), foto_url = COALESCE(VALUES(foto_url), IF(foto_url REGEXP '/[0-9]+x[0-9]+[.](png|jpe?g|webp|gif)$', NULL, foto_url)), preco_cents = COALESCE(VALUES(preco_cents), preco_cents),
         frete_info = VALUES(frete_info), vendidos = VALUES(vendidos), nota = VALUES(nota), posicao = VALUES(posicao), visto_em = NOW()`,
         [bu.id, chaveDoLink(url), url, txt(r.titulo, 255) || null, foto, pc, txt(r.freteInfo, 120) || null, txt(r.vendidos, 40) || null, txt(r.nota, 10) || null, i + 1]);
       if (x.affectedRows === 1) novos++;
     }
     await q(`UPDATE preco_buscas SET status = 'pronta', erro = ?, concluida_em = NOW() WHERE id = ?`, [lista.length ? null : 'nenhum anúncio encontrado', bu.id]);
     return { ok: true, novos, total: lista.length };
+  }
+  async function filaDetalhes(query = {}) {
+    const lim = Math.min(Math.max(Number(query.limite) || 5, 1), 20);
+    const rs = await q(`SELECT r.id, r.url FROM preco_busca_resultados r JOIN preco_buscas b ON b.id = r.busca_id
+      WHERE r.det_em IS NULL AND r.situacao <> 'excluido' AND (r.det_pedido_em IS NULL OR r.det_pedido_em < NOW() - INTERVAL 15 MINUTE)
+      ORDER BY b.id DESC, r.preco_cents IS NULL, r.preco_cents LIMIT ?`, [lim]);
+    if (rs.length) await q(`UPDATE preco_busca_resultados SET det_pedido_em = NOW() WHERE id IN (${rs.map(() => '?').join(',')})`, rs.map((x) => x.id));
+    return { resultados: rs };
+  }
+  async function detalheResultado(b = {}) {
+    const [r] = await q('SELECT id, foto_url FROM preco_busca_resultados WHERE id = ?', [Number(b.id)]); if (!r) throw fail('Resultado não encontrado.', 404);
+    const preco = Number.isInteger(b.precoCents) && b.precoCents > 0 ? b.precoCents : null;
+    const foto = !r.foto_url && /^https:\/\//.test(String(b.fotoUrl || '')) && !/\/\d+x\d+\.(png|jpe?g|webp|gif)$/i.test(String(b.fotoUrl)) ? txt(b.fotoUrl, 600) : r.foto_url;
+    await q(`UPDATE preco_busca_resultados SET det_preco_cents = ?, det_frete_cents = ?, det_impostos_cents = ?, det_frete_info = ?, det_erro = ?, det_em = NOW(), foto_url = ? WHERE id = ?`,
+      [preco, centsOuNull(b.freteCents), centsOuNull(b.impostosCents), txt(b.freteInfo, 120) || null, preco ? null : txt(b.erro || 'não li o preço', 200), foto, r.id]);
+    return { ok: true };
   }
   async function apagar(id) { await q('DELETE FROM preco_monitor_historico WHERE item_id = ?', [Number(id)]); await q('DELETE FROM preco_monitor_itens WHERE id = ?', [Number(id)]); return { ok: true }; }
 
@@ -279,8 +301,10 @@ function createPrecoMonitor({ pool, mlRequest, logger = console }) {
     fastify.post('/agent/monitor/precos/resultado', agente((req) => resultado(req.body || {})));
     fastify.get('/agent/monitor/precos/buscas/fila', agente(() => filaBuscas()));
     fastify.post('/agent/monitor/precos/buscas/resultado', agente((req) => resultadoBusca(req.body || {})));
+    fastify.get('/agent/monitor/precos/buscas/detalhes/fila', agente((req) => filaDetalhes(req.query || {})));
+    fastify.post('/agent/monitor/precos/buscas/detalhes', agente((req) => detalheResultado(req.body || {})));
   }
-  return { listar, criar, editar, apagar, historico, buscas, criarBusca, refazerBusca, apagarBusca, acaoResultado, semelhante, filaBuscas, resultadoBusca, fila, precoMl, resultado, register };
+  return { listar, criar, editar, apagar, historico, buscas, criarBusca, refazerBusca, apagarBusca, acaoResultado, semelhante, filaBuscas, resultadoBusca, filaDetalhes, detalheResultado, fila, precoMl, resultado, register };
 }
 
 module.exports = { MARK, createPrecoMonitor, siteDoLink, idMercadoLivre, chaveDoLink, avaliar, cents };

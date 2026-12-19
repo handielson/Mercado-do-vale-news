@@ -142,7 +142,11 @@ function JanelaHistorico({ id, fechar }: { id: number; fechar: () => void }) {
 // coloque a opção de colocar link de anúncio semelhante"). A Pietra faz a pesquisa no servidor de casa (até 1 min).
 type Resultado = { id: number; url: string; titulo: string | null; foto_url: string | null; preco_cents: number | null; frete_info: string | null; vendidos: string | null;
   nota: string | null; situacao: 'novo' | 'excluido' | 'acompanhando'; origem: 'busca' | 'manual'; item_id: number | null;
-  mon_preco_cents: number | null; mon_frete_cents: number | null; mon_impostos_cents: number | null };
+  mon_preco_cents: number | null; mon_frete_cents: number | null; mon_impostos_cents: number | null;
+  // v1.2.1265: frete e impostos lidos no próprio anúncio pela Pietra
+  det_preco_cents?: number | null; det_frete_cents?: number | null; det_impostos_cents?: number | null; det_frete_info?: string | null; det_em?: string | null; det_erro?: string | null };
+/** Valor final do anúncio da pesquisa: preço do anúncio + frete + impostos (só quando a Pietra já abriu o anúncio). */
+const finalDe = (r: Resultado) => (r.det_em && r.det_preco_cents ? r.det_preco_cents + (r.det_frete_cents ?? 0) + (r.det_impostos_cents ?? 0) : null);
 type Busca = { id: number; termo: string; status: 'pendente' | 'procurando' | 'pronta' | 'erro'; erro: string | null; product_sku: string | null; concluida_em: string | null; resultados: Resultado[] };
 
 function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: () => Promise<void>; mudouMonitor: () => void }) {
@@ -155,7 +159,9 @@ function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: ()
     try { await fn(); await recarregar(); if (monitor) mudouMonitor(); } catch (e) { setErro(erroTexto(e)); } finally { setOcupado(null); }
   };
   const acao = (r: Resultado, a: string) => fazer(r.id, () => vpsClient.post(`/admin/precos/resultados/${r.id}`, { acao: a }), a === 'acompanhar');
-  const visiveis = b.resultados.filter((r) => (verExcluidos ? r.situacao === 'excluido' : r.situacao !== 'excluido'));
+  const visiveis = b.resultados.filter((r) => (verExcluidos ? r.situacao === 'excluido' : r.situacao !== 'excluido'))
+    .sort((x, y) => (x.origem === 'manual' ? -1 : 0) - (y.origem === 'manual' ? -1 : 0) || (finalDe(x) ?? x.preco_cents ?? 9e9) - (finalDe(y) ?? y.preco_cents ?? 9e9));
+  const calculando = b.resultados.filter((r) => r.situacao !== 'excluido' && r.origem === 'busca' && !r.det_em).length;
   const nExcl = b.resultados.filter((r) => r.situacao === 'excluido').length;
   const rodando = b.status === 'pendente' || b.status === 'procurando';
   return (
@@ -167,6 +173,7 @@ function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: ()
         {rodando && <span className="flex items-center gap-1 text-xs text-blue-700"><Loader2 className="h-3.5 w-3.5 animate-spin" /> pesquisando (até 1 min)…</span>}
         {b.status === 'erro' && <span className="text-xs text-red-600">Não deu: {b.erro}</span>}
         {b.status === 'pronta' && <span className="text-xs text-slate-500">{b.resultados.length - nExcl} anúncio(s){b.erro ? ` · ${b.erro}` : ''}</span>}
+        {b.status === 'pronta' && calculando > 0 && <span className="flex items-center gap-1 text-xs text-blue-700"><Loader2 className="h-3.5 w-3.5 animate-spin" /> calculando frete e impostos de {calculando} (5 por minuto)</span>}
         <div className="ml-auto flex gap-2 text-xs">
           <button type="button" disabled={rodando} onClick={() => fazer('refazer', () => vpsClient.post(`/admin/precos/buscas/${b.id}/refazer`, {}))} className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 disabled:opacity-50"><RefreshCw className="h-3.5 w-3.5" /> Pesquisar de novo</button>
           <button type="button" onClick={() => { if (window.confirm(`Apagar a pesquisa "${b.termo}"? Os anúncios que você já acompanha continuam no acompanhamento.`)) void fazer('apagar', () => vpsClient.post(`/admin/precos/buscas/${b.id}/apagar`, {})); }} className="flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-red-600"><Trash2 className="h-3.5 w-3.5" /> Apagar</button>
@@ -194,8 +201,29 @@ function CartaoBusca({ b, recarregar, mudouMonitor }: { b: Busca; recarregar: ()
                 </a>
                 <div className="flex min-w-0 flex-1 flex-col p-2">
                   <a href={r.url} target="_blank" rel="noreferrer" className="line-clamp-2 text-xs font-medium text-slate-800 hover:underline" title={r.titulo || r.url}>{r.titulo || r.url}</a>
-                  <p className="mt-1 text-base font-bold text-slate-900">{r.preco_cents != null ? brl(r.preco_cents) : total != null ? brl(total) : '—'}
-                    {r.origem === 'manual' && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] font-normal text-slate-600">semelhante</span>}</p>
+                  {(() => {
+                    const fim = finalDe(r);
+                    if (fim != null) {
+                      return (
+                        <div className="mt-1">
+                          <p className="text-[11px] text-slate-500">Valor final</p>
+                          <p className="text-lg font-bold leading-tight text-slate-900">{brl(fim)}</p>
+                          <p className="text-[11px] text-slate-600">
+                            {brl(r.det_preco_cents)} + frete {r.det_frete_cents == null ? '?' : r.det_frete_cents === 0 ? 'grátis' : brl(r.det_frete_cents)} + impostos {r.det_impostos_cents ? brl(r.det_impostos_cents) : 'R$ 0'}
+                          </p>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="mt-1">
+                        <p className="text-base font-bold text-slate-900">{r.preco_cents != null ? brl(r.preco_cents) : total != null ? brl(total) : '—'}
+                          {r.origem === 'manual' && <span className="ml-1 rounded bg-slate-100 px-1 text-[10px] font-normal text-slate-600">semelhante</span>}</p>
+                        {r.origem === 'busca' && (r.det_em
+                          ? <p className="text-[11px] text-amber-700">Sem frete/impostos: {r.det_erro || 'não li o anúncio'}</p>
+                          : <p className="flex items-center gap-1 text-[11px] text-blue-700"><Loader2 className="h-3 w-3 animate-spin" /> calculando frete e impostos…</p>)}
+                      </div>
+                    );
+                  })()}
                   <p className="truncate text-[11px] text-slate-500">{[r.vendidos && `${r.vendidos} vendidos`, r.nota && `nota ${r.nota}`, r.frete_info].filter(Boolean).join(' · ')}</p>
                   {r.situacao === 'acompanhando' && total != null && <p className="text-[11px] text-green-800">Com frete e impostos: {brl(total)}</p>}
                   <div className="mt-auto flex flex-wrap gap-1 pt-2 text-[11px]">
@@ -230,7 +258,11 @@ function PesquisaAliExpress({ mudouMonitor }: { mudouMonitor: () => void }) {
   }, []);
   useEffect(() => { void recarregar(); }, [recarregar]);
   const rodando = lista.some((b) => b.status === 'pendente' || b.status === 'procurando');
-  useEffect(() => { if (!rodando) return undefined; const t = window.setInterval(() => { void recarregar(); }, 5000); return () => window.clearInterval(t); }, [rodando, recarregar]);
+  const calculando = lista.some((b) => b.resultados.some((r) => r.situacao !== 'excluido' && r.origem === 'busca' && !r.det_em));
+  useEffect(() => {
+    if (!rodando && !calculando) return undefined;
+    const t = window.setInterval(() => { void recarregar(); }, rodando ? 5000 : 20000); return () => window.clearInterval(t);
+  }, [rodando, calculando, recarregar]);
   const pesquisar = async (e: React.FormEvent) => {
     e.preventDefault(); if (termo.trim().length < 3) return;
     setEnviando(true); setErro('');

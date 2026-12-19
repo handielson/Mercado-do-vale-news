@@ -1,3 +1,6 @@
+## v1.2.1265-precos-valor-final — 2026-12-19
+- Pesquisa no AliExpress: cada card mostra o "Valor final" (preço + frete + impostos) e a conta embaixo. A busca do AliExpress não mostra imposto, então a 💲 Pietra abre cada anúncio (5 por minuto) e lê o frete e o imposto estimado. Enquanto isso aparece "calculando frete e impostos…". Os cards ficam do menor para o maior valor final.
+
 ## v1.2.1264-precos-cards-maiores — 2026-12-19
 - Pesquisa no AliExpress: cartões maiores, em pé, com a foto quadrada ocupando a largura do cartão (2 por linha no celular, 3 no notebook, 4 em tela grande).
 
