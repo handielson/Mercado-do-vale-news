@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1270-precos-por-site-ml",
+  "version": "v1.2.1271-bling-links",
   "date": "2026-12-19",
-  "status": "publicada",
+  "status": "preparada",
   "branch": "main",
-  "tag": "v1.2.1270-precos-por-site-ml",
-  "release_vps": "/var/www/mdv-site/releases/20261219-130027-v1270-por-site-ml",
+  "tag": "v1.2.1271-bling-links",
+  "release_vps": "/var/www/mdv-site/releases/20261219-183309-bling-links",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Lista \"não postar nos marketplaces\" do dono (marketplace_nao_postar): ML, Shopee, TikTok e kits pulam o produto e os kits dele; KP-BT9V entrou na lista (#1014/#1017/#1020/#1024/#1027) (nao-postar-v1).",
+  "summary": "Preserva fotos externas do Bling nas atualizações, usando o campo gravável imagensURL.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -235,9 +235,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "preparada",
     "service": "mdv-api",
-    "note": "--shopee-entrega-direta-only (shopee-entrega-direta-v1: Preparar envio pelo modo que a Shopee pede; Entrega Direta = coleta)."
+    "note": "--ncm-auto-only; somente services/blingMidia.cjs alterado"
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

@@ -2,16 +2,15 @@
 // bling-midia-v1 (13/12/2026): o PUT /produtos do Bling TROCA as fotos pelo que vai no corpo. As fotos guardadas no Bling vêm no GET
 // como `midia.imagens.internas` (links temporários do S3) e NÃO são aceitas de volta nesse campo: mandar o GET inteiro (ou sem `midia`)
 // apagava as fotos (53 produtos ativos sem foto depois da troca de NCM, achado em 13/12 21:40).
-// Regra: todo PUT de produto do Bling passa por aqui. Externas ficam como estão; internas voltam como `imagensURL` (o Bling baixa de novo).
+// O GET devolve externas e internas; o campo gravável documentado pelo Bling é imagensURL.
 /** Mídia para o PUT a partir do produto lido no GET (pura). */
 function midiaPreservada(produto) {
   const im = produto?.midia?.imagens || {};
   const link = (x) => (typeof x === 'string' ? x : x?.link) || '';
-  const externas = (im.externas || []).map(link).filter(Boolean).map((l) => ({ link: l }));
-  const reenvio = [...(im.internas || []), ...(im.imagensURL || [])].map(link).filter((l) => /^https:\/\//i.test(l)).map((l) => ({ link: l }));
-  const imagens = {};
-  if (externas.length) imagens.externas = externas;
-  if (reenvio.length) imagens.imagensURL = reenvio;
+  const externas = (im.externas || []).map(link).filter(Boolean);
+  const reenvio = [...(im.imagensURL || []), ...(im.internas || [])].map(link).filter((l) => /^https:\/\//i.test(l));
+  const urls = [...new Set([...externas, ...reenvio])];
+  const imagens = urls.length ? { imagensURL: urls.map((l) => ({ link: l })) } : {};
   const midia = { imagens };
   if (produto?.midia?.video) midia.video = produto.midia.video;
   return midia;

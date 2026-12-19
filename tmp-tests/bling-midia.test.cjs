@@ -7,10 +7,17 @@ const path = require('node:path');
 const { midiaPreservada, paraPut, temFoto } = require('../services/blingMidia.cjs');
 const { createNcmAuto } = require('../services/ncmAuto.cjs');
 
-test('internas voltam como imagensURL; externas ficam; vídeo fica', () => {
+test('internas e externas são preservadas em imagensURL; vídeo fica', () => {
   const m = midiaPreservada({ midia: { video: { url: 'v' }, imagens: { internas: [{ link: 'https://s3/a.jpg' }], externas: [{ link: 'https://i/b.png' }], imagensURL: [] } } });
-  assert.deepEqual(m, { imagens: { externas: [{ link: 'https://i/b.png' }], imagensURL: [{ link: 'https://s3/a.jpg' }] }, video: { url: 'v' } });
+  assert.deepEqual(m, { imagens: { imagensURL: [{ link: 'https://i/b.png' }, { link: 'https://s3/a.jpg' }] }, video: { url: 'v' } });
   assert.deepEqual(midiaPreservada({}), { imagens: {} });
+});
+test('links externos de fotos migradas são reenviados sem duplicatas no pai e na variação', () => {
+  const link = 'https://api.xiaomipetrolina.com.br/images/products/sku/foto.png';
+  const p = { id: 1, midia: { imagens: { externas: [{ link }], imagensURL: [{ link }] } }, variacoes: [{ id: 2, midia: { imagens: { externas: [{ link: 'https://cdn.example/v.jpg' }] } } }] };
+  const payload = paraPut(p, { tributacao: { ncm: '1' } });
+  assert.deepEqual(payload.midia.imagens, { imagensURL: [{ link }] });
+  assert.deepEqual(payload.variacoes[0].midia.imagens, { imagensURL: [{ link: 'https://cdn.example/v.jpg' }] });
 });
 test('paraPut: sem estoque, mídia preservada no pai e nas variações; extra.midia manda', () => {
   const d = { id: 1, estoque: { minimo: 0 }, midia: { imagens: { internas: [{ link: 'https://s3/p.jpg' }] } }, variacoes: [{ id: 2, estoque: {}, midia: { imagens: { internas: [{ link: 'https://s3/v.jpg' }] } } }] };

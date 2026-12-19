@@ -1,3 +1,7 @@
+## v1.2.1271-bling-links — 2026-12-19
+- Atualizações de produtos e variações do Bling preservam as imagens externas no campo gravável imagensURL.
+- Links duplicados são removidos, mantendo vídeo e imagens internas existentes.
+
 ## v1.2.1270-precos-por-site-ml — 2026-12-19 (site + API + painel 1.134.1)
 - Itens em acompanhamento separados por site (Mercado Livre, Shopee, Amazon, AliExpress, outras), cada bloco com o número de itens e o menor valor final.
 - Mercado Livre: link de catálogo sem vencedor agora tenta o anúncio do link; o ML não libera para o sistema o preço de anúncio de outro vendedor (403), então o card mostra isso claramente, com foto e nome do catálogo.
