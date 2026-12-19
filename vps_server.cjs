@@ -11688,8 +11688,7 @@ async function handleBlingApiVps(request, reply) {
       if (cest !== undefined) tributacaoNova.cest = cest || null;
       if (origem !== undefined) tributacaoNova.origem = origem;
 
-      const payload = { ...produto, tributacao: tributacaoNova };
-      delete payload.estoque;
+      const payload = require('./services/blingMidia.cjs').paraPut(produto, { tributacao: tributacaoNova });
 
       const updateResponse = await fetch(`https://api.bling.com.br/Api/v3/produtos/${encodedId}`, {
         method: 'PUT',
@@ -11750,15 +11749,13 @@ async function handleBlingApiVps(request, reply) {
         }
 
         const produto = productBody.json?.data || {};
-        const payload = {
-          ...produto,
+        const payload = require('./services/blingMidia.cjs').paraPut(produto, {
           pesoBruto: updateData.pesoBruto !== undefined ? updateData.pesoBruto : produto.pesoBruto,
           dimensoes: {
             ...(produto.dimensoes || {}),
             ...(updateData.dimensoes || {}),
           },
-        };
-        delete payload.estoque;
+        });
 
         const updateResponse = await fetch(`https://api.bling.com.br/Api/v3/produtos/${encodedId}`, {
           method: 'PUT',

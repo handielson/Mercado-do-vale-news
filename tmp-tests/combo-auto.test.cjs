@@ -135,7 +135,7 @@ test('combos-familia-v1: cor nova entra como variação do pai que já existe (B
   let put = null;
   const bling = {
     get: async (path) => {
-      if (path === 'produtos/100') return { status: 200, json: { data: { id: 100, variacoes: [{ id: 200, codigo: 'CB3-X-PR' }] } } };
+      if (path === 'produtos/100') return { status: 200, json: { data: { id: 100, midia: { imagens: { externas: [{ link: 'https://cdn.example/pai.jpg' }] } }, variacoes: [{ id: 200, codigo: 'CB3-X-PR' }] } } };
       const id = Number(path.split('/')[1]);
       return { status: 200, json: { data: { id, codigo: `c${id}`, nome: 'x', formato: 'E', estrutura: { tipoEstoque: 'V' } } } };
     },
@@ -147,6 +147,7 @@ test('combos-familia-v1: cor nova entra como variação do pai que já existe (B
   assert.equal(r.familia, 'ok');
   assert.equal(put.path, 'produtos/100');
   assert.equal(put.body.formato, 'V');
+  assert.deepEqual(put.body.midia.imagens, { imagensURL: [{ link: 'https://cdn.example/pai.jpg' }] });
   assert.deepEqual(put.body.variacoes.map((v) => [v.id, v.variacao.nome]), [[200, 'Cor:Preto'], [300, 'Cor:Azul']]);
   assert.deepEqual(updates.map((u) => [u[0], u[1], JSON.parse(u[2]).color, u[3]]), [['pai', '100', 'Preto', 'i1'], ['pai', '100', 'Azul', 'n1']]);
 });

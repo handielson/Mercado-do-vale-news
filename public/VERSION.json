@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1271-bling-links",
+  "version": "v1.2.1272-bling-links-todas-rotas",
   "date": "2026-12-19",
-  "status": "publicada",
+  "status": "preparada",
   "branch": "main",
-  "tag": "v1.2.1271-bling-links",
-  "release_vps": "/var/www/mdv-site/releases/20261219-183309-bling-links",
+  "tag": "v1.2.1272-bling-links-todas-rotas",
+  "release_vps": "/var/www/mdv-site/releases/20261219-184422-bling-links-todas-rotas",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Preserva fotos externas do Bling nas atualizações, usando o campo gravável imagensURL.",
+  "summary": "Preserva links de fotos em alterações fiscais, de dimensões, plantão de peso e agrupamento de combos.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -235,9 +235,9 @@
     ]
   },
   "api_release": {
-    "status": "publicada",
+    "status": "preparada",
     "service": "mdv-api",
-    "note": "Deploy seletivo --ncm-auto-only, backup /var/www/mdv-api/backups/ncm-auto-1797705265000; /status ok, mysql.ok=true."
+    "note": "Deploy seletivo --bling-links-only"
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,

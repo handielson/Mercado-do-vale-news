@@ -1,3 +1,6 @@
+## v1.2.1272-bling-links-todas-rotas — 2026-12-19
+- As rotas fiscal e de dimensões e o plantão de peso passam pelo preservador de mídia do Bling. A expansão de uma família de combos preserva a mídia própria do pai.
+
 ## v1.2.1271-bling-links — 2026-12-19
 - Atualizações de produtos e variações do Bling preservam as imagens externas no campo gravável imagensURL.
 - Links duplicados são removidos, mantendo vídeo e imagens internas existentes.

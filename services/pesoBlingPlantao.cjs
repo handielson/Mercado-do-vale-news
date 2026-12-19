@@ -1,4 +1,5 @@
 'use strict';
+const { paraPut } = require('./blingMidia.cjs');
 
 // peso-plantao-v1 (11/12/2026). Dono: "deixe um agente de plantão para quando eu colocar o peso no Bling ele já ajustar onde deve ajustar".
 // A cada 20 min: produtos do MdV sem peso e ligados ao Bling → lê o produto no Bling; com peso bruto, grava no MdV (weight_kg) e,
@@ -40,7 +41,7 @@ function createPesoPlantao({ pool, getToken, alert, fetchImpl = globalThis.fetch
         await pool.query('UPDATE products SET weight_kg = ? WHERE bling_id = ? AND (weight_kg IS NULL OR weight_kg <= 0)', [bruto, r.bling_id]);
         let liquido = false;
         if (!(Number(d.pesoLiquido) > 0)) {
-          const corpo = { ...d, pesoLiquido: bruto }; delete corpo.estoque;
+          const corpo = paraPut(d, { pesoLiquido: bruto });
           await espera(pausaMs);
           const u = await bling(token, 'PUT', r.bling_id, corpo);
           liquido = !!u.ok;

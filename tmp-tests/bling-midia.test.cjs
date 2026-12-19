@@ -48,3 +48,13 @@ test('repor-fotos: só quem está sem foto no Bling, com a 1ª foto do MdV, pais
   assert.equal(r.itens.find((x) => x.sku === 'C1').pulado, 'já tem foto no Bling');
   assert.equal(r.itens.find((x) => x.sku === 'S1').pulado, 'sem ligação com o Bling');
 });
+
+test('rotas fiscal e dimensões e patch de produção usam a preservação de mídia', () => {
+  const { patch } = require('../scripts/deploy-bling-links.cjs');
+  for (const name of ['vps_server.js', 'vps_server.cjs']) {
+    const source = fs.readFileSync(path.join(__dirname, '..', name), 'utf8').replace(/\r\n/g, '\n');
+    assert.match(source, /blingMidia\.cjs'\)\.paraPut\(produto, \{ tributacao: tributacaoNova \}\)/);
+    assert.match(source, /blingMidia\.cjs'\)\.paraPut\(produto, \{\s*pesoBruto: updateData\.pesoBruto/);
+    assert.equal(patch(source), source);
+  }
+});

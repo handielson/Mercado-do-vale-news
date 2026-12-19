@@ -10,12 +10,13 @@ test('com peso bruto no Bling: grava no MdV, completa o líquido e avisa no Resu
     if (/^UPDATE products SET weight_kg/.test(sql)) { upd.push(p); return [{}]; }
     throw new Error(sql);
   } };
-  const dados = { 1: { id: 1, pesoBruto: 0.157, pesoLiquido: 0, estoque: { x: 1 }, nome: 'Controle' }, 2: { id: 2, pesoBruto: 0 }, 3: { id: 3, pesoBruto: 0.2, pesoLiquido: 0.2 } };
+  const dados = { 1: { id: 1, pesoBruto: 0.157, pesoLiquido: 0, estoque: { x: 1 }, nome: 'Controle', midia: { imagens: { externas: [{ link: 'https://cdn.example/controle.jpg' }] } } }, 2: { id: 2, pesoBruto: 0 }, 3: { id: 3, pesoBruto: 0.2, pesoLiquido: 0.2 } };
   const fetchImpl = async (url, op) => { const id = url.split('/').pop(); if (op.method === 'PUT') { puts.push(JSON.parse(op.body)); return { ok: true, status: 200 }; } return { ok: true, status: 200, json: async () => ({ data: dados[id] }) }; };
   const p = createPesoPlantao({ pool, getToken: async () => 't', fetchImpl, pausaMs: 0, alert: async (b) => avisos.push(b), logger: { warn() {} } });
   const r = await p.rodada();
   assert.deepEqual(upd, [[0.157, '1'], [0.2, '3']]);
   assert.equal(puts.length, 1); assert.equal(puts[0].pesoLiquido, 0.157); assert.equal(puts[0].estoque, undefined, 'não manda o estoque');
+  assert.deepEqual(puts[0].midia.imagens, { imagensURL: [{ link: 'https://cdn.example/controle.jpg' }] });
   assert.deepEqual(r.feitos.map((f) => f.sku), ['FBG-1', 'X']);
   assert.equal(avisos[0].grupo, 'resultados'); assert.match(avisos[0].text, /FBG-1: 0,157 kg \(e o líquido no Bling\)/);
 });

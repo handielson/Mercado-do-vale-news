@@ -15,8 +15,9 @@ for (const file of ['vps_server.js', 'vps_server.cjs']) {
   assert.match(source, /for \(const blingId of blingIds\)/, `${file} must update dimensions for each requested Bling product`);
   assert.match(source, /pesoBruto[\s\S]*updateData\.pesoBruto[\s\S]*dimensoes[\s\S]*updateData\.dimensoes/, `${file} must merge dimension fields into current Bling product`);
 
-  assert.match(source, /delete payload\.estoque/, `${file} must remove readonly estoque before sending Bling product updates`);
-  assert.match(source, /method: 'PUT'[\s\S]*https:\/\/www\.bling\.com\.br\/Api\/v3\/produtos\/\$\{/, `${file} must PUT merged product payloads back to Bling`);
+  assert.match(source, /blingMidia\.cjs'\)\.paraPut\(produto, \{ tributacao: tributacaoNova \}\)/, `${file} must preserve photos and omit read-only stock in fiscal updates`);
+  assert.match(source, /blingMidia\.cjs'\)\.paraPut\(produto, \{\s*pesoBruto: updateData\.pesoBruto/, `${file} must preserve photos and omit read-only stock in dimensions updates`);
+  assert.match(source, /https:\/\/api\.bling\.com\.br\/Api\/v3\/produtos\/\$\{encodedId\}[\s\S]*?method: 'PUT'/, `${file} must PUT merged product payloads back to Bling`);
   assert.match(source, /getBlingProductDetailAuthHeaderVps\(request\)/, `${file} must support stored Bling token fallback for product updates`);
   assert.match(source, /buildCopyableDebug\('bling-product-update'/, `${file} must return copyable debug details for product update failures`);
   assert.match(source, /product-update-fiscal\|product-update-dimensions/, `${file} must list product update resources as migrated`);

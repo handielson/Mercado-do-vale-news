@@ -1058,6 +1058,14 @@ async function main() {
   }
   // kits-auto-v1: sugestões de kit (GET /agent/monitor/kits/sugestoes, só leitura) para a rotina de kits do painel do CCE
   // ncm-auto-v1 (09/12/2026): NCM de película/capa fora do tipo corrigido no Bling e no MdV
+  if (process.argv.includes('--bling-links-only') || process.argv.includes('--bling-links-check')) {
+    await require('./scripts/deploy-bling-links.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--bling-links-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--ncm-auto-only') || process.argv.includes('--ncm-auto-check')) {
     await require('./scripts/deploy-ncm-auto.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--ncm-auto-check'),

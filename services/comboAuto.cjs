@@ -12,7 +12,7 @@
 //   o combo (offer_type 'product_combo', o mesmo da importação de kit de vários produtos do Bling; product_combos com cada item × 1).
 //   Estoque do combo = o menor dos itens (comboStockSql do server). Só com a aprovação do dono registrada; trava de segurança de 50 por
 //   dia; repetir não duplica (adota o do Bling com a mesma composição); nunca apaga nada no Bling.
-const { midiaPreservada } = require('./blingMidia.cjs'); // bling-midia-v1
+const { midiaPreservada, temFoto } = require('./blingMidia.cjs'); // bling-midia-v1
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -279,9 +279,10 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     let paiBling = pai ? String(pai.bling_id) : null;
     if (paiBling) {
       const atual = await blingGet(`produtos/${encodeURIComponent(paiBling)}`);
+      if (atual.status !== 200 || !atual.json?.data?.id) throw new Error(`não li o pai ${pai.sku} no Bling`);
       const fora = (atual.json?.data?.variacoes || []).filter((v) => !filhos.some((f) => String(f.id) === String(v.id)));
       if (fora.length) throw new Error(`o pai ${pai.sku} no Bling tem variação fora do MdV: ${fora.map((v) => v.codigo).join(', ')}`); // sem ela o PUT apagaria
-      const r = await bling.put(`produtos/${encodeURIComponent(paiBling)}`, { ...corpoPai, codigo: pai.sku, variacoes: filhos });
+      const r = await bling.put(`produtos/${encodeURIComponent(paiBling)}`, { ...corpoPai, ...(temFoto(atual.json.data) ? { midia: midiaPreservada(atual.json.data) } : {}), codigo: pai.sku, variacoes: filhos });
       if (!(r && r.status === 200)) throw new Error(`o Bling recusou a cor nova no pai: ${motivoBling(r)}`);
     } else {
       const codigo = txt(`${String(k.sku).split('-').slice(0, 2).join('-')}-F${slugify(base).replace(/-/g, '').slice(-8).toUpperCase()}`, 60);
