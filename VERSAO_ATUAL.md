@@ -1,3 +1,6 @@
+## v1.2.1276-bancada-locais — 2026-12-20
+- Quando há baixas simultâneas, a Bancada exibe todos os locais da última saída.
+
 ## v1.2.1275-bancada-local — 2026-12-20
 - A Bancada pode consultar a origem da última saída de estoque quando não há saldo disponível. A distribuição padrão permanece inalterada.
 
