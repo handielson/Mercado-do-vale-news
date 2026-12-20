@@ -1,3 +1,6 @@
+## v1.2.1275-bancada-local — 2026-12-20
+- A Bancada pode consultar a origem da última saída de estoque quando não há saldo disponível. A distribuição padrão permanece inalterada.
+
 ## v1.2.1274-bancada-etiqueta — 2026-12-20
 - A consulta administrativa de vendas aceita packing_codes=1 para retornar o código de conferência registrado na impressão. A consulta padrão permanece inalterada.
 
