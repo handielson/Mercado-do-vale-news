@@ -144,3 +144,25 @@ test('Bancada usa o código registrado inclusive em colisão, isolando lojas', a
   const result = await store.listSales({packingCodes:true});
   assert.deepEqual(result.sales.map(s=>s.packing_code),['SM 10000',undefined,'ML 00999']);
 });
+
+test('Bancada separa impressão de envio, erros, pacotes parciais e falta de confirmação', async () => {
+  const pool=fakePool(), query=pool.query.bind(pool);
+  pool.query=async (sql,params)=>{
+    if(sql.includes('SELECT channel, connection_id, sale_json')) return [[
+      ...['A','B','C'].map(external_id=>({channel:'shopee',connection_id:'primary',sale_json:JSON.stringify({external_id,status:'PROCESSED'})})),
+      ...['1','2','3','4'].map(external_id=>({channel:'tiktok',sale_json:JSON.stringify({external_id,status:'AWAITING_COLLECTION'})})),
+      {channel:'mercado_livre',sale_json:JSON.stringify({external_id:'5',status:'paid',details:{shipment_id:'55'}})}
+    ]];
+    if(sql.includes('FROM marketplace_group_sent')) return [[{ref:'print:shopee:primary:A:printed',ok:1},{ref:'print:shopee:primary:B:err:x',ok:0}]];
+    if(sql.includes('FROM tiktok_shop_print_jobs')) return [[
+      {ref:'1',label_printed_at:'2026-12-20'}, {ref:'2',last_error:'paper'},
+      {ref:'3',label_printed_at:'2026-12-20'},{ref:'3',status:'ready'}]];
+    if(sql.includes('FROM mercado_livre_print_jobs')) return [[{ref:'55',label_printed_at:'2026-12-20',last_error:'summary'}]];
+    return query(sql,params);
+  };
+  const store=createMarketplaceSalesStore({pool,listSources:async()=>[]});
+  assert.ok((await store.listSales()).sales.every(s=>!s.label_state));
+  const {sales}=await store.listSales({packingLive:true});
+  assert.deepEqual(sales.map(s=>s.label_state),['printed','error','unknown','printed','error','partial','pending','printed']);
+  assert.equal(sales[4].label_reason,'Verificar papel');
+});

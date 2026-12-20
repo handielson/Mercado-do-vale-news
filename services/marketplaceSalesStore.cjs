@@ -200,7 +200,61 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
     }
   }
 
-  async function listSales({ packingCodes = false, startDate = '', endDate = '', changedSince = '', limit = cfg.readLimit } = {}) {
+  async function packingLabels(sales) {
+    const candidates = sales.filter(s => /^(PAID|CONFIRMED|READY_TO_SHIP|AWAITING_SHIPMENT|TO_SHIP|PROCESSING|PACKING|PROCESSED|LABEL_CREATED|SHIPPING_LABEL_CREATED|SHIPPING_DOCUMENT_CREATED|AWAITING_COLLECTION|AWAITING_PICKUP|PICKUP_PENDING|READY_FOR_PICKUP|READY_FOR_COLLECTION|READY_TO_SEND)$/i.test(s.status));
+    const shopee = candidates.filter(s => s.source_channel === 'shopee');
+    const index = new Map(shopee.map(s => ['print:shopee:' + s.connection_id + ':' + s.external_id, s]));
+    if (index.size) {
+      const [events] = await pool.query("SELECT ref,ok FROM marketplace_group_sent WHERE kind='print' AND ref LIKE 'print:shopee:%' AND sent_at >= NOW() - INTERVAL 31 DAY ORDER BY sent_at ASC");
+      for (const sale of shopee) sale.label_state = 'unknown';
+      for (const e of events) {
+        const sale = index.get(e.ref.split(':').slice(0,4).join(':'));
+        if (!sale) continue;
+        if (e.ref.endsWith(':printed') && Number(e.ok)) sale.label_state = 'printed';
+        else if (e.ref.includes(':err:')) sale.label_state = 'error';
+      }
+    }
+    for (const channel of ['mercado_livre','tiktok']) {
+      const ml = channel === 'mercado_livre';
+      const group = candidates.filter(s => s.source_channel === channel);
+      if (!group.length) continue;
+      const ids = [...new Set(group.map(s => String(ml ? s.details?.shipment_id || '' : s.external_id)).filter(Boolean))];
+      const byId = new Map();
+      if (ids.length) {
+        const key = ml ? 'shipment_id' : 'order_id';
+        const table = ml ? 'mercado_livre_print_jobs' : 'tiktok_shop_print_jobs';
+        const [jobs] = await pool.query(`SELECT ${key} AS ref, label_printed_at,status,last_error FROM ${table} WHERE ${key} IN (?)`, [ids]);
+        for (const job of jobs) {
+          const id = String(job.ref);
+          if (!byId.has(id)) byId.set(id, []);
+          byId.get(id).push(job);
+        }
+      }
+      for (const sale of group) {
+        const jobs = byId.get(String(ml ? sale.details?.shipment_id : sale.external_id)) || [];
+        const missing = jobs.filter(j => !j.label_printed_at);
+        const failed = missing.find(j => j.status === 'intervention' || j.last_error);
+        if (failed) {
+          sale.label_state = 'error';
+          const msg = String(failed.last_error || '');
+          sale.label_reason = /offline|desconect|conexão/i.test(msg) ? 'Impressora sem conexão'
+            : /papel|paper/i.test(msg) ? 'Verificar papel'
+            : /nota fiscal|invoice|fiscal/i.test(msg) ? 'Verificar nota fiscal'
+            : /timeout|timed out/i.test(msg) ? 'Tempo de espera esgotado' : 'Verificar fila de impressão';
+        } else if (jobs.length && !missing.length) sale.label_state = 'printed';
+        else if (missing.length < jobs.length) sale.label_state = 'partial';
+        else sale.label_state = 'pending';
+      }
+    }
+  }
+
+  async function cacheTikTok(sale) {
+    if (sale?.channel !== 'tiktok' || !normalizeSale(sale)) return;
+    await ensureTables();
+    return upsertSales({channel:'tiktok'},[sale],toMysqlDate(now()));
+  }
+
+  async function listSales({ packingLive = false, packingCodes = false, startDate = '', endDate = '', changedSince = '', limit = cfg.readLimit } = {}) {
     await ensureTables();
     const where = [];
     const params = [];
@@ -238,6 +292,10 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
         last_error_at: fromMysqlDate(state?.last_error_at)?.toISOString() || null,
       });
     }
+    if (packingLive) {
+      try { await packingLabels(sales); }
+      catch (e) { logger.warn?.('Consulta de etiquetas indisponível',e.code); }
+    }
     if (packingCodes) {
       try { await attachPackingCodes(sales); }
       catch (e) { logger.warn?.('Códigos de separação indisponíveis', e.code); }
@@ -245,7 +303,7 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
     return { sales, server_time: fromMysqlDate(serverTime).toISOString(), sources: status, syncing: Boolean(syncAllPromise) };
   }
 
-  return { ensureTables, syncSource, syncAll, syncInBackgroundIfStale, listSales, sourceKey };
+  return { cacheTikTok, ensureTables, syncSource, syncAll, syncInBackgroundIfStale, listSales, sourceKey };
 }
 
 module.exports = { createMarketplaceSalesStore, toMysqlDate, fromMysqlDate, DEFAULTS };
