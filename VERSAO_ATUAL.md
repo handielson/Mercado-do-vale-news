@@ -1,3 +1,6 @@
+## v1.2.1277-bancada-impressoes — 2026-12-20
+- A Bancada consulta a impressão de etiquetas por pedido. A notificação de venda do TikTok atualiza o cache após consultar o pedido no canal.
+
 ## v1.2.1276-bancada-locais — 2026-12-20
 - Quando há baixas simultâneas, a Bancada exibe todos os locais da última saída.
 

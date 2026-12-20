@@ -8278,6 +8278,7 @@ async function replayTikTokAuthoritativeStockAfterRestockVps(sale) {
 async function recordMobileTikTokSaleVps(orderId) {
   const order = await loadTikTokShopOrderForStockVps(orderId);
   const sale = order ? normalizeMobileTikTokOrderVps(order) : null;
+  if (sale) void marketplaceSalesStoreVps.cacheTikTok(sale).catch(e => console.warn('[bancada-tiktok]', e.code));
   if (!sale) return null;
   if (tiktokOrderRestoresMarketplaceInventoryVps(sale.status)) {
     if (/CANCEL/i.test(String(sale.status || ''))) {
@@ -14077,6 +14078,7 @@ fastify.get('/admin/marketplace-sales', { preHandler: requireAdminBearerToken },
   try {
     marketplaceSalesStoreVps.syncInBackgroundIfStale();
     const result = await marketplaceSalesStoreVps.listSales({
+      packingLive: request.query?.packing_live === '1',
       packingCodes: request.query?.packing_codes === '1',
       startDate: String(request.query?.start_date || '').trim(),
       endDate: String(request.query?.end_date || '').trim(),

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1276-bancada-locais",
+  "version": "v1.2.1277-bancada-impressoes",
   "date": "2026-12-20",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1276-bancada-locais",
+  "tag": "v1.2.1277-bancada-impressoes",
   "release_vps": "/var/www/mdv-site/releases/20261219-163435-v1273-avisos-limpar",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Quando há baixas simultâneas, a Bancada exibe todos os locais da última saída.",
+  "summary": "A Bancada consulta a impressão de etiquetas por pedido. A notificação de venda do TikTok atualiza o cache após consultar o pedido no canal.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
