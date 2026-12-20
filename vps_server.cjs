@@ -27421,6 +27421,22 @@ fastify.get('/stock-locations/products/:productId/distribution', { preHandler: r
     WHERE psl.product_id = ?
     ORDER BY psl.quantity DESC, sd.is_default DESC, sd.name ASC, sl.is_default DESC, sl.name ASC
   `, [req.params.productId]);
+  // bancada-last-exit-v1
+  if (req.query?.last_exit === '1') {
+    const locations = rows.map(mapProductStockLocation);
+    if (locations.some(row => row.quantity > row.reserved_quantity)) return { locations, last_exit: null };
+    const [outgoing] = await pool.query(`
+      SELECT sd.name AS deposit, sl.name AS location
+      FROM stock_location_movements m
+      LEFT JOIN stock_locations sl ON sl.id = m.from_location_id
+      LEFT JOIN stock_deposits sd ON sd.id = m.from_deposit_id
+      WHERE m.product_id = ? AND m.from_location_id IS NOT NULL
+        AND m.new_from_quantity < m.previous_from_quantity
+        AND m.movement_type IN ('sale','sync','adjustment','write_off')
+      ORDER BY m.created_at DESC, m.id DESC LIMIT 1
+    `, [req.params.productId]);
+    return { locations, last_exit: outgoing[0] || null };
+  }
   return rows.map(mapProductStockLocation);
 });
 
