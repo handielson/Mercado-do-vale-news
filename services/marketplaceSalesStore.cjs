@@ -176,7 +176,31 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
     return true;
   }
 
-  async function listSales({ startDate = '', endDate = '', changedSince = '', limit = cfg.readLimit } = {}) {
+  async function attachPackingCodes(sales) {
+    const refs = new Map();
+    for (const sale of sales) {
+      const channel = { mercado_livre: 'mercado-livre', shopee: 'shopee', tiktok: 'tiktok' }[sale.source_channel];
+      if (!channel || !sale.external_id) continue;
+      refs.set(sale, channel + ':' + sale.external_id);
+    }
+    const keys = [...new Set(refs.values())];
+    const codes = new Map();
+    for (let i = 0; i < keys.length; i += 500) {
+      const batch = keys.slice(i, i + 500);
+      const [rows] = await pool.query(
+        'SELECT ref, codigo FROM marketplace_group_codigo WHERE ref IN (' + batch.map(() => '?').join(',') + ')', batch);
+      for (const row of rows) codes.set(row.ref, row.codigo);
+    }
+    for (const [sale, ref] of refs) {
+      const prefix = sale.source_channel === 'shopee'
+        ? (!sale.connection_id || sale.connection_id === 'primary' ? 'SM' : 'SG')
+        : sale.source_channel === 'tiktok' ? 'TK' : 'ML';
+      const code = codes.get(ref);
+      if (typeof code === 'string' && code.startsWith(prefix + ' ')) sale.packing_code = code;
+    }
+  }
+
+  async function listSales({ packingCodes = false, startDate = '', endDate = '', changedSince = '', limit = cfg.readLimit } = {}) {
     await ensureTables();
     const where = [];
     const params = [];
@@ -213,6 +237,10 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
         last_error: state?.last_error || null,
         last_error_at: fromMysqlDate(state?.last_error_at)?.toISOString() || null,
       });
+    }
+    if (packingCodes) {
+      try { await attachPackingCodes(sales); }
+      catch (e) { logger.warn?.('Códigos de separação indisponíveis', e.code); }
     }
     return { sales, server_time: fromMysqlDate(serverTime).toISOString(), sources: status, syncing: Boolean(syncAllPromise) };
   }

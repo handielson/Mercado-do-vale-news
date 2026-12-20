@@ -120,3 +120,27 @@ test('SQL real (opcional)', { skip: !process.env.MDV_MYSQL_TEST_URL }, async () 
     await pool.end();
   }
 });
+
+test('Bancada usa o código registrado inclusive em colisão, isolando lojas', async () => {
+  const pool = fakePool();
+  const query = pool.query.bind(pool);
+  let requests = 0;
+  pool.query = async (sql, params) => {
+    if (sql.includes('SELECT channel, connection_id, sale_json')) return [[
+      {channel:'shopee', connection_id:'primary', sale_json:'{"external_id":"110000"}'},
+      {channel:'shopee', connection_id:'secondary', sale_json:'{"external_id":"110000"}'},
+      {channel:'mercado_livre', sale_json:'{"external_id":"001"}'}
+    ]];
+    if (sql.includes('FROM marketplace_group_codigo')) {
+      requests++;
+      assert.deepEqual(params, ['shopee:110000','mercado-livre:001']);
+      return [[{ref:'shopee:110000',codigo:'SM 10000'}, {ref:'mercado-livre:001',codigo:'ML 00999'}]];
+    }
+    return query(sql, params);
+  };
+  const store = createMarketplaceSalesStore({pool,listSources:async()=>[]});
+  await store.listSales();
+  assert.equal(requests,0);
+  const result = await store.listSales({packingCodes:true});
+  assert.deepEqual(result.sales.map(s=>s.packing_code),['SM 10000',undefined,'ML 00999']);
+});
