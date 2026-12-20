@@ -1,3 +1,6 @@
+## v1.2.1274-bancada-etiqueta — 2026-12-20
+- A consulta administrativa de vendas aceita packing_codes=1 para retornar o código de conferência registrado na impressão. A consulta padrão permanece inalterada.
+
 ## v1.2.1273-avisos-limpar-todas — 2026-12-19
 - Avisos de "Nova venda" no Admin: com 2 ou mais avisos aparece o botão "Limpar todas (N)" no topo, que fecha todos de uma vez.
 

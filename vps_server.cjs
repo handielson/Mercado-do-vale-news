@@ -14077,6 +14077,7 @@ fastify.get('/admin/marketplace-sales', { preHandler: requireAdminBearerToken },
   try {
     marketplaceSalesStoreVps.syncInBackgroundIfStale();
     const result = await marketplaceSalesStoreVps.listSales({
+      packingCodes: request.query?.packing_codes === '1',
       startDate: String(request.query?.start_date || '').trim(),
       endDate: String(request.query?.end_date || '').trim(),
       changedSince: String(request.query?.changed_since || '').trim(),
