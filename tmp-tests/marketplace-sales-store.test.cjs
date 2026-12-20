@@ -153,9 +153,9 @@ test('Bancada separa impressão de envio, erros, pacotes parciais e falta de con
       ...['1','2','3','4'].map(external_id=>({channel:'tiktok',sale_json:JSON.stringify({external_id,status:'AWAITING_COLLECTION'})})),
       {channel:'mercado_livre',sale_json:JSON.stringify({external_id:'5',status:'paid',details:{shipment_id:'55'}})}
     ]];
-    if(sql.includes('FROM marketplace_group_sent')) return [[{ref:'print:shopee:primary:A:printed',ok:1},{ref:'print:shopee:primary:B:err:x',ok:0}]];
+    if(sql.includes('FROM marketplace_group_sent')) return [[{ref:'print:shopee:primary:A:printed',ok:1,printed_epoch:1700000000},{ref:'print:shopee:primary:B:err:x',ok:0}]];
     if(sql.includes('FROM tiktok_shop_print_jobs')) return [[
-      {ref:'1',label_printed_at:'2026-12-20'}, {ref:'2',last_error:'paper'},
+      {ref:'1',label_printed_at:'2026-12-20',printed_epoch:1700000002},{ref:'1',label_printed_at:'2026-12-20',printed_epoch:1700000001}, {ref:'2',last_error:'paper'},
       {ref:'3',label_printed_at:'2026-12-20'},{ref:'3',status:'ready'}]];
     if(sql.includes('FROM mercado_livre_print_jobs')) return [[{ref:'55',label_printed_at:'2026-12-20',last_error:'summary'}]];
     return query(sql,params);
@@ -164,5 +164,8 @@ test('Bancada separa impressão de envio, erros, pacotes parciais e falta de con
   assert.ok((await store.listSales()).sales.every(s=>!s.label_state));
   const {sales}=await store.listSales({packingLive:true});
   assert.deepEqual(sales.map(s=>s.label_state),['printed','error','unknown','printed','error','partial','pending','printed']);
+  assert.equal(Date.parse(sales[0].label_printed_at),1700000000000);
+  assert.equal(Date.parse(sales[3].label_printed_at),1700000002000);
+  assert.equal(sales[5].label_printed_at,undefined);
   assert.equal(sales[4].label_reason,'Verificar papel');
 });

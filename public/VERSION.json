@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1277-bancada-impressoes",
+  "version": "v1.2.1278-ordem-etiquetas",
   "date": "2026-12-20",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1277-bancada-impressoes",
+  "tag": "v1.2.1278-ordem-etiquetas",
   "release_vps": "/var/www/mdv-site/releases/20261219-163435-v1273-avisos-limpar",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "A Bancada consulta a impressão de etiquetas por pedido. A notificação de venda do TikTok atualiza o cache após consultar o pedido no canal.",
+  "summary": "A consulta da Bancada informa a data e a hora da confirmação da impressão, separadas da data da venda.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

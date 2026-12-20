@@ -205,13 +205,16 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
     const shopee = candidates.filter(s => s.source_channel === 'shopee');
     const index = new Map(shopee.map(s => ['print:shopee:' + s.connection_id + ':' + s.external_id, s]));
     if (index.size) {
-      const [events] = await pool.query("SELECT ref,ok FROM marketplace_group_sent WHERE kind='print' AND ref LIKE 'print:shopee:%' AND sent_at >= NOW() - INTERVAL 31 DAY ORDER BY sent_at ASC");
+      const [events] = await pool.query("SELECT ref,ok,UNIX_TIMESTAMP(sent_at) AS printed_epoch FROM marketplace_group_sent WHERE kind='print' AND ref LIKE 'print:shopee:%' AND sent_at >= NOW() - INTERVAL 31 DAY ORDER BY sent_at ASC");
       for (const sale of shopee) sale.label_state = 'unknown';
       for (const e of events) {
         const sale = index.get(e.ref.split(':').slice(0,4).join(':'));
         if (!sale) continue;
-        if (e.ref.endsWith(':printed') && Number(e.ok)) sale.label_state = 'printed';
-        else if (e.ref.includes(':err:')) sale.label_state = 'error';
+        if (e.ref.endsWith(':printed') && Number(e.ok)) {
+          sale.label_state = 'printed';
+          if (Number(e.printed_epoch) > 0) sale.label_printed_at = new Date(Number(e.printed_epoch) * 1000).toISOString();
+        }
+        else if (e.ref.includes(':err:') && sale.label_state !== 'printed') sale.label_state = 'error';
       }
     }
     for (const channel of ['mercado_livre','tiktok']) {
@@ -223,7 +226,7 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
       if (ids.length) {
         const key = ml ? 'shipment_id' : 'order_id';
         const table = ml ? 'mercado_livre_print_jobs' : 'tiktok_shop_print_jobs';
-        const [jobs] = await pool.query(`SELECT ${key} AS ref, label_printed_at,status,last_error FROM ${table} WHERE ${key} IN (?)`, [ids]);
+        const [jobs] = await pool.query(`SELECT ${key} AS ref, label_printed_at,UNIX_TIMESTAMP(label_printed_at) AS printed_epoch,status,last_error FROM ${table} WHERE ${key} IN (?)`, [ids]);
         for (const job of jobs) {
           const id = String(job.ref);
           if (!byId.has(id)) byId.set(id, []);
@@ -241,7 +244,11 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
             : /papel|paper/i.test(msg) ? 'Verificar papel'
             : /nota fiscal|invoice|fiscal/i.test(msg) ? 'Verificar nota fiscal'
             : /timeout|timed out/i.test(msg) ? 'Tempo de espera esgotado' : 'Verificar fila de impressão';
-        } else if (jobs.length && !missing.length) sale.label_state = 'printed';
+        } else if (jobs.length && !missing.length) {
+          sale.label_state = 'printed';
+          const epochs = jobs.map(j => Number(j.printed_epoch));
+          if (epochs.every(n => n > 0)) sale.label_printed_at = new Date(Math.max(...epochs) * 1000).toISOString();
+        }
         else if (missing.length < jobs.length) sale.label_state = 'partial';
         else sale.label_state = 'pending';
       }
