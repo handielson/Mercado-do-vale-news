@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1275-bancada-local",
+  "version": "v1.2.1276-bancada-locais",
   "date": "2026-12-20",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1275-bancada-local",
+  "tag": "v1.2.1276-bancada-locais",
   "release_vps": "/var/www/mdv-site/releases/20261219-163435-v1273-avisos-limpar",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "A Bancada pode consultar a origem da última saída de estoque quando não há saldo disponível. A distribuição padrão permanece inalterada.",
+  "summary": "Quando há baixas simultâneas, a Bancada exibe todos os locais da última saída.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

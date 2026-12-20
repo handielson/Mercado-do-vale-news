@@ -27529,16 +27529,20 @@ fastify.get('/stock-locations/products/:productId/distribution', { preHandler: r
     const locations = rows.map(mapProductStockLocation);
     if (locations.some(row => row.quantity > row.reserved_quantity)) return { locations, last_exit: null };
     const [outgoing] = await pool.query(`
-      SELECT sd.name AS deposit, sl.name AS location
+      SELECT CASE WHEN COUNT(DISTINCT sd.id) = 1 THEN MAX(sd.name) END AS deposit,
+        GROUP_CONCAT(DISTINCT CASE WHEN sd.name IS NULL THEN sl.name ELSE CONCAT(sd.name, ' / ', sl.name) END
+          ORDER BY sl.name SEPARATOR ' ou ') AS addresses,
+        GROUP_CONCAT(DISTINCT sl.name ORDER BY sl.name SEPARATOR ' ou ') AS location
       FROM stock_location_movements m
       LEFT JOIN stock_locations sl ON sl.id = m.from_location_id
       LEFT JOIN stock_deposits sd ON sd.id = m.from_deposit_id
       WHERE m.product_id = ? AND m.from_location_id IS NOT NULL
         AND m.new_from_quantity < m.previous_from_quantity
         AND m.movement_type IN ('sale','sync','adjustment','write_off')
-      ORDER BY m.created_at DESC, m.id DESC LIMIT 1
+      GROUP BY m.created_at ORDER BY m.created_at DESC LIMIT 1
     `, [req.params.productId]);
-    return { locations, last_exit: outgoing[0] || null };
+    const last = outgoing[0];
+    return { locations, last_exit: last ? { deposit: last.deposit, location: last.deposit ? last.location : last.addresses } : null };
   }
   return rows.map(mapProductStockLocation);
 });
