@@ -1,3 +1,6 @@
+## v1.2.1278-ordem-etiquetas — 2026-12-20
+- A consulta da Bancada informa a data e a hora da confirmação da impressão, separadas da data da venda.
+
 ## v1.2.1277-bancada-impressoes — 2026-12-20
 - A Bancada consulta a impressão de etiquetas por pedido. A notificação de venda do TikTok atualiza o cache após consultar o pedido no canal.
 
