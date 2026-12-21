@@ -1,3 +1,7 @@
+## v1.2.1282-canva-variacoes — 2026-12-21
+- Fotos do Canva nas variações (canva-variacoes-v1): a Entrada manda à Vivi as variações ativas com a cor do cadastro; o painel (1.138.0) lê a cor de cada página e devolve as páginas de cada variação. A página 1 do design fica só no pai; cada variação recebe as páginas dela, a 1ª como principal. Sem certeza (cor que não é cor, páginas iguais), as variações não mudam e o dono recebe o aviso com as páginas.
+- A vigia do Canva também confere, de hora em hora por 3 dias, produto cadastrado/conferido sem fotos do Canva ou com variação sem foto (caso KA-611: design pronto antes do cadastro). Até 5 por rodada; achando o design, não reexporta.
+
 ## v1.2.1281-status-agente — 2026-12-21
 - Status do WhatsApp: com `STORY_WHATSAPP_VIA=agente` no .env da API, cada Story do WhatsApp vira tarefa na fila `whatsapp_status_agent_jobs` e o agente do servidor de casa posta pelo celular POCO (WhatsApp Business vinculado ao número da loja). Só fica "publicado" quando o agente confere em "Meu status"; se falhar, não repete (para não duplicar). Se o agente não pegar em 3 min, nada foi postado e a entrega tenta de novo. Rotas `/agent/monitor/status-wpp/fila` e `/resultado` (chave do monitor). Sem a variável, segue pelo WAHA.
 

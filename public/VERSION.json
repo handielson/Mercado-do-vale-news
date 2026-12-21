@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1281-status-agente",
+  "version": "v1.2.1282-canva-variacoes",
   "date": "2026-12-21",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1281-status-agente",
+  "tag": "v1.2.1282-canva-variacoes",
   "release_vps": "/var/www/mdv-site/releases/20261221-113109-v1279-stories-layout",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Status do WhatsApp pelo agente do servidor de casa: com STORY_WHATSAPP_VIA=agente, os Stories do WhatsApp saem pelo celular POCO do CCE (WhatsApp Business) e só ficam publicados quando o agente confere em \"Meu status\". WAHA desligado (sessão desvinculada pelo dono).",
+  "summary": "Fotos do Canva nas variações: o design com o SKU do pai manda a página 1 para o pai e as páginas de cada cor para a variação daquela cor (a 1ª é a principal); produto novo sem foto do Canva é conferido de hora em hora por 3 dias.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -117,6 +117,7 @@
     "kd750_anatel": "KD-750CIN: o Anatel na descrição do Bling (07853-17-05567) é de marca-passo Medtronic (suspenso); as homologações reais do KD-750 na Anatel estão suspensas.",
     "lote_1512_bling": "Lote 15/12: 10 produtos novos ativos no Bling (CBA-09, LEY-1564, LE-0239, JD-31, LE-535, LB-TWS33, CA38, LEY-181F, MSY-9999, KD-105C) e 23 itens fora do Bling; dono decide (regra: novo fica inativo até a conferência).",
     "payjoy_lembrete_meta": "Ao religar a PayJoy (payjoy-fora-v1): fazer o lembrete de 30 min também no Meta (API, como o phone_catalog de paridade-canais-v1). O de 15 dias o Meta não permite (janela de 24 h).",
+    "canva_variacoes_duvidas": "LE-0239 (rosa sem página só dela; páginas lilás repetidas no design?) e EMJ60 (Gato/Cachorro/Panda) não se separam por cor: o painel avisa o dono com as páginas.",
     "status_agente_teste": "Primeiro Story real pelo agente (POCO do CCE): conferir com o dono que saiu no WhatsApp. WAHA de Status desvinculado em 21/12; container waha_status_canary e o vigia /root/mdv-ops/waha-vigia.py seguem ligados (Davi alerta \"WAHA fora\"): desligar depois do teste."
   },
   "site_source_base": "a6b1d18b",

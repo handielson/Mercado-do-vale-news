@@ -505,24 +505,45 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const so = b.so === 'video' || b.so === 'fotos' ? b.so : null;
     const [p] = await q('SELECT id, sku, images, video_url FROM products WHERE id=? LIMIT 1', [productId]);
     if (!p) throw fail('Produto não encontrado.', 404);
+    // canva-variacoes-v1 (21/12/2026, dono: "a primeira do design a do pai, sendo a primeira de cada variação a principal"): o design tem o SKU
+    // do pai; as variações ativas vão junto com a cor do cadastro (specs.color) e a Vivi diz quais páginas são de cada uma.
+    let filhos = [];
+    if (so !== 'video') {
+      try {
+        filhos = (await q("SELECT id, sku, JSON_UNQUOTE(JSON_EXTRACT(specs, '$.color')) AS cor FROM products WHERE parent_id = ? AND status = 'active'", [productId]))
+          .filter((f) => f.sku).map((f) => ({ id: String(f.id), sku: String(f.sku), cor: f.cor && f.cor !== 'null' ? String(f.cor) : '' }));
+      } catch { filhos = []; }
+    }
     const r = await fetchFn(`${PAINEL()}/api/vivi/midia`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sku: p.sku }), signal: AbortSignal.timeout(170000) });
+      body: JSON.stringify({ sku: p.sku, ...(filhos.length ? { filhos: filhos.map((f) => ({ sku: f.sku, cor: f.cor })) } : {}) }), signal: AbortSignal.timeout(170000) });
     const m = await r.json().catch(() => ({}));
     if (!r.ok) throw fail(`Canva: ${m?.erro || r.status}`, 502);
     const out = { sku: p.sku, design: m.designFoto?.titulo || null, fotos: 0, video: m.designVideo ? 'enviando' : 'nao-encontrado', videoDesign: m.designVideo?.titulo || null };
     const fotos = so === 'video' ? [] : Array.isArray(m.fotos) ? m.fotos.slice(0, 15) : [];
     if (fotos.length) {
-      const urls = [];
+      const urls = []; const porPagina = [];
       for (let i = 0; i < fotos.length; i++) {
         const buf = await baixar(fotos[i], 25 * 1024 * 1024);
         const d = await enviarArquivo(`/products/${encodeURIComponent(productId)}/upload-image`, `canva-${i + 1}.png`, 'image/png', buf);
         if (d?.url) urls.push(String(d.url));
+        porPagina.push(d?.url ? String(d.url) : null);
       }
       if (urls.length) {
         await pool.query('UPDATE products SET images=?, image_url=? WHERE id=?', [JSON.stringify(urls), urls[0], productId]);
         out.fotos = urls.length;
         try { await refazerKits({ productId }); } catch {}
       }
+      // canva-variacoes-v1: cada variação fica com as páginas dela (a 1ª = principal); a página 1 do design é só do pai
+      const pf = m.variacoes?.porFilho;
+      if (pf && filhos.length) {
+        out.variacoes = {};
+        for (const f of filhos) {
+          const us = (Array.isArray(pf[f.sku]) ? pf[f.sku] : []).map((i) => porPagina[Number(i)]).filter(Boolean);
+          if (!us.length) continue;
+          await pool.query('UPDATE products SET images=?, image_url=? WHERE id=?', [JSON.stringify(us), us[0], f.id]);
+          out.variacoes[f.sku] = us.length;
+        }
+      } else if (m.variacoes?.duvida) out.variacoesDuvida = String(m.variacoes.duvida).slice(0, 300);
     }
     if (so === 'fotos') out.video = 'nao-pedido';
     else if (m.video) {
@@ -989,7 +1010,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
 
   // vivi-vigia-v1 (dono: "um agente que fique pesquisando: quando o vídeo entrar no Canva, ele já faz o processo"): a cada 30 min pede
   // ao painel os designs alterados no Canva; para cada um com SKU de produto ativo, puxa fotos e vídeo (midiaCanva). Nunca trava nada.
-  let vigiaDesde = Date.now() - 35 * 60 * 1000; let vigiando = false;
+  let vigiaDesde = Date.now() - 35 * 60 * 1000; let vigiando = false; const tentouNovo = new Map(); // canva-variacoes-v1
   async function viviVigia() {
     if (vigiando) return { pulou: true }; vigiando = true;
     const inicio = Date.now(); const feitos = [];
@@ -1013,6 +1034,33 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         catch (e) { feitos.push({ sku, erro: e.message }); }
       }
       vigiaDesde = fila.length > lote.length ? lote[lote.length - 1][1].em : inicio - 60 * 1000;
+      // canva-variacoes-v1 (KA-611, 21/12: o design ficou pronto às 10:29 e o produto entrou às 16:42; a vigia só olha o que mudou na
+      // última meia hora): produto cadastrado nos últimos 3 dias sem fotos do Canva (ou com variação sem foto própria) é conferido de
+      // hora em hora, até 5 por rodada.
+      try {
+        const novos = await q(`SELECT p.id, p.sku FROM products p
+          WHERE p.status = 'active' AND p.parent_id IS NULL AND COALESCE(p.is_virtual, 0) = 0 AND p.sku IS NOT NULL AND p.sku <> ''
+            AND (p.created_at > NOW() - INTERVAL 3 DAY OR EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.criado_em > NOW() - INTERVAL 3 DAY)
+              OR EXISTS (SELECT 1 FROM products f2 JOIN entrada_conferencias ec2 ON ec2.product_id = f2.id WHERE f2.parent_id = p.id AND ec2.criado_em > NOW() - INTERVAL 3 DAY))
+            AND (COALESCE(JSON_LENGTH(p.images), 0) < 2
+              OR EXISTS (SELECT 1 FROM products f WHERE f.parent_id = p.id AND f.status = 'active'
+                AND (COALESCE(JSON_LENGTH(f.images), 0) = 0 OR f.images NOT LIKE CONCAT('%/images/products/', p.id, '/%'))))
+          ORDER BY p.created_at DESC LIMIT 20`, []);
+        let feitosNovos = 0;
+        for (const n of novos) {
+          if (feitosNovos >= 5) break;
+          const sku = String(n.sku).toUpperCase();
+          if (mudou.has(sku) || Date.now() - (tentouNovo.get(n.id) || 0) < 55 * 60 * 1000) continue;
+          tentouNovo.set(n.id, Date.now()); feitosNovos++;
+          try {
+            const m = await midiaCanva({ productId: n.id, so: 'fotos' });
+            // achou o design: não tenta de novo (mudança no design a vigia normal pega); sem design: tenta de novo daqui a 1 h
+            if (m.fotos) tentouNovo.set(n.id, Date.now() + 3 * 24 * 60 * 60 * 1000);
+            if (m.fotos || m.variacoes) feitos.push({ sku, fotos: m.fotos, variacoes: m.variacoes, duvida: m.variacoesDuvida, novo: true });
+          }
+          catch (e) { feitos.push({ sku, erro: e.message, novo: true }); }
+        }
+      } catch (e) { logger.error?.(`[${MARK}] Vivi novos: ${e?.message || e}`); }
       if (feitos.length) logger.info?.(`[${MARK}] Vivi: ${JSON.stringify(feitos)}`);
       return { feitos };
     } catch (e) { logger.error?.(`[${MARK}] Vivi vigia: ${e?.message || e}`); return { erro: e.message }; }

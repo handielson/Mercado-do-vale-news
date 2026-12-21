@@ -282,3 +282,59 @@ test('card-agentes-v1 + kit-fotos-v1: plataformas na fila ficam azuis com o agen
   assert.deepEqual(api.fotosDoKit([{ images: '["a1","a2","a3","a4"]' }, { images: '["b1"]' }]), ['a1', 'a2', 'a3', 'b1']);
   assert.deepEqual(api.fotosDoKit([{ images: '["https://x/bling-1.jpg"]' }]), []);
 });
+
+test('canva-variacoes-v1: o design do pai manda as páginas de cada cor para a variação (a 1ª = principal); a página 1 fica só no pai', async () => {
+  const ups = []; let corpo = null;
+  const pool = { async query(sql, p = []) {
+    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'KA-611', images: '[]', video_url: null }]];
+    if (/FROM products WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f-azl', sku: 'KA-611AZL', cor: 'Azul' }, { id: 'f-pre', sku: 'KA-611PRE', cor: 'Preto' }, { id: 'f-x', sku: 'KA-611X', cor: null }]];
+    if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
+    if (/product_combos|kit/i.test(sql)) return [[]];
+    throw new Error(`sql? ${sql.slice(0, 60)}`);
+  } };
+  const fetchFn = async (url, o = {}) => {
+    if (url.endsWith('/api/vivi/midia')) { corpo = JSON.parse(o.body);
+      return { ok: true, json: async () => ({ achou: true, fotos: [1, 2, 3, 4, 5].map((n) => `https://export-download.canva.com/p${n}.png`), video: null, designFoto: { titulo: 'Mouse KA-611' },
+        variacoes: { porFilho: { 'KA-611AZL': [1, 2], 'KA-611PRE': [3, 4] }, jeito: 'blocos' } }) }; }
+    if (url.startsWith('https://export-download.canva.com/')) return { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer };
+    if (url.includes('/upload-image')) { const n = Number(o.body.get('file').name.match(/(\d+)/)[1]); return { ok: true, json: async () => ({ url: `https://img/pai/${n}.png` }) }; }
+    throw new Error(`url? ${url}`);
+  };
+  const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, fetchFn });
+  const r = await api.midiaCanva({ productId: 'pai', so: 'fotos' });
+  assert.deepEqual(corpo.filhos, [{ sku: 'KA-611AZL', cor: 'Azul' }, { sku: 'KA-611PRE', cor: 'Preto' }, { sku: 'KA-611X', cor: '' }], 'manda as variações com a cor do cadastro');
+  assert.equal(r.fotos, 5);
+  assert.deepEqual(r.variacoes, { 'KA-611AZL': 2, 'KA-611PRE': 2 });
+  const doFilho = (id) => ups.find((u) => u[2] === id);
+  assert.deepEqual(JSON.parse(doFilho('f-azl')[0]), ['https://img/pai/2.png', 'https://img/pai/3.png']); assert.equal(doFilho('f-azl')[1], 'https://img/pai/2.png', '1ª do bloco = principal');
+  assert.deepEqual(JSON.parse(doFilho('f-pre')[0]), ['https://img/pai/4.png', 'https://img/pai/5.png']);
+  assert.ok(!doFilho('f-x'), 'variação sem página não é mexida');
+  assert.deepEqual(JSON.parse(ups.find((u) => u[2] === 'pai')[0]).length, 5, 'o pai fica com todas');
+});
+
+test('canva-variacoes-v1: dúvida da Vivi não mexe nas variações e volta no resultado', async () => {
+  const ups = [];
+  const pool = { async query(sql, p = []) {
+    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'EMJ60', images: '[]', video_url: null }]];
+    if (/FROM products WHERE parent_id = \?/.test(sql)) return [[{ id: 'g', sku: 'EMJ60G', cor: 'Gato' }]];
+    if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
+    if (/product_combos|kit/i.test(sql)) return [[]];
+    throw new Error(`sql? ${sql.slice(0, 60)}`);
+  } };
+  const fetchFn = async (url, o = {}) => {
+    if (url.endsWith('/api/vivi/midia')) return { ok: true, json: async () => ({ achou: true, fotos: ['https://export-download.canva.com/1.png'], video: null, designFoto: { titulo: 'EMJ60' }, variacoes: { duvida: 'cor que não sei ver na foto: EMJ60G (Gato)' } }) };
+    if (url.startsWith('https://export-download.canva.com/')) return { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer };
+    if (url.includes('/upload-image')) return { ok: true, json: async () => ({ url: 'https://img/1.png' }) };
+    throw new Error(`url? ${url}`);
+  };
+  const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, fetchFn });
+  const r = await api.midiaCanva({ productId: 'pai', so: 'fotos' });
+  assert.match(r.variacoesDuvida, /Gato/);
+  assert.equal(ups.length, 1, 'só o pai');
+});
+
+test('canva-variacoes-v1: a vigia confere de hora em hora os produtos novos sem fotos do Canva', () => {
+  const fs = require('node:fs'); const src = fs.readFileSync(require.resolve('../services/entradaConferenciaServer.cjs'), 'utf8');
+  assert.match(src, /INTERVAL 3 DAY/); assert.match(src, /55 \* 60 \* 1000/); assert.match(src, /feitosNovos >= 5/);
+  assert.match(src, /if \(m\.fotos\) tentouNovo\.set\(n\.id, Date\.now\(\) \+ 3 \* 24 \* 60 \* 60 \* 1000\)/, 'achou o design: não reexporta toda hora');
+});
