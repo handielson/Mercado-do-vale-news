@@ -338,3 +338,25 @@ test('canva-variacoes-v1: a vigia confere de hora em hora os produtos novos sem 
   assert.match(src, /INTERVAL 3 DAY/); assert.match(src, /55 \* 60 \* 1000/); assert.match(src, /feitosNovos >= 5/);
   assert.match(src, /if \(m\.fotos\) tentouNovo\.set\(n\.id, Date\.now\(\) \+ 3 \* 24 \* 60 \* 60 \* 1000\)/, 'achou o design: não reexporta toda hora');
 });
+
+test('canva-variacoes-v1: página de variação depois da 15ª também sobe; o pai fica só com as 15 primeiras', async () => {
+  const ups = [];
+  const pool = { async query(sql, p = []) {
+    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'KA-611', images: '[]', video_url: null }]];
+    if (/FROM products WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f-cnz', sku: 'KA-611CNZ', cor: 'Cinza' }]];
+    if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
+    if (/product_combos|kit/i.test(sql)) return [[]];
+    throw new Error(`sql? ${sql.slice(0, 60)}`);
+  } };
+  const fetchFn = async (url, o = {}) => {
+    if (url.endsWith('/api/vivi/midia')) return { ok: true, json: async () => ({ achou: true, fotos: Array.from({ length: 17 }, (_, n) => `https://export-download.canva.com/p${n + 1}.png`), video: null,
+      variacoes: { porFilho: { 'KA-611CNZ': [13, 14, 15, 16] } } }) };
+    if (url.startsWith('https://export-download.canva.com/')) return { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer };
+    if (url.includes('/upload-image')) { const n = Number(o.body.get('file').name.match(/(\d+)/)[1]); return { ok: true, json: async () => ({ url: `https://img/${n}.png` }) }; }
+    throw new Error(`url? ${url}`);
+  };
+  const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, fetchFn });
+  const r = await api.midiaCanva({ productId: 'pai', so: 'fotos' });
+  assert.equal(r.fotos, 15, 'o pai continua com no máximo 15');
+  assert.deepEqual(JSON.parse(ups.find((u) => u[2] === 'f-cnz')[0]), ['https://img/14.png', 'https://img/15.png', 'https://img/16.png', 'https://img/17.png']);
+});

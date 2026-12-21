@@ -1,9 +1,9 @@
 {
-  "version": "v1.2.1282-canva-variacoes",
+  "version": "v1.2.1283-canva-paginas",
   "date": "2026-12-21",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1282-canva-variacoes",
+  "tag": "v1.2.1283-canva-paginas",
   "release_vps": "/var/www/mdv-site/releases/20261221-113109-v1279-stories-layout",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
   "summary": "Fotos do Canva nas variações: o design com o SKU do pai manda a página 1 para o pai e as páginas de cada cor para a variação daquela cor (a 1ª é a principal); produto novo sem foto do Canva é conferido de hora em hora por 3 dias.",

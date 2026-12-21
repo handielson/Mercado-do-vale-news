@@ -519,13 +519,16 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const m = await r.json().catch(() => ({}));
     if (!r.ok) throw fail(`Canva: ${m?.erro || r.status}`, 502);
     const out = { sku: p.sku, design: m.designFoto?.titulo || null, fotos: 0, video: m.designVideo ? 'enviando' : 'nao-encontrado', videoDesign: m.designVideo?.titulo || null };
-    const fotos = so === 'video' ? [] : Array.isArray(m.fotos) ? m.fotos.slice(0, 15) : [];
+    // canva-variacoes-v1: o pai fica com até 15; páginas de variação depois da 15ª também sobem (KA-611: 17 páginas, cinza nas 14-17), até 40
+    const pfVar = m.variacoes?.porFilho && typeof m.variacoes.porFilho === 'object' ? m.variacoes.porFilho : null;
+    const ultimaVar = pfVar ? Math.max(-1, ...Object.values(pfVar).flat().map(Number).filter((n) => Number.isInteger(n) && n >= 0)) : -1;
+    const fotos = so === 'video' ? [] : Array.isArray(m.fotos) ? m.fotos.slice(0, Math.min(40, Math.max(15, ultimaVar + 1))) : [];
     if (fotos.length) {
       const urls = []; const porPagina = [];
       for (let i = 0; i < fotos.length; i++) {
         const buf = await baixar(fotos[i], 25 * 1024 * 1024);
         const d = await enviarArquivo(`/products/${encodeURIComponent(productId)}/upload-image`, `canva-${i + 1}.png`, 'image/png', buf);
-        if (d?.url) urls.push(String(d.url));
+        if (d?.url && i < 15) urls.push(String(d.url));
         porPagina.push(d?.url ? String(d.url) : null);
       }
       if (urls.length) {
@@ -534,7 +537,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         try { await refazerKits({ productId }); } catch {}
       }
       // canva-variacoes-v1: cada variação fica com as páginas dela (a 1ª = principal); a página 1 do design é só do pai
-      const pf = m.variacoes?.porFilho;
+      const pf = pfVar;
       if (pf && filhos.length) {
         out.variacoes = {};
         for (const f of filhos) {

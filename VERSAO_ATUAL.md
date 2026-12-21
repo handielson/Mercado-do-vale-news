@@ -1,3 +1,6 @@
+## v1.2.1283-canva-paginas — 2026-12-21
+- Fotos do Canva nas variações: as páginas de variação depois da 15ª também sobem (KA-611 tem 17 páginas e o cinza ficava com 2 fotos em vez de 4). O pai continua com no máximo 15 fotos; limite de 40 páginas por design.
+
 ## v1.2.1282-canva-variacoes — 2026-12-21
 - Fotos do Canva nas variações (canva-variacoes-v1): a Entrada manda à Vivi as variações ativas com a cor do cadastro; o painel (1.138.0) lê a cor de cada página e devolve as páginas de cada variação. A página 1 do design fica só no pai; cada variação recebe as páginas dela, a 1ª como principal. Sem certeza (cor que não é cor, páginas iguais), as variações não mudam e o dono recebe o aviso com as páginas.
 - A vigia do Canva também confere, de hora em hora por 3 dias, produto cadastrado/conferido sem fotos do Canva ou com variação sem foto (caso KA-611: design pronto antes do cadastro). Até 5 por rodada; achando o design, não reexporta.
