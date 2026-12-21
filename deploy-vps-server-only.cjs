@@ -1130,6 +1130,15 @@ async function main() {
     conn.end(); return;
   }
   // preco-monitor-v1: acompanhamento de preços
+  // status-agente-v1: Status do WhatsApp postado pelo agente do CCE (celular POCO)
+  if (process.argv.includes('--status-agente-only') || process.argv.includes('--status-agente-check')) {
+    await require('./scripts/deploy-status-agente.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--status-agente-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--preco-monitor-only') || process.argv.includes('--preco-monitor-check')) {
     await require('./scripts/deploy-preco-monitor.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--preco-monitor-check'),

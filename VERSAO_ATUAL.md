@@ -1,3 +1,6 @@
+## v1.2.1281-status-agente — 2026-12-21
+- Status do WhatsApp: com `STORY_WHATSAPP_VIA=agente` no .env da API, cada Story do WhatsApp vira tarefa na fila `whatsapp_status_agent_jobs` e o agente do servidor de casa posta pelo celular POCO (WhatsApp Business vinculado ao número da loja). Só fica "publicado" quando o agente confere em "Meu status"; se falhar, não repete (para não duplicar). Se o agente não pegar em 3 min, nada foi postado e a entrega tenta de novo. Rotas `/agent/monitor/status-wpp/fila` e `/resultado` (chave do monitor). Sem a variável, segue pelo WAHA.
+
 ## v1.2.1280-zj-avisos — 2026-12-21 (impressao-mdv no CCE; publicado em 20/12)
 - ZJ-9200: a via extra dos marketplaces foi desligada (conferência na MdV Bancada), mas o aviso "CANCELADO — NÃO ENVIAR" e o aviso "INTERVENÇÃO NECESSÁRIA" da Shopee (erro na NF-e do Bling, com o erro e o que fazer) continuam saindo nela. A Comprovante do Lenovo não mudou.
 
