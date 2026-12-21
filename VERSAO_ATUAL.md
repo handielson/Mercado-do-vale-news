@@ -1,3 +1,6 @@
+## v1.2.1280-zj-avisos — 2026-12-21 (impressao-mdv no CCE; publicado em 20/12)
+- ZJ-9200: a via extra dos marketplaces foi desligada (conferência na MdV Bancada), mas o aviso "CANCELADO — NÃO ENVIAR" e o aviso "INTERVENÇÃO NECESSÁRIA" da Shopee (erro na NF-e do Bling, com o erro e o que fazer) continuam saindo nela. A Comprovante do Lenovo não mudou.
+
 ## v1.2.1279-stories-layout — 2026-12-21
 - Marketing > Instagram (Agendamento de Stories): o formulário volta à largura normal (a lista de agendamentos com erros longos do WAHA espremia abas, título e horário). Erro de cada agendamento em linha própria (até 2 linhas) e "Status do WhatsApp sem confirmação" mostra 3 por lote com "Ver todos".
 

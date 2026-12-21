@@ -32,6 +32,9 @@ const ROTAS_PADRAO = {
     'venda-site': { titulo: 'Vendas do site (via extra)', tipo: 'copia', feed: 'site', para: 'ZJ-9200', ligado: true, papel: '' },
     'venda-marketplace': { titulo: 'Vendas dos marketplaces (via extra; a Comprovante do Lenovo continua igual)', tipo: 'copia', feed: 'marketplace', para: 'ZJ-9200', ligado: true, papel: '' },
     'caixa': { titulo: 'Abertura e fechamento de caixa (via extra)', tipo: 'copia', feed: 'caixa', para: 'ZJ-9200', ligado: true, papel: '' },
+    // zj-avisos-v1 (20/12/2026, dono): os avisos saem na ZJ mesmo com a via de marketplace desligada (a conferência foi para a MdV Bancada).
+    'aviso-cancelamento': { titulo: 'Avisos de pedido cancelado "NÃO ENVIAR" (via extra)', tipo: 'copia', feed: 'cancelamento', para: 'ZJ-9200', ligado: true, papel: '' },
+    'aviso-intervencao': { titulo: 'Avisos de intervenção da Shopee: erro na nota do Bling/envio (via extra)', tipo: 'copia', feed: 'intervencao', para: 'ZJ-9200', ligado: true, papel: '' },
     'etiqueta-produto': { titulo: 'Etiquetas de produto (no lugar da P50)', nomeSistema: 'P50 Printer', para: 'ZJ-9200', ligado: false, papel: '' },
     'etiqueta-envio': { titulo: 'Etiquetas de envio (no lugar da Zebra)', nomeSistema: 'ZDesigner ZD220-203dpi ZPL', para: 'ZJ-9200', ligado: false, papel: 'etiqueta-100x150' },
 };
@@ -78,4 +81,7 @@ function copiasLigadas(cfg) {
         .map(([id, r]) => ({ id, feed: r.feed, impressora: r.para, papel: r.papel || '' }));
 }
 
-module.exports = { carregar, resolver, papelDe, copiasLigadas, caminho, PAPEIS_PADRAO, ROTAS_PADRAO };
+/** Feeds de venda/caixa (vêm do GET /print/receipt-feed); os avisos (cancelamento, intervenção) têm rodada própria. */
+const FEEDS_VENDA = ['pdv', 'site', 'marketplace', 'caixa'];
+
+module.exports = { carregar, resolver, papelDe, copiasLigadas, caminho, PAPEIS_PADRAO, ROTAS_PADRAO, FEEDS_VENDA };

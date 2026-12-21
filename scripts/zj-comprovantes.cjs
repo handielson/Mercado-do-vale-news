@@ -15,6 +15,7 @@ const TZ = 'America/Recife';
 const FORMA = { money: 'Dinheiro', dinheiro: 'Dinheiro', credit: 'Crédito', debit: 'Débito', pix: 'Pix', a_prazo: 'A prazo', online: 'Online' };
 const CANAL = { shopee: 'Shopee', mercado_livre: 'Mercado Livre', tiktok: 'TikTok Shop' };
 const MOV = { opening_float: 'Fundo de troco', sangria: 'Sangria', suprimento: 'Suprimento', deposito: 'Depósito', retirada: 'Retirada', ajuste: 'Ajuste' };
+const FEEDS_VENDA = ['pdv', 'site', 'marketplace', 'caixa']; // o mesmo de impressao-config.cjs
 const SOBREPOR_MS = 10 * 60e3; // pede de novo os últimos 10 min (venda que chega atrasada no banco); os refs evitam repetir
 
 const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/ /g, ' ');
@@ -265,7 +266,7 @@ async function rodada({ estadoArq, buscar, imprimir, config, copiasLigadas, agor
     log.log('[ZJ] primeira vez: começando a partir de agora (sem imprimir o histórico).');
     return { impressos: 0, primeira: true };
   }
-  const copias = copiasLigadas(config());
+  const copias = copiasLigadas(config()).filter((c) => FEEDS_VENDA.includes(c.feed)); // zj-avisos-v1: avisos têm rodada própria
   if (!copias.length) { estado.cursor = new Date(agora()).toISOString(); gravarEstado(estadoArq, estado, agora()); return { impressos: 0 }; }
   const porFeed = Object.fromEntries(copias.map((c) => [c.feed, c]));
   const since = new Date(Date.parse(estado.cursor) - SOBREPOR_MS).toISOString();
@@ -296,19 +297,20 @@ async function rodada({ estadoArq, buscar, imprimir, config, copiasLigadas, agor
 /**
  * cancel-after-print-v1 (07/12/2026): via complementar do aviso "CANCELADO — NÃO ENVIAR" na ZJ, no mesmo modelo da
  * Comprovante (aviso-cancelamento.cjs) e com as regras da ZJ (driver: trabalhos <= 24 KB, do último para o primeiro, fila zj-pendente).
- * Sai só se a via de venda de marketplace estiver ligada; uma vez por pedido (estado.impressos "cancelamento:<ref>").
+ * Sai se o item "aviso-cancelamento" estiver ligado (zj-avisos-v1, 20/12/2026: antes dependia da via de venda de
+ * marketplace, que o dono desligou); uma vez por pedido (estado.impressos "cancelamento:<ref>").
  * buscarCancelamentos() → { avisos }; imprimir(aviso, copia); ack({ ref, impressora: 'zj' }) (melhor esforço).
  */
 async function rodadaCancelamentos({ estadoArq, buscarCancelamentos, imprimir, config, copiasLigadas, ack = async () => {}, agora = () => Date.now(), log = console }) {
   const estado = lerEstado(estadoArq);
   if (!estado) return { impressos: 0 };
-  const copia = copiasLigadas(config()).find((c) => c.feed === 'marketplace');
+  const copia = copiasLigadas(config()).find((c) => c.feed === 'cancelamento');
   const { avisos = [] } = (await buscarCancelamentos()) || {};
   let impressos = 0;
   for (const a of avisos) {
     const chave = `cancelamento:${a.ref}`;
     if (estado.impressos[chave]) continue;
-    if (!copia) { estado.impressos[chave] = agora(); continue; } // via de marketplace desligada: não acumula para depois
+    if (!copia) { estado.impressos[chave] = agora(); continue; } // item desligado: não acumula para depois
     try {
       await imprimir(a, copia);
       estado.impressos[chave] = agora(); impressos += 1;
@@ -316,6 +318,66 @@ async function rodadaCancelamentos({ estadoArq, buscarCancelamentos, imprimir, c
       log.log(`[ZJ] aviso de cancelamento impresso: ${a.ref}`);
       await ack({ ref: a.ref, impressora: 'zj' }).catch(() => {});
     } catch (err) { log.warn(`[ZJ] não imprimiu o cancelamento ${a.ref}: ${err.message}`); }
+  }
+  gravarEstado(estadoArq, estado, agora());
+  return { impressos };
+}
+
+/**
+ * zj-avisos-v1 (20/12/2026, dono: "tem que trazer o erro para a gente corrigir"): via na ZJ do aviso "INTERVENÇÃO
+ * NECESSÁRIA" da Shopee (erro na NF-e do Bling, preparar envio, etiqueta...). O shopee-auto-print (impressao-mdv) grava
+ * cada aviso em ~/impressoras/zj-avisos/<ref>.json na hora em que manda o mesmo aviso para a Comprovante do Lenovo;
+ * esta rodada imprime e apaga. Uma vez por aviso (estado.impressos "intervencao:<ref>"); item desligado = descarta.
+ */
+function linhasIntervencao(a, { loja = 'MERCADO DO VALE' } = {}) {
+  const L = [];
+  const texto = (t, extra = {}) => t && L.push({ tipo: 'texto', esq: String(t), ...extra });
+  L.push({ tipo: 'titulo', esq: loja });
+  L.push({ tipo: 'sub', esq: 'INTERVENÇÃO NECESSÁRIA' });
+  L.push({ tipo: 'sub', esq: `${(CANAL[a.canal] || a.canal || 'SHOPEE').toUpperCase()}${a.canal === 'shopee' && a.conexao && a.conexao !== 'primary' ? ' G' : ''}` });
+  texto(`Pedido: ${a.pedido || '-'}`);
+  texto(a.etapa && `Etapa: ${a.etapa}`);
+  texto(a.detectadoEm && `Detectado: ${quando(a.detectadoEm)}`);
+  texto(a.cliente && `Cliente: ${a.cliente}`);
+  L.push({ tipo: 'sep' });
+  L.push({ tipo: 'quadro', esq: `ERRO: ${a.codigoErro || 'erro_nao_identificado'}`, dir: a.mensagem || 'O pedido precisa de verificação manual.' });
+  L.push({ tipo: 'sub', esq: 'O QUE FAZER' });
+  texto(a.instrucoes || 'Abra o pedido, corrija o problema informado e retome o fluxo.');
+  if ((a.itens || []).length) {
+    L.push({ tipo: 'sep' });
+    texto('Itens da venda:');
+    for (const i of a.itens) {
+      texto(`${i.qtd || 1}x ${i.nome || 'Item'}`);
+      const det = [i.sku && `SKU ${i.sku}`, i.local && `Local: ${i.local}`].filter(Boolean).join(' · ');
+      texto(det && `  ${det}`, { pequeno: true });
+    }
+  }
+  L.push({ tipo: 'sep' });
+  L.push({ tipo: 'total', esq: 'NÃO DESPACHAR ATÉ CORRIGIR', dir: '' });
+  texto('[  ] Corrigido por: ______________');
+  L.push({ tipo: 'divisor', esq: DIVISOR });
+  return L;
+}
+
+async function rodadaIntervencoes({ dir, estadoArq, imprimir, config, copiasLigadas, agora = () => Date.now(), log = console }) {
+  if (!dir || !fs.existsSync(dir)) return { impressos: 0 };
+  const estado = lerEstado(estadoArq);
+  if (!estado) return { impressos: 0 };
+  const copia = copiasLigadas(config()).find((c) => c.feed === 'intervencao');
+  let impressos = 0;
+  for (const nome of fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+    const arq = path.join(dir, nome);
+    let a;
+    try { a = JSON.parse(fs.readFileSync(arq, 'utf8')); } catch (err) { log.warn(`[ZJ] aviso ilegível ${nome}: ${err.message}`); fs.rmSync(arq, { force: true }); continue; }
+    const chave = `intervencao:${a.ref || nome}`;
+    if (estado.impressos[chave] || !copia) { if (!estado.impressos[chave]) estado.impressos[chave] = agora(); fs.rmSync(arq, { force: true }); continue; }
+    try {
+      await imprimir(a, copia);
+      estado.impressos[chave] = agora(); impressos += 1;
+      gravarEstado(estadoArq, estado, agora());
+      fs.rmSync(arq, { force: true });
+      log.log(`[ZJ] aviso de intervenção impresso: ${a.ref || nome}`);
+    } catch (err) { log.warn(`[ZJ] não imprimiu a intervenção ${a.ref || nome}: ${err.message}`); } // fica o arquivo: tenta de novo
   }
   gravarEstado(estadoArq, estado, agora());
   return { impressos };
@@ -384,7 +446,19 @@ function criarServico({ env = process.env, fetchImpl = globalThis.fetch } = {}) 
       await driver.print(pdf, { printer: copia.impressora, papel: papel.id, semRota: true });
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
+  const dirAvisos = env.MDV_ZJ_AVISOS_DIR || path.join(os.homedir(), 'impressoras', 'zj-avisos');
+  const imprimirIntervencao = async (aviso, copia) => {
+    const cfg = cfgMod.carregar(env);
+    const papel = cfgMod.papelDe(cfg, copia.impressora, copia.papel);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zj-'));
+    try {
+      const nome = `INTERVENCAO-${String(aviso.ref || 'aviso').replace(/[^\w.-]+/g, '_').slice(0, 80)}.pdf`;
+      const pdf = await desenharPdf(linhasIntervencao(aviso), Number(papel.areaUtil || papel.largura || 48), path.join(dir, nome));
+      await driver.print(pdf, { printer: copia.impressora, papel: papel.id, semRota: true });
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
   return {
+    rodadaIntervencoes: () => rodadaIntervencoes({ dir: dirAvisos, estadoArq, imprimir: imprimirIntervencao, config: () => cfgMod.carregar(env), copiasLigadas: cfgMod.copiasLigadas }),
     rodada: () => rodada({ estadoArq, buscar, imprimir, config: () => cfgMod.carregar(env), copiasLigadas: cfgMod.copiasLigadas }),
     rodadaCancelamentos: () => (chave && vpsUrl && Date.now() - ultimaCancelamentos >= 110000 && (ultimaCancelamentos = Date.now()) ? rodadaCancelamentos({ estadoArq, buscarCancelamentos: () => pedirCancelamentos('/print-feed'), imprimir: imprimirCancelamento,
       config: () => cfgMod.carregar(env), copiasLigadas: cfgMod.copiasLigadas, ack: (b) => pedirCancelamentos('/print-ack', b) }) : Promise.resolve({ impressos: 0 })),
@@ -400,6 +474,7 @@ if (require.main === module) {
     if (rodando) return; rodando = true;
     try { await s.rodada(); } catch (e) { console.warn('[ZJ] rodada:', e.message); }
     try { await s.rodadaCancelamentos(); } catch (e) { console.warn('[ZJ] cancelamentos:', e.message); } // cancel-after-print-v1
+    try { await s.rodadaIntervencoes(); } catch (e) { console.warn('[ZJ] intervenções:', e.message); } // zj-avisos-v1
     finally { rodando = false; }
   };
   console.log(`[ZJ] vias extras da ZJ-9200: consulta a cada ${cada / 1000} s.`);
@@ -407,4 +482,4 @@ if (require.main === module) {
 }
 
 module.exports = { linhasDe, desenharPdf, desenharConferenciaZj, formatoConferenciaZj, dadosConferenciaZj, rodada, locaisDoEstoque, lerEstado, gravarEstado, criarServico, DIVISOR, SOBREPOR_MS,
-  rodadaCancelamentos, desenharCancelamentoZj };
+  rodadaCancelamentos, desenharCancelamentoZj, linhasIntervencao, rodadaIntervencoes, FEEDS_VENDA };

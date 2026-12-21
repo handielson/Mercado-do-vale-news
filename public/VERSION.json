@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1279-stories-layout",
+  "version": "v1.2.1280-zj-avisos",
   "date": "2026-12-21",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1279-stories-layout",
+  "tag": "v1.2.1280-zj-avisos",
   "release_vps": "/var/www/mdv-site/releases/20261221-113109-v1279-stories-layout",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Agendamento de Stories: o formulário não fica mais espremido pela lista de agendamentos; erro em linha própria e só 3 status sem confirmação por lote (Ver todos).",
+  "summary": "ZJ-9200 (servidor de casa): aviso de pedido cancelado e aviso de intervenção da Shopee (erro na NF-e do Bling) saem mesmo com a via de marketplace desligada.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

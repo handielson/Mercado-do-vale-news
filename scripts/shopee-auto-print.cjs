@@ -446,6 +446,33 @@ async function getShopeeOrderSummaryDataFromVps(connection, orderSn) {
     };
 }
 
+// zj-avisos-v1 (20/12/2026, dono): o mesmo aviso de intervenção sai também na ZJ-9200 do CCE. Aqui só grava o aviso
+// em ~/impressoras/zj-avisos/<ref>.json (item "aviso-intervencao" ligado no ~/impressoras/config.json); quem imprime
+// é o serviço zj-comprovantes. Melhor esforço: nunca atrapalha a Comprovante. Mesmo ref = mesmo aviso (não repete na ZJ).
+function gravarAvisoZj({ ref, connection, orderSn, stage, issue, orderData, env = process.env, agora = Date.now() }) {
+    try {
+        const cfgMod = require('./impressao-config.cjs');
+        const cfg = cfgMod.carregar(env);
+        if (!cfgMod.copiasLigadas(cfg).some((c) => c.feed === 'intervencao')) return false;
+        const dir = env.MDV_ZJ_AVISOS_DIR || path.join(require('os').homedir(), 'impressoras', 'zj-avisos');
+        fs.mkdirSync(dir, { recursive: true });
+        const aviso = {
+            ref, canal: 'shopee', conexao: connection?.id || 'primary', pedido: orderSn,
+            etapa: STAGE_LABELS[stage] || stage, codigoErro: issue.errorCode, mensagem: issue.message,
+            instrucoes: interventionInstructions(stage, issue.message), detectadoEm: new Date(agora).toISOString(),
+            cliente: orderData?.buyerName || '',
+            itens: (orderData?.items || []).map((i) => ({ qtd: Math.max(1, Number(i?.quantity) || 1), nome: i?.name || '', sku: i?.sku || '', local: i?.stockLocation || '' })),
+        };
+        const arq = path.join(dir, `${String(ref).replace(/[^\w.-]+/g, '_').slice(0, 120)}.json`);
+        fs.writeFileSync(`${arq}.tmp`, JSON.stringify(aviso));
+        fs.renameSync(`${arq}.tmp`, arq);
+        return true;
+    } catch (err) {
+        console.warn(`[INTERVENTION] não gravou o aviso para a ZJ (${orderSn}): ${err.message}`);
+        return false;
+    }
+}
+
 async function printHumanInterventionReceipt({ settings, shopeeApiUrl, connection, orderSn, stage, resultOrError }) {
     {
         const notice = normalizeInterventionIssue(stage, resultOrError);
@@ -487,6 +514,7 @@ async function printHumanInterventionReceipt({ settings, shopeeApiUrl, connectio
     } catch (summaryError) {
         console.warn(`[INTERVENTION] Dados parciais para ${orderSn}: ${summaryError.message}`);
     }
+    gravarAvisoZj({ ref: `${interventionPrefix}.intervention-${issueHash}`, connection, orderSn, stage, issue, orderData });
 
     try {
         const receiptPath = path.join(
@@ -1349,6 +1377,7 @@ if (require.main === module) startShopeeAutoPrintService();
 
 module.exports = {
     interventionInstructions,
+    gravarAvisoZj,
     writeShopeeThermalLabel,
     ehEntregaDireta,
     shopeeOrderEhEntregaDireta,

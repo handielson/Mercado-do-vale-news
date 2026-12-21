@@ -97,7 +97,7 @@ test('ZJ: via complementar só com a via de marketplace ligada, uma vez por pedi
   const impressos = []; const acks = [];
   let ligada = false;
   const base = { estadoArq, buscarCancelamentos: async () => ({ avisos: [aviso()] }), imprimir: async (a, c) => impressos.push([a.ref, c.impressora]),
-    config: () => ({}), copiasLigadas: () => (ligada ? [{ feed: 'marketplace', impressora: 'ZJ-9200' }] : []), ack: async (b) => acks.push(b), log: { log() {}, warn() {} } };
+    config: () => ({}), copiasLigadas: () => (ligada ? [{ feed: 'cancelamento', impressora: 'ZJ-9200' }] : []), ack: async (b) => acks.push(b), log: { log() {}, warn() {} } };
   assert.equal((await zj.rodadaCancelamentos(base)).impressos, 0);
   ligada = true;
   assert.equal((await zj.rodadaCancelamentos(base)).impressos, 0, 'desligada na hora: não acumula para depois');

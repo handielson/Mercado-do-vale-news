@@ -128,7 +128,7 @@ test('printer-driver-v5/config-v2: a Comprovante NUNCA é desviada (nem com item
   const cfg = require('../scripts/impressao-config.cjs');
   const carregada = cfg.carregar(env);
   assert.ok(!carregada.rotas['comprovante-marketplace']);
-  assert.deepStrictEqual(cfg.copiasLigadas(carregada).map((c) => c.feed), ['pdv', 'site', 'marketplace', 'caixa']);
+  assert.deepStrictEqual(cfg.copiasLigadas(carregada).map((c) => c.feed), ['pdv', 'site', 'marketplace', 'caixa', 'cancelamento', 'intervencao']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
