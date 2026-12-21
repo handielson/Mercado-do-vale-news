@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1278-ordem-etiquetas",
-  "date": "2026-12-20",
+  "version": "v1.2.1279-stories-layout",
+  "date": "2026-12-21",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1278-ordem-etiquetas",
-  "release_vps": "/var/www/mdv-site/releases/20261219-163435-v1273-avisos-limpar",
+  "tag": "v1.2.1279-stories-layout",
+  "release_vps": "/var/www/mdv-site/releases/20261221-113109-v1279-stories-layout",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "A consulta da Bancada informa a data e a hora da confirmação da impressão, separadas da data da venda.",
+  "summary": "Agendamento de Stories: o formulário não fica mais espremido pela lista de agendamentos; erro em linha própria e só 3 status sem confirmação por lote (Ver todos).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

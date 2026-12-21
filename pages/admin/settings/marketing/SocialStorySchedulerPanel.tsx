@@ -306,6 +306,7 @@ export default function SocialStorySchedulerPanel({ defaultDestinations = ['inst
   };
 
   const [verifying, setVerifying] = useState<string | null>(null);
+  const [expandedProblems, setExpandedProblems] = useState<Record<string, boolean>>({}); // story-layout-v1
   const verifyDelivery = async (deliveryId: string) => {
     setVerifying(deliveryId);
     try {
@@ -361,8 +362,9 @@ export default function SocialStorySchedulerPanel({ defaultDestinations = ['inst
         <button type="button" disabled={isTables && (busy || (phoneBrandMode === 'selected' && !phoneBrands.length))} onClick={() => void (isTables ? previewPhonePriceList() : load())} className="flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 p-2 text-xs font-bold text-slate-500 hover:bg-slate-50 disabled:opacity-50" title={isTables ? 'Atualizar tabelas com os preços e o estoque atuais' : 'Atualizar'}><RefreshCw className={`w-4 h-4 ${(isTables ? busy : loading) ? 'animate-spin' : ''}`} />{isTables && <span className="hidden sm:inline">Atualizar tabelas</span>}</button>
       </div>
 
-      <div className={`p-5 grid gap-6 ${isTables ? '' : 'xl:grid-cols-[1.15fr_.85fr]'}`}>
-        <div className="space-y-4">
+      {/* story-layout-v1: minmax(0,…) impede a lista de agendamentos (erros longos) de espremer o formulário */}
+      <div className={`p-5 grid gap-6 ${isTables ? '' : 'xl:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)]'}`}>
+        <div className="min-w-0 space-y-4">
           {!isTables && <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
             <button disabled={busy} onClick={() => changeMode('catalog')} className={`py-2 rounded-lg text-xs sm:text-sm font-bold disabled:opacity-50 ${mode === 'catalog' ? 'bg-white shadow text-slate-900' : 'text-slate-500'}`}>Catálogo</button>
             <button disabled={busy} onClick={() => changeMode('phone_price_list')} className={`py-2 rounded-lg text-xs sm:text-sm font-bold disabled:opacity-50 ${mode === 'phone_price_list' ? 'bg-white shadow text-slate-900' : 'text-slate-500'}`}>Tabela de celulares</button>
@@ -592,13 +594,14 @@ export default function SocialStorySchedulerPanel({ defaultDestinations = ['inst
           </>}
         </div>
 
-        <div>
+        <div className="min-w-0">
           <h3 className="font-black text-slate-800 mb-3">Agendamentos</h3>
           <div className="space-y-3 max-h-[720px] overflow-y-auto pr-1">
             {schedules.map((scheduleRow) => (
-              <div key={scheduleRow.id} className="rounded-xl border border-slate-200 p-4">
-                <div className="flex items-start justify-between gap-2"><div><p className="font-bold text-slate-800">{scheduleRow.title}</p><p className="text-xs text-slate-500">{scheduleSummary(scheduleRow)}</p></div><span className="text-[10px] font-black uppercase px-2 py-1 rounded-full bg-slate-100 text-slate-600">{statusLabel(scheduleRow.status)}</span></div>
-                <div className="flex items-center gap-2 mt-3 text-xs font-bold text-slate-600">{scheduleRow.destinations.includes('whatsapp') && <span className="inline-flex items-center gap-1 text-emerald-700"><MessageCircle className="w-4 h-4" /> WhatsApp</span>}{scheduleRow.destinations.includes('instagram') && <span className="inline-flex items-center gap-1 text-pink-700"><Instagram className="w-4 h-4" /> Instagram</span>}{scheduleRow.last_error && <span className="text-red-600 truncate font-normal" title={scheduleRow.last_error}>{scheduleRow.last_error}</span>}</div>
+              <div key={scheduleRow.id} className="min-w-0 rounded-xl border border-slate-200 p-4">
+                <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="font-bold text-slate-800">{scheduleRow.title}</p><p className="text-xs text-slate-500">{scheduleSummary(scheduleRow)}</p></div><span className="shrink-0 text-[10px] font-black uppercase px-2 py-1 rounded-full bg-slate-100 text-slate-600">{statusLabel(scheduleRow.status)}</span></div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-xs font-bold text-slate-600">{scheduleRow.destinations.includes('whatsapp') && <span className="inline-flex items-center gap-1 text-emerald-700"><MessageCircle className="w-4 h-4" /> WhatsApp</span>}{scheduleRow.destinations.includes('instagram') && <span className="inline-flex items-center gap-1 text-pink-700"><Instagram className="w-4 h-4" /> Instagram</span>}</div>
+                {scheduleRow.last_error && <p className="mt-2 line-clamp-2 break-words rounded-md bg-red-50 px-2 py-1 text-xs text-red-700" title={scheduleRow.last_error}>{scheduleRow.last_error}</p>}
                 {['pending_approval', 'approved', 'processing'].includes(scheduleRow.status) && <button onClick={() => void cancel(scheduleRow.id)} className="mt-3 text-xs font-bold text-red-600 hover:underline">Cancelar pendentes</button>}
                 {(() => {
                   // whatsapp-status-reconcile-v1: Status do WhatsApp que não confirmaram, com conferência e reenvio
@@ -607,10 +610,13 @@ export default function SocialStorySchedulerPanel({ defaultDestinations = ['inst
                     .map((delivery) => ({ item, delivery })));
                   if (!problems.length) return null;
                   const checkLabel: Record<string, string> = { waiting: 'conferindo no WhatsApp…', retried: 'não saiu — reenvio na fila', gave_up: 'não saiu — limite de tentativas', unknown: 'não deu para conferir', published: 'conferido: publicado' };
+                  // story-layout-v1: mostra 3 por lote; o resto fica atrás de "ver todos"
+                  const expanded = !!expandedProblems[scheduleRow.id];
+                  const visible = expanded ? problems : problems.slice(0, 3);
                   return (
                     <div className="mt-3 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-2">
-                      <p className="text-[11px] font-bold text-amber-800">Status do WhatsApp sem confirmação</p>
-                      {problems.map(({ item, delivery }) => (
+                      <p className="text-[11px] font-bold text-amber-800">Status do WhatsApp sem confirmação ({problems.length})</p>
+                      {visible.map(({ item, delivery }) => (
                         <div key={delivery.id} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700">
                           <span className="min-w-0 flex-1 truncate" title={delivery.error || ''}>
                             {item.media_type === 'video' ? 'Vídeo' : 'Imagem'} · {item.label || `mídia ${item.sequence_index + 1}`} · {delivery.attempt_count} tentativa(s)
@@ -625,6 +631,12 @@ export default function SocialStorySchedulerPanel({ defaultDestinations = ['inst
                           )}
                         </div>
                       ))}
+                      {problems.length > 3 && (
+                        <button type="button" onClick={() => setExpandedProblems((current) => ({ ...current, [scheduleRow.id]: !expanded }))}
+                          className="text-[11px] font-bold text-amber-800 hover:underline">
+                          {expanded ? 'Mostrar menos' : `Ver todos (${problems.length - 3} a mais)`}
+                        </button>
+                      )}
                     </div>
                   );
                 })()}

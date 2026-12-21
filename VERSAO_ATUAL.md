@@ -1,3 +1,6 @@
+## v1.2.1279-stories-layout — 2026-12-21
+- Marketing > Instagram (Agendamento de Stories): o formulário volta à largura normal (a lista de agendamentos com erros longos do WAHA espremia abas, título e horário). Erro de cada agendamento em linha própria (até 2 linhas) e "Status do WhatsApp sem confirmação" mostra 3 por lote com "Ver todos".
+
 ## v1.2.1278-ordem-etiquetas — 2026-12-20
 - A consulta da Bancada informa a data e a hora da confirmação da impressão, separadas da data da venda.
 
