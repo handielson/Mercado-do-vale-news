@@ -22,6 +22,10 @@ object StockDistribution {
     fun defaultOrigin(sources: List<StockLocationContent>): StockLocationContent? =
         sources.firstOrNull { isEntrada(it.locationName) } ?: sources.singleOrNull()
 
+    /** Bancada: primeiro as caixas (é delas que se repõe a loja) e a loja por último; no mais, a ordem do servidor. */
+    fun boxesFirst(sources: List<StockLocationContent>): List<StockLocationContent> =
+        sources.sortedBy { if (norm(it.locationName) == "estoque geral") 1 else 0 }
+
     /** A Loja: o local padrão da empresa; sem marca de padrão, o "Estoque Geral". */
     fun loja(locations: List<StockLocationBox>): StockLocationBox? =
         locations.firstOrNull { it.isDefault } ?: locations.firstOrNull { norm(it.name) == "estoque geral" }
@@ -33,8 +37,10 @@ object StockDistribution {
         locations: List<StockLocationBox>,
     ): List<StockLocationBox> {
         val out = linkedMapOf<String, StockLocationBox>()
-        loja(locations)?.takeIf { it.id != origin.locationId }?.let { out[it.id] = it }
-        sources.filter { it.locationId != origin.locationId }.forEach { source ->
+        // origem-bancada-v1: saindo da própria loja, a loja não é destino (22/12/2026: CBA-24 foi de "Estoque Geral" para
+        // "Estoque Geral" porque a loja está repetida no cadastro)
+        loja(locations)?.takeIf { it.id != origin.locationId && norm(it.name) != norm(origin.locationName) }?.let { out[it.id] = it }
+        sources.filter { it.locationId != origin.locationId && norm("${it.depositName} ${it.locationName}") != norm("${origin.depositName} ${origin.locationName}") }.forEach { source ->
             val box = locations.firstOrNull { it.id == source.locationId }
                 ?: StockLocationBox(source.locationId, source.depositId, source.locationName, "", null)
             out.putIfAbsent(box.id, box)

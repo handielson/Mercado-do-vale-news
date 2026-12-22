@@ -89,7 +89,12 @@ data class StockLocationContent(
     val depositId: String,
     val locationId: String,
     val locationName: String,
+    /** origem-bancada-v1: depósito do local, para não confundir lugares com o mesmo nome. */
+    val depositName: String = "",
 ) {
+    val placeName: String get() = if (depositName.isBlank()) locationName else "$depositName · $locationName"
+
+
     fun toStateJson(): String = JSONObject()
         .put("product_id", productId)
         .put("product_name", productName)
@@ -158,6 +163,7 @@ data class StockLocationContent(
                             depositId = json.optString("deposit_id"),
                             locationId = json.optString("location_id"),
                             locationName = location?.optString("name", "Caixa") ?: "Caixa",
+                            depositName = json.optJSONObject("deposit")?.optString("name").orEmpty().takeIf { it != "null" }.orEmpty(),
                         ),
                     )
                 }

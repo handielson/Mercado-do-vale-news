@@ -1,3 +1,7 @@
+## v1.2.1285-origem-bancada — 2026-12-22
+- Locais de Estoque > Histórico de movimentações: a coluna Origem mostra "Bancada" no que sai da TV Box (tela e Baixar TXT/Copiar log), inclusive nas movimentações antigas da Bancada. Celular e Computador seguem iguais.
+- MdV Bancada 0.2.52 (instalado na BTV): moldura amarela grossa no item em foco em Estoque, Etiquetas e Devoluções; caixas antes da loja; depósito escrito em cada local; saindo da loja, a loja não aparece como destino.
+
 ## v1.2.1284-card-canva — 2026-12-21
 - Produtos (Admin): botão "Atualizar do Canva" no card (galeria e menu do celular). A Vivi busca o design com o SKU no fim do nome, troca as fotos do produto e das variações e o vídeo, mesmo quando já existia vídeo. Sem design, nada muda e o card diz o SKU que falta no título. Variação sem design próprio usa o do pai.
 - Painel 1.139.0: o vídeo do Canva sai em 720×1280, dentro do limite da Shopee.

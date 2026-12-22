@@ -25,6 +25,18 @@ class StockDistributionTest {
         assertEquals(listOf("loja", "c19"), s.map { it.id })
     }
 
+    // origem-bancada-v1 (22/12/2026): CBA-24 saiu de "Estoque Geral" para "Estoque Geral" (loja repetida no cadastro)
+    @Test fun lojaRepetidaNaoEhDestinoEACaixaVemPrimeiro() {
+        val copia = src("copia", "Estoque Geral", 2).copy(depositName = "Loja Principal")
+        val caixa = src("c30", "Caixa 30", 3).copy(depositName = "Deposito")
+        val real = src("loja", "Estoque Geral", 4).copy(depositName = "Loja Principal")
+        assertEquals(listOf("c30"), StockDistribution.suggestions(copia, listOf(copia, caixa, real), listOf(c19, loja)).map { it.id })
+        assertEquals(listOf("loja", "copia"), StockDistribution.suggestions(caixa, listOf(copia, caixa), listOf(c19, loja)).map { it.id })
+        assertEquals(listOf("c30", "copia"), StockDistribution.boxesFirst(listOf(copia, caixa)).map { it.locationId })
+        assertEquals("Deposito · Caixa 30", caixa.placeName)
+        assertEquals("Caixa 19", src("c19", "Caixa 19", 1).placeName)
+    }
+
     @Test fun lojaSemMarcaDePadraoEhOEstoqueGeral() {
         val semMarca = loja.copy(isDefault = false)
         assertEquals("loja", StockDistribution.loja(listOf(c19, semMarca))?.id)

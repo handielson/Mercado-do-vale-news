@@ -27517,7 +27517,7 @@ fastify.get('/stock-locations/movements', { preHandler: requireSyncKey }, async 
     new_from_quantity: row.new_from_quantity == null ? null : stockNumber(row.new_from_quantity),
     previous_to_quantity: row.previous_to_quantity == null ? null : stockNumber(row.previous_to_quantity),
     new_to_quantity: row.new_to_quantity == null ? null : stockNumber(row.new_to_quantity),
-    source_device: /android|mobile|celular/i.test(String(row.created_by || '')) ? 'mobile' : 'computer',
+    source_device: /bancada/i.test(`${row.created_by || ''} ${row.created_by === 'android' ? row.reason || '' : ''}`) ? 'bench' : /android|mobile|celular/i.test(String(row.created_by || '')) ? 'mobile' : 'computer', // origem-bancada-v1
     sale_order_number: row.reference_type === 'sale' && row.reference_id
       ? String(row.reference_id).slice(0, 8).toUpperCase()
       : null,

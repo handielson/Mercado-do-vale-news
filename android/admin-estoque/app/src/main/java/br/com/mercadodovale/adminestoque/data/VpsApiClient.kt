@@ -33,7 +33,7 @@ class VpsApiClient(private val accessToken: String) {
         val connection = (URL("${ApiConfig.baseUrl}$path").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("X-MDV-Client", "android")
+            setRequestProperty("X-MDV-Client", CLIENT)
             setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
             if (accessToken.isNotBlank()) setRequestProperty("Authorization", "Bearer $accessToken")
             connectTimeout = 20_000
@@ -63,7 +63,7 @@ class VpsApiClient(private val accessToken: String) {
         require(path.startsWith('/')) { "A rota deve iniciar com /" }
         val connection = (URL("${ApiConfig.baseUrl}$path").openConnection() as HttpURLConnection).apply {
             requestMethod = method; setRequestProperty("Accept", "application/json")
-            setRequestProperty("X-MDV-Client", "android")
+            setRequestProperty("X-MDV-Client", CLIENT)
             if (accessToken.isNotBlank()) setRequestProperty("Authorization", "Bearer $accessToken")
             connectTimeout = 15_000; readTimeout = 20_000
             if (payload != null) { doOutput = true; setRequestProperty("Content-Type", "application/json"); outputStream.use { it.write(payload.toString().toByteArray()) } }
@@ -80,6 +80,9 @@ class VpsApiClient(private val accessToken: String) {
     }
 
     companion object {
+        /** origem-bancada-v1: o histórico de estoque separa a Bancada (TV Box) do celular. */
+        private val CLIENT = if (br.com.mercadodovale.adminestoque.BuildConfig.APPLICATION_ID.endsWith(".bancada")) "bancada" else "android"
+
         fun isUnauthorized(error: Throwable): Boolean =
             error is HttpException && error.statusCode == HttpURLConnection.HTTP_UNAUTHORIZED
 

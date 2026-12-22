@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowRightLeft, Boxes, Building2, ChevronDown, ChevronRight, Copy, Eye, FileDown, History, Loader2, MapPin, Monitor, PackageSearch, Pencil, Plus, Printer, QrCode, RefreshCw, RotateCcw, Search, Smartphone, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Boxes, Building2, ChevronDown, ChevronRight, Copy, Eye, FileDown, History, Loader2, MapPin, Monitor, PackageSearch, Pencil, Plus, Printer, QrCode, RefreshCw, RotateCcw, Search, Smartphone, Trash2, Tv, X } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { QRCodeSVG } from 'qrcode.react';
@@ -3789,6 +3789,14 @@ function buildStockLocationQrValue(location: StockLocation): string {
 }
 
 const MovementSourceIcon: React.FC<{ source?: StockLocationMovement['source_device'] }> = ({ source }) => {
+  if (source === 'bench') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-700" title="Movimentação feita na Bancada (TV Box)">
+        <Tv size={17} />
+        Bancada
+      </span>
+    );
+  }
   if (source === 'mobile') {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700" title="Movimentação feita pelo celular">
@@ -3986,7 +3994,7 @@ function buildMovementLogText(movements: StockLocationMovement[]): string {
   const header = 'Data\tOrigem\tTipo\tProduto\tCaminho\tQtd.\tMotivo\tReferencia';
   const rows = movements.map((movement) => [
     formatMovementDate(movement.created_at),
-    movement.source_device === 'mobile' ? 'Celular' : 'Computador',
+    movement.source_device === 'bench' ? 'Bancada' : movement.source_device === 'mobile' ? 'Celular' : 'Computador',
     formatMovementType(movement.movement_type),
     formatMovementProduct(movement),
     formatMovementPath(movement),

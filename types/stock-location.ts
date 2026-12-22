@@ -137,7 +137,7 @@ export interface StockLocationMovement {
   new_to_quantity?: number | null;
   notes?: string | null;
   created_by?: string | null;
-  source_device?: 'mobile' | 'computer' | 'system';
+  source_device?: 'mobile' | 'computer' | 'bench' | 'system';
   sale_order_number?: string | null;
   created_at: string;
 }
