@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1286-loja-unica",
+  "version": "v1.2.1287-video-do-pai",
   "date": "2026-12-22",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1286-loja-unica",
+  "tag": "v1.2.1287-video-do-pai",
   "release_vps": "/var/www/mdv-site/releases/20261222-104500-v1285-origem-bancada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Uma só Loja Principal no estoque: saldo da loja repetida juntado na certa e a API não cria mais cópia. Bancada 0.2.53 com cards pequenos das caixas.",
+  "summary": "Página da loja: a cor sem vídeo próprio mostra o vídeo do produto pai (BMG-07).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -123,19 +123,16 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "vps_server.js",
-    "vps_server.cjs",
-    "scripts/deploy-loja-unica.cjs",
+    "scripts/deploy-video-do-pai.cjs",
     "deploy-vps-server-only.cjs",
-    "android/admin-estoque (StockDistribution e teste)",
-    "tmp-tests/loja-unica.test.cjs",
+    "tmp-tests/video-do-pai.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-22-v1.2.1286-loja-unica.md"
+    "docs/versoes/2026-12-22-v1.2.1287-video-do-pai.md"
   ],
   "validations": [
-    "loja-unica 4/4",
-    "totais iguais antes e depois: 19572 peças",
-    "Bancada 0.2.53 conferida na BTV"
+    "video-do-pai 2/2",
+    "página do BMG-07PRE com o botão VÍDEO"
   ],
   "site_release": {
     "status": "publicada",
@@ -238,7 +235,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "Deploy seletivo --loja-unica-only (loja-unica-v1)."
+    "note": "Deploy seletivo --video-do-pai-only (video-do-pai-v1)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -322,7 +319,7 @@
     "version": "1.123.0",
     "note": "kit-situacao-v1."
   },
-  "previous_release": "v1.2.1285-origem-bancada.",
+  "previous_release": "v1.2.1286-loja-unica.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

@@ -1130,6 +1130,15 @@ async function main() {
     conn.end(); return;
   }
   // preco-monitor-v1: acompanhamento de preços
+  // video-do-pai-v1: variação sem vídeo mostra o do produto pai
+  if (process.argv.includes('--video-do-pai-only') || process.argv.includes('--video-do-pai-check')) {
+    await require('./scripts/deploy-video-do-pai.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--video-do-pai-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // loja-unica-v1: uma só Loja Principal, sem cópia por empresa
   if (process.argv.includes('--loja-unica-only') || process.argv.includes('--loja-unica-check')) {
     await require('./scripts/deploy-loja-unica.cjs').deploy({appDir,apiProc,exec,root:__dirname,

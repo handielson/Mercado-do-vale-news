@@ -1,3 +1,6 @@
+## v1.2.1287-video-do-pai — 2026-12-22
+- Loja: a página abre numa cor; se ela não tem vídeo, aparece o do produto pai (antes, sem botão VÍDEO). Só API; o site segue na release da v1.2.1285.
+
 ## v1.2.1286-loja-unica — 2026-12-22
 - Estoque: a Loja Principal repetida foi juntada na certa (75 produtos, 787 peças, totais iguais) e excluída. A API não cria mais cópia por empresa. Só API e dados; o site segue na release da v1.2.1285.
 - MdV Bancada 0.2.53: ao bipar, cards pequenos de cada caixa, pesquisa de caixa e campo do EAN sempre no topo.

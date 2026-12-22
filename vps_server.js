@@ -37137,9 +37137,11 @@ async function findLinkedProductVideoUrl(sku) {
   if (!exactSku) return null;
   try {
     const [rows] = await pool.query(
-      `SELECT video_url FROM products
-        WHERE (sku = ? OR UPPER(REPLACE(TRIM(sku), ' ', '')) = UPPER(REPLACE(?, ' ', '')))
-          AND video_url LIKE 'https://videos.mercadodovale.com.br/%'
+      // video-do-pai-v1: variação sem vídeo próprio usa o do produto pai
+      `SELECT COALESCE(NULLIF(TRIM(v.video_url), ''), pai.video_url) AS video_url FROM products v
+        LEFT JOIN products pai ON pai.id = v.parent_id
+        WHERE (v.sku = ? OR UPPER(REPLACE(TRIM(v.sku), ' ', '')) = UPPER(REPLACE(?, ' ', '')))
+          AND COALESCE(NULLIF(TRIM(v.video_url), ''), pai.video_url) LIKE 'https://videos.mercadodovale.com.br/%'
         LIMIT 1`,
       [exactSku, exactSku],
     );
