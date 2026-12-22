@@ -360,3 +360,56 @@ test('canva-variacoes-v1: página de variação depois da 15ª também sobe; o p
   assert.equal(r.fotos, 15, 'o pai continua com no máximo 15');
   assert.deepEqual(JSON.parse(ups.find((u) => u[2] === 'f-cnz')[0]), ['https://img/14.png', 'https://img/15.png', 'https://img/16.png', 'https://img/17.png']);
 });
+
+// card-canva-v1 (dono 21/12/2026: "colocar um botão para atualizar fotos e video no canva nos cards dos produtos")
+function mundoCard({ designs, produtos }) {
+  const ups = []; const pedidos = [];
+  const pool = { async query(sql, p = []) {
+    const pr = produtos[p[p.length - 1]];
+    if (/^SELECT id, sku, parent_id FROM products/.test(sql)) return [pr ? [{ id: p[0], ...pr }] : []];
+    if (/^SELECT id, sku, images, video_url FROM products/.test(sql)) return [pr ? [{ id: p[0], ...pr }] : []];
+    if (/^SELECT images, video_url FROM products/.test(sql)) return [[pr]];
+    if (/WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[]];
+    if (/^UPDATE products SET images/.test(sql)) { ups.push(['fotos', p[2]]); pr.images = p[0]; return [{}]; }
+    if (/^UPDATE products SET video_url/.test(sql)) { ups.push(['video', p[1]]); pr.video_url = p[0]; return [{}]; }
+    return [[]];
+  } };
+  const fetchFn = async (url, o = {}) => {
+    if (url.endsWith('/api/vivi/midia')) { const { sku } = JSON.parse(o.body); pedidos.push(sku); return { ok: true, json: async () => designs[sku] || { achou: false, fotos: [], video: null, designFoto: null, designVideo: null } }; }
+    if (url.startsWith('https://export-download.canva.com/')) return { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer };
+    if (url.includes('/upload-image')) return { ok: true, json: async () => ({ url: 'https://img/novo.png' }) };
+    if (url.includes('/synology/upload')) return { ok: true, json: async () => ({ url: `https://videos.mercadodovale.com.br/${o.body.get('file').name}` }) };
+    throw new Error(`url? ${url}`);
+  };
+  const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, fetchFn });
+  const esperar = async (id) => { for (let i = 0; i < 200; i++) { const s = api.situacaoCanva({ productId: id }); if (s.estado !== 'rodando') return s; await new Promise((r) => setTimeout(r, 5)); } throw new Error('não terminou'); };
+  return { api, ups, pedidos, esperar };
+}
+const DESIGN = { achou: true, fotos: ['https://export-download.canva.com/1.png'], video: 'https://export-download.canva.com/v.mp4', designFoto: { titulo: 'Mouse X' }, designVideo: { titulo: 'Vídeo Mouse X' } };
+
+test('card-canva-v1: o botão troca as fotos E o vídeo que já existia; a vigia continua sem trocar o link do vídeo', async () => {
+  const produtos = { p1: { sku: 'X1', parent_id: null, images: '["https://img/velho.png"]', video_url: 'https://videos.mercadodovale.com.br/ANTIGO.mp4' } };
+  const w = mundoCard({ designs: { X1: DESIGN }, produtos });
+  assert.deepEqual(await w.api.atualizarCanva({ productId: 'p1' }), { estado: 'rodando' }, 'responde na hora');
+  assert.deepEqual(await w.api.atualizarCanva({ productId: 'p1' }), { estado: 'rodando' }, 'segundo toque não abre outro');
+  const s = await w.esperar('p1');
+  assert.equal(s.estado, 'pronto'); assert.equal(w.pedidos.length, 1);
+  assert.deepEqual(s.resultado.images, ['https://img/novo.png']); assert.equal(s.resultado.videoAtual, 'https://videos.mercadodovale.com.br/X1.mp4');
+  produtos.p1.video_url = 'https://videos.mercadodovale.com.br/ANTIGO.mp4';
+  await w.api.midiaCanva({ productId: 'p1' });
+  assert.equal(produtos.p1.video_url, 'https://videos.mercadodovale.com.br/ANTIGO.mp4');
+});
+
+test('card-canva-v1: sem design no Canva nada muda; variação sem design próprio usa o do pai; erro volta com o motivo', async () => {
+  const velho = () => ({ images: '["https://img/velho.png"]', video_url: null });
+  const produtos = { p1: { sku: 'Y1', parent_id: null, ...velho() }, pai: { sku: 'Z1', parent_id: null, ...velho() }, f: { sku: 'Z1AZL', parent_id: 'pai', ...velho() }, e: { sku: 'E1', parent_id: null, ...velho() } };
+  const w = mundoCard({ designs: { Z1: DESIGN, E1: { ...DESIGN, fotos: ['https://fora.example/x.png'] } }, produtos });
+  await w.api.atualizarCanva({ productId: 'p1' });
+  const a = await w.esperar('p1'); assert.equal(a.resultado.design, null); assert.equal(w.ups.length, 0); assert.deepEqual(a.resultado.images, ['https://img/velho.png']);
+  await w.api.atualizarCanva({ productId: 'f' });
+  const b = await w.esperar('f'); assert.equal(b.resultado.doPai, true); assert.deepEqual(w.ups.map((u) => u[1]), ['pai', 'pai']);
+  await w.api.atualizarCanva({ productId: 'e' });
+  const c = await w.esperar('e'); assert.equal(c.estado, 'erro'); assert.match(c.erro, /fora do Canva/);
+  assert.equal(w.api.situacaoCanva({ productId: 'nunca' }).estado, 'nenhum');
+  await assert.rejects(() => w.api.atualizarCanva({ productId: 'sumiu' }), /não encontrado/);
+});

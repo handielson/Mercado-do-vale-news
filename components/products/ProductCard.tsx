@@ -1,7 +1,7 @@
 
 import { ProductConditionBadge } from '../catalog/ProductConditionBadge';
 import React, { useId, useState, useEffect, useRef , type ReactNode } from 'react';
-import { Star, Barcode, ChevronDown, ChevronUp, Copy, Edit, Eye, EyeOff, ImagePlus, MapPin, Package, Trash2, Printer, Power, PowerOff, RefreshCw, Type, Video, VideoOff, Loader2, Tags, X } from 'lucide-react';
+import { Star, Barcode, ChevronDown, ChevronUp, Copy, Edit, Eye, EyeOff, ImageDown, ImagePlus, MapPin, Package, Trash2, Printer, Power, PowerOff, RefreshCw, Type, Video, VideoOff, Loader2, Tags, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { ProdutoStatusModal, COR_CLASSE, COR_TEXTO } from './ProdutoStatusModal';
 import { statusDoProduto, corDe, corNotaSeo, type PassoStatus } from '../../services/produtoStatus';
@@ -34,6 +34,7 @@ import {
 } from '../../services/shopeeConnections';
 import { stockLocationService } from '../../services/stockLocationService';
 import { unitService } from '../../services/units';
+import { atualizarDoCanva, resumoCanva } from '../../services/produtoCanva';
 import { deleteImageFromBank, uploadImagesToBank } from '../../services/productImageBank';
 import { buildShopeeProductUrl, getShopeeButtonVisualState, mapProductToShopeeLocalProduct, validateShopeeItemForProduct } from './productCardShopee.js';
 import { getAdminProductCardStatus, getAdminProductCardSummary, getPriceTierRange } from './productCardStatus.js';
@@ -320,6 +321,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
     const [productImages, setProductImages] = useState<string[]>(() => normalizeImageList(product.images));
     const [isImageGalleryExpanded, setIsImageGalleryExpanded] = useState(false);
     const [isUpdatingImages, setIsUpdatingImages] = useState(false);
+    const [isUpdatingCanva, setIsUpdatingCanva] = useState(false); // card-canva-v1
     const [replaceImageIndex, setReplaceImageIndex] = useState<number | null>(null);
     const [draggedImageIndex, setDraggedImageIndex] = useState<number | null>(null);
     const imageInputRef = useRef<HTMLInputElement>(null);
@@ -1020,6 +1022,29 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
         }
     };
 
+    // card-canva-v1: a Vivi busca no Canva o design com o SKU deste produto e troca as fotos e o vídeo do cadastro.
+    const handleUpdateFromCanva = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (isUpdatingCanva || isUpdatingImages) return;
+        if (!product.sku) { toast.error('Este produto precisa de SKU para buscar no Canva.'); return; }
+        setIsUpdatingCanva(true);
+        const aviso = toast.loading(`Buscando ${product.sku} no Canva…`, { description: 'Pode levar uns 2 minutos. Pode continuar usando a página.' });
+        try {
+            const r = await atualizarDoCanva(product.id);
+            const resumo = resumoCanva(r);
+            if (!resumo.achou) { toast.warning(resumo.titulo, { id: aviso, description: resumo.detalhe }); return; }
+            const novas = normalizeImageList(r.images);
+            if (novas.length) { setProductImages(novas); setFetchedImages(novas); }
+            // o CDN guarda o vídeo antigo por até 4 h: o ?v= mostra o novo aqui na hora
+            if (r.video === 'ok' && r.videoAtual) setVideoInfo({ exists: true, url: `${r.videoAtual}?v=${Date.now()}`, checking: false });
+            (r.video === 'erro' ? toast.warning : toast.success)(resumo.titulo, { id: aviso, description: resumo.detalhe, duration: 8000 });
+        } catch (error: any) {
+            toast.error('Não consegui atualizar do Canva', { id: aviso, description: error?.message || String(error) });
+        } finally {
+            setIsUpdatingCanva(false);
+        }
+    };
+
     const handleSetPrimaryImage = async (e: React.MouseEvent, imageIndex: number) => {
         e.stopPropagation();
         if (imageIndex === 0 || isUpdatingImages) return;
@@ -1215,6 +1240,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
         { key: 'copy-name', label: 'Copiar nome', icon: <Type className="h-5 w-5 text-sky-600" />, onSelect: e => handleCopyProductField(e, product.name, 'nome') },
         ...(product.sku ? [{ key: 'copy-sku', label: 'Copiar SKU', icon: <Barcode className="h-5 w-5 text-indigo-600" />, onSelect: (e: React.MouseEvent) => handleCopyProductField(e, product.sku, 'SKU') }] : []),
         { key: 'print', label: 'Imprimir etiqueta', icon: <Printer className="h-5 w-5 text-blue-600" />, onSelect: () => setIsPrintModalOpen(true) },
+        ...(product.sku ? [{ key: 'canva', label: 'Atualizar fotos e vídeo do Canva', disabled: isUpdatingCanva, icon: <ImageDown className="h-5 w-5 text-violet-600" />, onSelect: handleUpdateFromCanva }] : []),
         { key: 'stock-locations', label: 'Locais de estoque', icon: <MapPin className="h-5 w-5 text-emerald-600" />, onSelect: handleOpenStockLocationModal },
         { key: 'history', label: 'Histórico do produto', icon: <History className="h-5 w-5 text-amber-700" />, onSelect: () => setIsJournalModalOpen(true) },
         { key: 'tags', label: 'Tags', hint: currentTags.length > 0 ? `${currentTags.length} aplicada${currentTags.length > 1 ? 's' : ''}` : undefined, icon: <Tags className="h-5 w-5 text-purple-600" />, onSelect: () => setIsTagsModalOpen(true) },
@@ -1447,6 +1473,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, familyVariant
                         ) : (
                             <ImagePlus className="h-5 w-5" />
                         )}
+                    </button>
+
+                    {/* card-canva-v1 */}
+                    <button
+                        type="button"
+                        data-card-canva
+                        onClick={handleUpdateFromCanva}
+                        disabled={isUpdatingCanva || isUpdatingImages || !product.sku}
+                        className="flex h-[72px] w-[72px] flex-col items-center justify-center gap-1 rounded-lg border border-violet-200 bg-violet-50 text-violet-700 transition-colors hover:border-violet-300 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        title="Atualizar fotos e vídeo do Canva"
+                        aria-label="Atualizar fotos e vídeo do Canva"
+                    >
+                        {isUpdatingCanva ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageDown className="h-5 w-5" />}
+                        <span className="px-1 text-center text-[10px] font-semibold leading-tight">{isUpdatingCanva ? 'Buscando' : 'Atualizar do Canva'}</span>
                     </button>
 
                     {productImages.length > IMAGE_THUMBNAIL_VISIBLE_LIMIT && (

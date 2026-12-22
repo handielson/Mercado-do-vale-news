@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1283-canva-paginas",
+  "version": "v1.2.1284-card-canva",
   "date": "2026-12-21",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1283-canva-paginas",
-  "release_vps": "/var/www/mdv-site/releases/20261221-113109-v1279-stories-layout",
+  "tag": "v1.2.1284-card-canva",
+  "release_vps": "/var/www/mdv-site/releases/20261221-233000-v1284-card-canva",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Fotos do Canva nas variações: o design com o SKU do pai manda a página 1 para o pai e as páginas de cada cor para a variação daquela cor (a 1ª é a principal); produto novo sem foto do Canva é conferido de hora em hora por 3 dias.",
+  "summary": "Card do produto no Admin: botão Atualizar do Canva. A Vivi busca o design com o SKU, troca as fotos (pai e variações) e o vídeo, e o card mostra o resultado.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -122,17 +122,18 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/whatsappStatusAgent.cjs",
-    "scripts/deploy-status-agente.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/status-agente.test.cjs",
+    "components/products/ProductCard.tsx",
+    "services/produtoCanva.ts",
+    "services/entradaConferenciaServer.cjs",
+    "tmp-tests/entrada-conferencia.test.cjs",
+    "tmp-tests/card-canva-static.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-21-v1.2.1281-status-agente.md"
+    "docs/versoes/2026-12-21-v1.2.1284-card-canva.md"
   ],
   "validations": [
-    "status-agente 11/11",
-    "--status-agente-check na VPS: server.js, vps_server.js e vps_server.cjs com patch"
+    "entrada-conferencia, card-canva-static, vivi-canva-antes, entrada-buscar-canva: 27/27",
+    "vite build ok"
   ],
   "site_release": {
     "status": "publicada",
@@ -235,7 +236,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "Deploy seletivo --status-agente-only (status-agente-v1)."
+    "note": "Deploy seletivo --entrada-conferencia-only (card-canva-v1)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -319,7 +320,7 @@
     "version": "1.123.0",
     "note": "kit-situacao-v1."
   },
-  "previous_release": "v1.2.1280-zj-avisos.",
+  "previous_release": "v1.2.1283-canva-paginas.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

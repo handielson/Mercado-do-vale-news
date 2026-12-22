@@ -1,3 +1,7 @@
+## v1.2.1284-card-canva — 2026-12-21
+- Produtos (Admin): botão "Atualizar do Canva" no card (galeria e menu do celular). A Vivi busca o design com o SKU no fim do nome, troca as fotos do produto e das variações e o vídeo, mesmo quando já existia vídeo. Sem design, nada muda e o card diz o SKU que falta no título. Variação sem design próprio usa o do pai.
+- Painel 1.139.0: o vídeo do Canva sai em 720×1280, dentro do limite da Shopee.
+
 ## v1.2.1283-canva-paginas — 2026-12-21
 - Fotos do Canva nas variações: as páginas de variação depois da 15ª também sobem (KA-611 tem 17 páginas e o cinza ficava com 2 fotos em vez de 4). O pai continua com no máximo 15 fotos; limite de 40 páginas por design.
 

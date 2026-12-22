@@ -500,7 +500,16 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   }
   // vivi-so-video-v1 (16/12/2026, plano de vídeos): b.so = 'video' só traz o vídeo (não troca a galeria de fotos); 'fotos' só as fotos.
   // O vídeo novo grava o link no cadastro (video_url) quando ele está vazio, para o card, o site e os marketplaces verem.
+  // card-canva-v1: um por vez em cada produto (a vigia e o botão do card ao mesmo tempo misturariam os números das fotos).
+  // b.trocarVideo = o vídeo do Canva entra no lugar do que está no cadastro (só o botão do card manda isso).
+  const midiaEmCurso = new Set();
   async function midiaCanva(b = {}) {
+    const id = txt(b.productId, 36);
+    if (midiaEmCurso.has(id)) throw fail('A Vivi já está atualizando este produto. Espere terminar.', 409);
+    midiaEmCurso.add(id);
+    try { return await puxarMidiaCanva(b); } finally { midiaEmCurso.delete(id); }
+  }
+  async function puxarMidiaCanva(b = {}) {
     const productId = txt(b.productId, 36);
     const so = b.so === 'video' || b.so === 'fotos' ? b.so : null;
     const [p] = await q('SELECT id, sku, images, video_url FROM products WHERE id=? LIMIT 1', [productId]);
@@ -554,10 +563,38 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         const buf = await baixar(m.video, 300 * 1024 * 1024);
         const d = await enviarArquivo('/synology/upload?folder=videos', `${String(p.sku).replace(/\s+/g, '')}.mp4`, 'video/mp4', buf);
         out.video = 'ok';
-        if (d?.url && !String(p.video_url || '').trim()) { await pool.query("UPDATE products SET video_url=? WHERE id=? AND COALESCE(video_url,'')=''", [String(d.url), productId]); out.videoUrl = String(d.url); }
+        if (d?.url && b.trocarVideo === true) { await pool.query('UPDATE products SET video_url=? WHERE id=?', [String(d.url), productId]); out.videoUrl = String(d.url); } // card-canva-v1
+        else if (d?.url && !String(p.video_url || '').trim()) { await pool.query("UPDATE products SET video_url=? WHERE id=? AND COALESCE(video_url,'')=''", [String(d.url), productId]); out.videoUrl = String(d.url); }
       } catch (e) { out.video = 'erro'; out.videoErro = e.message; }
     }
     return out;
+  }
+  // card-canva-v1 (21/12/2026, dono: "colocar um botão para atualizar fotos e video no canva nos cards dos produtos, assim podemos ajustar
+  // ou editar alguma foto e a vivi atualiza"): roda em segundo plano (produto com muitas páginas passa dos 100 s do Cloudflare) e o card
+  // pergunta como está. Variação sem design próprio usa o design do pai.
+  const cardCanva = new Map(); // productId → { estado: 'rodando'|'pronto'|'erro', em, resultado, erro }
+  async function atualizarCanva(b = {}) {
+    const productId = txt(b.productId, 36);
+    const [p] = await q('SELECT id, sku, parent_id FROM products WHERE id=? LIMIT 1', [productId]);
+    if (!p) throw fail('Produto não encontrado.', 404);
+    if (cardCanva.get(productId)?.estado === 'rodando') return { estado: 'rodando' };
+    for (const [k, v] of cardCanva) if (v.estado !== 'rodando' && Date.now() - v.em > 60 * 60 * 1000) cardCanva.delete(k);
+    const job = { estado: 'rodando', em: Date.now() }; cardCanva.set(productId, job);
+    job.fim = (async () => {
+      try {
+        let m = await midiaCanva({ productId, trocarVideo: true });
+        if (!m.design && !m.videoDesign && p.parent_id) m = { ...(await midiaCanva({ productId: String(p.parent_id), trocarVideo: true })), doPai: true };
+        const [d] = await q('SELECT images, video_url FROM products WHERE id=? LIMIT 1', [productId]);
+        let images = []; try { images = typeof d?.images === 'string' ? JSON.parse(d.images) : d?.images || []; } catch {}
+        job.resultado = { ...m, images: Array.isArray(images) ? images : [], videoAtual: d?.video_url || null }; job.estado = 'pronto';
+      } catch (e) { job.estado = 'erro'; job.erro = e.message; logger.error?.(`[${MARK}] card-canva ${p.sku}: ${e.message}`); }
+      job.em = Date.now();
+    })();
+    return { estado: 'rodando' };
+  }
+  function situacaoCanva(b = {}) {
+    const j = cardCanva.get(txt(b.productId, 36));
+    return j ? { estado: j.estado, resultado: j.resultado || null, erro: j.erro || null } : { estado: 'nenhum' };
   }
   // vivi-video-economico-v1 (16/12/2026, dono: "começe" o modo econômico do plano de vídeos): produto ativo sem vídeo → a Vivi (painel,
   // servidor de casa) monta 20 s só com as fotos reais e as vantagens da descrição e manda aqui. Nunca troca um vídeo que já existe.
@@ -1092,6 +1129,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/admin/marketplaces/nao-postar/remover', opts, responder((req) => naoPostarRemover(req.body || {})));
     fastify.post('/admin/entrada/conferencia/lotes', opts, responder(async (req) => ({ lote: await criarLote(req.body || {}) })));
     fastify.post('/admin/entrada/conferencia/midia', opts, responder((req) => midiaCanva(req.body || {})));
+    fastify.post('/admin/produtos/canva', opts, responder((req) => atualizarCanva(req.body || {}))); // card-canva-v1
+    fastify.get('/admin/produtos/canva', opts, responder(async (req) => situacaoCanva(req.query || {})));
     fastify.post('/admin/produtos/status', opts, responder((req) => statusProdutos(req.body || {})));
     fastify.post('/admin/produtos/lojas', opts, responder((req) => lojas(req.body || {})));
     fastify.post('/admin/produtos/videos', opts, responder((req) => videosPlataformas(req.body || {}))); // video-plataformas-v1
@@ -1114,7 +1153,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/video/canva', agente((req) => midiaCanva({ productId: (req.body || {}).productId, so: 'video' })));
   }
 
-  return { naoPostarAdd, naoPostarLista, naoPostarRemover, filaMarketplaces, foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
+  return { naoPostarAdd, naoPostarLista, naoPostarRemover, filaMarketplaces, foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, atualizarCanva, situacaoCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
 // vivi-video-economico-v1: até 3 vantagens da descrição (lista depois de "Vantagens"/"Destaques"; senão as 3 primeiras da lista). Pura.
