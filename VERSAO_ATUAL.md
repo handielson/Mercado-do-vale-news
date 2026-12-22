@@ -1,3 +1,7 @@
+## v1.2.1286-loja-unica — 2026-12-22
+- Estoque: a Loja Principal repetida foi juntada na certa (75 produtos, 787 peças, totais iguais) e excluída. A API não cria mais cópia por empresa. Só API e dados; o site segue na release da v1.2.1285.
+- MdV Bancada 0.2.53: ao bipar, cards pequenos de cada caixa, pesquisa de caixa e campo do EAN sempre no topo.
+
 ## v1.2.1285-origem-bancada — 2026-12-22
 - Locais de Estoque > Histórico de movimentações: a coluna Origem mostra "Bancada" no que sai da TV Box (tela e Baixar TXT/Copiar log), inclusive nas movimentações antigas da Bancada. Celular e Computador seguem iguais.
 - MdV Bancada 0.2.52 (instalado na BTV): moldura amarela grossa no item em foco em Estoque, Etiquetas e Devoluções; caixas antes da loja; depósito escrito em cada local; saindo da loja, a loja não aparece como destino.

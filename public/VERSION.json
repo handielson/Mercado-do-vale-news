@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1285-origem-bancada",
+  "version": "v1.2.1286-loja-unica",
   "date": "2026-12-22",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1285-origem-bancada",
+  "tag": "v1.2.1286-loja-unica",
   "release_vps": "/var/www/mdv-site/releases/20261222-104500-v1285-origem-bancada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Histórico de movimentações do estoque: o que sai da TV Box aparece com origem Bancada, não mais Celular.",
+  "summary": "Uma só Loja Principal no estoque: saldo da loja repetida juntado na certa e a API não cria mais cópia. Bancada 0.2.53 com cards pequenos das caixas.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -16,7 +16,6 @@
     "version_code": 9
   },
   "pending_deployments": {
-    "loja_repetida": "3 depósitos LOJA-PRINCIPAL ativos (um por company_id): o real é 55cbef8a; o 9770e6d1 (company 07bb49f7) guarda saldo de 74 produtos desde a transferência de 03/06/2026 (Transferencia para desativacao de deposito); o 023bab8b (default) está vazio. Juntar os saldos do 9770 no 55cb só com o ok do dono.",
     "tag_push": "pendente: v1.2.735 a v1.2.741, v1.2.743 a v1.2.750, v1.2.756 a v1.2.764 (Claude); v1.2.742 e v1.2.751 a v1.2.755 do Codex",
     "data_review": "mapeamento 'Laranja Vitality' → Verde: o usuário apaga pela nova aba 'Cores mapeadas'",
     "tiktok_finance_scope": "escopo seller.finance.info concedido e reautorizado em 04/11 (token novo), mas TikTok responde 105005 em todos os endpoints /finance; reconferir ou abrir chamado no Partner Center. Em 10/11, a consulta retornou 5 extratos e 5 erros 36009002, sem 105005 na amostra.",
@@ -125,20 +124,18 @@
   "changed_files": [
     "vps_server.js",
     "vps_server.cjs",
-    "scripts/deploy-origem-bancada.cjs",
+    "scripts/deploy-loja-unica.cjs",
     "deploy-vps-server-only.cjs",
-    "pages/admin/inventory/StockLocationsPage.tsx",
-    "types/stock-location.ts",
-    "android/admin-estoque (VpsApiClient, StockDistribution, StockLocationBox e teste)",
-    "tmp-tests/origem-bancada.test.cjs",
+    "android/admin-estoque (StockDistribution e teste)",
+    "tmp-tests/loja-unica.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-22-v1.2.1285-origem-bancada.md"
+    "docs/versoes/2026-12-22-v1.2.1286-loja-unica.md"
   ],
   "validations": [
-    "origem-bancada 2/2",
-    "Bancada 0.2.52: build e 23 testes Android",
-    "vite build ok"
+    "loja-unica 4/4",
+    "totais iguais antes e depois: 19572 peças",
+    "Bancada 0.2.53 conferida na BTV"
   ],
   "site_release": {
     "status": "publicada",
@@ -241,7 +238,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "Deploy seletivo --origem-bancada-only (origem-bancada-v1)."
+    "note": "Deploy seletivo --loja-unica-only (loja-unica-v1)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -325,7 +322,7 @@
     "version": "1.123.0",
     "note": "kit-situacao-v1."
   },
-  "previous_release": "v1.2.1284-card-canva.",
+  "previous_release": "v1.2.1285-origem-bancada.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

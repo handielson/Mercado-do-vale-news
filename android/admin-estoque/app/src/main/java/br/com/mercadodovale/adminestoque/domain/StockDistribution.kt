@@ -22,6 +22,18 @@ object StockDistribution {
     fun defaultOrigin(sources: List<StockLocationContent>): StockLocationContent? =
         sources.firstOrNull { isEntrada(it.locationName) } ?: sources.singleOrNull()
 
+    /** Bancada: abre direto já com uma origem marcada: a Entrada, senão a caixa com mais saldo, senão a loja. */
+    fun stationOrigin(sources: List<StockLocationContent>): StockLocationContent? =
+        sources.firstOrNull { isEntrada(it.locationName) && it.available > 0 }
+            ?: sources.filter { it.available > 0 && norm(it.locationName) != "estoque geral" }.maxByOrNull { it.available }
+            ?: sources.firstOrNull { it.available > 0 }
+
+    /** Bancada: cards na ordem de uso: a loja, os locais onde o produto já está e depois os outros. */
+    fun stationOrder(locations: List<StockLocationBox>, here: Set<String>): List<StockLocationBox> {
+        val shop = loja(locations)?.id
+        return locations.sortedBy { if (it.id == shop) 0 else if (it.id in here) 1 else 2 }
+    }
+
     /** Bancada: primeiro as caixas (é delas que se repõe a loja) e a loja por último; no mais, a ordem do servidor. */
     fun boxesFirst(sources: List<StockLocationContent>): List<StockLocationContent> =
         sources.sortedBy { if (norm(it.locationName) == "estoque geral") 1 else 0 }

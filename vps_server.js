@@ -27040,8 +27040,9 @@ async function getDefaultStockCompanyId() {
 async function ensureDefaultStockLocation(companyId, db = pool) {
   const targetCompanyId = companyId || await getDefaultStockCompanyId();
   const [existingDeposits] = await db.query(
-    'SELECT id FROM stock_deposits WHERE company_id = ? AND code = ? LIMIT 1',
-    [targetCompanyId, 'LOJA-PRINCIPAL']
+    // loja-unica-v1: um depósito por código, qualquer que seja a empresa gravada no produto
+    'SELECT id FROM stock_deposits WHERE code = ? ORDER BY is_active DESC, created_at ASC, id ASC LIMIT 1',
+    ['LOJA-PRINCIPAL']
   );
   let depositId = existingDeposits?.[0]?.id;
   if (!depositId) {
@@ -27091,8 +27092,9 @@ async function ensureDefaultStockLocation(companyId, db = pool) {
 async function ensureIncomingStockLocation(companyId, db = pool) {
   const targetCompanyId = companyId || await getDefaultStockCompanyId();
   const [existingDeposits] = await db.query(
-    'SELECT id FROM stock_deposits WHERE company_id = ? AND code = ? LIMIT 1',
-    [targetCompanyId, 'DEPOSITO']
+    // loja-unica-v1: um depósito por código, qualquer que seja a empresa gravada no produto
+    'SELECT id FROM stock_deposits WHERE code = ? ORDER BY is_active DESC, created_at ASC, id ASC LIMIT 1',
+    ['DEPOSITO']
   );
   let depositId = existingDeposits?.[0]?.id;
   if (!depositId) {

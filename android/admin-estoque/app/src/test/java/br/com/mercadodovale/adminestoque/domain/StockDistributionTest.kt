@@ -37,6 +37,16 @@ class StockDistributionTest {
         assertEquals("Caixa 19", src("c19", "Caixa 19", 1).placeName)
     }
 
+    // cards-bancada-v1 (22/12/2026): ao bipar, a origem é a caixa com mais saldo e a loja é o primeiro card
+    @Test fun bancadaAbreNaCaixaComMaisSaldoEMostraALojaPrimeiro() {
+        val fontes = listOf(src("loja", "Estoque Geral", 9), src("c19", "Caixa 19", 2), src("c30", "Caixa 30", 3))
+        assertEquals("c30", StockDistribution.stationOrigin(fontes)?.locationId)
+        assertEquals("ent", StockDistribution.stationOrigin(fontes + src("ent", "Entrada / Conferencia", 1))?.locationId)
+        assertEquals("loja", StockDistribution.stationOrigin(fontes.take(1))?.locationId)
+        assertNull(StockDistribution.stationOrigin(emptyList()))
+        assertEquals(listOf("loja", "c19", "ent"), StockDistribution.stationOrder(listOf(ent, c19, loja), setOf("c19")).map { it.id })
+    }
+
     @Test fun lojaSemMarcaDePadraoEhOEstoqueGeral() {
         val semMarca = loja.copy(isDefault = false)
         assertEquals("loja", StockDistribution.loja(listOf(c19, semMarca))?.id)
