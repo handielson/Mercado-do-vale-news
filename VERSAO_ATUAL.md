@@ -1,3 +1,6 @@
+## v1.2.1289-bot-parcelas-em-foco — 2026-12-23 (n8n)
+- Robô (WhatsApp, Facebook e Instagram): "cartão em 10", "10x" e "10x cartão de crédito" mandam a tabela de parcelas do último aparelho da conversa, mesmo sem lista aberta. Sem saber o aparelho, pergunta qual é. Só n8n; API e site iguais.
+
 ## v1.2.1288-shopee-envio — 2026-12-22
 - Shopee: pedido de Entrega Direta aparece com "🛵 ENTREGA DIRETA" no grupo (venda e etiqueta) e com faixa preta no comprovante. Correios fica como antes. Só API e servidor de impressão; site sem mudança.
 
