@@ -60,6 +60,13 @@ object StockDistribution {
         return out.values.toList()
     }
 
+    /** Quantidade digitada na Bancada: vazio = 0; 6 dígitos ou mais é código de barras do leitor (null). */
+    fun typedQuantity(value: String): Int? {
+        val digits = value.trim()
+        if (digits.isEmpty()) return 0
+        return if (digits.length < 6) digits.toIntOrNull() else null
+    }
+
     /** Erro para mostrar, ou null quando dá para confirmar. */
     fun validate(available: Int, quantities: Map<String, Int>): String? {
         if (quantities.values.any { it < 0 }) return "Quantidade não pode ser negativa."

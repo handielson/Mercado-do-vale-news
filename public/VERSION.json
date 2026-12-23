@@ -16,7 +16,6 @@
     "version_code": 9
   },
   "pending_deployments": {
-    "bancada_0256": "MdV Bancada 0.2.56 (faixa ENTREGA DIRETA no card e na Fila) com o fonte pronto em android/bancada; falta compilar, assinar e instalar na BTV.",
     "tag_push": "pendente: v1.2.735 a v1.2.741, v1.2.743 a v1.2.750, v1.2.756 a v1.2.764 (Claude); v1.2.742 e v1.2.751 a v1.2.755 do Codex",
     "data_review": "mapeamento 'Laranja Vitality' → Verde: o usuário apaga pela nova aba 'Cores mapeadas'",
     "tiktok_finance_scope": "escopo seller.finance.info concedido e reautorizado em 04/11 (token novo), mas TikTok responde 105005 em todos os endpoints /finance; reconferir ou abrir chamado no Partner Center. Em 10/11, a consulta retornou 5 extratos e 5 erros 36009002, sem 105005 na amostra.",

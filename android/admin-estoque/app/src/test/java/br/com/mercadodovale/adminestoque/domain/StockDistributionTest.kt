@@ -47,6 +47,14 @@ class StockDistributionTest {
         assertEquals(listOf("loja", "c19", "ent"), StockDistribution.stationOrder(listOf(ent, c19, loja), setOf("c19")).map { it.id })
     }
 
+    // qtd-digitada-v1 (23/12/2026)
+    @Test fun quantidadeDigitadaNaoAceitaCodigoDeBarras() {
+        assertEquals(0, StockDistribution.typedQuantity(""))
+        assertEquals(12, StockDistribution.typedQuantity("12"))
+        assertNull(StockDistribution.typedQuantity("7898605600984"))
+        assertTrue(StockDistribution.validate(10, mapOf("a" to 8, "b" to 3))!!.contains("passa"))
+    }
+
     @Test fun lojaSemMarcaDePadraoEhOEstoqueGeral() {
         val semMarca = loja.copy(isDefault = false)
         assertEquals("loja", StockDistribution.loja(listOf(c19, semMarca))?.id)
