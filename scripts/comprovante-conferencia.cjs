@@ -150,6 +150,20 @@ async function createConferenciaPdf(data, format) {
             },
         });
     }
+    // shopee-envio-v1 (dono, 22/12/2026): faixa preta com letra branca, para separar a Entrega Direta da Shopee das outras.
+    const envio = printableText(data?.envioEspecial);
+    if (envio) {
+        const tam = fitSize(envio, bold, 24, 12, cw - 12);
+        const faixaH = tam + 12;
+        blocks.push({
+            height: faixaH + 6,
+            draw: (page, top) => {
+                page.drawRectangle({ x: left, y: top - faixaH, width: cw, height: faixaH, color: black });
+                const tw = bold.widthOfTextAtSize(envio, tam);
+                page.drawText(envio, { x: left + (cw - tw) / 2, y: top - faixaH + (faixaH - tam * 0.72) / 2, size: tam, font: bold, color: rgb(1, 1, 1) });
+            },
+        });
+    }
     // Pedido, rastreio, cliente (só na 1ª folha).
     const orderText = `PEDIDO: ${orderSn}`;
     const orderSize = fitSize(orderText, bold, SIZES.order, 12, cw);

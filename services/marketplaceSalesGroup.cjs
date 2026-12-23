@@ -144,9 +144,14 @@ function itensLinhas(items, { comPreco = false, links = null, estoque = null } =
   return out;
 }
 
+// shopee-envio-v1 (dono, 22/12/2026): destaca a Entrega Direta da Shopee; envio comum (Correios) fica como antes.
+const { envioEspecial } = require('./shopeeEnvio.cjs');
+const envioLinha = (nome) => (nome ? `🛵 *${nome}*` : '');
+const envioDaVenda = (sale) => (sale?.channel && sale.channel !== 'shopee' ? '' : envioEspecial(sale?.details?.shipping_carrier));
+
 function saleMessage(sale, { label, links = {}, estoque = null }) {
   const d = sale.details || {};
-  const lines = [`🛒 *Venda nova · ${label}*`, `🧾 Pedido: ${sale.external_id}`, ...clienteLinhas(sale)];
+  const lines = [`🛒 *Venda nova · ${label}*`, `🧾 Pedido: ${sale.external_id}`, envioLinha(envioDaVenda(sale)), ...clienteLinhas(sale)].filter(Boolean);
   lines.push('', '📦 *Itens:*', '', ...itensLinhas(d.items, { comPreco: true, links, estoque }));
   lines.push('', `💰 Total: *${brl(sale.total_cents)}*`);
   if (d.payment) lines.push(`💳 ${d.payment}`);
@@ -180,10 +185,10 @@ function limpaCodigo(v) {
   const c = String(v || '').toUpperCase().replace(/\s+/g, ' ').trim();
   return /^[A-Z]{2} [0-9A-Z]{3,40}$/.test(c) ? c : '';
 }
-function printMessage({ ok, label, order, codigo, tracking, stage, reason, instructions, summary = '' }) {
+function printMessage({ ok, label, order, codigo, envio = '', tracking, stage, reason, instructions, summary = '' }) {
   // avisos-organizados-v1: dados do pedido / etapa e motivo / o que fazer / itens, cada um no seu bloco.
   const cod = limpaCodigo(codigo);
-  const blocos = [[`${ok ? '🖨️✅ *Etiqueta impressa' : '⚠️❌ *Etiqueta NÃO impressa'} · ${label}*`, `🧾 Pedido: ${order}`, cod ? `🏷️ Código: ${cod}` : '', tracking ? `🚚 Rastreio: ${tracking}` : '']];
+  const blocos = [[`${ok ? '🖨️✅ *Etiqueta impressa' : '⚠️❌ *Etiqueta NÃO impressa'} · ${label}*`, `🧾 Pedido: ${order}`, envioLinha(envio), cod ? `🏷️ Código: ${cod}` : '', tracking ? `🚚 Rastreio: ${tracking}` : '']];
   if (!ok) {
     blocos.push([stage ? `📍 Etapa: ${stage}` : '', quebra('❓ Motivo: ', String(reason || 'não informado').slice(0, 600))]);
     if (instructions) blocos.push([quebra('🛠️ O que fazer: ', String(instructions).slice(0, 500))]);
@@ -285,6 +290,13 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
     } catch { return null; }
   }
 
+  // shopee-envio-v1: a transportadora do pedido, já guardada na venda; falha aqui nunca impede o aviso.
+  async function envioFor(order) {
+    try {
+      const [rows] = await pool.query('SELECT connection_id, external_id, sale_json FROM marketplace_sales_cache WHERE channel = ? AND external_id IN (?) LIMIT 1', ['shopee', order]);
+      return envioDaVenda(json(rows?.[0]?.sale_json));
+    } catch { return ''; }
+  }
   async function summaryFor(channel, ids) {
     const list = [...new Set((ids || []).map((x) => String(x || '').trim()).filter(Boolean))];
     if (!list.length) return '';
@@ -376,7 +388,8 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
     const summary = await summaryFor('shopee', [order]);
     const codigo = limpaCodigo(body.codigo);
     if (codigo) await saveCodigo(String(body.channel || 'shopee'), [order], codigo);
-    await send(cfg.group_jid, printMessage({ summary, ok, label, order, codigo, tracking: String(body.tracking || '').trim().slice(0, 60), stage: body.stage, reason, instructions: body.instructions }), { agente: 'marta' });
+    const envio = envioEspecial(body.envio) || await envioFor(order);
+    await send(cfg.group_jid, printMessage({ summary, ok, label, order, codigo, envio, tracking: String(body.tracking || '').trim().slice(0, 60), stage: body.stage, reason, instructions: body.instructions }), { agente: 'marta' });
     await markSent(ref, 'print', ok);
     return { ok: true };
   }

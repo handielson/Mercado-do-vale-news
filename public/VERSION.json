@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1287-video-do-pai",
+  "version": "v1.2.1288-shopee-envio",
   "date": "2026-12-22",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1287-video-do-pai",
+  "tag": "v1.2.1288-shopee-envio",
   "release_vps": "/var/www/mdv-site/releases/20261222-104500-v1285-origem-bancada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Página da loja: a cor sem vídeo próprio mostra o vídeo do produto pai (BMG-07).",
+  "summary": "Shopee: Entrega Direta em destaque na mensagem do grupo e no comprovante (e na Bancada 0.2.56).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -16,6 +16,7 @@
     "version_code": 9
   },
   "pending_deployments": {
+    "bancada_0256": "MdV Bancada 0.2.56 (faixa ENTREGA DIRETA no card e na Fila) com o fonte pronto em android/bancada; falta compilar, assinar e instalar na BTV.",
     "tag_push": "pendente: v1.2.735 a v1.2.741, v1.2.743 a v1.2.750, v1.2.756 a v1.2.764 (Claude); v1.2.742 e v1.2.751 a v1.2.755 do Codex",
     "data_review": "mapeamento 'Laranja Vitality' → Verde: o usuário apaga pela nova aba 'Cores mapeadas'",
     "tiktok_finance_scope": "escopo seller.finance.info concedido e reautorizado em 04/11 (token novo), mas TikTok responde 105005 em todos os endpoints /finance; reconferir ou abrir chamado no Partner Center. Em 10/11, a consulta retornou 5 extratos e 5 erros 36009002, sem 105005 na amostra.",
@@ -123,16 +124,21 @@
   "site_source_base": "a6b1d18b",
   "changed_files": [
     "vps_server.js",
-    "scripts/deploy-video-do-pai.cjs",
+    "vps_server.cjs",
+    "services/shopeeEnvio.cjs",
+    "services/marketplaceSalesGroup.cjs",
+    "scripts/shopee-auto-print.cjs",
+    "scripts/comprovante-conferencia.cjs",
+    "scripts/deploy-shopee-envio.cjs",
     "deploy-vps-server-only.cjs",
-    "tmp-tests/video-do-pai.test.cjs",
+    "tmp-tests/shopee-envio.test.cjs",
     "public/VERSION.json",
     "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-22-v1.2.1287-video-do-pai.md"
+    "docs/versoes/2026-12-22-v1.2.1288-shopee-envio.md"
   ],
   "validations": [
-    "video-do-pai 2/2",
-    "página do BMG-07PRE com o botão VÍDEO"
+    "shopee-envio 4/4 e 53 testes do grupo e do comprovante",
+    "261223K40XAMR3 gravado como Entrega Direta"
   ],
   "site_release": {
     "status": "publicada",
@@ -235,7 +241,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "Deploy seletivo --video-do-pai-only (video-do-pai-v1)."
+    "note": "Deploy seletivo --shopee-envio-only (shopee-envio-v1)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -319,7 +325,7 @@
     "version": "1.123.0",
     "note": "kit-situacao-v1."
   },
-  "previous_release": "v1.2.1286-loja-unica.",
+  "previous_release": "v1.2.1287-video-do-pai.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

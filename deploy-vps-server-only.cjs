@@ -1130,6 +1130,15 @@ async function main() {
     conn.end(); return;
   }
   // preco-monitor-v1: acompanhamento de preços
+  // shopee-envio-v1: Entrega Direta da Shopee em destaque
+  if (process.argv.includes('--shopee-envio-only') || process.argv.includes('--shopee-envio-check')) {
+    await require('./scripts/deploy-shopee-envio.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--shopee-envio-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // video-do-pai-v1: variação sem vídeo mostra o do produto pai
   if (process.argv.includes('--video-do-pai-only') || process.argv.includes('--video-do-pai-check')) {
     await require('./scripts/deploy-video-do-pai.cjs').deploy({appDir,apiProc,exec,root:__dirname,

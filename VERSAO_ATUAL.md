@@ -1,3 +1,6 @@
+## v1.2.1288-shopee-envio — 2026-12-22
+- Shopee: pedido de Entrega Direta aparece com "🛵 ENTREGA DIRETA" no grupo (venda e etiqueta) e com faixa preta no comprovante. Correios fica como antes. Só API e servidor de impressão; site sem mudança.
+
 ## v1.2.1287-video-do-pai — 2026-12-22
 - Loja: a página abre numa cor; se ela não tem vídeo, aparece o do produto pai (antes, sem botão VÍDEO). Só API; o site segue na release da v1.2.1285.
 

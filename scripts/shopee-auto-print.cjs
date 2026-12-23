@@ -371,6 +371,7 @@ async function getShopeeOrderSummaryData(settings, shopeeApiUrl, orderSn) {
         trackingNumber,
         buyerName: order?.recipient_address?.name || order?.buyer_username || 'Cliente Shopee',
         shippingCarrier: order?.shipping_carrier || order?.checkout_shipping_carrier || 'Shopee',
+        envioEspecial: require('../services/shopeeEnvio.cjs').envioEspecial(order?.shipping_carrier, order?.checkout_shipping_carrier), // shopee-envio-v1
         createdAt: order?.create_time,
         note: order?.note || '',
         paymentMethod: order?.payment_method || '',
@@ -435,6 +436,7 @@ async function getShopeeOrderSummaryDataFromVps(connection, orderSn) {
         trackingNumber,
         buyerName: order?.recipient_address?.name || order?.buyer_username || 'Cliente Shopee',
         shippingCarrier: order?.shipping_carrier || order?.checkout_shipping_carrier || 'Shopee',
+        envioEspecial: require('../services/shopeeEnvio.cjs').envioEspecial(order?.shipping_carrier, order?.checkout_shipping_carrier), // shopee-envio-v1
         createdAt: order?.create_time,
         note: order?.note || '',
         paymentMethod: order?.payment_method || '',
@@ -1246,7 +1248,7 @@ async function processShopeePrintConnection(settings, connection, ptp) {
                 } catch (trackingError) {
                     console.warn(`[GRUPO VENDAS] Rastreio de ${orderSn} indisponível: ${trackingError.message || trackingError}`);
                 }
-                await notifySalesGroup({ ok: true, order: orderSn, connection: connection.id, tracking: groupTracking });
+                await notifySalesGroup({ ok: true, order: orderSn, connection: connection.id, tracking: groupTracking, envio: soEtiqueta ? 'Entrega Direta' : '' }); // shopee-envio-v1
             }
 
             if (settings.shopee_printer_a4 && !fs.existsSync(markers.summary)) {

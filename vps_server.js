@@ -7755,6 +7755,7 @@ function normalizeMobileShopeeOrderVps(order) {
       customer_phone: String(order?.recipient_address?.phone || ''),
       shipping_address: order?.recipient_address || null,
       tracking_number: String(order?.tracking_number || ''),
+      shipping_carrier: String(order?.shipping_carrier || order?.checkout_shipping_carrier || ''), // shopee-envio-v1
       ship_by_date: order?.ship_by_date || null,
     },
   };
