@@ -703,6 +703,8 @@ export async function getOrders(filters?: OrderFilters): Promise<OrderWithItems[
 // ─── Atualizar status (admin) ─────────────────────────────────────────────────
 
 export async function updateOrderStatus(id: string, status: OrderStatus): Promise<void> {
+    // "Pago" no painel registra o pagamento de verdade (payment_status, estoque, moedas), não só o rótulo.
+    if (status === 'paid') return markOrderPaid(id);
     await patchOrder(id, { status } as Partial<Order>);
     if (status === 'completed') {
         markOrderUnitsAsSold(id).catch(e =>
@@ -719,6 +721,17 @@ export async function confirmPayment(
 ): Promise<void> {
     const order = await loadOrderWithItemsByGatewayPaymentId(gatewayPaymentId);
     if (!order) throw new Error('Pedido não encontrado para este pagamento.');
+    await registerOrderPayment(order);
+}
+
+/** Marca como pago à mão (admin). Mesmos efeitos do pagamento confirmado pelo gateway, uma vez só. */
+export async function markOrderPaid(id: string): Promise<void> {
+    const order = await loadOrderWithItemsById(id);
+    if (!order) throw new Error('Pedido não encontrado.');
+    await registerOrderPayment(order);
+}
+
+async function registerOrderPayment(order: OrderWithItems): Promise<void> {
     const alreadyHadStockDecrement = orderHadNumericStockDecrement(order);
 
     // Atualiza status do pedido

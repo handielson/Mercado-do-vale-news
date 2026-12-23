@@ -1,3 +1,6 @@
+## v1.2.1291-pedido-pago — 2026-12-23
+- Pedidos do site: marcar como "Pago" ou "Concluído" não dá mais erro. "Pago" registra o pagamento e baixa o estoque.
+
 ## v1.2.1290-bot-pedidos-juntos — 2026-12-23 (n8n)
 - Robô (WhatsApp, Facebook e Instagram): quando o cliente pede foto, preço, garantia ou parcelas de uma vez, a resposta traz tudo o que ele pediu. Só n8n; API e site iguais.
 

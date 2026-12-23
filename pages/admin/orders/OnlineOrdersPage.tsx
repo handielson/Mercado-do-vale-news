@@ -125,7 +125,9 @@ export default function OnlineOrdersPage() {
             }
             // Otimista: atualiza localmente
             setOrders(prev => prev.map(o =>
-                o.id === orderId ? { ...o, status: newStatus } : o
+                o.id === orderId
+                    ? { ...o, status: newStatus, ...(newStatus === 'paid' || newStatus === 'completed' ? { payment_status: 'paid' as const } : {}) }
+                    : o
             ));
             try {
                 const whatsapp = await notifyOrderStatusWhatsApp(orderId);

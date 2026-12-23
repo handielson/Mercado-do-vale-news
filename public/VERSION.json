@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1290-bot-pedidos-juntos",
+  "version": "v1.2.1291-pedido-pago",
   "date": "2026-12-23",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1290-bot-pedidos-juntos",
-  "release_vps": "/var/www/mdv-site/releases/20261222-104500-v1285-origem-bancada",
+  "tag": "v1.2.1291-pedido-pago",
+  "release_vps": "/var/www/mdv-site/releases/20261223-164500-v1291-pedido-pago",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: responde junto foto, preço, garantia e parcelas pedidos na mesma vez (só n8n).",
+  "summary": "Pedidos do site: marcar como Pago ou Concluído funciona e registra o pagamento.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
