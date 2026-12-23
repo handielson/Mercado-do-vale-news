@@ -1,3 +1,6 @@
+## v1.2.1290-bot-pedidos-juntos — 2026-12-23 (n8n)
+- Robô (WhatsApp, Facebook e Instagram): quando o cliente pede foto, preço, garantia ou parcelas de uma vez, a resposta traz tudo o que ele pediu. Só n8n; API e site iguais.
+
 ## v1.2.1289-bot-parcelas-em-foco — 2026-12-23 (n8n)
 - Robô (WhatsApp, Facebook e Instagram): "cartão em 10", "10x" e "10x cartão de crédito" mandam a tabela de parcelas do último aparelho da conversa, mesmo sem lista aberta. Sem saber o aparelho, pergunta qual é. Só n8n; API e site iguais.
 

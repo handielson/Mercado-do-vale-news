@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1289-bot-parcelas-em-foco",
+  "version": "v1.2.1290-bot-pedidos-juntos",
   "date": "2026-12-23",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1289-bot-parcelas-em-foco",
+  "tag": "v1.2.1290-bot-pedidos-juntos",
   "release_vps": "/var/www/mdv-site/releases/20261222-104500-v1285-origem-bancada",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: tabela de parcelas do último aparelho da conversa, mesmo sem lista aberta (só n8n).",
+  "summary": "Robô: responde junto foto, preço, garantia e parcelas pedidos na mesma vez (só n8n).",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
