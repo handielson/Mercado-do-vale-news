@@ -1,3 +1,6 @@
+## v1.2.1292-peso-kit — 2026-12-23
+- Peso dos kits com película: cada película conta 23 g e a embalagem conta uma vez só (3 películas + capa: de 1,036 kg para 205 g). 175 películas e 121 kits acertados no MdV. Só API e dados; site igual.
+
 ## v1.2.1291-pedido-pago — 2026-12-23
 - Pedidos do site: marcar como "Pago" ou "Concluído" não dá mais erro. "Pago" registra o pagamento e baixa o estoque.
 

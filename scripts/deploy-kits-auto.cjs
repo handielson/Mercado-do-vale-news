@@ -6,7 +6,7 @@ const openAiFinance = require('./deploy-openai-finance.cjs');
 const MARK = 'kits-auto-v1';
 const ANCHOR = "require('./services/agentMercadoLivreDraft.cjs').registerAgentMlDraftRoutes(fastify, { pool, authorize: botMonitorApiVps.authorize });";
 const NEEDS = ['insumosEnvioVps', 'botMonitorApiVps'];
-const MODULES = ['services/kitAutoCore.cjs', 'services/kitAutoServer.cjs', 'services/kitBlingCreate.cjs'];
+const MODULES = ['services/kitAutoCore.cjs', 'services/kitAutoServer.cjs', 'services/kitBlingCreate.cjs', 'services/pesoKit.cjs', 'services/comboAuto.cjs'];
 // kits-auto-v2 (08/12 22:22): criação do kit aprovado no Bling (composição) + combo no MdV. Rotas da chave do monitor; interruptor no painel.
 const MARK2 = 'kits-auto-v2';
 const ANCHOR2 = `require('./services/kitAutoServer.cjs').createKitAuto({ pool, mlDraft: agentMlDraftApiVps, insumos: insumosEnvioVps, logger: console })

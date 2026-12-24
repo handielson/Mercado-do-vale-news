@@ -117,7 +117,7 @@ function createKitAuto({ pool, mlDraft = null, insumos = null, now = () => Date.
     try {
       const medidas = insumosPuro.medidasProduto(prod.dimensions);
       const arr = core.arranjosKit(medidas, n).sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]))[0];
-      const gramas = Number(prod.weight_kg) > 0 ? Math.ceil(Number(prod.weight_kg) * 1000 * n) : null;
+      const gramas = Number(prod.weight_kg) > 0 ? Math.ceil(require('./pesoKit.cjs').pesoBrutoKit([{ nome: prod.name, peso: prod.weight_kg, q: n }]) * 1000) : null;
       if (!arr || !gramas) return null;
       const r = await mlDraft.custos({ categoria, precos: [precoCents / 100], listingType, dimensoes: { altura: arr[2], largura: arr[1], comprimento: arr[0] }, peso: gramas });
       const f = r?.opcoes?.[0]?.frete;

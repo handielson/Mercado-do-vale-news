@@ -89,6 +89,7 @@ const corDaCapa = (nome) => {
 const nomeCombo = (modelo, cor = '') => txt(`Kit Película + Capa para ${modeloBonito(modelo)}${cor ? ` · Capa ${cor}` : ''}`, 120);
 const skuCombo = (a, b, q = 1) => txt(`CB${q > 1 ? q : ''}-${a}-${b}`, 60).replace(/\s+/g, ''); // combos-cores-v1: CB3- = 3 películas
 // combos-cores-v1: a quantidade entra na chave ("<id>x3"); × 1 fica só o id (igual aos combos antigos)
+const { pesoBrutoKit, pesoLiquidoKit } = require('./pesoKit.cjs'); // peso-kit-pelicula-v1
 const chaveCombo = (ids, qtd = {}) => [...ids].map((id) => `${id}${Number(qtd[id]) > 1 ? `x${Number(qtd[id])}` : ''}`).sort().join('+');
 
 function payloadBling(base, { componentes, nome, sku, precoCents, descricaoCurta, pesoLiquido, pesoBruto }) {
@@ -355,7 +356,7 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
     }
     const descricaoCurta = ['Kit com:', ...itens.map((i) => `- ${qOf(i)}x ${txt(i.name, 150)}`)].join('\n');
     const payload = payloadBling(base, { componentes: itens.map((i) => ({ blingId: i.bling_id, quantidade: qOf(i) })), nome, sku, precoCents, descricaoCurta,
-      pesoLiquido: detalhes.reduce((s, d, k) => s + (Number(d.pesoLiquido) || 0) * qOf(itens[k]), 0), pesoBruto: detalhes.reduce((s, d, k) => s + (Number(d.pesoBruto) || 0) * qOf(itens[k]), 0) });
+      pesoLiquido: pesoLiquidoKit(itens.map((i, k) => ({ nome: i.name, peso: detalhes[k].pesoLiquido, q: qOf(i) }))), pesoBruto: pesoBrutoKit(itens.map((i, k) => ({ nome: i.name, peso: detalhes[k].pesoBruto, q: qOf(i) }))) });
     if (modo === 'validar') return { ok: true, validar: true, sku, nome, adotaria: adotado ? blingId : null, payload, estoque };
     const reg = (estado, extra = {}) => pool.query(`INSERT INTO mdv_combos_criados (chave, sku, bling_id, combo_product_id, preco_cents, estado, erro, proposta, aprovado_por, aprovado_em, dia)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`, [chave, sku, extra.blingId || null, extra.comboProductId || null, precoCents, estado, extra.erro || null, txt(ap.proposta, 40), txt(ap.por, 120), txt(ap.em, 40), diaRecife(now())]);
@@ -373,7 +374,7 @@ function createComboAuto({ pool, bling = null, now = () => Date.now(), logger = 
         const capaPrimeiro = [capa, ...itens.filter((i) => i !== capa)];
         const fotos = [...principal, ...capaPrimeiro.flatMap((i) => fotosDe(i).slice(0, 3))].filter((u, k, a) => a.indexOf(u) === k).slice(0, 8);
         const dims = json(capa.dimensions, null);
-        const peso = itens.reduce((s, i) => s + (Number(i.weight_kg) || 0) * qOf(i), 0);
+        const peso = pesoBrutoKit(itens.map((i) => ({ nome: i.name, peso: i.weight_kg, q: qOf(i) }))); // peso-kit-pelicula-v1
         const conn = await pool.getConnection();
         try {
           await conn.beginTransaction();

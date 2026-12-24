@@ -8,7 +8,7 @@ const BLOCO_COMBOS = '// combos-auto-v1: Cora dos Combos';
 const FIM = '\n  } }).register(fastify, { authorize: (h) => botMonitorApiVps.authorize(h) }); }';
 const PUT = `\n    put: async (path, body) => { const auth = await getBlingProductDetailAuthHeaderVps({ headers: {} }); if (!auth) return { status: 401 }; // ${MARK}
       return readBlingProxyResponse(await fetch(\`https://api.bling.com.br/Api/v3/\${path}\`, { method: 'PUT', headers: { Authorization: auth, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) })); },`;
-const MODULES = ['services/comboAuto.cjs', 'services/agentShopeeDraft.cjs', 'services/blingMidia.cjs']; // bling-midia-v1
+const MODULES = ['services/comboAuto.cjs', 'services/pesoKit.cjs', 'services/agentShopeeDraft.cjs', 'services/blingMidia.cjs']; // bling-midia-v1
 
 function patch(source) {
   const next = String(source).replace(/\r\n/g, '\n');

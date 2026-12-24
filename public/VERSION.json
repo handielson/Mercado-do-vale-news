@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1291-pedido-pago",
+  "version": "v1.2.1292-peso-kit",
   "date": "2026-12-23",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1291-pedido-pago",
+  "tag": "v1.2.1292-peso-kit",
   "release_vps": "/var/www/mdv-site/releases/20261223-164500-v1291-pedido-pago",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Pedidos do site: marcar como Pago ou Concluído funciona e registra o pagamento.",
+  "summary": "Kits com película: cada película conta 23 g e a embalagem conta uma vez só.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -118,26 +118,22 @@
     "lote_1512_bling": "Lote 15/12: 10 produtos novos ativos no Bling (CBA-09, LEY-1564, LE-0239, JD-31, LE-535, LB-TWS33, CA38, LEY-181F, MSY-9999, KD-105C) e 23 itens fora do Bling; dono decide (regra: novo fica inativo até a conferência).",
     "payjoy_lembrete_meta": "Ao religar a PayJoy (payjoy-fora-v1): fazer o lembrete de 30 min também no Meta (API, como o phone_catalog de paridade-canais-v1). O de 15 dias o Meta não permite (janela de 24 h).",
     "canva_variacoes_duvidas": "LE-0239 (rosa sem página só dela; páginas lilás repetidas no design?) e EMJ60 (Gato/Cachorro/Panda) não se separam por cor: o painel avisa o dono com as páginas.",
-    "status_agente_teste": "Primeiro Story real pelo agente (POCO do CCE): conferir com o dono que saiu no WhatsApp. WAHA de Status desvinculado em 21/12; container waha_status_canary e o vigia /root/mdv-ops/waha-vigia.py seguem ligados (Davi alerta \"WAHA fora\"): desligar depois do teste."
+    "status_agente_teste": "Primeiro Story real pelo agente (POCO do CCE): conferir com o dono que saiu no WhatsApp. WAHA de Status desvinculado em 21/12; container waha_status_canary e o vigia /root/mdv-ops/waha-vigia.py seguem ligados (Davi alerta \"WAHA fora\"): desligar depois do teste.",
+    "peso_pelicula_bling": "O Bling ainda tem 300/215 g nas películas (peso padrão da caixa 14x20x7). O MdV já está certo; reimportar o cadastro do Bling traria o peso antigo."
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "vps_server.js",
-    "vps_server.cjs",
-    "services/shopeeEnvio.cjs",
-    "services/marketplaceSalesGroup.cjs",
-    "scripts/shopee-auto-print.cjs",
-    "scripts/comprovante-conferencia.cjs",
-    "scripts/deploy-shopee-envio.cjs",
-    "deploy-vps-server-only.cjs",
-    "tmp-tests/shopee-envio.test.cjs",
-    "public/VERSION.json",
-    "VERSAO_ATUAL.md",
-    "docs/versoes/2026-12-22-v1.2.1288-shopee-envio.md"
+    "services/pesoKit.cjs",
+    "services/kitBlingCreate.cjs",
+    "services/kitAutoServer.cjs",
+    "services/comboAuto.cjs",
+    "scripts/deploy-kits-auto.cjs",
+    "scripts/deploy-combos-auto.cjs",
+    "scripts/deploy-combos-familia.cjs",
+    "tmp-tests/peso-kit.test.cjs"
   ],
   "validations": [
-    "shopee-envio 4/4 e 53 testes do grupo e do comprovante",
-    "261223K40XAMR3 gravado como Entrega Direta"
+    "peso-kit, combos e kits: 48/48"
   ],
   "site_release": {
     "status": "publicada",
@@ -240,7 +236,7 @@
   "api_release": {
     "status": "publicada",
     "service": "mdv-api",
-    "note": "Deploy seletivo --shopee-envio-only (shopee-envio-v1)."
+    "note": "Deploy seletivo --kits-auto-only (peso-kit-pelicula-v1)."
   },
   "debt_reminders_backfill": {
     "parcelas_futuras": 33,
@@ -324,7 +320,7 @@
     "version": "1.123.0",
     "note": "kit-situacao-v1."
   },
-  "previous_release": "v1.2.1287-video-do-pai.",
+  "previous_release": "v1.2.1291-pedido-pago.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [

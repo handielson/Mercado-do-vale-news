@@ -20,6 +20,7 @@
 const crypto = require('node:crypto');
 const { motivoExclusao } = require('./agentMercadoLivreDraft.cjs');
 const { jaEhKit, tituloKit, notaDescricaoKit } = require('./kitAutoCore.cjs');
+const { pesoBrutoKit, pesoLiquidoKit } = require('./pesoKit.cjs'); // peso-kit-pelicula-v1
 
 const MARK = 'kits-auto-v2';
 const LIMITE_PADRAO = 50; // kits-auto-v3: era 5; agora só segurança contra laço
@@ -51,7 +52,7 @@ function payloadBling(avulso, { n, nome, sku, precoCents, descricaoCurta }) {
   const p = {
     nome: txt(nome, 120), codigo: sku, preco: Math.round(Number(precoCents)) / 100, tipo: 'P', situacao: 'A', formato: 'E',
     unidade: txt(avulso.unidade || 'UN', 6) || 'UN',
-    pesoLiquido: r3(Number(avulso.pesoLiquido) * n), pesoBruto: r3(Number(avulso.pesoBruto) * n), volumes: 1, itensPorCaixa: 1,
+    pesoLiquido: pesoLiquidoKit([{ nome: avulso.nome, peso: avulso.pesoLiquido, q: n }]), pesoBruto: pesoBrutoKit([{ nome: avulso.nome, peso: avulso.pesoBruto, q: n }]), volumes: 1, itensPorCaixa: 1,
     descricaoCurta: txt(descricaoCurta, 2000),
     tributacao: { origem: Number.isInteger(Number(trib.origem)) ? Number(trib.origem) : 0, ...(trib.ncm ? { ncm: trib.ncm } : {}), ...(trib.cest ? { cest: trib.cest } : {}) },
     estrutura: { tipoEstoque: 'V', lancamentoEstoque: '', componentes: [{ produto: { id: Number(avulso.id) }, quantidade: n }] },
@@ -171,7 +172,7 @@ function createKitBling({ pool, bling, now = () => Date.now(), logger = console,
           [kitProductId, nome, `${slugify(nome)}-${slugify(sku)}`, sku, blingId, precoCents, Math.round(Number(av.price_cost) || 0) * n,
             typeof av.images === 'string' ? av.images : JSON.stringify(av.images || []), av.image_url || null, av.category_id || null, av.brand || null, av.brand_id || null,
             [notaDescricaoKit(n, av.name), String(av.description || '')].filter(Boolean).join('\n\n'), dims ? JSON.stringify(dims) : null,
-            av.weight_kg == null ? null : r3(Number(av.weight_kg) * n), av.ncm || null, av.cest || null, av.origin || null, av.warranty_type || null, av.warranty_template_id || null, productId]);
+            av.weight_kg == null ? null : pesoBrutoKit([{ nome: av.name, peso: av.weight_kg, q: n }]), av.ncm || null, av.cest || null, av.origin || null, av.warranty_type || null, av.warranty_template_id || null, productId]);
           await conn.query(`INSERT INTO product_combos (id, combo_product_id, child_product_id, quantity, component_type, group_key, parent_product_id, group_label)
             VALUES (?, ?, ?, ?, 'fixed', NULL, NULL, NULL)`, [crypto.randomUUID(), kitProductId, productId, n]);
           await conn.commit();
