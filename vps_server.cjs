@@ -1381,6 +1381,14 @@ registerCustomerGoogleAuthRoutes(fastify, {
   normalizeAuthCustomerType,
 });
 
+// senha-inicial-v1: conta criada pela loja troca a senha no primeiro acesso; o link vai para o contato do cadastro.
+const senhaInicialVps = require('./services/senhaInicial.cjs').createSenhaInicial({
+  pool, ensureTable: () => ensurePasswordResetTable(), hashToken: (t) => hashAuthResetToken(t), publicUrl: () => getPublicAppUrl(),
+  sendWhatsApp: (phone, text) => sendDeliveryWhatsappText(phone, text), sendEmail: (m) => sendTransactionalEmail(m),
+  normalizePhone: (v) => normalizeAuthWhatsApp(v),
+  ttlMinutos: () => Math.max(10, Number(process.env.VPS_AUTH_PASSWORD_RESET_TTL_MINUTES || 60)),
+});
+
 fastify.post('/auth/login', { config: { rateLimit: { max: 60, timeWindow: '1 hour', keyGenerator: verificationClientIp } } }, async (request, reply) => {
   await ensureCustomerAuthTable();
   const body = request.body || {};
@@ -1428,6 +1436,8 @@ fastify.post('/auth/login', { config: { rateLimit: { max: 60, timeWindow: '1 hou
     return reply.code(403).send({ error: 'Conta pendente ou inativa' });
   }
 
+  if (senhaInicialVps.precisaTrocar(password, row)) return reply.code(403).send(await senhaInicialVps.pedirTroca(row));
+
   return authResponseForCustomer(row);
 });
 
@@ -1458,6 +1468,7 @@ fastify.post('/auth/register', async (request, reply) => {
   if (password.length < 6) {
     return reply.code(400).send({ error: 'A senha deve ter pelo menos 6 caracteres' });
   }
+  if (senhaInicialVps.ehInicial(password, cpfCnpj)) return reply.code(400).send({ error: 'Escolha uma senha diferente da senha inicial.' });
 
   await customerPhoneVerification.ensure();
   const registrationConnection = await pool.getConnection();
@@ -1728,6 +1739,7 @@ fastify.post('/auth/password', async (request, reply) => {
   const [customers] = await pool.query('SELECT id, email, cpf_cnpj FROM customers WHERE id = ? LIMIT 1', [auth.customerId]);
   const customer = customers?.[0] || null;
   if (!customer) return reply.code(404).send({ error: 'Cliente nao encontrado' });
+  if (senhaInicialVps.ehInicial(password, customer.cpf_cnpj)) return reply.code(400).send({ error: 'Escolha uma senha diferente da senha inicial.' });
   const { salt, hash } = await hashVpsPassword(password);
   await pool.query(
     `INSERT INTO customer_auth (customer_id, email, cpf_cnpj, password_hash, salt)
@@ -1836,6 +1848,10 @@ fastify.post('/auth/password-reset/confirm', { config: { rateLimit: { max: 10, t
     if (!customer) {
       await connection.rollback();
       return reply.code(400).send({ error: 'Link de recuperacao invalido ou expirado' });
+    }
+    if (senhaInicialVps.ehInicial(password, customer.cpf_cnpj)) {
+      await connection.rollback();
+      return reply.code(400).send({ error: 'Escolha uma senha diferente da senha inicial.' });
     }
     await connection.query('UPDATE customer_auth SET password_hash = ?, salt = ?, updated_at = NOW() WHERE customer_id = ?', [hash, salt, customer.id]);
     await connection.query('UPDATE customer_auth_password_resets SET used_at = NOW() WHERE customer_id = ? AND used_at IS NULL', [customer.id]);
@@ -2158,6 +2174,8 @@ function isVpsProxyPublicPath(proxyPath, method = 'GET') {
     (
       pathname === '/auth/login' ||
       pathname === '/auth/register' ||
+      pathname === '/guest/checkout' ||
+      pathname === '/guest/orders/view' ||
       pathname === '/auth/phone/request' ||
       pathname === '/auth/phone/verify' ||
       pathname === '/auth/password' ||
@@ -28051,6 +28069,16 @@ fastify.post('/orders/:orderId/status-notification', { preHandler: requireSyncKe
   const whatsapp = await notifyOnlineOrderStatusWhatsAppVps(order);
   return { ok: whatsapp.status === 'sent', order_id: order.id, status: order.status, whatsapp };
 });
+
+// compra-sem-conta-v1: Pix/cartão só com nome e WhatsApp; o servidor cria o pedido e confere preço e estoque.
+require('./services/guestCheckout.cjs').createGuestCheckout({
+  pool, secret: VPS_AUTH_SECRET, normalizePhone: normalizeVerificationPhone, getAuth: (request) => getVpsBearerAuthContext(request),
+  chamar: async (url, payload) => {
+    const r = await fastify.inject({ method: 'POST', url, headers: { 'content-type': 'application/json', 'x-sync-key': process.env.SYNC_SECRET }, payload });
+    let body = {}; try { body = JSON.parse(r.payload || '{}'); } catch { /* resposta sem JSON */ }
+    return { statusCode: r.statusCode, body };
+  },
+}).register(fastify, { clientIp: verificationClientIp });
 
 fastify.post('/orders/:orderId/purchase-notification', { preHandler: requireSyncKeyOrCustomer }, async (req, reply) => {
   const orderId = String(req.params?.orderId || '').trim();

@@ -4,8 +4,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import { CheckCircle, Package, MapPin, MessageCircle, Copy, Clock, AlertCircle, CreditCard } from 'lucide-react';
-import { getOrderById } from '@/services/orderService';
+import { getMyOrder } from '@/services/orderService';
 import type { OrderWithItems } from '@/types/order';
+import { getPublicCompanyData, publicCompanySettingsService } from '@/services/publicCompanySettings';
 
 export default function OrderConfirmationPage() {
     const { id } = useParams<{ id: string }>();
@@ -13,6 +14,8 @@ export default function OrderConfirmationPage() {
     const [order, setOrder] = useState<OrderWithItems | null>(null);
     const [loading, setLoading] = useState(true);
     const [copied, setCopied] = useState(false);
+    const [storePhone, setStorePhone] = useState('');
+    useEffect(() => { getPublicCompanyData().then(c => setStorePhone(String(c.phone || '').replace(/\D/g, ''))).catch(() => { }); }, []);
 
     // pix_data passado em memória via navigate state (evita race condition com o banco)
     const pixDataFromState = (location.state as any)?.pix_data;
@@ -23,15 +26,17 @@ export default function OrderConfirmationPage() {
         let intervalId: ReturnType<typeof setInterval> | undefined;
 
         const fetchOnce = async () => {
-            const fetchedOrder = await getOrderById(id).catch(() => null);
+            const fetchedOrder = await getMyOrder(id).catch(() => null);
             if (cancelled) return;
-            if (fetchedOrder && pixDataFromState && !fetchedOrder.gateway_pix_data) {
+            // Uma falha de conexão no meio não pode apagar o QR Code da tela.
+            if (!fetchedOrder) return;
+            if (pixDataFromState && !fetchedOrder.gateway_pix_data) {
                 setOrder({ ...fetchedOrder, gateway_pix_data: pixDataFromState } as any);
             } else {
                 setOrder(fetchedOrder);
             }
             // Para o polling assim que o pedido sair de awaiting_payment/pending
-            const finalStatuses = ['paid', 'preparing', 'shipped', 'delivered', 'completed', 'cancelled', 'payment_failed'];
+            const finalStatuses = ['paid', 'confirmed', 'preparing', 'shipped', 'delivered', 'completed', 'cancelled', 'payment_failed'];
             if (fetchedOrder && finalStatuses.includes(fetchedOrder.status) && intervalId) {
                 clearInterval(intervalId);
                 intervalId = undefined;
@@ -58,7 +63,7 @@ export default function OrderConfirmationPage() {
         }
     };
 
-    const whatsappLink = `https://wa.me/55?text=${encodeURIComponent(
+    const whatsappLink = `https://wa.me/55${storePhone}?text=${encodeURIComponent(
         `Olá! Acabei de fazer meu pedido #${id?.split('-')[0]} pelo site. 😊`
     )}`;
 

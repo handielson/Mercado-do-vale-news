@@ -24,6 +24,7 @@ import { stockLocationService } from './stockLocationService';
 import { syncStockToBling } from './blingService';
 import { vpsApiService } from './vpsApiService';
 import { vpsClient } from './vpsClient';
+import { requestAuthJson, vpsAuthService } from './vpsAuthService';
 import { getCompanyId } from './companyContext';
 import { formatReferenceNumber } from '../utils/referenceNumber';
 
@@ -482,6 +483,22 @@ async function syncReturnedOrderStockToBling(
 
 // ─── Criar pedido ─────────────────────────────────────────────────────────────
 
+const MP_REJECTION_MESSAGES: Record<string, string> = {
+                        cc_rejected_insufficient_amount: 'Saldo insuficiente no cartão. Tente outro cartão.',
+    cc_rejected_bad_filled_security_code: 'CVV incorreto. Verifique o código de segurança.',
+    cc_rejected_bad_filled_date: 'Data de validade incorreta. Verifique e tente novamente.',
+    cc_rejected_bad_filled_other: 'Dados do cartão incorretos. Verifique e tente novamente.',
+    cc_rejected_max_attempts: 'Muitas tentativas recusadas. Tente novamente mais tarde ou use outro cartão.',
+    cc_rejected_call_for_authorize: 'Pagamento não autorizado. Entre em contato com seu banco para liberar a compra.',
+    cc_rejected_duplicated_payment: 'Este pagamento já foi processado anteriormente.',
+    cc_rejected_invalid_installments: 'Número de parcelas não aceito para este cartão.',
+    cc_rejected_high_risk: 'Pagamento recusado por segurança. Tente outro cartão ou forma de pagamento.',
+    cc_rejected_card_disabled: 'Cartão bloqueado ou inativo. Entre em contato com seu banco.',
+    cc_rejected_other_reason: 'Pagamento recusado pelo banco. Tente outro cartão ou entre em contato com seu banco.',
+    pending_contingency: 'Pagamento em análise. Aguarde a confirmação.',
+    pending_review_manual: 'Pagamento em revisão manual. Entraremos em contato em breve.',
+};
+
 export async function createOrder(input: OrderInput): Promise<Order> {
     const companyId = await getCompanyId();
     const cardFormData = input.card_form_data;
@@ -597,21 +614,6 @@ export async function createOrder(input: OrderInput): Promise<Order> {
                 (order as any).status = mpResponse.order_status;
                 (order as any).payment_status = mpResponse.payment_status;
                 if (mpResponse.status === 'rejected') {
-                    const MP_REJECTION_MESSAGES: Record<string, string> = {
-                        cc_rejected_insufficient_amount: 'Saldo insuficiente no cartão. Tente outro cartão.',
-                        cc_rejected_bad_filled_security_code: 'CVV incorreto. Verifique o código de segurança.',
-                        cc_rejected_bad_filled_date: 'Data de validade incorreta. Verifique e tente novamente.',
-                        cc_rejected_bad_filled_other: 'Dados do cartão incorretos. Verifique e tente novamente.',
-                        cc_rejected_max_attempts: 'Muitas tentativas recusadas. Tente novamente mais tarde ou use outro cartão.',
-                        cc_rejected_call_for_authorize: 'Pagamento não autorizado. Entre em contato com seu banco para liberar a compra.',
-                        cc_rejected_duplicated_payment: 'Este pagamento já foi processado anteriormente.',
-                        cc_rejected_invalid_installments: 'Número de parcelas não aceito para este cartão.',
-                        cc_rejected_high_risk: 'Pagamento recusado por segurança. Tente outro cartão ou forma de pagamento.',
-                        cc_rejected_card_disabled: 'Cartão bloqueado ou inativo. Entre em contato com seu banco.',
-                        cc_rejected_other_reason: 'Pagamento recusado pelo banco. Tente outro cartão ou entre em contato com seu banco.',
-                        pending_contingency: 'Pagamento em análise. Aguarde a confirmação.',
-                        pending_review_manual: 'Pagamento em revisão manual. Entraremos em contato em breve.',
-                    };
                     const friendlyMessage = MP_REJECTION_MESSAGES[mpResponse.status_detail]
                         ?? `Pagamento recusado. Motivo: ${mpResponse.status_detail}`;
                     throw new Error(friendlyMessage);
@@ -660,6 +662,42 @@ export async function createOrder(input: OrderInput): Promise<Order> {
 }
 
 // ─── Buscar pedido por ID ─────────────────────────────────────────────────────
+
+const orderTokenKey = (id: string) => `mv_order_token_${id}`;
+
+function readOrderToken(id: string): string {
+    try { return localStorage.getItem(orderTokenKey(id)) || ''; } catch { return ''; }
+}
+
+/** Pedido visto por quem comprou: a conta logada ou a chave guardada na compra sem conta. */
+export async function getMyOrder(id: string): Promise<OrderWithItems | null> {
+    const row = await requestAuthJson('/guest/orders/view', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${vpsAuthService.getStoredToken()}` },
+        body: JSON.stringify({ id, token: readOrderToken(id) }),
+    });
+    return row?.id ? { ...normalizeOrderRow(row), items: (row.items || []).map(normalizeOrderItemRow) } as OrderWithItems : null;
+}
+
+/** Compra sem conta (Pix ou cartão): o servidor cria o pedido, confere preço e estoque e cobra. */
+export async function createGuestOrder(input: OrderInput): Promise<Order> {
+    const { card_form_data, items, ...rest } = input;
+    const result = await requestAuthJson('/guest/checkout', {
+        method: 'POST',
+        body: JSON.stringify({
+            ...rest,
+            items: items.map(({ comboSelections, ...item }) => ({ ...item, combo_selections: comboSelections ?? null })),
+            card: card_form_data ?? null,
+        }),
+    });
+    if (result.rejected) {
+        throw new Error(MP_REJECTION_MESSAGES[result.status_detail] ?? 'Pagamento recusado. Tente outro cartão ou pague com Pix.');
+    }
+    try {
+        localStorage.setItem(orderTokenKey(result.order_id), result.order_token);
+    } catch { /* sem armazenamento: a confirmação usa a chave que vai na navegação */ }
+    return { id: result.order_id, gateway_pix_data: result.gateway_pix_data, status: result.order_status, payment_status: result.payment_status } as Order;
+}
 
 export async function getOrderById(id: string): Promise<OrderWithItems | null> {
     return loadOrderWithItemsById(id);

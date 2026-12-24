@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1293-carrinho-pix",
+  "version": "v1.2.1294-compra-sem-conta",
   "date": "2026-12-23",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1293-carrinho-pix",
-  "release_vps": "/var/www/mdv-site/releases/20261223-221500-v1293-carrinho-pix",
+  "tag": "v1.2.1294-compra-sem-conta",
+  "release_vps": "/var/www/mdv-site/releases/20261223-231425-v1294-compra-sem-conta",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Loja: Pix direto no carrinho, carrinho que não some mais e preço \"no Pix\" nos cards.",
+  "summary": "Loja: Pix e cartão sem precisar de conta (nome e WhatsApp), acompanhamento do pedido e troca de senha no primeiro acesso.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

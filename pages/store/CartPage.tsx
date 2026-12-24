@@ -359,11 +359,6 @@ function CartPageContent() {
         } catch {
             // sem sessionStorage, a tela de pagamento abre no Pix
         }
-        if (!customer) {
-            navigate('/cliente/login?next=/checkout');
-            return;
-        }
-
         navigate('/checkout', {
             state: {
                 selectedWarranty,
@@ -995,7 +990,7 @@ function CartPageContent() {
                     <div className="min-w-0 flex-1 text-left">
                         <p className="font-bold text-sm text-gray-900">Pagar com Pix</p>
                         <p className="text-xs text-gray-500 mt-0.5">
-                            {customer ? 'QR Code ou copia e cola, aprovação na hora' : 'Entre na sua conta para gerar o QR Code'}
+                            {customer ? 'QR Code ou copia e cola, aprovação na hora' : 'Só nome e WhatsApp, sem precisar de conta'}
                         </p>
                     </div>
                 </div>
@@ -1061,7 +1056,7 @@ function CartPageContent() {
                     <div className="min-w-0 flex-1 text-left">
                         <p className="font-bold text-sm text-gray-900">Cartão de crédito online</p>
                         <p className="text-xs text-gray-400 mt-0.5">
-                            {customer ? 'Parcele pelo Mercado Pago' : 'Mercado Pago. Entre na sua conta para continuar'}
+                            {customer ? 'Parcele pelo Mercado Pago' : 'Mercado Pago, sem precisar de conta'}
                         </p>
                     </div>
                 </div>
@@ -1191,7 +1186,7 @@ function CartPageContent() {
                                         <div className="min-w-0 flex-1 text-left">
                                             <p className="font-bold text-sm text-gray-900">Pagar com Pix</p>
                                             <p className="text-xs text-gray-500 mt-0.5">
-                                                {customer ? 'QR Code ou copia e cola, aprovação na hora' : 'Entre na sua conta para gerar o QR Code'}
+                                                {customer ? 'QR Code ou copia e cola, aprovação na hora' : 'Só nome e WhatsApp, sem precisar de conta'}
                                             </p>
                                         </div>
                                     </div>
@@ -1251,7 +1246,7 @@ function CartPageContent() {
                                         </div>
                                         <div className="min-w-0 flex-1 text-left">
                                             <p className="font-bold text-sm text-gray-900">Cartão de crédito online</p>
-                                            <p className="text-xs text-gray-400">{customer ? 'Parcele pelo Mercado Pago' : 'Mercado Pago. Entre na sua conta para continuar'}</p>
+                                            <p className="text-xs text-gray-400">{customer ? 'Parcele pelo Mercado Pago' : 'Mercado Pago, sem precisar de conta'}</p>
                                         </div>
                                     </div>
                                     <ArrowRight className="w-4 h-4 text-gray-400" />

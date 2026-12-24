@@ -56,7 +56,7 @@ for (const file of ['vps_server.cjs', 'vps_server.js']) {
     const context = { fastify: { post(_path, _config, fn) { handler = fn; } }, verificationClientIp: () => 'test',
       ensureCustomerAuthTable: async () => {}, ensurePasswordResetTable: async () => {},
       hashAuthResetToken: token => token, hashVpsPassword: async () => ({ salt: 'salt', hash: 'hash' }),
-      pool: { getConnection: async () => connection }, customerAuthProtection: { clearAccount: async (db, id) => { assert.equal(db, connection); assert.equal(id, 'a'); events.push('unlock'); } },
+      pool: { getConnection: async () => connection }, senhaInicialVps: require('../services/senhaInicial.cjs'), customerAuthProtection: { clearAccount: async (db, id) => { assert.equal(db, connection); assert.equal(id, 'a'); events.push('unlock'); } },
       normalizeAuthEmail: value => value, console,
     };
     vm.runInNewContext(source.slice(source.indexOf("fastify.post('/auth/password-reset/confirm'"), source.indexOf("fastify.post('/auth/admin/users'")), context);

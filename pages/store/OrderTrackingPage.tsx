@@ -4,10 +4,11 @@
  */
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { getOrderById } from '@/services/orderService';
+import { getMyOrder } from '@/services/orderService';
 import { unitService } from '@/services/units';
 import { vpsApiService } from '@/services/vpsApiService';
 import type { OrderWithItems } from '@/types/order';
+import { getPublicCompanyData, publicCompanySettingsService } from '@/services/publicCompanySettings';
 import { formatCurrency } from '@/utils/saleCalculations';
 import {
     Package, CheckCircle, Truck, MapPin, Clock,
@@ -49,6 +50,13 @@ const STATUS_CONFIG: Record<string, {
         color: 'text-green-600',
         bg: 'bg-green-100',
         description: 'Pagamento confirmado! Estamos separando seus produtos.',
+    },
+    confirmed: {
+        label: 'Pedido confirmado',
+        icon: CheckCircle,
+        color: 'text-green-600',
+        bg: 'bg-green-100',
+        description: 'Pedido confirmado! Vamos separar seus produtos.',
     },
     preparing: {
         label: 'Em preparação',
@@ -111,6 +119,8 @@ export default function OrderTrackingPage() {
     const { id } = useParams<{ id: string }>();
     const [order, setOrder] = useState<OrderWithItems | null>(null);
     const [loading, setLoading] = useState(true);
+    const [storePhone, setStorePhone] = useState('');
+    useEffect(() => { getPublicCompanyData().then(c => setStorePhone(String(c.phone || '').replace(/\D/g, ''))).catch(() => { }); }, []);
     const [notFound, setNotFound] = useState(false);
     const [copied, setCopied] = useState(false);
     const [serializedUnits, setSerializedUnits] = useState<SerializedUnitInfo[]>([]);
@@ -125,7 +135,7 @@ export default function OrderTrackingPage() {
 
     useEffect(() => {
         if (!id) return;
-        getOrderById(id)
+        getMyOrder(id)
             .then(async data => {
                 if (!data) { setNotFound(true); return; }
 
@@ -660,7 +670,7 @@ export default function OrderTrackingPage() {
 
                 {/* WhatsApp */}
                 <a
-                    href={`https://wa.me/55?text=${encodeURIComponent(`Olá! Quero informações sobre meu pedido #${order.id}`)}`}
+                    href={`https://wa.me/55${storePhone}?text=${encodeURIComponent(`Olá! Quero informações sobre meu pedido #${order.id}`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-center gap-2 w-full bg-green-500 text-white py-4 rounded-2xl font-semibold hover:bg-green-600 transition-colors shadow-lg"

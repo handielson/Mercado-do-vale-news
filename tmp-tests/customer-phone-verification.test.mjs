@@ -222,7 +222,7 @@ for (const file of ['vps_server.cjs', 'vps_server.js']) {
             pool: { getConnection: async () => connection },
             ensureCustomerAuthTable: async () => {},
             normalizeAuthEmail: value => String(value || ''),
-            normalizeAuthDocument: value => String(value || ''),
+            normalizeAuthDocument: value => String(value || ''), senhaInicialVps: { ehInicial: () => false },
             normalizeAuthCustomerName: value => String(value || '').trim(),
             normalizeVerificationPhone, isValidAuthEmail: () => true,
             customerPhoneVerification: { ensure: async () => {}, consume: async (conn, token) => {
@@ -265,7 +265,7 @@ for (const file of ['vps_server.cjs', 'vps_server.js']) {
             fastify: { post: (path, handler) => { routes[path] = handler; } }, pool,
             ensureCustomerAuthTable: async () => {},
             normalizeAuthEmail: value => String(value || '').trim().toLowerCase(),
-            normalizeAuthDocument: value => String(value || '').replace(/\D/g, ''),
+            normalizeAuthDocument: value => String(value || '').replace(/\D/g, ''), require: () => ({ createSenhaInicial: () => ({ ehInicial: () => false, precisaTrocar: () => false }) }),
             normalizeAuthCustomerName: value => String(value || '').trim(),
             normalizeVerificationPhone, isValidAuthEmail: () => true,
             customerPhoneVerification: { ensure: async () => {}, consume: async () => { throw new Error('phone proof required'); } },

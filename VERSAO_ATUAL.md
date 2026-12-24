@@ -1,3 +1,6 @@
+## v1.2.1294-compra-sem-conta — 2026-12-23
+- Loja: dá para pagar com Pix ou cartão só com nome e WhatsApp, sem criar conta. O cliente vê o QR Code e acompanha o pedido. No primeiro acesso, o cliente cria uma senha nova. API e site.
+
 ## v1.2.1293-carrinho-pix — 2026-12-23
 - Loja: "Pagar com Pix" é a primeira opção do carrinho; o carrinho não some mais quando o navegador enche; o card diz "no Pix"; os detalhes do produto têm "Adicionar ao carrinho" e não mostram campo interno; texto do login simplificado. Só site.
 

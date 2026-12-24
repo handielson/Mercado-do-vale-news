@@ -2,9 +2,9 @@
  * CheckoutPage — Dados do cliente + entrega + método de pagamento
  */
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useCart } from '@/contexts/CartContext';
-import { createOrder } from '@/services/orderService';
+import { createOrder, createGuestOrder } from '@/services/orderService';
 import { paymentIntegrationService } from '@/services/paymentIntegrationService';
 import type { PublicCheckoutPaymentIntegration } from '@/services/paymentIntegrationService';
 import { formatCurrency, calculateCartVolume } from '@/utils/saleCalculations';
@@ -31,7 +31,7 @@ const INITIAL_FORM: CheckoutForm = {
 
 export default function CheckoutPage() {
     const { items, subtotal, clear, isHydrated } = useCart();
-    const { customer } = useVpsAuth();
+    const { customer, isLoading: isAuthLoading } = useVpsAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const state = location.state as {
@@ -138,14 +138,23 @@ export default function CheckoutPage() {
     const mpGateway = activeGateways.find(g => g.gateway_name === 'mercado_pago');
     const isMpCardSelected = form.selected_payment === 'mercado_pago_pro';
 
+    // compra-sem-conta-v1: sem login, bastam nome e WhatsApp (o servidor confere de novo).
+    const contactError = (): string => {
+        if (isAuthLoading) return 'Aguarde um instante e tente de novo.';
+        if (customer) return form.customer_name.trim() ? '' : 'Não foi possível obter seus dados. Faça login novamente.';
+        if (form.customer_name.trim().length < 3) return 'Informe seu nome.';
+        const digits = form.customer_phone.replace(/\D/g, '');
+        return digits.length === 10 || digits.length === 11 ? '' : 'Informe seu WhatsApp com DDD.';
+    };
+
     // Submissao normal (PIX, entrega, etc.)
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
 
-        // Dados do cliente já vêm do useEffect acima
-        if (!form.customer_name.trim()) {
-            setError('Não foi possível obter seus dados. Faça login novamente.');
+        const contact = contactError();
+        if (contact) {
+            setError(contact);
             return;
         }
         if (delivery.type === 'delivery' && !delivery.shippingOption) {
@@ -170,9 +179,9 @@ export default function CheckoutPage() {
     // Brick callback: recebe o token do cartão tokenizado
     const handleCardBrickSubmit = async (cardFormData: MercadoPagoCardFormData) => {
         setError('');
-        // Dados do cliente já vêm do useEffect
-        if (!form.customer_name.trim()) {
-            setError('Não foi possível obter seus dados. Faça login novamente.');
+        const contact = contactError();
+        if (contact) {
+            setError(contact);
             return;
         }
         if (delivery.type === 'delivery' && !delivery.shippingOption) {
@@ -248,7 +257,7 @@ export default function CheckoutPage() {
                 subtotal: state.warrantyPrice || 0,
             }] : [];
 
-            const order = await createOrder({
+            const order = await (customer ? createOrder : createGuestOrder)({
                 customer_id: customer?.id || undefined,
                 customer_name: form.customer_name,
                 customer_phone: form.customer_phone,
@@ -337,8 +346,44 @@ export default function CheckoutPage() {
                 <h1 className="text-2xl font-bold text-gray-900 mb-6">Finalizar compra</h1>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
+                    {!customer && !isAuthLoading && (
+                        <section className="bg-white rounded-2xl p-5 shadow-sm space-y-3">
+                            <h2 className="font-semibold text-gray-800 flex items-center gap-2">
+                                <User className="w-4 h-4 text-blue-600" />
+                                Seus dados
+                            </h2>
+                            <label className="block text-sm font-medium text-gray-700">
+                                Nome
+                                <input
+                                    type="text"
+                                    autoComplete="name"
+                                    maxLength={80}
+                                    value={form.customer_name}
+                                    onChange={(e) => { setForm(prev => ({ ...prev, customer_name: e.target.value })); setError(''); }}
+                                    className="mt-1 w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                                />
+                            </label>
+                            <label className="block text-sm font-medium text-gray-700">
+                                WhatsApp com DDD
+                                <input
+                                    type="tel"
+                                    inputMode="tel"
+                                    autoComplete="tel-national"
+                                    maxLength={16}
+                                    placeholder="(87) 99999-9999"
+                                    value={form.customer_phone}
+                                    onChange={(e) => { setForm(prev => ({ ...prev, customer_phone: e.target.value })); setError(''); }}
+                                    className="mt-1 w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                                />
+                            </label>
+                            <p className="text-xs text-gray-500">
+                                Mandamos a confirmação do pedido nesse número. Já tem conta?{' '}
+                                <Link to="/cliente/login?next=/checkout" className="text-blue-600 font-semibold hover:underline">Entrar</Link>
+                            </p>
+                        </section>
+                    )}
                     {/* Cliente logado */}
-                    <section className="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3">
+                    {customer && <section className="bg-white rounded-2xl p-4 shadow-sm flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center flex-shrink-0">
                             <User className="w-5 h-5 text-white" />
                         </div>
@@ -347,7 +392,7 @@ export default function CheckoutPage() {
                             <p className="text-xs text-gray-400 truncate">{customer?.email || form.customer_email}</p>
                         </div>
                         <span className="text-[10px] font-bold text-green-600 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full whitespace-nowrap">✓ Logado</span>
-                    </section>
+                    </section>}
 
                     <section className="bg-white rounded-2xl p-5 shadow-sm">
                         <DeliveryOptions

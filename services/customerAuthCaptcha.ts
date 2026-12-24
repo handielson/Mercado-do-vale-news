@@ -1,7 +1,7 @@
 import { storefrontCaptchaToken } from './print3dTurnstile';
 
 const paths = new Set(['/auth/login', '/auth/register', '/auth/password', '/auth/password-reset/request',
-  '/auth/password-reset/confirm', '/auth/phone/request', '/auth/phone/verify']);
+  '/auth/password-reset/confirm', '/auth/phone/request', '/auth/phone/verify', '/guest/checkout']);
 
 export async function protectAuthRequest(path: string, options: RequestInit): Promise<RequestInit> {
   if (import.meta.env.VITE_MDV_AUTH_SECURITY_ENABLED !== '1'

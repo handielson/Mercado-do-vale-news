@@ -77,7 +77,7 @@ export const VpsAuthProvider: React.FC<{ children: React.ReactNode }> = ({ child
             notify.success('Login realizado com sucesso!');
             return session.customer;
         } catch (error: any) {
-            notify.error(translateAuthError(error.message));
+            if (error?.code !== 'password_change_required') notify.error(translateAuthError(error.message));
             throw error;
         }
     };
@@ -89,7 +89,7 @@ export const VpsAuthProvider: React.FC<{ children: React.ReactNode }> = ({ child
             notify.success('Login realizado com sucesso!');
             return session.customer;
         } catch (error: any) {
-            notify.error(translateAuthError(error.message));
+            if (error?.code !== 'password_change_required') notify.error(translateAuthError(error.message));
             throw error;
         }
     };

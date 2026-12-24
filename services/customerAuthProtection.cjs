@@ -2,7 +2,7 @@
 const { createStorefrontAuthSecurity } = require('./storefrontAuthSecurity.cjs');
 const { verificationClientIp } = require('./customerPhoneVerificationServer.cjs');
 const paths = new Set(['/auth/login', '/auth/register', '/auth/password', '/auth/password-reset/request',
-  '/auth/password-reset/confirm', '/auth/phone/request', '/auth/phone/verify']);
+  '/auth/password-reset/confirm', '/auth/phone/request', '/auth/phone/verify', '/guest/checkout']);
 
 function registerCustomerAuthProtection(fastify, options) {
   const enabled = options.enabled === true;

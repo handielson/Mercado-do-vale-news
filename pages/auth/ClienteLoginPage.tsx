@@ -15,6 +15,7 @@ export const ClienteLoginPage: React.FC = () => {
     const [cpf, setCpf] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const [passwordNotice, setPasswordNotice] = useState('');
     const [googleLoading, setGoogleLoading] = useState(false);
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
@@ -64,7 +65,8 @@ export const ClienteLoginPage: React.FC = () => {
         try {
             const customer = await signInWithEmail(email, password);
             navigate(await resolveAccountantLandingPath(nextPath, customer.customer_type), { replace: true });
-        } catch {
+        } catch (error: any) {
+            setPasswordNotice(error?.code === 'password_change_required' ? error.message : '');
             // Toast já é mostrado pelo contexto em PT-BR
         } finally {
             setLoading(false);
@@ -80,7 +82,8 @@ export const ClienteLoginPage: React.FC = () => {
         try {
             const customer = await signInWithCpf(cpf, password);
             navigate(await resolveAccountantLandingPath(nextPath, customer.customer_type), { replace: true });
-        } catch {
+        } catch (error: any) {
+            setPasswordNotice(error?.code === 'password_change_required' ? error.message : '');
             // Toast já é mostrado pelo contexto em PT-BR
         } finally {
             setLoading(false);
@@ -104,6 +107,21 @@ export const ClienteLoginPage: React.FC = () => {
             subtitle={nextPath === '/contador' ? 'Entre com a conta autorizada pela empresa' : 'Acesse sua conta para continuar'}
         >
             <div className="space-y-6">
+                {passwordNotice && (
+                    <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+                        <p className="font-bold">Crie sua senha nova</p>
+                        <p className="mt-1">{passwordNotice}</p>
+                        <p className="mt-1">Depois de criar, volte aqui e entre com ela.</p>
+                    </div>
+                )}
+                {nextPath === '/checkout' && (
+                    <Link
+                        to="/checkout"
+                        className="block w-full rounded-xl border-2 border-emerald-500 bg-emerald-50 py-3 text-center font-bold text-emerald-800 hover:bg-emerald-100 transition-colors"
+                    >
+                        Continuar sem conta
+                    </Link>
+                )}
                 {/* Google Login */}
                 <GoogleButton onClick={handleGoogleLogin} loading={googleLoading} />
 
@@ -178,7 +196,7 @@ export const ClienteLoginPage: React.FC = () => {
                                 />
                             </div>
                             <p className="text-xs text-slate-500">
-                                Primeiro acesso? Veja a mensagem que a loja mandou no seu WhatsApp.
+                                Primeiro acesso? Use a senha que a loja mandou no seu WhatsApp. Você vai criar uma nova na hora.
                             </p>
                         </div>
 

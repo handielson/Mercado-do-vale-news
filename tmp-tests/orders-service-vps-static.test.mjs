@@ -45,19 +45,19 @@ assert.match(
 
 assert.match(
   checkoutPage,
-  /import \{ createOrder \} from '@\/services\/orderService'/,
+  /import \{ createOrder, createGuestOrder \} from '@\/services\/orderService'/,
   'public checkout must keep creating orders through orderService',
 );
 
 assert.match(
   trackingPage,
-  /import \{ getOrderById \} from '@\/services\/orderService'/,
+  /import \{ getMyOrder \} from '@\/services\/orderService'/,
   'public tracking must keep reading orders through orderService',
 );
 
 assert.match(
   confirmationPage,
-  /import \{ getOrderById \} from '@\/services\/orderService'/,
+  /import \{ getMyOrder \} from '@\/services\/orderService'/,
   'public confirmation must keep reading orders through orderService',
 );
 

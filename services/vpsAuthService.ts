@@ -76,6 +76,11 @@ function buildAuthRequestUrl(path: string, method: string = 'GET'): string {
   return buildVpsUrl(normalizedPath, { method });
 }
 
+/** Conta que precisa criar senha nova antes de entrar (primeiro acesso): a mensagem diz para onde foi o link. */
+export class PasswordChangeRequiredError extends Error {
+  code = 'password_change_required' as const;
+}
+
 async function requestAuth(path: string, options: RequestInit = {}): Promise<VpsAuthSession> {
   options = await protectAuthRequest(path, options);
   const session = readStoredSession();
@@ -88,6 +93,7 @@ async function requestAuth(path: string, options: RequestInit = {}): Promise<Vps
     },
   });
   const json = await response.json().catch(() => ({}));
+  if (json.code === 'password_change_required') throw new PasswordChangeRequiredError(json.message);
   if (!response.ok) throw new Error(json.message || json.error || `Erro ${response.status}`);
   const responseSession = json as VpsAuthSession;
   const normalizedSession = {
@@ -98,7 +104,7 @@ async function requestAuth(path: string, options: RequestInit = {}): Promise<Vps
   return normalizedSession;
 }
 
-async function requestAuthJson(path: string, options: RequestInit = {}): Promise<any> {
+export async function requestAuthJson(path: string, options: RequestInit = {}): Promise<any> {
   options = await protectAuthRequest(path, options);
   const response = await fetch(buildAuthRequestUrl(path, options.method || 'GET'), {
     ...options,
