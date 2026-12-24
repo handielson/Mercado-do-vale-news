@@ -111,7 +111,7 @@ test('distinct Pro, 5G, 14S and Redmi 15 identities resolve to their own stocked
 test('same-model fallback uses product name and registered color when model metadata is absent',async()=>{
  const products=stock().map(p=>{const result={...p};delete result.model_name;delete result.model_id;return result;});
  const r=await turn('Redmi Note 15 4G 8GB 256GB',{products});
- assert.equal(r.result.salesAvailabilityStatus,'requested_configuration_unavailable_with_same_model');assert.deepEqual(new Set(ids(r.result)),new Set(['same-0','same-1','same-2','same-3']));assert.match(r.text,/6\s*GB\s*\/\s*128\s*GB/i);
+ assert.equal(r.result.salesAvailabilityStatus,'requested_configuration_unavailable_with_same_model');/* similares-esgotado-v1: o mesmo modelo é a opção 1; os parecidos vêm depois (dono, 24/12) */for(const id of ['same-0','same-1','same-2','same-3'])assert.ok(ids(r.result).includes(id),id);assert.ok(r.state.salesPostList[jid].options[0].colors.every(x=>x.productId.startsWith('same-')));assert.match(r.text,/6\s*GB\s*\/\s*128\s*GB/i);
 });
 
 test('Plus, Ultra and Note 15C suffixes never replace plain Note 15 as the same model',async()=>{

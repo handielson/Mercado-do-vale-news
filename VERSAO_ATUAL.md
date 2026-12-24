@@ -1,3 +1,6 @@
+## v1.2.1298-bot-parecidos — 2026-12-24 (n8n)
+- Robô (WhatsApp, Facebook e Instagram): modelo esgotado → oferece até 3 parecidos em estoque, com preço; "note 17" e "8/256" agora são reconhecidos. Só n8n; API e site iguais.
+
 ## v1.2.1297-pedido-imei — 2026-12-24
 - Pedidos do site: o IMEI vira vendido no Concluído e fica reservado assim que o Mercado Pago confirma; pagamento na entrega baixa o estoque mesmo passando por Em Separação e Enviado. API e site.
 

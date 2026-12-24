@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1297-pedido-imei",
+  "version": "v1.2.1298-bot-parecidos",
   "date": "2026-12-24",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1297-pedido-imei",
-  "release_vps": "/var/www/mdv-site/releases/20261223-231425-v1294-compra-sem-conta",
+  "tag": "v1.2.1298-bot-parecidos",
+  "release_vps": "/var/www/mdv-site/releases/20261224-133500-v1297-pedido-imei",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Pedidos do site: IMEI reservado no pagamento e vendido no Concluído; pagamento na entrega baixa o estoque.",
+  "summary": "Robô: modelo esgotado oferece até 3 parecidos em estoque. Só n8n.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
