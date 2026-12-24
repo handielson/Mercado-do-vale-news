@@ -17,6 +17,7 @@ import type { Version } from '@/types/version';
 import { ProductReviewsList } from './ProductReviewsList';
 import { getCacheBustedUrl } from '@/utils/cache-buster';
 import { trackViewItem } from '@/utils/analytics';
+import { isInternalSpecKey, isPublicSpecValue } from '@/pages/store/publicSpecVisibility.js';
 
 interface ProductDetailsModalProps {
     product: CatalogProduct;
@@ -25,6 +26,11 @@ interface ProductDetailsModalProps {
     onQuote: () => void;
     totalStock?: number;
 }
+
+const HIDDEN_MODAL_KEYS = new Set([
+    'slug', 'meta_title', 'meta_description', 'keywords', 'exclude_from_seo', 'tags', 'tags_venda', 'cross_sell_tags', 'bling_name_sync',
+    'shopee_attribute_defaults', 'shopee_attribute_labels', 'shopee_attribute_required',
+]);
 
 /** Maps technical field keys to Portuguese display labels */
 const SPEC_LABELS: Record<string, string> = {
@@ -355,6 +361,9 @@ export function ProductDetailsModal({
                             (() => {
                                 const entries = Object.entries(templateValues)
                                     .filter(([key]) => !['imei1', 'imei2', 'serial', 'id', 'created_at', 'updated_at'].includes(key.toLowerCase()))
+                                    // modal-ficha-publica-v1: mesma regra da página do produto (sem campo interno, SEO nem "[object Object]")
+                                    .filter(([key, value]) => !HIDDEN_MODAL_KEYS.has(key.trim().toLowerCase().replace(/[\s.-]+/g, '_'))
+                                        && !isInternalSpecKey(key) && isPublicSpecValue(value, { fromTemplate: true }))
                                     .sort(([a], [b]) => {
                                         const keys = Object.keys(SPEC_LABELS);
                                         const idxA = keys.indexOf(a.toLowerCase());
@@ -617,7 +626,7 @@ export function ProductDetailsModal({
                             }}
                             className="w-full py-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-bold rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all shadow-lg hover:shadow-xl"
                         >
-                            Fazer Orçamento
+                            {customer?.customer_type === 'ADMIN' ? 'Fazer Orçamento' : 'Adicionar ao carrinho'}
                         </button>
                     </div>
                 </div>

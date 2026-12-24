@@ -4,6 +4,7 @@
  * Persiste em localStorage com chave diferente.
  */
 
+import { purgeCatalogCache, saveCartWithRoom } from '@/utils/catalogStorage.js';
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import type { CatalogProduct } from '@/types/catalog';
 import { useVpsAuth } from '../contexts/VpsAuthContext';
@@ -58,6 +59,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     // Carrega do localStorage na montagem
     useEffect(() => {
         try {
+            purgeCatalogCache(localStorage, { onlyOld: true });
             const stored = localStorage.getItem(STORAGE_KEY);
             if (stored) setItems(JSON.parse(stored));
         } catch {
@@ -70,19 +72,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     // Salva no localStorage quando items mudam (após hidratação)
     useEffect(() => {
         if (!isHydrated) return;
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-        } catch {
-            // quota exceeded — ignora
-        }
+        saveToStorage(items);
     }, [items, isHydrated]);
 
     // Helper to safely save to localStorage
     const saveToStorage = (newItems: CartItem[]) => {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems));
-        } catch {
-            // quota exceeded
+        // carrinho-espaco-v1: sem espaço, o cache do catálogo sai para o carrinho entrar; se nem assim, avisa.
+        const saved = typeof localStorage !== 'undefined' && saveCartWithRoom(localStorage, STORAGE_KEY, JSON.stringify(newItems));
+        if (!saved && newItems.length > 0) {
+            notifyStockError('Seu navegador não conseguiu guardar o carrinho. Finalize pelo WhatsApp ou saia da aba anônima.');
         }
     };
 

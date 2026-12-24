@@ -12,6 +12,8 @@ import { modelColorImagesService } from '@/services/model-color-images';
 
 const PUBLIC_STOREFRONT_TIMEOUT_MS = 3500;
 
+import { writeCatalogCache } from '@/utils/catalogStorage.js';
+
 interface TableDataResponse<T> {
     rows?: T[];
 }
@@ -446,7 +448,7 @@ class CatalogSectionsService {
                 const storage = this.getStorage();
                 if (storage) {
                     try {
-                        storage.setItem(cacheKey, JSON.stringify({
+                        writeCatalogCache(storage, cacheKey, JSON.stringify({
                             data: products,
                             timestamp: Date.now()
                         }));

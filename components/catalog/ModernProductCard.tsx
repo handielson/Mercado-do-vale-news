@@ -554,7 +554,7 @@ export function ModernProductCard({
                             </span>
                         )}
                         <p className={`text-xs font-bold mt-1 ${getActivePromoPrice(product) !== null || selectedKit ? 'text-red-500' : 'text-slate-800'}`}>
-                            {formatPrice(discountedPriceCents)}
+                            {formatPrice(discountedPriceCents)}<span className="ml-1 text-[9px] sm:text-[10px] font-semibold text-green-700 whitespace-nowrap">no Pix</span>
                         </p>
                     </div>
                     {/* Botão Admin Editar */}
@@ -858,7 +858,7 @@ export function ModernProductCard({
                                                                     </div>
                                                                 )}
                                                                 <div className={`text-xs sm:text-sm font-semibold tracking-tight ${variantInCart ? 'text-green-600' : getActivePromoPrice(variant.products[0] ?? product) !== null ? 'text-red-500' : 'text-slate-900'}`}>
-                                                                    {formatPrice(variant.products[0] ? getEffectivePrice(variant.products[0], customer) : variant.priceRange.min)}
+                                                                    {formatPrice(variant.products[0] ? getEffectivePrice(variant.products[0], customer) : variant.priceRange.min)}<span className="ml-1 text-[9px] sm:text-[10px] font-semibold text-green-700 whitespace-nowrap">no Pix</span>
                                                                 </div>
                                                                 {installment && effectiveCustomerType !== 'wholesale' && (
                                                                     <div className="text-[9px] sm:text-[10px] text-slate-500">
@@ -981,7 +981,7 @@ export function ModernProductCard({
                                             </div>
                                         )}
                                         <div className={`text-xs sm:text-sm font-semibold tracking-tight ${getActivePromoPrice(product) !== null || selectedKit ? 'text-red-500' : 'text-slate-900'}`}>
-                                            {formatPrice(discountedPriceCents)}
+                                            {formatPrice(discountedPriceCents)}<span className="ml-1 text-[9px] sm:text-[10px] font-semibold text-green-700 whitespace-nowrap">no Pix</span>
                                         </div>
                                         {/* Reserva altura das linhas de parcelamento pra evitar CLS quando os valores chegam async. */}
                                         <div className="text-[9px] sm:text-[10px] text-slate-500 min-h-[28px]">
@@ -1181,6 +1181,11 @@ export function ModernProductCard({
                         onClose={() => setShowDetailsModal(false)}
                         onQuote={() => {
                             setShowDetailsModal(false);
+                            // modal-variacao-v1: cliente com mais de uma opção escolhe a cor no card antes (nunca entra um aparelho que ele não escolheu)
+                            if (!isAdmin && currentColorIndex === -1 && productGroup?.variants && (productGroup.variants.length > 1 || productGroup.variants[0].colors.length > 1)) {
+                                toast('Escolha a cor e a memória para colocar no carrinho.');
+                                return;
+                            }
                             handleCardClick();
                         }}
                         totalStock={totalGroupStock}

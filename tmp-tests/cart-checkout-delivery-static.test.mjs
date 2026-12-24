@@ -5,8 +5,10 @@ const cart = readFileSync('pages/store/CartPage.tsx', 'utf8');
 const checkout = readFileSync('pages/store/CheckoutPage.tsx', 'utf8');
 const deliveryOptions = readFileSync('components/catalog/DeliveryOptions.tsx', 'utf8');
 
-assert.match(cart, /const openMercadoPagoCheckout = \(\) => \{[\s\S]*?navigate\('\/checkout', \{[\s\S]*?delivery,/, 'desktop and mobile Mercado Pago actions must preserve the cart delivery selection');
-assert.equal((cart.match(/onClick=\{openMercadoPagoCheckout\}/g) || []).length, 2, 'desktop and mobile must share the same checkout navigation');
+assert.match(cart, /const openOnlineCheckout = \(payment[^)]*\) => \{[\s\S]*?navigate\('\/checkout', \{[\s\S]*?delivery,/, 'desktop and mobile Mercado Pago actions must preserve the cart delivery selection');
+assert.equal((cart.match(/onClick=\{\(\) => openOnlineCheckout\('mercado_pago_pro'\)\}/g) || []).length, 2, 'desktop and mobile must share the same card checkout');
+// pix-no-carrinho-v1 (23/12/2026): Pix é opção de primeiro nível no carrinho, no computador e no celular
+assert.equal((cart.match(/onClick=\{\(\) => openOnlineCheckout\('mercado_pago_pix'\)\}/g) || []).length, 2, 'desktop and mobile must offer Pix directly');
 assert.match(cart, /Mercado Pago[\s\S]*?min-w-0 flex-1 text-left/, 'Mercado Pago text must align with the other right-side actions');
 
 assert.match(checkout, /import \{ DeliveryOptions, type DeliveryOption \}/, 'checkout must reuse the canonical delivery selector');

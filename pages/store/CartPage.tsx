@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
     Trash2, Plus, Minus, ShoppingBag, ChevronDown, Tag, CreditCard,
     MapPin, Shield, ArrowRight, X, Sparkles, ChevronUp, ArrowLeft,
-    ClipboardCopy, Check, MessageCircle, Search, Store, Package, Calculator
+    ClipboardCopy, Check, MessageCircle, Search, Store, Package, Calculator, QrCode
 } from 'lucide-react';
 import { formatCurrency, calculateCartVolume } from '@/utils/saleCalculations';
 import { useState, useMemo, useEffect, useCallback } from 'react';
@@ -351,7 +351,14 @@ function CartPageContent() {
         }
     }, [budgetScope, items]);
 
-    const openMercadoPagoCheckout = () => {
+    // pix-no-carrinho-v1: o cliente escolhe Pix ou cartão já no carrinho; a escolha chega marcada na tela de pagamento (também depois do login).
+    const openOnlineCheckout = (payment: 'mercado_pago_pix' | 'mercado_pago_pro') => {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem('mv_checkout_form') || '{}');
+            sessionStorage.setItem('mv_checkout_form', JSON.stringify({ customer_name: '', customer_phone: '', customer_email: '', ...saved, selected_payment: payment }));
+        } catch {
+            // sem sessionStorage, a tela de pagamento abre no Pix
+        }
         if (!customer) {
             navigate('/cliente/login?next=/checkout');
             return;
@@ -423,7 +430,7 @@ function CartPageContent() {
                                         Continue escolhendo seus produtos
                                     </h1>
                                     <p className="mt-3 text-base leading-7 text-slate-600">
-                                        Seu orçamento ainda não tem itens. Veja novidades, navegue por categorias ou fale com a loja para encontrar o produto certo.
+                                        Seu carrinho ainda não tem itens. Veja novidades, navegue por categorias ou fale com a loja para encontrar o produto certo.
                                     </p>
 
                                     <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -476,7 +483,7 @@ function CartPageContent() {
                                     </div>
 
                                     <div className="rounded-2xl bg-white/10 p-4">
-                                        <p className="text-sm font-semibold">Compra fácil pelo orçamento</p>
+                                        <p className="text-sm font-semibold">Compra fácil pelo WhatsApp</p>
                                         <p className="mt-1 text-sm leading-6 text-slate-300">
                                             Adicione produtos e envie tudo em uma mensagem pronta para atendimento.
                                         </p>
@@ -490,7 +497,7 @@ function CartPageContent() {
                         <div className="mb-4 flex items-center justify-between gap-4">
                             <div>
                                 <h2 className="text-lg font-black text-slate-950">Sugestões para começar</h2>
-                                <p className="text-sm text-slate-500">Produtos ativos do catálogo para você adicionar ao orçamento.</p>
+                                <p className="text-sm text-slate-500">Produtos ativos do catálogo para você adicionar ao carrinho.</p>
                             </div>
                             <Link to="/" className="hidden text-sm font-bold text-blue-600 hover:text-blue-700 sm:inline-flex">
                                 Ver catálogo
@@ -976,6 +983,26 @@ function CartPageContent() {
             {/* Opções de pagamento */}
             <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest px-1">Como deseja pagar?</p>
 
+            <button
+                type="button"
+                onClick={() => openOnlineCheckout('mercado_pago_pix')}
+                className="w-full flex items-center justify-between px-4 py-4 border-2 border-emerald-300 rounded-2xl bg-emerald-50/40 shadow-sm active:bg-emerald-50 hover:bg-emerald-50 transition-colors text-left"
+            >
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center shadow-sm">
+                        <QrCode className="w-5 h-5 text-white" />
+                    </div>
+                    <div className="min-w-0 flex-1 text-left">
+                        <p className="font-bold text-sm text-gray-900">Pagar com Pix</p>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                            {customer ? 'QR Code ou copia e cola, aprovação na hora' : 'Entre na sua conta para gerar o QR Code'}
+                        </p>
+                    </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-gray-400" />
+            </button>
+
+
             <div className="border border-gray-200 rounded-2xl overflow-hidden bg-white shadow-sm">
                 <button
                     onClick={() => setPresencialOpen(o => !o)}
@@ -1024,7 +1051,7 @@ function CartPageContent() {
             </div>
 
             <button
-                onClick={openMercadoPagoCheckout}
+                onClick={() => openOnlineCheckout('mercado_pago_pro')}
                 className="w-full flex items-center justify-between px-4 py-4 border border-gray-200 rounded-2xl bg-white shadow-sm active:bg-gray-50 hover:bg-gray-50 transition-colors text-left"
             >
                 <div className="flex items-center gap-3">
@@ -1032,9 +1059,9 @@ function CartPageContent() {
                         <CreditCard className="w-5 h-5 text-white" />
                     </div>
                     <div className="min-w-0 flex-1 text-left">
-                        <p className="font-bold text-sm text-gray-900">Mercado Pago</p>
+                        <p className="font-bold text-sm text-gray-900">Cartão de crédito online</p>
                         <p className="text-xs text-gray-400 mt-0.5">
-                            {customer ? 'Pague online com segurança' : 'Faça login para continuar'}
+                            {customer ? 'Parcele pelo Mercado Pago' : 'Mercado Pago. Entre na sua conta para continuar'}
                         </p>
                     </div>
                 </div>
@@ -1065,8 +1092,8 @@ function CartPageContent() {
                             <MessageCircle className="w-5 h-5 text-white" />
                         </div>
                         <div>
-                            <p className="font-bold text-sm text-gray-900">Novo Pedido</p>
-                            <p className="text-xs text-gray-400">Enviar pedido via WhatsApp</p>
+                            <p className="font-bold text-sm text-gray-900">Pedir pelo WhatsApp</p>
+                            <p className="text-xs text-gray-400">Sem precisar de conta</p>
                         </div>
                     </div>
                     <ArrowRight className="w-4 h-4 text-gray-400" />
@@ -1152,6 +1179,25 @@ function CartPageContent() {
                             </div>
                             {/* Conteúdo rolável */}
                             <div className="overflow-y-auto flex-1 px-4 py-4 space-y-3 pb-10">
+                                <button
+                                    type="button"
+                                    onClick={() => openOnlineCheckout('mercado_pago_pix')}
+                                    className="w-full flex items-center justify-between px-4 py-4 border-2 border-emerald-300 rounded-2xl bg-emerald-50/40 shadow-sm active:bg-emerald-50 hover:bg-emerald-50 transition-colors text-left"
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center shadow-sm">
+                                            <QrCode className="w-5 h-5 text-white" />
+                                        </div>
+                                        <div className="min-w-0 flex-1 text-left">
+                                            <p className="font-bold text-sm text-gray-900">Pagar com Pix</p>
+                                            <p className="text-xs text-gray-500 mt-0.5">
+                                                {customer ? 'QR Code ou copia e cola, aprovação na hora' : 'Entre na sua conta para gerar o QR Code'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <ArrowRight className="w-4 h-4 text-gray-400" />
+                                </button>
+
                                 <div className="border border-gray-200 rounded-2xl overflow-hidden">
                                     <button onClick={() => setPresencialOpen(o => !o)} className="w-full flex items-center justify-between px-4 py-4 active:bg-gray-50">
                                         <div className="flex items-center gap-3">
@@ -1196,7 +1242,7 @@ function CartPageContent() {
                                     )}
                                 </div>
                                 <button
-                                    onClick={openMercadoPagoCheckout}
+                                    onClick={() => openOnlineCheckout('mercado_pago_pro')}
                                     className="w-full flex items-center justify-between px-4 py-4 border border-gray-200 rounded-2xl active:bg-gray-50 text-left"
                                 >
                                     <div className="flex items-center gap-3">
@@ -1204,8 +1250,8 @@ function CartPageContent() {
                                             <CreditCard className="w-5 h-5 text-white" />
                                         </div>
                                         <div className="min-w-0 flex-1 text-left">
-                                            <p className="font-bold text-sm text-gray-900">Mercado Pago</p>
-                                            <p className="text-xs text-gray-400">Pague online com segurança</p>
+                                            <p className="font-bold text-sm text-gray-900">Cartão de crédito online</p>
+                                            <p className="text-xs text-gray-400">{customer ? 'Parcele pelo Mercado Pago' : 'Mercado Pago. Entre na sua conta para continuar'}</p>
                                         </div>
                                     </div>
                                     <ArrowRight className="w-4 h-4 text-gray-400" />
@@ -1222,8 +1268,8 @@ function CartPageContent() {
                                                 <MessageCircle className="w-5 h-5 text-white" />
                                             </div>
                                             <div>
-                                                <p className="font-bold text-sm text-gray-900">Novo Pedido</p>
-                                                <p className="text-xs text-gray-400">Enviar pedido via WhatsApp</p>
+                                                <p className="font-bold text-sm text-gray-900">Pedir pelo WhatsApp</p>
+                                                <p className="text-xs text-gray-400">Sem precisar de conta</p>
                                             </div>
                                         </div>
                                         <ArrowRight className="w-4 h-4 text-gray-400" />

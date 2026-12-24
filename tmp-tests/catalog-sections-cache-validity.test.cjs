@@ -18,6 +18,7 @@ function setup(cached) {
     removeItem: name => entries.delete(name),
   };
   const modules = {
+    '@/utils/catalogStorage.js': require('../utils/catalogStorage.js'),
     '@/services/catalogConfigService': { catalogConfigService: {
       getSettings: async () => ({}), applyVisibilityRules: rows => rows,
     } },

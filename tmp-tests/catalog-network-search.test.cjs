@@ -14,6 +14,7 @@ function load(sourcePath, dependencies = {}) {
     vm.runInNewContext(js, context, { filename: sourcePath });
     return context.exports;
 }
+const catalogStorage = load('utils/catalogStorage.js');
 const filtering = load('services/catalogFiltering.ts');
 const modelSpecs = load('services/smartphoneModelSpecs.mjs');
 const familyImages = load('services/productFamilyImages.js', {
@@ -48,6 +49,7 @@ function service(apiOverrides = {}) {
         './vpsApiService': { vpsApiService: api }, './vpsClient': { vpsClient: {} }, '@/types/catalogSettings': defaults,
     });
     const exports = load('services/catalogService.ts', {
+        '@/utils/catalogStorage.js': catalogStorage,
         './authSession': {}, './vpsAuthService': { vpsAuthService: { getStoredToken: () => null } },
         '@/services/vpsApiService': { vpsApiService: api }, '@/services/productNormalizer': normalizer,
         '@/services/catalogConfigService': config, '@/services/vpsProxyBase': {}, '@/services/vpsClient': {},

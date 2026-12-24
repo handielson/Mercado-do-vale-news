@@ -1,3 +1,6 @@
+## v1.2.1293-carrinho-pix — 2026-12-23
+- Loja: "Pagar com Pix" é a primeira opção do carrinho; o carrinho não some mais quando o navegador enche; o card diz "no Pix"; os detalhes do produto têm "Adicionar ao carrinho" e não mostram campo interno; texto do login simplificado. Só site.
+
 ## v1.2.1292-peso-kit — 2026-12-23
 - Peso dos kits com película: cada película conta 23 g e a embalagem conta uma vez só (3 películas + capa: de 1,036 kg para 205 g). 175 películas e 121 kits acertados no MdV. Só API e dados; site igual.
 

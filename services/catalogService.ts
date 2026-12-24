@@ -12,6 +12,8 @@ import { colorService } from './colors';
 import { modelColorImagesService } from './model-color-images';
 
 
+import { writeCatalogCache } from '@/utils/catalogStorage.js';
+
 // Persistent Cache (Stale-While-Revalidate pattern)
 const CACHE_TTL = 30 * 1000; // 30 segundos (evita cache obsoleto prolongado na UI)
 const CACHE_KEY_PREFIX = '@mv:catalog:v10:';
@@ -148,7 +150,7 @@ export const catalogService = {
             const storage = getStorage();
             if (!storage) return;
             try {
-                storage.setItem(cacheKey, JSON.stringify({ data: products, total, hasMore, timestamp: Date.now() }));
+                writeCatalogCache(storage, cacheKey, JSON.stringify({ data: products, total, hasMore, timestamp: Date.now() }));
             } catch (e) {
                 // quota exceeded — ignora silenciosamente
             }
@@ -488,7 +490,7 @@ export const catalogService = {
         if (!bypassCache) {
             const storage = getStorage();
             if (storage) {
-                try { storage.setItem(cacheKey, JSON.stringify({ data: products, timestamp: Date.now() })); } catch (e) { }
+                writeCatalogCache(storage, cacheKey, JSON.stringify({ data: products, timestamp: Date.now() }));
             }
         }
         return products;
@@ -524,7 +526,7 @@ export const catalogService = {
         if (!bypassCache) {
             const storage = getStorage();
             if (storage) {
-                try { storage.setItem(cacheKey, JSON.stringify({ data: products, timestamp: Date.now() })); } catch (e) { }
+                writeCatalogCache(storage, cacheKey, JSON.stringify({ data: products, timestamp: Date.now() }));
             }
         }
         return products;
@@ -560,7 +562,7 @@ export const catalogService = {
         if (!bypassCache) {
             const storage = getStorage();
             if (storage) {
-                try { storage.setItem(cacheKey, JSON.stringify({ data: products, timestamp: Date.now() })); } catch (e) { }
+                writeCatalogCache(storage, cacheKey, JSON.stringify({ data: products, timestamp: Date.now() }));
             }
         }
         return products;
@@ -690,7 +692,7 @@ export const catalogService = {
         const cats = await vpsApiService.getCategories();
         const result = [...new Set((cats || []).map((c: any) => c.id).filter(Boolean))].sort() as string[];
         if (storage) {
-            try { storage.setItem(cacheKey, JSON.stringify({ data: result, timestamp: Date.now() })); } catch (e) { }
+            try { writeCatalogCache(storage, cacheKey, JSON.stringify({ data: result, timestamp: Date.now() })); } catch (e) { }
         }
         return result;
     },
@@ -721,7 +723,7 @@ export const catalogService = {
 
         if (storage) {
             try {
-                storage.setItem(cacheKey, JSON.stringify({ data: result, timestamp: Date.now() }));
+                writeCatalogCache(storage, cacheKey, JSON.stringify({ data: result, timestamp: Date.now() }));
             } catch (e) { }
         }
 
@@ -747,7 +749,7 @@ export const catalogService = {
         const vpsProducts = await vpsApiService.getProducts({ limit: 2000, compact: true });
         const result = [...new Set((vpsProducts || []).map((p: any) => p.brand).filter(Boolean))].sort() as string[];
         if (storage) {
-            try { storage.setItem(cacheKey, JSON.stringify({ data: result, timestamp: Date.now() })); } catch (e) { }
+            try { writeCatalogCache(storage, cacheKey, JSON.stringify({ data: result, timestamp: Date.now() })); } catch (e) { }
         }
         return result;
     }

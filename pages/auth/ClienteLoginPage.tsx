@@ -172,13 +172,13 @@ export const ClienteLoginPage: React.FC = () => {
                                     type="password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    placeholder="Sua senha (padrão: 5 primeiros dígitos do CPF)"
+                                    placeholder="Sua senha"
                                     className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
                                     required
                                 />
                             </div>
                             <p className="text-xs text-slate-500">
-                                💡 Senha inicial enviada por WhatsApp no momento do cadastro
+                                Primeiro acesso? Veja a mensagem que a loja mandou no seu WhatsApp.
                             </p>
                         </div>
 

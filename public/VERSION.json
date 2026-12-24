@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1292-peso-kit",
+  "version": "v1.2.1293-carrinho-pix",
   "date": "2026-12-23",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1292-peso-kit",
-  "release_vps": "/var/www/mdv-site/releases/20261223-164500-v1291-pedido-pago",
+  "tag": "v1.2.1293-carrinho-pix",
+  "release_vps": "/var/www/mdv-site/releases/20261223-221500-v1293-carrinho-pix",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Kits com película: cada película conta 23 g e a embalagem conta uma vez só.",
+  "summary": "Loja: Pix direto no carrinho, carrinho que não some mais e preço \"no Pix\" nos cards.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -123,17 +123,18 @@
   },
   "site_source_base": "a6b1d18b",
   "changed_files": [
-    "services/pesoKit.cjs",
-    "services/kitBlingCreate.cjs",
-    "services/kitAutoServer.cjs",
-    "services/comboAuto.cjs",
-    "scripts/deploy-kits-auto.cjs",
-    "scripts/deploy-combos-auto.cjs",
-    "scripts/deploy-combos-familia.cjs",
-    "tmp-tests/peso-kit.test.cjs"
+    "utils/catalogStorage.js",
+    "contexts/CartContext.tsx",
+    "pages/store/CartPage.tsx",
+    "pages/auth/ClienteLoginPage.tsx",
+    "components/catalog/ModernProductCard.tsx",
+    "components/catalog/ProductDetailsModal.tsx",
+    "services/catalogService.ts",
+    "services/catalogSectionsService.ts",
+    "tmp-tests/cart-storage-room.test.mjs"
   ],
   "validations": [
-    "peso-kit, combos e kits: 48/48"
+    "carrinho, catálogo e checkout: sem falha nova"
   ],
   "site_release": {
     "status": "publicada",
@@ -320,7 +321,7 @@
     "version": "1.123.0",
     "note": "kit-situacao-v1."
   },
-  "previous_release": "v1.2.1291-pedido-pago.",
+  "previous_release": "v1.2.1292-peso-kit.",
   "waha_vigia": {
     "script": "/root/mdv-ops/waha-vigia.py",
     "cron": [
