@@ -1,3 +1,6 @@
+## v1.2.1295-bot-lista-completa — 2026-12-24 (n8n)
+- Robô (WhatsApp, Facebook e Instagram): quem pede a lista e também pergunta de uma marca recebe a lista completa; o robô não fica mais preso sem responder depois da lista. Só n8n; API e site iguais.
+
 ## v1.2.1294-compra-sem-conta — 2026-12-23
 - Loja: dá para pagar com Pix ou cartão só com nome e WhatsApp, sem criar conta. O cliente vê o QR Code e acompanha o pedido. No primeiro acesso, o cliente cria uma senha nova. API e site.
 
