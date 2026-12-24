@@ -1,3 +1,6 @@
+## v1.2.1296-n8n-2.50.20 — 2026-12-24 (n8n)
+- n8n atualizado de 2.43.8 para 2.50.20 (segurança), com 1 min 14 s de pausa e nenhuma mensagem direta de cliente perdida. API e site iguais.
+
 ## v1.2.1295-bot-lista-completa — 2026-12-24 (n8n)
 - Robô (WhatsApp, Facebook e Instagram): quem pede a lista e também pergunta de uma marca recebe a lista completa; o robô não fica mais preso sem responder depois da lista. Só n8n; API e site iguais.
 

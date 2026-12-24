@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1295-bot-lista-completa",
+  "version": "v1.2.1296-n8n-2.50.20",
   "date": "2026-12-24",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1295-bot-lista-completa",
+  "tag": "v1.2.1296-n8n-2.50.20",
   "release_vps": "/var/www/mdv-site/releases/20261223-231425-v1294-compra-sem-conta",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: lista completa quando o cliente pede a lista e pergunta de uma marca; não fica mais preso depois da lista. Só n8n.",
+  "summary": "n8n atualizado para 2.50.20 (segurança). Só n8n.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

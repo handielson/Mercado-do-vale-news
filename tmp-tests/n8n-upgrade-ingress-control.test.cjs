@@ -12,7 +12,7 @@ const {
   control,
 } = require('../scripts/n8n-upgrade-ingress-control.cjs');
 
-const EVOLUTION_URL = 'https://n8n.mercadodovale.com.br/webhook/whatsapp';
+const EVOLUTION_URL = 'https://api.xiaomipetrolina.com.br/webhooks/evolution/whatsapp';
 const EVENTS = ['MESSAGES_UPSERT', 'CONNECTION_UPDATE', 'MESSAGES_UPDATE'];
 
 async function runEvolution(action, initial, clearOnDisable = false) {

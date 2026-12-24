@@ -8,7 +8,8 @@ const { getVpsSshConfig } = require('../tmp-tests/vps-ssh-config.cjs');
 const ACTIONS = new Set(['status', 'pause', 'resume']);
 const EVOLUTION_CONTAINER = 'evolution_api';
 const META_API_DIRECTORY = '/var/www/mdv-api';
-const EXPECTED_WEBHOOK_URL = 'https://n8n.mercadodovale.com.br/webhook/whatsapp';
+// Desde 11/11/2026 a Evolution aponta para o relay da API (evolution-webhook-relay-v1); o retorno grava esse endereço.
+const { N8N_BOT_RELAY_URL: EXPECTED_WEBHOOK_URL } = require('../services/evolutionWebhookRelay.cjs');
 const EXPECTED_EVENTS = ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'CONNECTION_UPDATE'];
 
 function buildEvolutionProgram(action) {
@@ -156,7 +157,7 @@ require('dotenv').config({ quiet: true });
       changed: Number(before.enabled) !== Number(after.enabled),
       activationMarkerPreserved: markerPreserved,
       workerProcessOnline: app?.pm2_env?.status === 'online',
-      workerConfigured: app?.pm2_env?.META_ATTENDANCE_REPLIES_ENABLED === 'true',
+      workerConfigured: (app?.pm2_env?.META_ATTENDANCE_REPLIES_ENABLED ?? process.env.META_ATTENDANCE_REPLIES_ENABLED) === 'true',
       planningJobs: Number(jobs.find(row => row.status === 'planning')?.count || 0),
       readyJobs: Number(jobs.find(row => row.status === 'ready')?.count || 0),
       sendingBlocks: Number(outbox.find(row => row.status === 'sending')?.count || 0),
