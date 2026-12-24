@@ -1262,6 +1262,14 @@ async function main() {
     });
     conn.end(); return;
   }
+  if (process.argv.includes('--pedido-imei-only') || process.argv.includes('--pedido-imei-check')) {
+    await require('./scripts/deploy-pedido-imei.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--pedido-imei-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--kits-auto-only') || process.argv.includes('--kits-auto-check')) {
     await require('./scripts/deploy-kits-auto.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--kits-auto-check'),

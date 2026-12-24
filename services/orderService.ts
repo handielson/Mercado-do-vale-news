@@ -277,11 +277,23 @@ async function autoReserveOrderItems(
     items: Array<{ product_id: string; quantity: number }>,
     orderId: string
 ): Promise<void> {
+    // Desconta os aparelhos já ligados ao pedido, para poder rodar de novo sem reservar em dobro.
+    const linkedUnits = await vpsApiService.getUnitsByOrder(orderId);
+    if (!linkedUnits) throw new Error('Não foi possível consultar os aparelhos do pedido.');
+    const linkedByProduct = new Map<string, number>();
+    for (const unit of linkedUnits) {
+        if (![UnitStatus.RESERVED, UnitStatus.SOLD].includes(unit.status)) continue;
+        const productId = String(unit.product_id || '');
+        linkedByProduct.set(productId, (linkedByProduct.get(productId) || 0) + 1);
+    }
+
     for (const item of items) {
         if (!item.product_id) continue;
 
         // Para cada unidade do item (um celular qty=2 reserva 2 unidades)
-        for (let i = 0; i < item.quantity; i++) {
+        const alreadyLinked = Math.min(item.quantity, linkedByProduct.get(item.product_id) || 0);
+        linkedByProduct.set(item.product_id, (linkedByProduct.get(item.product_id) || 0) - alreadyLinked);
+        for (let i = alreadyLinked; i < item.quantity; i++) {
             try {
                 await unitService.autoReserve(item.product_id, orderId);
                 console.log(`[orderService] Unidade reservada para produto ${item.product_id} (pedido ${orderId})`);
@@ -440,13 +452,8 @@ async function syncOrderItemsStockToBling(items: any[] | null | undefined, notes
 function orderHadNumericStockDecrement(order: { status?: string | null; payment_status?: string | null } | null | undefined): boolean {
     if (!order || order.status === 'cancelled') return false;
 
-    return order.payment_status === 'paid' || [
-        'paid',
-        'preparing',
-        'shipped',
-        'delivered',
-        'completed',
-    ].includes(String(order.status || ''));
+    // Quem baixa o estoque é o pagamento. No pagamento na entrega, Em Separação, Enviado e Entregue ainda não baixaram nada.
+    return ['paid', 'refunded'].includes(String(order.payment_status || '')) || ['paid', 'completed'].includes(String(order.status || ''));
 }
 
 async function restoreOrderStockForItems(orderId: string, items: OrderStockItem[] | null | undefined, reason: string): Promise<Set<string>> {
@@ -811,7 +818,8 @@ async function registerOrderPayment(order: OrderWithItems): Promise<void> {
 
     // Auto-reserva de unidades serializadas (IMEI/Serial) — FIFO
     // Roda após dedução de estoque, para qualquer produto que tenha unidades cadastradas
-    autoReserveOrderItems(items, order.id).catch(e =>
+    // Aguarda: uma reserva atrasada poderia gravar "reserved" por cima do "sold" de um Concluído logo em seguida.
+    await autoReserveOrderItems(items, order.id).catch(e =>
         console.error('[orderService] Falha parcial na reserva serializada (confirmPayment):', e)
     );
 }
@@ -825,7 +833,17 @@ export async function completeOnDeliveryOrder(id: string): Promise<void> {
 
     // Atualiza status
     await patchOrder(id, { status: 'completed', payment_status: 'paid' } as Partial<Order>);
-    if (alreadyHadStockDecrement) return;
+    if (alreadyHadStockDecrement) {
+        // Estoque, moedas e alerta já saíram no pagamento; falta passar o IMEI para vendido.
+        // Pago pelo webhook do Mercado Pago chega aqui sem aparelho ligado, por isso reserva o que faltar.
+        if (order.status !== 'completed') {
+            await autoReserveOrderItems(order.items || [], id).catch(e =>
+                console.error('[orderService] Falha na reserva serializada (pedido já pago):', e)
+            );
+        }
+        await markOrderUnitsAsSold(id);
+        return;
+    }
 
     // Confirma moedas pendentes
     confirmPendingCoins(id).catch(e => console.error("Erro confirmando moedas entregues:", e));
@@ -862,7 +880,7 @@ export async function completeOnDeliveryOrder(id: string): Promise<void> {
 
     // Auto-reserva de unidades serializadas (IMEI/Serial) — FIFO
     // Aguarda concluir antes de marcar como sold pra não perder units recém-reservadas.
-    autoReserveOrderItems(items, id)
+    await autoReserveOrderItems(items, id)
         .then(() => markOrderUnitsAsSold(id))
         .catch(e =>
             console.error('[orderService] Falha parcial na reserva/sold serializada (onDelivery):', e)

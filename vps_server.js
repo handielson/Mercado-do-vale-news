@@ -5256,6 +5256,7 @@ async function handleMercadoPagoWebhookVps(body) {
       [gatewayPaymentId, nextPaymentMethod, nextOrderStatus, order.id],
     );
     await processOrderReservation(order.id, 'consume', 'Pagamento Mercado Pago aprovado', 'Pagamento confirmado pelo webhook do Mercado Pago.');
+    await reserveOrderUnitsVps(order.id);
 
     if (wasAlreadyPaid) {
       return { status: 200, body: { message: 'already processed', order_id: order.id } };
@@ -27869,6 +27870,16 @@ async function processOrderReservation(orderId, mode, reason, notes) {
   return result;
 }
 
+// pedido-imei-reserva-v1: separa o IMEI do pedido pago pelo site. Falha aqui não desfaz o pagamento; o Concluído completa o que faltar.
+async function reserveOrderUnitsVps(orderId) {
+  try {
+    const produtos = await require('./services/orderUnitReservation.cjs').reserveOrderUnits(pool, orderId);
+    for (const productId of produtos) await syncProductStock(productId);
+  } catch (error) {
+    console.error('[pedido-imei] reserva do aparelho falhou:', orderId, error?.message || error);
+  }
+}
+
 fastify.post('/stock-locations/order-reservations/consume', { preHandler: requireSyncKey }, async (req) => {
   const input = req.body || {};
   return processOrderReservation(input.order_id, 'consume', String(input.reason || '').trim() || 'Baixa de reserva', input.notes || null);
@@ -27997,6 +28008,7 @@ fastify.post('/orders/:orderId/payments/mercado-pago/card', { preHandler: requir
 
   if (isApproved) {
     await processOrderReservation(order.id, 'consume', 'Pagamento Mercado Pago aprovado', 'Cartão aprovado pelo checkout seguro.');
+    await reserveOrderUnitsVps(order.id);
   } else if (isRejected) {
     await processOrderReservation(order.id, 'release', 'Pagamento Mercado Pago recusado', 'Reserva liberada após recusa do cartão.');
   }

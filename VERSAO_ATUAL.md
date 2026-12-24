@@ -1,3 +1,6 @@
+## v1.2.1297-pedido-imei — 2026-12-24
+- Pedidos do site: o IMEI vira vendido no Concluído e fica reservado assim que o Mercado Pago confirma; pagamento na entrega baixa o estoque mesmo passando por Em Separação e Enviado. API e site.
+
 ## v1.2.1296-n8n-2.50.20 — 2026-12-24 (n8n)
 - n8n atualizado de 2.43.8 para 2.50.20 (segurança), com 1 min 14 s de pausa e nenhuma mensagem direta de cliente perdida. API e site iguais.
 

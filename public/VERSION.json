@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1296-n8n-2.50.20",
+  "version": "v1.2.1297-pedido-imei",
   "date": "2026-12-24",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1296-n8n-2.50.20",
+  "tag": "v1.2.1297-pedido-imei",
   "release_vps": "/var/www/mdv-site/releases/20261223-231425-v1294-compra-sem-conta",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "n8n atualizado para 2.50.20 (segurança). Só n8n.",
+  "summary": "Pedidos do site: IMEI reservado no pagamento e vendido no Concluído; pagamento na entrega baixa o estoque.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
