@@ -13,6 +13,7 @@
 // produto que já tem anúncio na conta é pulado (vínculo em shopee_products ou shopee_stock_extra_links).
 // Publicar exige `aprovacao` {por, em, proposta}: só o dono (ou a aprovação automática do painel) publica.
 const crypto = require('node:crypto');
+const { listaNaoPostar } = require('./naoPostar.cjs'); // nao-postar-pilhas-v1: lê marketplace_nao_postar
 const { motivoExclusao, faltaParaAnunciar, validGtin, ACCESSORY_CATEGORY_IDS } = require('./agentMercadoLivreDraft.cjs');
 const { catalogMeasures, estoqueEfetivo, comboColunasSql } = require('./mercadoLivrePublication.cjs');
 
@@ -217,7 +218,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
   async function contexto() {
     const cats = await q('SELECT id, name, parent_id FROM categories');
     const uni = await q('SELECT product_id, COUNT(*) AS n FROM units GROUP BY product_id');
-    const np = await q('SELECT product_id FROM marketplace_nao_postar').catch(() => []); // nao-postar-v1
+    const np = await listaNaoPostar(q); // nao-postar-v1
     return { acessorios: new Set([...acessorios].map(String)), categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])), naoPostar: new Set(np.map((x) => String(x.product_id))) };
   }
   async function vinculos() {

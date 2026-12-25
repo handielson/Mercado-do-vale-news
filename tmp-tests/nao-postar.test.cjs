@@ -31,3 +31,21 @@ test('todas as equipes leem a lista', () => {
   for (const f of ['agentMercadoLivreDraft', 'agentShopeeDraft', 'agentTikTokDraft', 'kitAutoServer', 'kitBlingCreate', 'agentMercadoLivrePublish'])
     assert.match(fs.readFileSync(`services/${f}.cjs`, 'utf8'), /marketplace_nao_postar/, f);
 });
+const { ehPilhaBateria, listaNaoPostar } = require('../services/naoPostar.cjs');
+test('pilha e bateria entram; aparelho, carregador e power bank não', () => {
+  for (const n of ['Pilha Mox 3V MO-CR2025', 'Kit 5 Pilha Mox 3V MO-CR2025', 'Kit 5 Jogo de pilha AA alcalina, Flexgold FX-AAK4', 'Par de Bateria LR44/AG13, 1.5V Ultra Alcalina', 'Bateria 9V Alcalina KP-AK9V',
+    'Kit com 5 Baterias 12v 27a Flex FX-27A', 'Pilha AA Recarregável com 4 Unidades Mox mAh:5000', 'Bateria Recarregável 9V Mox M09V34 mHa:320', 'Bateria de Lítio, 3V, Knup CR2032']) assert.ok(ehPilhaBateria(n), n);
+  for (const n of ['Carregador de Bateria e Pilha Maxday MD801B', 'Bateria Original IT Blue 10000 mAh, 22w, MAX-0561', 'Adaptador de Bateria Dewalt para Makita 18v', 'Caixa de Bateria DCB200 9.0Ah para DeWalt', 'Ativador de Bateria Android',
+    'Acendedor de Fogão Bateria Recarregável Plasma', 'Carregador Portátil Power Bank, 5000mAh', 'Kit 5 Aparador de Nariz Recarregável']) assert.ok(!ehPilhaBateria(n), n);
+});
+test('pilha nova entra sozinha; a liberada pelo dono não volta', async () => {
+  const gravou = [];
+  const consulta = async (sql, a) => {
+    if (/^SELECT product_id, liberado/.test(sql)) return [{ product_id: 'velha', liberado: 0 }, { product_id: 'solta', liberado: 1 }];
+    if (/FROM products/.test(sql)) return [{ id: 'nova', sku: 'N', name: 'Pilha AA X' }, { id: 'solta', sku: 'S', name: 'Pilha AAA Y' }, { id: 'carr', sku: 'C', name: 'Carregador de Pilha' }];
+    if (/^INSERT/.test(sql)) gravou.push(a[1]);
+    return /SHOW COLUMNS/.test(sql) ? [{}] : [];
+  };
+  assert.deepStrictEqual((await listaNaoPostar(consulta)).map((x) => x.product_id), ['velha', 'nova']);
+  assert.deepStrictEqual(gravou, ['N']);
+});

@@ -14,6 +14,7 @@
 //   - reposição (já no MdV): custo médio = (estoque antes × custo atual + quantidade × custo novo) ÷ total; etiquetas na hora;
 //   - categoria: a do Bling entra na sugestão; sem igual no MdV → sugere categoria nova; aprovada → cria no MdV (tela) e no Bling (aqui).
 const crypto = require('node:crypto');
+const { ehPilhaBateria, garantirTabela: garantirNaoPostar, listaNaoPostar } = require('./naoPostar.cjs'); // nao-postar-pilhas-v1
 const { midiaPreservada } = require('./blingMidia.cjs');
 
 const MARK = 'entrada-conferencia-v1';
@@ -1007,18 +1008,60 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const r = await fetchFn(`${PAINEL()}/api/agente/fila-marketplaces${qs}`, { headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, signal: AbortSignal.timeout(15000) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw fail(`painel: ${d?.erro || r.status}`, 502);
+    return nomearFora(d);
+  }
+  // fila-botoes-v1 (dono 25/12: "coloque esses para virar botões que levam a eles"): o painel só tem o id do que está fora; aqui entram SKU e nome.
+  // O que já está na lista "não postar" ou saiu do cadastro não conta como fora.
+  async function nomearFora(d) {
+    // erro de produto que foi para a lista "não postar" não é mais erro: ele não volta para a fila.
+    const npSku = new Set((await q('SELECT sku FROM marketplace_nao_postar WHERE liberado = 0').catch(() => [])).map((x) => String(x.sku || '').trim().toUpperCase()).filter(Boolean));
+    for (const p of d?.plataformas || []) {
+      if (!Array.isArray(p.erros)) continue;
+      const fica = p.erros.filter((x) => !npSku.has(String(x.sku || '').trim().toUpperCase()));
+      if (p.totais?.erros) p.totais.erros = Math.max(0, p.totais.erros - (p.erros.length - fica.length));
+      p.erros = fica;
+    }
+    const ids = [...new Set((d?.plataformas || []).flatMap((p) => (p.foraLista || []).map((x) => String(x.productId))))].slice(0, 900);
+    if (!ids.length) return d;
+    const nomes = new Map((await q("SELECT id, sku, name FROM products WHERE id IN (?) AND status = 'active'", [ids])).map((x) => [String(x.id), x]));
+    const np = new Set((await q('SELECT product_id FROM marketplace_nao_postar WHERE liberado = 0').catch(() => [])).map((x) => String(x.product_id)));
+    for (const p of d.plataformas) {
+      if (!Array.isArray(p.foraLista)) continue;
+      p.foraLista = p.foraLista.filter((x) => nomes.has(String(x.productId)) && !np.has(String(x.productId)))
+        .map((x) => ({ ...x, sku: txt(nomes.get(String(x.productId)).sku, 60), nome: txt(nomes.get(String(x.productId)).name, 120) }));
+      p.fora = p.foraLista.length;
+    }
     return d;
+  }
+  // proposta-no-admin-v1 (dono 25/12: "quero que abra a notificação para corrigir"): lê e resolve a proposta #N do painel dos agentes.
+  async function painelProposta(num, corpo = null) {
+    const n = Number(num); if (!Number.isInteger(n) || n < 1) throw fail('Informe o número da proposta.');
+    const r = await fetchFn(`${PAINEL()}/api/agente/proposta${corpo ? '' : `?num=${n}`}`, { method: corpo ? 'POST' : 'GET',
+      headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+      body: corpo ? JSON.stringify({ ...corpo, num: n }) : undefined, signal: AbortSignal.timeout(corpo ? 110000 : 15000) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw fail(d?.erro || `o painel respondeu ${r.status}`, r.status === 400 ? 409 : 502);
+    return d;
+  }
+  async function resolverProposta(b = {}) {
+    if (!['valor', 'conferir', 'aprovar', 'recusar', 'nao-postar'].includes(b.acao)) throw fail('Ação inválida.');
+    if (b.acao !== 'nao-postar') return painelProposta(b.num, { acao: b.acao, valor: txt(b.valor, 400), motivo: txt(b.motivo, 280) });
+    const { proposta } = await painelProposta(b.num);
+    if (!proposta?.produto?.id) throw fail('Essa proposta não tem produto.', 409);
+    const r = await naoPostarAdd({ productId: proposta.produto.id, motivo: `dono: não enviar (#${proposta.num})`, por: b.por });
+    if (proposta.status === 'pendente') await painelProposta(b.num, { acao: 'nao-anunciar', motivo: 'Dono: não enviar para as plataformas' });
+    return { ok: true, proposta: null, resposta: `${r.sku} não vai mais para os marketplaces${r.kits.length ? ` (nem os kits: ${r.kits.join(', ')})` : ''}.` };
   }
   // nao-postar-v1 (dono 17/12/2026, #1014/#1017/#1020/#1024/#1027 KP-BT9V: "não vamos postar, quero que coloque na lista que não vai
   // postar nos marketplaces"): lista do dono. As equipes (ML, Shopee, TikTok, kits) leem marketplace_nao_postar no motivoExclusao.
   // Entrar na lista leva junto os kits/combos feitos com o produto. Não mexe em anúncio que já existe.
   async function ensureNaoPostar() {
-    await pool.query(`CREATE TABLE IF NOT EXISTS marketplace_nao_postar (product_id VARCHAR(36) NOT NULL PRIMARY KEY, sku VARCHAR(100) NULL,
-      motivo VARCHAR(300) NULL, por VARCHAR(120) NULL, origem VARCHAR(36) NULL, criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4`);
+    await garantirNaoPostar(q);
   }
   async function naoPostarLista() {
     await ensureNaoPostar();
-    return { itens: await q('SELECT product_id productId, sku, motivo, por, origem, criado_em criadoEm FROM marketplace_nao_postar ORDER BY criado_em DESC') };
+    await listaNaoPostar(q); // pilha/bateria nova entra antes de listar
+    return { itens: await q('SELECT product_id productId, sku, motivo, por, origem, criado_em criadoEm FROM marketplace_nao_postar WHERE liberado = 0 ORDER BY criado_em DESC') };
   }
   async function naoPostarAdd(b = {}) {
     await ensureNaoPostar();
@@ -1029,7 +1072,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const motivo = txt(b.motivo, 300) || 'dono: não postar nos marketplaces'; const por = txt(b.por, 120) || 'dono';
     const kits = await q("SELECT DISTINCT k.id, k.sku FROM product_combos pc JOIN products k ON k.id = pc.combo_product_id WHERE pc.child_product_id = ?", [p.id]);
     for (const x of [{ id: p.id, sku: p.sku, origem: null }, ...kits.map((k) => ({ id: k.id, sku: k.sku, origem: p.id }))]) {
-      await pool.query('INSERT INTO marketplace_nao_postar (product_id, sku, motivo, por, origem) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE motivo = VALUES(motivo), por = VALUES(por)',
+      await pool.query('INSERT INTO marketplace_nao_postar (product_id, sku, motivo, por, origem) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE motivo = VALUES(motivo), por = VALUES(por), liberado = 0',
         [String(x.id), x.sku || null, x.origem ? `kit de ${p.sku}: ${motivo}`.slice(0, 300) : motivo, por, x.origem]);
     }
     return { ok: true, sku: p.sku, productId: String(p.id), kits: kits.map((k) => k.sku) };
@@ -1037,8 +1080,14 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   async function naoPostarRemover(b = {}) {
     await ensureNaoPostar();
     const chave = txt(b.productId || b.sku, 100); if (!chave) throw fail('Informe o productId ou o sku.');
-    const [p] = await q('SELECT id FROM products WHERE id = ? OR UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [chave, chave]);
+    const [p] = await q('SELECT id, name FROM products WHERE id = ? OR UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [chave, chave]);
     if (!p) throw fail('Produto não encontrado.', 404);
+    if (ehPilhaBateria(p.name)) { // pilha/bateria: fica marcada como liberada (com os kits dela), senão a regra põe de volta
+      await listaNaoPostar(q);
+      const ids = [p.id, ...(await q('SELECT DISTINCT combo_product_id id FROM product_combos WHERE child_product_id = ?', [p.id])).map((x) => x.id)].map(String);
+      const [u] = await pool.query('UPDATE marketplace_nao_postar SET liberado = 1 WHERE product_id IN (?) OR origem = ?', [ids, String(p.id)]);
+      return { ok: true, removidos: u.affectedRows, liberado: true };
+    }
     const [r] = await pool.query('DELETE FROM marketplace_nao_postar WHERE product_id = ? OR origem = ?', [String(p.id), String(p.id)]);
     return { ok: true, removidos: r.affectedRows };
   }
@@ -1124,6 +1173,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.get('/admin/entrada/conferencia/lotes', opts, responder(async () => ({ lotes: await lotes() })));
     fastify.get('/admin/entrada/conferencia/fora-do-mdv', opts, responder(() => foraDoMdv())); // entrada-bling-ativo-v1
     fastify.get('/admin/marketplaces/fila', opts, responder(() => filaMarketplaces())); // fila-marketplaces-v1
+    fastify.get('/admin/marketplaces/proposta', opts, responder((req) => painelProposta(req.query?.num))); // proposta-no-admin-v1
+    fastify.post('/admin/marketplaces/proposta', opts, responder(async (req) => resolverProposta({ ...(req.body || {}), por: await quem(req) })));
     fastify.get('/admin/marketplaces/nao-postar', opts, responder(() => naoPostarLista())); // nao-postar-v1
     fastify.post('/admin/marketplaces/nao-postar', opts, responder(async (req) => naoPostarAdd({ ...(req.body || {}), por: await quem(req) })));
     fastify.post('/admin/marketplaces/nao-postar/remover', opts, responder((req) => naoPostarRemover(req.body || {})));
@@ -1153,7 +1204,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/video/canva', agente((req) => midiaCanva({ productId: (req.body || {}).productId, so: 'video' })));
   }
 
-  return { naoPostarAdd, naoPostarLista, naoPostarRemover, filaMarketplaces, foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, atualizarCanva, situacaoCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
+  return { resolverProposta, painelProposta, naoPostarAdd, naoPostarLista, naoPostarRemover, filaMarketplaces, foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, atualizarCanva, situacaoCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
 // vivi-video-economico-v1: até 3 vantagens da descrição (lista depois de "Vantagens"/"Destaques"; senão as 3 primeiras da lista). Pura.

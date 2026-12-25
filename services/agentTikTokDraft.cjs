@@ -11,6 +11,7 @@
 // Regras (as mesmas do ML e da Shopee): celular/tablet/IMEI fora; sem estoque, preço, custo ou foto fora; custo >= preço fora;
 // marca proibida fora; publicar exige `aprovacao` {por, em, proposta}.
 const { motivoExclusao, faltaParaAnunciar, certificacoesDe, ACCESSORY_CATEGORY_IDS } = require('./agentMercadoLivreDraft.cjs');
+const { listaNaoPostar } = require('./naoPostar.cjs'); // nao-postar-pilhas-v1: lê marketplace_nao_postar
 const { catalogMeasures, estoqueEfetivo, comboColunasSql } = require('./mercadoLivrePublication.cjs');
 
 const MARK = 'agent-tiktok-v1';
@@ -96,7 +97,7 @@ function createAgentTikTok({ pool, tiktok, subirVideo = null, armazens, listagem
   async function contexto() {
     const cats = await q('SELECT id, name, parent_id FROM categories');
     const uni = await q('SELECT product_id, COUNT(*) AS n FROM units GROUP BY product_id');
-    const np = await q('SELECT product_id FROM marketplace_nao_postar').catch(() => []); // nao-postar-v1
+    const np = await listaNaoPostar(q); // nao-postar-v1
     return { acessorios: new Set([...acessorios].map(String)), categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])), naoPostar: new Set(np.map((x) => String(x.product_id))) };
   }
   async function vinculos() {

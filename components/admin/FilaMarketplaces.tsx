@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Rocket, X } from 'lucide-react';
 import { vpsClient } from '../../services/vpsClient';
+import { PropostaAgente } from './PropostaAgente';
 
 // fila-marketplaces-v1 (16/12/2026, dono: "coloque um popup aqui para eu ver como anda essa fila de postagem em tempo real nos
 // marketplaces"). Botão embaixo do sino; aberto, atualiza a cada 10 s (fechado, a cada 60 s só para o número).
 type Item = { num: number; sku: string; nome: string; det?: string; erro?: string; em?: number | null; link?: string | null; estado?: string | null };
-type Plataforma = { id: string; nome: string; hoje: number; fora: number; naVez: Item[]; esperando: Item[]; erros: Item[]; ultimos: Item[]; totais: { naVez: number; esperando: number; erros: number } };
+type Fora = { productId: string; sku?: string; nome?: string; motivo: string; volta: number | null };
+type Lista = 'naVez' | 'esperando' | 'erros' | 'fora';
+type Plataforma = { foraLista?: Fora[]; id: string; nome: string; hoje: number; fora: number; naVez: Item[]; esperando: Item[]; erros: Item[]; ultimos: Item[]; totais: { naVez: number; esperando: number; erros: number } };
 type Fila = { em: number; plataformas: Plataforma[]; trabalhando: { nome: string; passo: string }[] };
 
 // fila-marketplaces-v2 (dono: "coloque o sku e o nome do produto"): cada linha com SKU e nome
@@ -17,6 +20,9 @@ export function FilaMarketplaces() {
   const [aberto, setAberto] = useState(false);
   const [fila, setFila] = useState<Fila | null>(null);
   const [erro, setErro] = useState('');
+  // fila-botoes-v1 (dono 25/12: "coloque esses para virar botões que levam a eles"): o número abre a lista daqueles produtos
+  const [lista, setLista] = useState<{ plat: string; qual: Lista } | null>(null);
+  const [proposta, setProposta] = useState<number | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,6 +41,26 @@ export function FilaMarketplaces() {
     document.addEventListener('mousedown', fora);
     return () => document.removeEventListener('mousedown', fora);
   }, [aberto]);
+
+  const contador = (p: Plataforma, qual: Lista, nome: string, total: number, cor: string) => {
+    const ativo = lista?.plat === p.id && lista.qual === qual;
+    return (
+      <button type="button" key={qual} aria-pressed={ativo} disabled={!total} onClick={() => { setProposta(null); setLista(ativo ? null : { plat: p.id, qual }); }}
+        className={`rounded border px-1 py-0.5 ${cor} ${ativo ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' : 'border-slate-200 bg-white enabled:hover:border-blue-400'} disabled:cursor-default`}>
+        {nome}<br /><b>{total}</b>
+      </button>
+    );
+  };
+  const linha = (x: Item, icone: string, cor: string, det?: string) => (
+    <div key={`${icone}${x.num}`} className="mt-1">
+      <button type="button" aria-expanded={proposta === x.num} onClick={() => setProposta((n) => (n === x.num ? null : x.num))} className={`block w-full rounded text-left text-xs hover:underline ${cor}`}>
+        {icone} #{x.num} <b>{rotulo(x)}</b>{det ? <><br />{det}</> : null}
+      </button>
+      {proposta === x.num && <div className="mt-1"><PropostaAgente num={x.num} /></div>}
+    </div>
+  );
+  const mostra = (p: Plataforma, qual: Lista) => !lista || lista.plat !== p.id || lista.qual === qual;
+  const parte = (p: Plataforma, itens: Item[], n: number) => (lista?.plat === p.id ? itens : itens.slice(0, n));
 
   const precisa = (fila?.plataformas || []).reduce((t, p) => t + p.totais.esperando + p.totais.erros, 0);
   const hoje = (fila?.plataformas || []).reduce((t, p) => t + p.hoje, 0);
@@ -70,15 +96,20 @@ export function FilaMarketplaces() {
                   <p className="text-xs text-slate-600">hoje: <b>{p.hoje}</b></p>
                 </div>
                 <div className="mt-1 grid grid-cols-4 gap-1 text-center text-[11px]">
-                  <span className="rounded bg-white px-1 py-0.5">na vez<br /><b>{p.totais.naVez}</b></span>
-                  <span className="rounded bg-white px-1 py-0.5 text-amber-700">precisa de você<br /><b>{p.totais.esperando}</b></span>
-                  <span className="rounded bg-white px-1 py-0.5 text-red-700">erro<br /><b>{p.totais.erros}</b></span>
-                  <span className="rounded bg-white px-1 py-0.5 text-slate-500">fora (trava)<br /><b>{p.fora}</b></span>
+                  {contador(p, 'naVez', 'na vez', p.totais.naVez, 'text-slate-700')}
+                  {contador(p, 'esperando', 'precisa de você', p.totais.esperando, 'text-amber-700')}
+                  {contador(p, 'erros', 'erro', p.totais.erros, 'text-red-700')}
+                  {contador(p, 'fora', 'fora (trava)', p.fora, 'text-slate-500')}
                 </div>
-                {p.naVez.map((x) => <p key={`v${x.num}`} className="mt-1 text-xs text-slate-700">⏳ #{x.num} <b>{rotulo(x)}</b></p>)}
-                {p.esperando.map((x) => <p key={`e${x.num}`} className="mt-1 text-xs text-amber-800">✋ #{x.num} <b>{rotulo(x)}</b><br />{x.det || 'esperando você'}</p>)}
-                {p.erros.map((x) => <p key={`r${x.num}`} className="mt-1 text-xs text-red-700">❌ #{x.num} <b>{rotulo(x)}</b><br />{x.erro}</p>)}
-                {p.ultimos.length > 0 && (
+                {mostra(p, 'naVez') && parte(p, p.naVez, 10).map((x) => linha(x, '⏳', 'text-slate-700'))}
+                {mostra(p, 'esperando') && parte(p, p.esperando, 10).map((x) => linha(x, '✋', 'text-amber-800', x.det || 'esperando você'))}
+                {mostra(p, 'erros') && parte(p, p.erros, 5).map((x) => linha(x, '❌', 'text-red-700', x.erro))}
+                {lista?.plat === p.id && lista.qual === 'fora' && (p.foraLista || []).map((x) => (
+                  <a key={x.productId} href={`/admin/products/${encodeURIComponent(x.productId)}`} target="_blank" rel="noreferrer" className="mt-1 block text-xs text-slate-700 hover:underline">
+                    ⛔ <b>{[x.sku, x.nome].filter(Boolean).join(' · ')}</b><br />{x.motivo}{x.volta ? ` · tenta de novo em ${new Date(x.volta).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : ''}
+                  </a>
+                ))}
+                {lista?.plat !== p.id && p.ultimos.length > 0 && (
                   <div className="mt-2 space-y-0.5">
                     {p.ultimos.map((x) => (
                       <p key={`u${x.num}`} className="flex items-center gap-1 text-xs text-slate-700">

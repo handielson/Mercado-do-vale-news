@@ -1270,6 +1270,14 @@ async function main() {
     });
     conn.end(); return;
   }
+  if (process.argv.includes('--nao-postar-pilhas-only') || process.argv.includes('--nao-postar-pilhas-check')) {
+    await require('./scripts/deploy-nao-postar-pilhas.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--nao-postar-pilhas-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   if (process.argv.includes('--kits-auto-only') || process.argv.includes('--kits-auto-check')) {
     await require('./scripts/deploy-kits-auto.cjs').deploy({appDir,apiProc,exec,root:__dirname,
       checkOnly:process.argv.includes('--kits-auto-check'),

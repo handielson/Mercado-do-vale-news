@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1298-bot-parecidos",
-  "date": "2026-12-24",
+  "version": "v1.2.1299-aviso-abre-no-admin",
+  "date": "2026-12-25",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1298-bot-parecidos",
-  "release_vps": "/var/www/mdv-site/releases/20261224-133500-v1297-pedido-imei",
+  "tag": "v1.2.1299-aviso-abre-no-admin",
+  "release_vps": "/var/www/mdv-site/releases/20261225-122500-v1299-aviso-abre-no-admin",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô: modelo esgotado oferece até 3 parecidos em estoque. Só n8n.",
+  "summary": "Admin: o aviso do sino e a fila de postagem abrem a proposta para corrigir ali; pilhas e baterias fora dos marketplaces; Anatel só com dígitos no ML. API e site.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

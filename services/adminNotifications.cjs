@@ -31,7 +31,10 @@ function createAdminNotifications({ pool }) {
       id BIGINT AUTO_INCREMENT PRIMARY KEY, setor VARCHAR(20) NOT NULL, titulo VARCHAR(200) NOT NULL, previa VARCHAR(400) NULL,
       link VARCHAR(500) NULL, chave CHAR(40) NOT NULL, urgente TINYINT(1) NOT NULL DEFAULT 0, lida_em DATETIME NULL,
       criada_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_admin_notif (setor, lida_em, criada_em), UNIQUE KEY uq_admin_notif (chave)
-    ) DEFAULT CHARSET=utf8mb4`).catch((e) => { pronto = null; throw e; }));
+    ) DEFAULT CHARSET=utf8mb4`).then(async () => { // proposta-no-admin-v1: texto inteiro para abrir o aviso no próprio admin
+    const [col] = await pool.query("SHOW COLUMNS FROM admin_notificacoes LIKE 'texto'");
+    if (!col.length) await pool.query('ALTER TABLE admin_notificacoes ADD COLUMN texto TEXT NULL');
+  }).catch((e) => { pronto = null; throw e; }));
 
   async function registrar(body = {}) {
     const setor = String(body.grupo || '');
@@ -43,18 +46,18 @@ function createAdminNotifications({ pool }) {
     const urgente = /urgente|🚨/i.test(titulo) ? 1 : 0;
     // mesmo texto no mesmo minuto = um só
     const chave = crypto.createHash('sha1').update(`${setor}|${texto}|${Math.floor(Date.now() / 60000)}`).digest('hex');
-    await pool.query('INSERT IGNORE INTO admin_notificacoes (setor,titulo,previa,link,chave,urgente) VALUES (?,?,?,?,?,?)', [setor, titulo, previa || null, linkDo(texto), chave, urgente]);
+    await pool.query('INSERT IGNORE INTO admin_notificacoes (setor,titulo,previa,link,chave,urgente,texto) VALUES (?,?,?,?,?,?,?)', [setor, titulo, previa || null, linkDo(texto), chave, urgente, limpa(texto.replace(/\*/g, ''), 8000)]);
     return true;
   }
   async function listar(q = {}) {
     await tabela();
     const aba = ['precisa', 'resultados'].includes(q.aba) ? q.aba : 'todas';
     const limite = Math.min(Math.max(Number.parseInt(q.limite, 10) || 30, 1), 100);
-    const [itens] = await pool.query(`SELECT id, setor, titulo, previa, link, urgente, lida_em, criada_em FROM admin_notificacoes
+    const [itens] = await pool.query(`SELECT id, setor, titulo, previa, texto, link, urgente, lida_em, criada_em FROM admin_notificacoes
       ${aba === 'todas' ? '' : 'WHERE setor = ?'} ORDER BY criada_em DESC, id DESC LIMIT ?`, aba === 'todas' ? [limite] : [aba, limite]);
     const [cont] = await pool.query("SELECT setor, COUNT(*) n FROM admin_notificacoes WHERE lida_em IS NULL AND criada_em >= NOW() - INTERVAL 30 DAY GROUP BY setor");
     const naoLidas = { precisa: 0, resultados: 0 }; for (const c of cont) naoLidas[c.setor] = Number(c.n);
-    return { naoLidas, itens: itens.map((x) => ({ ...x, urgente: !!x.urgente, lida: !!x.lida_em })) };
+    return { naoLidas, itens: itens.map((x) => ({ ...x, propostas: propostasDo(x.texto || `${x.titulo}\n${x.previa || ''}`), urgente: !!x.urgente, lida: !!x.lida_em })) };
   }
   async function marcarLidas(b = {}) {
     await tabela();
@@ -85,4 +88,6 @@ function createAdminNotifications({ pool }) {
   }
   return { registrar, listar, marcarLidas, install };
 }
-module.exports = { MARK, createAdminNotifications, linkDo, partes };
+/** Propostas (#N) citadas no aviso, sem repetir (até 5). Pura. */
+function propostasDo(texto) { return [...new Set([...String(texto || '').matchAll(/#(\d{1,6})\b/g)].map((m) => Number(m[1])))].slice(0, 5); }
+module.exports = { MARK, createAdminNotifications, linkDo, partes, propostasDo };

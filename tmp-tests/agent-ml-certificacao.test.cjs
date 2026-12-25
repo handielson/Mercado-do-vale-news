@@ -39,3 +39,11 @@ test('avisos: só o que precisa de correção (sem estoque, pausado pelo vendedo
   assert.equal(v.itens.find((x) => x.itemId === 'A').sku, 'FBG');
   assert.match(v.itens.find((x) => x.itemId === 'A').motivo, /Logo/);
 });
+
+// ml-anatel-digitos-v1 (25/12/2026, #1436)
+test('Anatel vai para o ML só com dígitos; o resto não muda', () => {
+  const { atributosParaMl } = require('../services/agentMercadoLivreDraft.cjs');
+  assert.deepEqual(atributosParaMl([{ id: 'ANATEL_HOMOLOGATION_NUMBER', value_name: '07723-22-13363' }, { id: 'MODEL', value_name: 'CA15-2' }]),
+    [{ id: 'ANATEL_HOMOLOGATION_NUMBER', value_name: '077232213363' }, { id: 'MODEL', value_name: 'CA15-2' }]);
+  assert.match(require('node:fs').readFileSync('services/agentMercadoLivrePublish.cjs', 'utf8'), /atributosParaMl\(p\.attributes\)/);
+});

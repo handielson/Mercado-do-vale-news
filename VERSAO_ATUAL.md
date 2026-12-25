@@ -1,3 +1,6 @@
+## v1.2.1299-aviso-abre-no-admin — 2026-12-25
+- Admin: clicar no aviso do sino abre o aviso ali mesmo, com o que falta para corrigir; na Fila de postagem, os contadores viraram botões que mostram os itens. Pilhas e baterias (e kits) não vão para os marketplaces, inclusive as novas. O número da Anatel vai para o ML só com dígitos. API e site (e painel dos agentes 1.144.0).
+
 ## v1.2.1298-bot-parecidos — 2026-12-24 (n8n)
 - Robô (WhatsApp, Facebook e Instagram): modelo esgotado → oferece até 3 parecidos em estoque, com preço; "note 17" e "8/256" agora são reconhecidos. Só n8n; API e site iguais.
 

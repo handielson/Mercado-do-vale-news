@@ -9,6 +9,6 @@ test('admin-notificacoes-v1: sino no layout do admin, com abas, prévia, link e 
   assert.match(sino, /\/admin\/notificacoes\?aba=/);
   assert.match(sino, /\/admin\/notificacoes\/lidas/);
   assert.match(sino, /Precisa de você/); assert.match(sino, /Resultados/);
-  assert.match(sino, /n\.previa/); assert.match(sino, /window\.open\(n\.link, '_blank', 'noopener,noreferrer'\)/);
+  assert.match(sino, /n\.previa/); assert.match(sino, /setVendo\(n\)/); assert.match(sino, /<PropostaAgente/); assert.doesNotMatch(sino, /window\.open/); // 25/12: abre o aviso no admin
   assert.match(sino, /Marcar todas como lidas/);
 });

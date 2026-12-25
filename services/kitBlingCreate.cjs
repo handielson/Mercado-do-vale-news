@@ -18,6 +18,7 @@
 // Bling (desfazer = inativar, só com o ok do dono, fora desta rota). Repetir o pedido não duplica: kit já criado volta como está;
 // kit que existe no Bling com a mesma composição (ex.: falhou só o MdV) é adotado.
 const crypto = require('node:crypto');
+const { listaNaoPostar } = require('./naoPostar.cjs'); // nao-postar-pilhas-v1: lê marketplace_nao_postar
 const { motivoExclusao } = require('./agentMercadoLivreDraft.cjs');
 const { jaEhKit, tituloKit, notaDescricaoKit } = require('./kitAutoCore.cjs');
 const { pesoBrutoKit, pesoLiquidoKit } = require('./pesoKit.cjs'); // peso-kit-pelicula-v1
@@ -92,7 +93,7 @@ function createKitBling({ pool, bling, now = () => Date.now(), logger = console,
     if (!/^\d+$/.test(String(p.bling_id || ''))) throw fail('O avulso não está ligado ao Bling (sem bling_id).', 409);
     const cats = await q('SELECT id, name, parent_id FROM categories');
     const uni = await q('SELECT COUNT(*) AS n FROM units WHERE product_id = ?', [p.id]);
-    const naoPostar = new Set((await q('SELECT product_id FROM marketplace_nao_postar').catch(() => [])).map((x) => String(x.product_id))); // nao-postar-v1
+    const naoPostar = new Set((await listaNaoPostar(q)).map((x) => String(x.product_id))); // nao-postar-v1
     const motivo = motivoExclusao(p, { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map([[String(p.id), Number(uni[0]?.n) || 0]]), naoPostar });
     if (motivo) throw fail(`Fora dos kits: ${motivo}.`, 409);
     return p;

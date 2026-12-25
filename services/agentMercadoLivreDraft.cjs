@@ -33,6 +33,7 @@
 // - Dinheiro: o banco guarda centavos; as rotas recebem e devolvem reais (número, 2 casas).
 
 const { publicProduct, catalogMeasures, officialFees, createPublicationHandlers, comboFixo, estoqueEfetivo, comboColunasSql } = require('./mercadoLivrePublication.cjs');
+const { listaNaoPostar } = require('./naoPostar.cjs'); // nao-postar-pilhas-v1: lê marketplace_nao_postar
 const { createVideoResolver } = require('./agentMercadoLivreVideo.cjs');
 const { brandWarrantySql } = require('./brandWarranty.cjs'); // brand-warranty-phone-v1
 
@@ -116,6 +117,10 @@ function certificacoesDe(row) {
   }
   return out;
 }
+
+/** ml-anatel-digitos-v1 (25/12/2026, #1436 CA15-2): o ML só aceita a homologação da Anatel com 12 dígitos, sem traço (o cadastro guarda 07723-22-13363). */
+const atributosParaMl = (lista) => (Array.isArray(lista) ? lista : []).map((a) => (a?.id === 'ANATEL_HOMOLOGATION_NUMBER' && /\d/.test(String(a.value_name || ''))
+  ? { ...a, value_name: String(a.value_name).replace(/\D/g, '') } : a));
 
 /** validGtin de mercadoLivrePreparation.ts. */
 function validGtin(value) {
@@ -219,7 +224,7 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
   async function contexto() {
     const cats = await consulta('SELECT id, name, parent_id FROM categories');
     const uni = await consulta('SELECT product_id, COUNT(*) AS n FROM units GROUP BY product_id');
-    const np = await consulta('SELECT product_id FROM marketplace_nao_postar').catch(() => []); // nao-postar-v1
+    const np = await listaNaoPostar(consulta); // nao-postar-v1
     return { acessorios, categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])), naoPostar: new Set(np.map((x) => String(x.product_id))) };
   }
   async function vinculos() {
@@ -490,10 +495,10 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
     }
     // agent-ml-draft-v3 (07/12): Correção: conta no modelo novo do ML (tag user_product_seller) valida com family_name no lugar do title.
     // Por quê: nessa conta o ML responde body.required_fields sem family_name e body.invalid_fields com title (mesma regra do modeOf da publicação).
-    let enviar = payload;
+    let enviar = Array.isArray(payload.attributes) ? { ...payload, attributes: atributosParaMl(payload.attributes) } : payload;
     if (typeof payload.title === 'string' && payload.family_name == null) {
       const eu = await request('/users/me').catch(() => null);
-      if (Array.isArray(eu?.tags) && eu.tags.includes('user_product_seller')) { const { title, ...resto } = payload; enviar = { ...resto, family_name: title }; }
+      if (Array.isArray(eu?.tags) && eu.tags.includes('user_product_seller')) { const { title, ...resto } = enviar; enviar = { ...resto, family_name: title }; }
     }
     try {
       const r = await request('/items/validate', { method: 'POST', body: JSON.stringify(enviar) });
@@ -577,4 +582,4 @@ function registerAgentMlDraftRoutes(fastify, { pool, authorize, request, now, ca
   return api;
 }
 
-module.exports = { travaSoMl, CERT_ATRIB, certificacoesDe, LIMITES_PRECO, MARK, traduzirCausaMl, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };
+module.exports = { atributosParaMl, travaSoMl, CERT_ATRIB, certificacoesDe, LIMITES_PRECO, MARK, traduzirCausaMl, SERIALIZED_DEVICE_CATEGORY_IDS, ACCESSORY_CATEGORY_IDS, motivoExclusao, faltaParaAnunciar, validGtin, createAgentMlDraft, registerAgentMlDraftRoutes };

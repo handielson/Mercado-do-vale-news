@@ -14,6 +14,7 @@
 // - Shopee M: tabela oficial + 5% (calibrada com o repasse real). TikTok: channel_fee_settings 'tiktok'.
 // - prejuízo: marketplace_sale_profit < 0 nos últimos 90 dias (só os SKUs dos itens; nenhum dado de cliente).
 const core = require('./kitAutoCore.cjs');
+const { listaNaoPostar } = require('./naoPostar.cjs'); // nao-postar-pilhas-v1: lê marketplace_nao_postar
 const { motivoExclusao } = require('./agentMercadoLivreDraft.cjs');
 const insumosPuro = require('./insumosEnvio.cjs');
 
@@ -61,7 +62,7 @@ function createKitAuto({ pool, mlDraft = null, insumos = null, now = () => Date.
     for (const r of neg) for (const it of json(r.itens, []) || []) { const s = String(it?.sku || '').trim().toUpperCase(); if (s) prejuizos.set(s, (prejuizos.get(s) || 0) + 1); }
     let tiktok = null;
     try { const [t] = await consulta("SELECT config FROM channel_fee_settings WHERE channel = 'tiktok'"); tiktok = json(t?.config, null); } catch {}
-    const np = await consulta('SELECT product_id FROM marketplace_nao_postar').catch(() => []); // nao-postar-v1
+    const np = await listaNaoPostar(consulta); // nao-postar-v1
     return { rows, ctxExclusao: { categorias: new Map(cats.map((c) => [String(c.id), c])), unidades: new Map(uni.map((u) => [String(u.product_id), Number(u.n)])), naoPostar: new Set(np.map((x) => String(x.product_id))) },
       ctxKit: { combos: mapaCombos, porSku, kitsPorNome }, prejuizos, tiktok, categorias: new Map(cats.map((c) => [String(c.id), c])) };
   }
