@@ -1,3 +1,6 @@
+## v1.2.1306-entrega-imediata — 2026-12-26 (API e n8n)
+- Robô (WhatsApp, Facebook e Instagram): responde na hora que a entrega é grátis e imediata, mostra entrega e retirada, entende o bairro com interrogação e pergunta o aparelho; promessa de consultar a equipe avisa no Telegram. API e n8n; site igual.
+
 ## v1.2.1305-orcamento-sem-sku — 2026-12-26 (site)
 - Loja: o orçamento e a simulação de pagamento copiados do carrinho saem sem o SKU no nome do aparelho ("A07" em vez de "A07 - AXXX0002"), no texto e no link. Só site; API igual.
 

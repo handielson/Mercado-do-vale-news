@@ -83,7 +83,7 @@ function patch(source) {
 }
 
 function deploy(ctx) {
-  return openAiFinance.deploy({ ...ctx, patchSource: patch, moduleFiles: ['services/agentMonitorLock.cjs', 'services/botErrorLibrary.cjs', 'services/agentInstallments.cjs', 'services/botFocusOffer.cjs', 'services/botMonitorApi.cjs'], backupSlug: 'bot-monitor' });
+  return openAiFinance.deploy({ ...ctx, patchSource: patch, moduleFiles: ['services/agentMonitorLock.cjs', 'services/botErrorLibrary.cjs', 'services/agentInstallments.cjs', 'services/botFocusOffer.cjs', 'services/botMonitorApi.cjs', 'services/metaAttendanceReplies.cjs'], backupSlug: 'bot-monitor' });
 }
 
 module.exports = { patch, deploy, HOOK, CMD_MARK, HANDOFF_MARK, LOG_MARK, FOCO_MARK };

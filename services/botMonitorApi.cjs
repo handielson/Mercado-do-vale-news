@@ -151,6 +151,20 @@ function responseTimes(rows) {
   return { samples: gaps.length, p50_sec: pick(0.5), p90_sec: pick(0.9), max_sec: gaps.length ? gaps[gaps.length - 1] : null };
 }
 
+// promessa-equipe-v1 (26/12/2026): "Vou confirmar com a equipe o prazo e te retorno" saía para o cliente e ninguém ficava sabendo.
+const VERBO_CONSULTA = '(?:confirm\\w*|verific\\w*|verifiqu\\w*|consult\\w*|confer\\w*|confir\\w*|chec\\w*)';
+const PROMESSA_EQUIPE = new RegExp(`\\b(?:vou|vamos|irei|preciso|precisa|vai)\\b[^.!?\\n]{0,60}\\b${VERBO_CONSULTA}\\b[^.!?\\n]*\\b(?:equipe|atendente)\\b|\\b(?:equipe|atendente)\\b[^.!?\\n]{0,30}\\b(?:vai|precisa)\\b[^.!?\\n]{0,20}\\b${VERBO_CONSULTA}\\b|\\b(?:vou|vamos)\\b[^.!?\\n]{0,40}\\b(?:equipe|atendente)\\b[^.!?\\n]{0,30}\\b${VERBO_CONSULTA}\\b`);
+const PROMESSA_RETORNO = new RegExp(`\\b(?:vou|vamos|preciso)\\b[^.!?\\n]{0,20}\\b${VERBO_CONSULTA}\\b[^?]*\\b(?:te|lhe) (?:retorno|aviso|confirmo|informo|respondo)\\b`);
+function prometeuEquipe(text) {
+  const t = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return PROMESSA_EQUIPE.test(t) || PROMESSA_RETORNO.test(t);
+}
+function textoPromessa({ quem, cliente, robo, responder }) {
+  const linha = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  return ['🙋 *Cliente esperando resposta da equipe*', '', `👤 ${linha(quem, 90)}`, ...(cliente ? [`💬 Cliente: "${linha(cliente, 200)}"`] : []),
+    `🤖 Robô: "${linha(robo, 260)}"`, '', `👉 ${responder}`].join('\n');
+}
+
 function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolution = {}, fetchImpl = globalThis.fetch, now = () => Date.now(),
   divisorDelayMs = DIVISOR_DELAY_MS, focusOffer = null, wahaSaudePath = process.env.MDV_WAHA_SAUDE_PATH || WAHA_SAUDE_PADRAO } = {}) {
   const foco = focusOffer || createBotFocusOffer({ pool, now });
@@ -561,6 +575,8 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   async function deliveryAlertFromLog(body = {}) {
     if (String(body.direction || '') !== 'outbound') return { skipped: 'direcao' };
     const text = String(body.message || body.text || body.message_text || '');
+    // promessa-equipe-v1: o robô prometeu consultar a equipe → o dono é avisado (no Telegram). Mensagem digitada pela equipe não conta.
+    if (!DELIVERY_MARK.test(text) && prometeuEquipe(text) && !/manual|atendente|admin|human|agente|automation/i.test(String(body.sourceNode || body.source_node || ''))) return promessaAlert(body, text);
     if (!DELIVERY_MARK.test(text)) return { skipped: 'texto' };
     const jid = clean(body.remoteJid || body.remote_jid, 120);
     if (!jid || jid.endsWith('@g.us')) return { skipped: 'conversa' };
@@ -578,8 +594,28 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     return alert({ text: aviso });
   }
 
+  async function promessaAlert(body, text) {
+    const jid = clean(body.remoteJid || body.remote_jid, 120);
+    if (!jid || jid.endsWith('@g.us')) return { skipped: 'conversa' };
+    const phone = digits(jid.split('@')[0]);
+    const [rows] = await pool.query(`SELECT contact_name, message_text FROM n8n_bot_messages WHERE remote_jid = ? AND direction = 'inbound'
+      AND created_at >= NOW() - INTERVAL 2 HOUR ORDER BY id DESC LIMIT 5`, [jid]);
+    const national = phone.startsWith('55') && phone.length >= 12 ? phone.slice(2) : phone;
+    const local = national.slice(2);
+    const nome = clean((rows || []).map((r) => r.contact_name).find(Boolean) || '', 60);
+    return alert({ grupo: 'precisa', text: textoPromessa({
+      quem: [nome, national.length >= 10 ? `(${national.slice(0, 2)}) ${local.slice(0, -4)}-${local.slice(-4)}` : phone].filter(Boolean).join(' · '),
+      cliente: (rows || [])[0]?.message_text, robo: text, responder: `Responda pelo WhatsApp da loja: https://wa.me/${phone}` }) });
+  }
+  // Messenger e Instagram (fila própria da API, não passa pelo /n8n-bot/messages/log)
+  async function promessaMeta({ event = {}, text = '' } = {}) {
+    if (!prometeuEquipe(text)) return { skipped: 'texto' };
+    const canal = event.channel === 'instagram' ? 'Instagram' : 'Messenger';
+    return alert({ grupo: 'precisa', text: textoPromessa({ quem: canal, cliente: event.text, robo: text, responder: `Responda pelo ${canal} da loja (Meta Business Suite)` }) });
+  }
+
   // clara-sucesso-v1: api.onGroupSent é ligado pela Clara (claraComandosServer); sem ela, nada muda.
-  const api = { authorize, snapshot, evolutionState, wahaSaude, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog,
+  const api = { authorize, snapshot, evolutionState, wahaSaude, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog, promessaMeta,
     // bot-focus-offer-v1: ganchos de /n8n-bot/messages/log (foco explícito ou mensagem dos agentes) e da mensagem manual da equipe
     focoFromLog: (body) => foco.fromLog(body), focoFromManual: (input) => foco.fromManual(input), onGroupSent: null, telegram: null, groupJid, enviarAdmins }; // telegram-pendencias-v1: api.telegram = { ativo, pendencia, link } (telegramAgentes)
   return api;
@@ -587,6 +623,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
 
 function registerBotMonitorRoutes(fastify, { pool, ...options } = {}) {
   const api = createBotMonitorApi({ pool, ...options });
+  require('./metaAttendanceReplies.cjs').setOnTextSent?.((sent) => api.promessaMeta(sent)); // promessa-equipe-v1
   fastify.get('/agent/monitor/snapshot', async (request, reply) => {
     if (!api.authorize(request.headers)) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
     try {
@@ -656,4 +693,4 @@ function registerBotMonitorRoutes(fastify, { pool, ...options } = {}) {
   return api;
 }
 
-module.exports = { AVISO_TELEGRAM_MARCA, AVISO_TELEGRAM_RESULTADO, parseAgentCommand, createBotMonitorApi, registerBotMonitorRoutes, summarizeConversations, findDuplicates, responseTimes, clampHours };
+module.exports = { prometeuEquipe, AVISO_TELEGRAM_MARCA, AVISO_TELEGRAM_RESULTADO, parseAgentCommand, createBotMonitorApi, registerBotMonitorRoutes, summarizeConversations, findDuplicates, responseTimes, clampHours };

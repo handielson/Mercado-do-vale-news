@@ -106,6 +106,8 @@ function normalizeResponse(response, event) {
   return blocks;
 }
 
+let onTextSent=null;
+function setOnTextSent(fn){onTextSent=typeof fn==='function'?fn:null;}
 function createMetaAttendanceReplies({pool, fetch: fetchImpl = globalThis.fetch, env = process.env, now = Date.now, transport: suppliedTransport, media: suppliedMedia} = {}) {
   const media = suppliedMedia || createMetaAttendanceMedia({fetch:fetchImpl});
   const transport = suppliedTransport || createMetaAttendanceTransport({ fetch: fetchImpl,
@@ -245,6 +247,8 @@ function createMetaAttendanceReplies({pool, fetch: fetchImpl = globalThis.fetch,
       const status=result.ok?'sent':result.status==='result_unknown'?'result_unknown':'failed';
       await db.query('UPDATE meta_attendance_outbox SET status=?,provider_message_id=?,error_code=? WHERE event_key=? AND block_index=?',
         [status,result.ok?result.providerMessageId:null,result.ok?null:String(result.code||'send_failed').slice(0,80),row.event.eventKey,block.block_index]);
+      // promessa-equipe-v1: texto que saiu para o cliente → o monitor vê se o robô prometeu consultar a equipe (não atrasa o envio)
+      if(result.ok&&onTextSent&&json(block.message_json).type==='text')Promise.resolve().then(()=>onTextSent({event:row.event,text:json(block.message_json).text})).catch(()=>{});
       // meta-video-v1: foto/vídeo recusado não para a lista no meio; o texto que vem depois continua saindo
       if(!result.ok&&status==='failed'&&['image','video'].includes(json(block.message_json).type))continue;
       if(!result.ok){await db.query('UPDATE meta_attendance_jobs SET status=?,error_code=? WHERE event_key=?',[status==='result_unknown'?'result_unknown':'failed',String(result.code||'send_failed').slice(0,80),row.event.eventKey]);return;}
@@ -392,4 +396,4 @@ function createMetaAttendanceReplies({pool, fetch: fetchImpl = globalThis.fetch,
   }
   return {operate,tick,context,canSend,normalizeResponse,scheduleFollowups,runDueFollowups};
 }
-module.exports={createMetaAttendanceReplies,replyConfig,eligibleEvent,normalizeResponse,splitMetaText,AUDIO_FALLBACK_TEXT,FOLLOWUP_KINDS,BURST_WAIT_SECONDS,AUTO_REPLY_SECONDS};
+module.exports={createMetaAttendanceReplies,setOnTextSent,replyConfig,eligibleEvent,normalizeResponse,splitMetaText,AUDIO_FALLBACK_TEXT,FOLLOWUP_KINDS,BURST_WAIT_SECONDS,AUTO_REPLY_SECONDS};
