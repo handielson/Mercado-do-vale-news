@@ -1,3 +1,6 @@
+## v1.2.1300-bancada-nota-pendente — 2026-12-26 (API)
+- Bancada: pedido que ainda não tem nota fiscal aparece em primeiro, com a faixa "PENDENTE DE NOTA FISCAL" (Shopee, Mercado Livre e TikTok). Antes ficava no fim, como "Erro na etiqueta". API e app da TV Box (0.2.63); site igual.
+
 ## v1.2.1299-aviso-abre-no-admin — 2026-12-25
 - Admin: clicar no aviso do sino abre o aviso ali mesmo, com o que falta para corrigir; na Fila de postagem, os contadores viraram botões que mostram os itens. Pilhas e baterias (e kits) não vão para os marketplaces, inclusive as novas. O número da Anatel vai para o ML só com dígitos. API e site (e painel dos agentes 1.144.0).
 

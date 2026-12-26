@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1299-aviso-abre-no-admin",
-  "date": "2026-12-25",
+  "version": "v1.2.1300-bancada-nota-pendente",
+  "date": "2026-12-26",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1299-aviso-abre-no-admin",
+  "tag": "v1.2.1300-bancada-nota-pendente",
   "release_vps": "/var/www/mdv-site/releases/20261225-122500-v1299-aviso-abre-no-admin",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Admin: o aviso do sino e a fila de postagem abrem a proposta para corrigir ali; pilhas e baterias fora dos marketplaces; Anatel só com dígitos no ML. API e site.",
+  "summary": "Bancada: pedido sem nota fiscal aparece em primeiro, com o aviso \"PENDENTE DE NOTA FISCAL\". Só API e app da TV Box; site igual.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

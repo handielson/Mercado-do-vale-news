@@ -1157,6 +1157,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // bancada-nota-pendente-v1: pedido sem nota fiscal aparece identificado na Bancada
+  if (process.argv.includes('--bancada-nota-pendente-only') || process.argv.includes('--bancada-nota-pendente-check')) {
+    await require('./scripts/deploy-bancada-nota-pendente.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--bancada-nota-pendente-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // origem-bancada-v1: histórico de estoque mostra "Bancada" como origem
   if (process.argv.includes('--origem-bancada-only') || process.argv.includes('--origem-bancada-check')) {
     await require('./scripts/deploy-origem-bancada.cjs').deploy({appDir,apiProc,exec,root:__dirname,

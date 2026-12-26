@@ -201,7 +201,7 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
   }
 
   async function packingLabels(sales) {
-    const candidates = sales.filter(s => /^(PAID|CONFIRMED|READY_TO_SHIP|AWAITING_SHIPMENT|TO_SHIP|PROCESSING|PACKING|PROCESSED|LABEL_CREATED|SHIPPING_LABEL_CREATED|SHIPPING_DOCUMENT_CREATED|AWAITING_COLLECTION|AWAITING_PICKUP|PICKUP_PENDING|READY_FOR_PICKUP|READY_FOR_COLLECTION|READY_TO_SEND)$/i.test(s.status));
+    const candidates = sales.filter(s => /^(INVOICE_PENDING|PAID|CONFIRMED|READY_TO_SHIP|AWAITING_SHIPMENT|TO_SHIP|PROCESSING|PACKING|PROCESSED|LABEL_CREATED|SHIPPING_LABEL_CREATED|SHIPPING_DOCUMENT_CREATED|AWAITING_COLLECTION|AWAITING_PICKUP|PICKUP_PENDING|READY_FOR_PICKUP|READY_FOR_COLLECTION|READY_TO_SEND)$/i.test(s.status));
     const shopee = candidates.filter(s => s.source_channel === 'shopee');
     const index = new Map(shopee.map(s => ['print:shopee:' + s.connection_id + ':' + s.external_id, s]));
     if (index.size) {
@@ -251,7 +251,21 @@ function createMarketplaceSalesStore({ pool, listSources, logger = console, now 
         }
         else if (missing.length < jobs.length) sale.label_state = 'partial';
         else sale.label_state = 'pending';
+        if (ml && missing.some(j => j.status === 'awaiting_dce')) sale.invoice_pending = true;
       }
+    }
+    // bancada-nota-pendente-v1: sem a nota não sai etiqueta; o motivo vai escrito, em vez de parecer erro de impressora.
+    const tiktok = candidates.filter(s => s.source_channel === 'tiktok' && /^AWAITING_SHIPMENT$/i.test(s.status) && s.external_id);
+    if (tiktok.length) {
+      const [jobs] = await pool.query("SELECT order_id FROM tiktok_shop_fulfillment_jobs WHERE status IN ('pending','intervention') AND invoice_uploaded_at IS NULL AND order_id IN (?)", [tiktok.map(s => String(s.external_id))]);
+      const waiting = new Set(jobs.map(j => String(j.order_id)));
+      for (const sale of tiktok) if (waiting.has(String(sale.external_id))) sale.invoice_pending = true;
+    }
+    for (const sale of sales) {
+      if (!sale.invoice_pending) continue;
+      if (!candidates.includes(sale) || sale.label_state === 'printed') { delete sale.invoice_pending; continue; }
+      sale.label_state = 'error';
+      sale.label_reason = 'Pendente de nota fiscal';
     }
   }
 

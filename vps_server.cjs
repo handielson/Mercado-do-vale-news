@@ -7841,6 +7841,12 @@ async function loadMobileShopeeSalesVps(limit = 50, orderSn = '', connectionId =
   if (!orderNumbers.length) return [];
   orderNumbers = [...new Set(orderNumbers)];
   const sales = [];
+  // bancada-nota-pendente-v1: loja de pessoa física não emite NF-e, então só a conta principal e as lojas com CNPJ entram.
+  let emiteNfe = normalizedConnectionId === 'primary';
+  if (!emiteNfe) {
+    const [lojas] = await pool.query('SELECT seller_type FROM shopee_shop_connections WHERE id = ? LIMIT 1', [normalizedConnectionId]).catch(() => [[]]);
+    emiteNfe = lojas?.[0]?.seller_type === 'business';
+  }
   for (let index = 0; index < orderNumbers.length; index += 50) {
     const detail = await shopeeCatalogGetVps(
       '/api/v2/order/get_order_detail',
@@ -7857,13 +7863,20 @@ async function loadMobileShopeeSalesVps(limit = 50, orderSn = '', connectionId =
           'payment_method',
           'shipping_carrier',
           'payment_method',
+          'invoice_data',
         ].join(','),
       }),
     );
     if (detail?.data?.error) {
       throw new Error(detail.data.message || detail.data.error);
     }
-    sales.push(...(detail?.data?.response?.order_list || []).map(normalizeMobileShopeeOrderVps));
+    sales.push(...(detail?.data?.response?.order_list || []).map((order) => {
+      const sale = normalizeMobileShopeeOrderVps(order);
+      const nota = order?.invoice_data;
+      if (emiteNfe && (order?.order_status === 'INVOICE_PENDING'
+        || (order?.order_status === 'READY_TO_SHIP' && nota && !nota.access_key && String(nota.status || '').toLowerCase() === 'pending'))) sale.invoice_pending = true;
+      return sale;
+    }));
   }
   return sales
     .filter((sale) => sale.external_id)

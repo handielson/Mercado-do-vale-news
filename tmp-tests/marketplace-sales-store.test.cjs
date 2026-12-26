@@ -169,3 +169,45 @@ test('Bancada separa impressão de envio, erros, pacotes parciais e falta de con
   assert.equal(sales[5].label_printed_at,undefined);
   assert.equal(sales[4].label_reason,'Verificar papel');
 });
+
+test('bancada-nota-pendente-v1: pedido sem nota vai identificado; impresso ou enviado não', async () => {
+  const pool = fakePool(), query = pool.query.bind(pool);
+  const shopee = (external_id, status, extra) => ({ channel: 'shopee', connection_id: 'primary', sale_json: JSON.stringify({ external_id, status, ...extra }) });
+  pool.query = async (sql, params) => {
+    if (sql.includes('SELECT channel, connection_id, sale_json')) return [[
+      shopee('A', 'READY_TO_SHIP', { invoice_pending: true }),
+      shopee('B', 'READY_TO_SHIP'),
+      shopee('C', 'INVOICE_PENDING', { invoice_pending: true }),
+      shopee('D', 'READY_TO_SHIP', { invoice_pending: true }),
+      shopee('E', 'CANCELLED', { invoice_pending: true }),
+      { channel: 'mercado_livre', sale_json: JSON.stringify({ external_id: '5', status: 'paid', details: { shipment_id: '55' } }) },
+      { channel: 'tiktok', sale_json: JSON.stringify({ external_id: '7', status: 'AWAITING_SHIPMENT' }) },
+      { channel: 'tiktok', sale_json: JSON.stringify({ external_id: '8', status: 'AWAITING_COLLECTION' }) },
+    ]];
+    if (sql.includes('FROM marketplace_group_sent')) return [[{ ref: 'print:shopee:primary:A:err:x', ok: 0 }, { ref: 'print:shopee:primary:D:printed', ok: 1, printed_epoch: 1700000000 }]];
+    if (sql.includes('FROM mercado_livre_print_jobs')) return [[{ ref: '55', status: 'awaiting_dce' }]];
+    if (sql.includes('FROM tiktok_shop_fulfillment_jobs')) { assert.deepEqual(params, [['7']]); return [[{ order_id: '7' }]]; }
+    return query(sql, params);
+  };
+  const { sales } = await createMarketplaceSalesStore({ pool, listSources: async () => [] }).listSales({ packingLive: true });
+  assert.deepEqual(sales.filter((s) => s.invoice_pending).map((s) => s.external_id), ['A', 'C', '5', '7']);
+  for (const s of sales.filter((x) => x.invoice_pending)) assert.equal(s.label_reason, 'Pendente de nota fiscal');
+});
+
+test('bancada-nota-pendente-v1: o servidor lê a nota da Shopee e só marca loja que emite NF-e', async () => {
+  for (const file of ['vps_server.js', 'vps_server.cjs']) {
+    const server = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    const body = server.slice(server.indexOf('async function loadMobileShopeeSalesVps'), server.indexOf('function normalizeMobileTikTokOrderVps'));
+    const load = (seller, connection, orders) => new Function('getShopeeCatalogCredentialsVps', 'shopeeCatalogGetVps', 'encodeShopeeCatalogParamsVps', 'normalizeMobileShopeeOrderVps', 'pool',
+      `${body}; return loadMobileShopeeSalesVps(1, 'X', '${connection}');`)(
+      async () => ({}), async (_p, _c, params) => { assert.match(params.response_optional_fields, /invoice_data/); return { data: { response: { order_list: orders } } }; },
+      (p) => p, (o) => ({ external_id: o.order_sn, occurred_at: '2026-12-26T00:00:00Z' }), { query: async () => [[{ seller_type: seller }]] });
+    const pend = { order_sn: 'X', order_status: 'READY_TO_SHIP', invoice_data: { status: 'pending', access_key: '' } };
+    await Promise.all([
+      load('', 'primary', [pend]).then((r) => assert.equal(r[0].invoice_pending, true)),
+      load('individual', 'g', [pend]).then((r) => assert.equal(r[0].invoice_pending, undefined)),
+      load('business', 'g', [pend]).then((r) => assert.equal(r[0].invoice_pending, true)),
+      load('', 'primary', [{ ...pend, invoice_data: { status: 'valid', access_key: '1' } }]).then((r) => assert.equal(r[0].invoice_pending, undefined)),
+    ]);
+  }
+});
