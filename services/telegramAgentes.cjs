@@ -8,6 +8,7 @@
 // Segurança: só os chats pareados (link com código de 10 min, gerado no admin) apertam; o webhook confere o segredo do Telegram;
 // o token fica só no banco (nunca volta na resposta nem no log).
 const crypto = require('node:crypto');
+const { setGroupRedirect } = require('./marketplaceSalesGroup.cjs'); // telegram-sem-grupo-v1
 
 const SETORES = ['precisa', 'resultados'];
 const AVISO_TELEGRAM_MARCA = 'Pendência nova no Telegram';
@@ -181,7 +182,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
       try {
         const htmlC = await completar(html, nums, ch.id);
         const m = await tg('sendMessage', { chat_id: ch.id, text: htmlC, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: teclado });
-        if (nums.length || setor === 'status') await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html, setor === 'resultados' ? 'resultado' : setor === 'status' ? 'status' : 'aberta']); // telegram-limpo-v1 (resultado fica)
+        if (nums.length || setor === 'status' || setor === 'precisa') await pool.query('INSERT INTO telegram_agentes_msgs (chat_id, message_id, nums, html, estado) VALUES (?, ?, ?, ?, ?)', [ch.id, m.message_id, nums.join(','), html, setor === 'resultados' ? 'resultado' : setor === 'status' ? 'status' : nums.length ? 'aberta' : 'aviso']); // telegram-limpo-v1 (resultado fica); aviso sem proposta: sai com "ok" ou quando se resolve
         sent++;
       } catch (e) { logger.warn?.(`[telegram] pendência: ${clean(e?.message || e, 160)}`); }
     }
@@ -207,6 +208,38 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
       }
       return n;
     } catch (e) { logger.warn?.(`[telegram] decididas: ${clean(e?.message || e, 160)}`); return 0; }
+  }
+
+  // telegram-sem-grupo-v1: o que valia no grupo do WhatsApp vale aqui — falha resolvida some; "ok" respondendo o aviso apaga o aviso.
+  const textoPuro = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  async function resolvidas(contem = []) {
+    try {
+      const trechos = (Array.isArray(contem) ? contem : [contem]).map((x) => clean(x, 120).toLowerCase()).filter((x) => x.length >= 6).slice(0, 20);
+      if (!trechos.length) return 0;
+      await ensure();
+      const [rows] = await pool.query("SELECT id, chat_id, message_id, html FROM telegram_agentes_msgs WHERE estado = 'aviso' AND criado > NOW() - INTERVAL 47 HOUR ORDER BY id LIMIT 200");
+      let n = 0;
+      for (const r of rows || []) {
+        const t = textoPuro(r.html).toLowerCase();
+        if (/\((?:[2-9]|\d{2,}) avisos\)/.test(t) || !trechos.some((x) => t.includes(x))) continue; // vários avisos juntos: só sai com "ok"
+        if ((await fixadas(r.chat_id)).has(Number(r.message_id))) continue;
+        try { await tg('deleteMessage', { chat_id: String(r.chat_id), message_id: Number(r.message_id) }); } catch { continue; }
+        await pool.query("UPDATE telegram_agentes_msgs SET estado = 'apagada' WHERE id = ?", [r.id]);
+        n++;
+      }
+      return n;
+    } catch (e) { logger.warn?.(`[telegram] resolvidas: ${clean(e?.message || e, 160)}`); return 0; }
+  }
+  async function apagarPorOk(m) {
+    const chat = String(m.chat.id); const alvo = m.reply_to_message; const id = Number(alvo.message_id);
+    const [r] = await pool.query('SELECT id, estado, nums FROM telegram_agentes_msgs WHERE chat_id = ? AND message_id = ? ORDER BY id DESC LIMIT 1', [chat, id]);
+    const linha = r?.[0];
+    if (linha && linha.nums && ['aberta', 'fila'].includes(linha.estado))
+      return tg('sendMessage', { chat_id: chat, text: `A #${String(linha.nums).split(',').join(', #')} ainda espera a sua decisão.\nUse os botões da mensagem.`, reply_to_message_id: id });
+    if ((await fixadas(chat)).has(id)) return null;
+    for (const x of [id, Number(m.message_id)]) await tg('deleteMessage', { chat_id: chat, message_id: x }).catch(() => {});
+    if (linha) await pool.query("UPDATE telegram_agentes_msgs SET estado = 'apagada' WHERE id = ?", [linha.id]);
+    return null;
   }
 
   // ---------- webhook ----------
@@ -364,6 +397,8 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     // telegram-resposta-v1 (dono: "já recusei, vou fazer novamente" e a recusa da #641 não chegou): a resposta ao "✍️ Escreva…"
     // vale mesmo depois de 10 min ou de um reinício da API (lê o #N da mensagem respondida); e "recusar 641 motivo" /
     // "aprovar 641" escritos direto também valem.
+    if (/^(?:ok|okay|blz|beleza|certo|feito|👍)[\s.!]*$/iu.test(texto) && m.reply_to_message?.message_id && m.reply_to_message.from?.is_bot !== false
+      && !/^✍️/u.test(String(m.reply_to_message.text || ''))) return apagarPorOk(m);
     let esp = escrevendo.get(String(chatId));
     if (!(esp && esp.ate > now())) {
       esp = null;
@@ -427,7 +462,7 @@ function createTelegramAgentes({ pool, fetchImpl = globalThis.fetch, logger = co
     fastify.post('/admin/telegram/teste', admin, resp(() => teste()));
   }
 
-  return { estado, salvarToken, parear, remover, teste, espelhar, decididas, webhook, callback, mensagem, register, ativo, link, pendencia, configurarMenu, config, limpar };
+  return { estado, salvarToken, parear, remover, teste, espelhar, decididas, webhook, callback, mensagem, register, ativo, link, pendencia, configurarMenu, config, limpar, resolvidas };
 }
 
 /** Liga no servidor: espelha o que a Clara registra dos grupos e tira os botões quando o painel limpa as decididas. */
@@ -436,9 +471,25 @@ function registerTelegramAgentes(fastify, { pool, requireAdminBearerToken, monit
     enqueue: (command, admin) => monitor.enqueueCommand({ command, admin }),
     setorDe: async (jid) => (await clara.store.groups()).get(jid) || null });
   t.register(fastify, { requireAdminBearerToken });
+  // telegram-sem-grupo-v1 (26/12/2026, dono: "quero tirar esse grupo do whatsapp e jogar para o telegram"): setores fora do WhatsApp. Quem aponta para o
+  // mesmo grupo (sistema, kits, auditoria de estoque) vai junto. Voltar atrás sem deploy: agent_monitor_settings, chave grupos_so_telegram = [].
+  async function semGrupo(alvo) {
+    if (!alvo) return false;
+    let setores = ['precisa'];
+    try { const [r] = await pool.query("SELECT valor FROM agent_monitor_settings WHERE chave = 'grupos_so_telegram'"); const v = r?.[0]?.valor; const l = typeof v === 'string' ? JSON.parse(v) : v; if (Array.isArray(l)) setores = l.map(String); } catch {}
+    for (const s of setores) if (alvo === s || (typeof monitor.groupJid === 'function' && alvo === await monitor.groupJid(s).catch(() => null))) return true;
+    return false;
+  }
   const antes = monitor.onGroupSent;
   monitor.onGroupSent = async (x) => { try { if (typeof antes === 'function') await antes(x); } finally { t.espelhar(x).catch(() => {}); } };
-  monitor.telegram = { ativo: () => t.ativo(), pendencia: (text, o) => t.pendencia(text, o), link: () => t.link() };
+  monitor.telegram = { ativo: () => t.ativo(), pendencia: (text, o) => t.pendencia(text, o), link: () => t.link(), semGrupo };
+  setGroupRedirect(async (jid, text) => {
+    if (!(await semGrupo(jid).catch(() => false))) return null;
+    const r = await t.pendencia(text, { setor: 'precisa' }).catch(() => ({ ok: false }));
+    if (r.ok) return r;
+    const n = typeof monitor.enviarAdmins === 'function' ? await monitor.enviarAdmins(text).catch(() => 0) : 0;
+    return { ok: n > 0, sent: n };
+  });
   setTimeout(() => { t.config().then((c) => (c?.token ? t.configurarMenu() : null)).catch(() => {}); }, 10000).unref?.(); // telegram-menu-v1 // telegram-pendencias-v1
   // telegram-pendencias-v1: o painel manda as pendências que já estavam abertas (uma por vez, sem passar pelo WhatsApp)
   fastify.post('/agent/monitor/telegram/pendencias', async (request, reply) => {
@@ -450,6 +501,8 @@ function registerTelegramAgentes(fastify, { pool, requireAdminBearerToken, monit
   });
   const limparAntes = clara.limpeza.limpar.bind(clara.limpeza);
   clara.limpeza.limpar = async (b = {}) => { const r = await limparAntes(b); t.decididas(b.decididas || []).catch(() => {}); return r; };
+  const resolverAntes = typeof clara.limpeza.resolver === 'function' ? clara.limpeza.resolver.bind(clara.limpeza) : async () => ({ ok: true, apagadas: 0 });
+  clara.limpeza.resolver = async (b = {}) => { const n = await t.resolvidas(b.contem || []); const r = await resolverAntes(b); return { ...r, telegram: n }; };
   return t;
 }
 

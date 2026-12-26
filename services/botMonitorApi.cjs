@@ -352,20 +352,32 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     // telegram e mande o link para abrir o bot"): com o Telegram pareado, o 📥 Precisa de você vai inteiro para o bot (com botões e o Nº);
     // no grupo do WhatsApp sai só um aviso curto com o link, no máximo 1 a cada 30 min.
     let text = text0;
+    // telegram-sem-grupo-v1 (26/12/2026, dono: "quero tirar esse grupo do whatsapp e jogar para o telegram"): o 📥 Precisa de você saiu do WhatsApp.
+    // Vale para todo setor que cai no mesmo grupo (sistema, kits). Telegram fora do ar → privado do dono, para nada se perder.
+    const jidSetor = setor ? await groupJid(setor).catch(() => null) : null;
+    const semGrupo = !!setor && typeof api.telegram?.semGrupo === 'function' && await api.telegram.semGrupo(setor === 'precisa' ? 'precisa' : jidSetor).catch(() => false);
+    const setorT = semGrupo ? 'precisa' : setor;
     // telegram-resultados-v1 (dono: "Telegram: Resultados"): o 📊 Resultados também vai inteiro para o bot; no WhatsApp, só o aviso curto
-    if ((setor === 'precisa' || setor === 'resultados') && api.telegram && await api.telegram.ativo().catch(() => false)) {
+    if ((setorT === 'precisa' || setorT === 'resultados') && api.telegram && await api.telegram.ativo().catch(() => false)) {
       // telegram-analisar-v1: "Resposta do comando" de aprovar/recusar que deu certo não vai a lugar nenhum (o Telegram já mostra ⏳ e apaga
       // quando executa); erro, ajuste refeito (✏️) e o resto vão para o Telegram
       // telegram-menu-v1 (dono: "no menu, ver como estão os agentes naquele momento"): a resposta do /agentes vai só para o Telegram
-      if (setor === 'precisa' && /Resposta do comando/.test(text0) && /Para aprovar|Nada para aprovar/.test(text0)) {
+      if (setorT === 'precisa' && /Resposta do comando/.test(text0) && /Para aprovar|Nada para aprovar/.test(text0)) {
         const rs = await api.telegram.pendencia(text0, { setor: 'status' }).catch(() => ({ ok: false }));
         if (rs?.ok) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: rs.sent, grupo: 'telegram', skipped: 'status' }; }
       }
-      if (setor === 'precisa' && /Resposta do comando/.test(text0) && !/❌|⚠️|✏️|não consegui|não achei|não deu|falhou/i.test(text0)) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: 0, grupo: 'telegram', skipped: 'resposta_ok' }; }
-      const jidP = await groupJid(setor).catch(() => null);
+      if (setorT === 'precisa' && /Resposta do comando/.test(text0) && !/❌|⚠️|✏️|não consegui|não achei|não deu|falhou/i.test(text0)) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: 0, grupo: 'telegram', skipped: 'resposta_ok' }; }
+      const jidP = jidSetor;
       const n = jidP ? await numerarMensagem(jidP, text0) : null;
-      const r = await api.telegram.pendencia(n ? `${text0}\n\n🔢 Nº ${n}` : text0, { setor }).catch((e) => ({ ok: false, erro: e?.message }));
-      if (r?.ok) {
+      const r = await api.telegram.pendencia(n ? `${text0}\n\n🔢 Nº ${n}` : text0, { setor: setorT }).catch((e) => ({ ok: false, erro: e?.message }));
+      if (semGrupo) {
+        if (r?.ok) {
+          const privados = body.privado === true ? await enviarAdmins(n ? `${text0}\n\n🔢 Nº ${n}` : text0).catch(() => 0) : 0; // segurança continua também no privado
+          fila.push(agora); ultimos.set(chave, agora);
+          return { ok: true, sent: r.sent + privados, grupo: 'telegram' };
+        }
+        if (n) text = `${text0}\n\n🔢 Nº ${n}`;
+      } else if (r?.ok) {
         if (agora - (ultimoAvisoTelegram[setor] ?? -Infinity) < AVISO_TELEGRAM_MS) { fila.push(agora); ultimos.set(chave, agora); return { ok: true, sent: r.sent, grupo: 'telegram' }; }
         ultimoAvisoTelegram[setor] = agora;
         const nums = [...new Set([...text0.matchAll(/#(\d{1,6})\b/g)].map((x) => `#${x[1]}`))].slice(0, 5);
@@ -375,7 +387,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
       }
     }
     let textoNumerado = null; // msg-numero-privado-v1: o urgente que vai também no privado leva o mesmo Nº do grupo
-    if (setor) {
+    if (setor && !semGrupo) {
       try {
         const jid = await groupJid(setor);
         if (jid) {
@@ -567,7 +579,7 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
   // clara-sucesso-v1: api.onGroupSent é ligado pela Clara (claraComandosServer); sem ela, nada muda.
   const api = { authorize, snapshot, evolutionState, wahaSaude, alert, enqueueCommand, commands, conversation, products, sendToCustomer, closeHandoffs, trava, deliveryAlertFromLog,
     // bot-focus-offer-v1: ganchos de /n8n-bot/messages/log (foco explícito ou mensagem dos agentes) e da mensagem manual da equipe
-    focoFromLog: (body) => foco.fromLog(body), focoFromManual: (input) => foco.fromManual(input), onGroupSent: null, telegram: null }; // telegram-pendencias-v1: api.telegram = { ativo, pendencia, link } (telegramAgentes)
+    focoFromLog: (body) => foco.fromLog(body), focoFromManual: (input) => foco.fromManual(input), onGroupSent: null, telegram: null, groupJid, enviarAdmins }; // telegram-pendencias-v1: api.telegram = { ativo, pendencia, link } (telegramAgentes)
   return api;
 }
 

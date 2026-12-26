@@ -238,7 +238,11 @@ function createClaraServer({ pool, monitor, findAdminByIdentity, sendText, call,
   });
   async function fimDoDia(b = {}) {
     // email-gcode-v1: o 📧 Email GCode fica de fora do fim do dia (os e-mails não podem sumir; sem resumo do dia lá)
-    const grupos = [...(await store.groups())].filter(([, setor]) => setor !== 'gcode').map(([jid, setor]) => ({ jid, nome: NOMES_GRUPO[setor] || setor }));
+    // telegram-sem-grupo-v1: o grupo que foi para o Telegram também fica de fora (nada mais é postado lá)
+    const semGrupo = typeof monitor?.telegram?.semGrupo === 'function' ? monitor.telegram.semGrupo : async () => false;
+    const ficam = [];
+    for (const g of await store.groups()) if (g[1] !== 'gcode' && !(await semGrupo(g[0]).catch(() => false))) ficam.push(g);
+    const grupos = ficam.map(([jid, setor]) => ({ jid, nome: NOMES_GRUPO[setor] || setor }));
     return limpeza.fimDoDia({ grupos, simular: b.simular === true, forcar: b.forcar === true,
       sendGroup: async (jid, texto) => { const r = await sendText({ phone: jid, remoteJid: jid }, texto); if (!r?.ok || r?.body?.error === true) throw new Error(`Evolution ${r?.status}`); } });
   }

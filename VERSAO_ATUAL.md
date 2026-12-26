@@ -1,3 +1,6 @@
+## v1.2.1302-precisa-so-telegram — 2026-12-26 (API)
+- Agentes: o grupo 📥 Precisa de você saiu do WhatsApp; tudo vai só para o bot do Telegram (nem o aviso curto sai mais). Telegram fora do ar → privado do dono. No bot, "ok" respondendo um aviso apaga o aviso, e falha resolvida some sozinha.
+
 ## v1.2.1301-bot-escolha-entrega — 2026-12-26 (n8n)
 - Robô (WhatsApp, Facebook e Instagram): pergunta quando "a 17" pode ser o A17 ou o nº 17; "não, um A17" já mostra o A17; "S" vale como sim; "receber" / "em casa" é entrega; "S" + "N 40" confirma o endereço e guarda o número; "Azul" + "Essa" não repete o card. Só n8n; API e site iguais.
 

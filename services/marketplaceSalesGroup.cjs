@@ -36,6 +36,10 @@ let messageNumberer = null;
 function setMessageNumberer(fn) { messageNumberer = typeof fn === 'function' ? fn : null; }
 /** telegram-pendencias-v1: o Nº de uma mensagem que vai só para o Telegram (mesma numeração dos grupos). */
 async function numerarMensagem(jid, texto) { if (!messageNumberer) return null; try { const n = await messageNumberer(jid, texto); return Number(n) > 0 ? Number(n) : null; } catch { return null; } }
+// telegram-sem-grupo-v1 (26/12/2026, dono: "quero tirar esse grupo do whatsapp e jogar para o telegram"): grupo que saiu do WhatsApp → o desvio
+// (ligado pelo telegramAgentes) entrega no bot e nada é postado no grupo. Sem desvio, ou grupo que continua, nada muda.
+let groupRedirect = null;
+function setGroupRedirect(fn) { groupRedirect = typeof fn === 'function' ? fn : null; }
 /** id da mensagem no retorno do postText: {id}, {key:{id}}, {json:{key:{id}}} ou um Response do fetch (lido por clone). */
 async function idDoEnvio(r) {
   try {
@@ -53,6 +57,10 @@ function sendWithDivisor(postText, jid, text, { divisorDelayMs = DIVISOR_DELAY_M
     let principal = base;
     if (messageNumberer && !/🔢 Nº \d+\s*$/.test(base)) {
       try { const n = await messageNumberer(jid, base); if (Number(n) > 0) principal = `${base}\n\n🔢 Nº ${n}`; } catch (e) { logger.warn?.(`[grupo] número da mensagem: ${e?.message || e}`); }
+    }
+    if (groupRedirect) {
+      const desvio = await groupRedirect(jid, principal); // null = o grupo continua no WhatsApp
+      if (desvio) { if (!desvio.ok) throw new Error('Aviso não foi nem para o Telegram nem para o privado.'); return { ok: true, telegram: true, textoEnviado: principal }; }
     }
     const result = await postText(jid, principal);
     // msg-numero-privado-v1 (10/12/2026, dono: "faltou o numero da mensagem"): quem chama recebe o texto com o Nº (a cópia no privado leva o mesmo número)
@@ -441,4 +449,4 @@ function createMarketplaceSalesGroup({ pool, evolution = {}, fetchImpl = globalT
 
 // stock-auditor-v1: o auditor de estoque usa o mesmo divisor e a mesma limpeza de emoji no grupo dele.
 module.exports = { limpaCodigo, AGENTES, comAgente, temAgente, shortSummary, itensLinhas, createMarketplaceSalesGroup, saleMessage, printMessage, orderSummary, channelLabel, SKIP_STATUS, DIVISOR, comDivisor, semMeioEmoji,
-  sendWithDivisor, semDivisor, DIVISOR_DELAY_MS, setGroupSentHook, setMessageNumberer, idDoEnvio, numerarMensagem }; // divisor-separado-v1, grupo-fim-do-dia-v1
+  sendWithDivisor, semDivisor, DIVISOR_DELAY_MS, setGroupSentHook, setMessageNumberer, setGroupRedirect, idDoEnvio, numerarMensagem }; // divisor-separado-v1, grupo-fim-do-dia-v1
