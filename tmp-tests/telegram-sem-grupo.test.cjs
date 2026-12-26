@@ -6,7 +6,7 @@ const { createBotMonitorApi } = require('../services/botMonitorApi.cjs');
 const { registerTelegramAgentes, createTelegramAgentes } = require('../services/telegramAgentes.cjs');
 const { sendWithDivisor, setGroupRedirect } = require('../services/marketplaceSalesGroup.cjs');
 const P = '120363000000000001@g.us', R = '120363000000000002@g.us', V = '120363000000000003@g.us';
-const GRUPOS = { precisa: P, sistema: P, kits: P, resultados: R, marketplaces: V };
+const GRUPOS = { precisa: P, sistema: P, kits: P, resultados: R, atendimento: R, marketplaces: V };
 const quieto = { warn() {}, error() {}, info() {} };
 
 function cena({ telegramOk = true, ativo = true, config } = {}) {
@@ -34,13 +34,22 @@ test('Precisa de você, Sistema e Kits (mesmo grupo) vão só para o bot; nada n
   assert.deepEqual(bot.map((b) => b.setor), ['precisa', 'precisa', 'precisa']);
   assert.equal(zap.length, 0, 'nem o aviso curto');
 });
-test('os outros grupos continuam no WhatsApp', async () => {
+test('Vendas continua no WhatsApp', async () => {
   const { monitor, zap, bot } = cena();
   await monitor.alert({ text: 'Venda', grupo: 'marketplaces' });
   await monitor.alert({ text: '🚀 Publicado (#1)', grupo: 'resultados' });
   assert.equal(zap.filter((z) => z.para === V && z.texto === 'Venda').length, 1);
-  assert.ok(zap.some((z) => z.para === R && /Resultado novo no Telegram/.test(z.texto)));
+  assert.ok(!zap.some((z) => z.para === R), 'Resultados não posta mais no WhatsApp');
   assert.equal(bot.length, 1);
+});
+test('telegram-sem-grupo-v2: Resultados (e quem cai no mesmo grupo) vai só para o bot, como resultado', async () => {
+  const { monitor, zap, bot } = cena();
+  for (const grupo of ['resultados', 'atendimento']) assert.equal((await monitor.alert({ text: `🚀 Publicado ${grupo} (#1)`, grupo })).grupo, 'telegram');
+  assert.deepEqual(bot.map((b) => b.setor), ['resultados', 'resultados']);
+  assert.equal(zap.length, 0);
+  const um = cena({ config: ['precisa'] });
+  await um.monitor.alert({ text: '🚀 Publicado (#2)', grupo: 'resultados' });
+  assert.ok(um.zap.some((z) => z.para === R), 'dá para voltar só o Resultados');
 });
 test('Telegram fora do ar ou sem pareamento: vai inteiro no privado, nunca no grupo', async () => {
   for (const o of [{ telegramOk: false }, { ativo: false }]) {

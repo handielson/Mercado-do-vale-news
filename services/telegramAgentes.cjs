@@ -475,17 +475,18 @@ function registerTelegramAgentes(fastify, { pool, requireAdminBearerToken, monit
   // mesmo grupo (sistema, kits, auditoria de estoque) vai junto. Voltar atrás sem deploy: agent_monitor_settings, chave grupos_so_telegram = [].
   async function semGrupo(alvo) {
     if (!alvo) return false;
-    let setores = ['precisa'];
+    let setores = ['precisa', 'resultados']; // telegram-sem-grupo-v2 (dono, 26/12: "📊 MdV · Resultados fazer o mesmo")
     try { const [r] = await pool.query("SELECT valor FROM agent_monitor_settings WHERE chave = 'grupos_so_telegram'"); const v = r?.[0]?.valor; const l = typeof v === 'string' ? JSON.parse(v) : v; if (Array.isArray(l)) setores = l.map(String); } catch {}
-    for (const s of setores) if (alvo === s || (typeof monitor.groupJid === 'function' && alvo === await monitor.groupJid(s).catch(() => null))) return true;
+    for (const s of setores) if (alvo === s || (typeof monitor.groupJid === 'function' && alvo === await monitor.groupJid(s).catch(() => null))) return s; // o setor em que o aviso entra no bot
     return false;
   }
   const antes = monitor.onGroupSent;
   monitor.onGroupSent = async (x) => { try { if (typeof antes === 'function') await antes(x); } finally { t.espelhar(x).catch(() => {}); } };
   monitor.telegram = { ativo: () => t.ativo(), pendencia: (text, o) => t.pendencia(text, o), link: () => t.link(), semGrupo };
   setGroupRedirect(async (jid, text) => {
-    if (!(await semGrupo(jid).catch(() => false))) return null;
-    const r = await t.pendencia(text, { setor: 'precisa' }).catch(() => ({ ok: false }));
+    const setor = await semGrupo(jid).catch(() => false);
+    if (!setor) return null;
+    const r = await t.pendencia(text, { setor }).catch(() => ({ ok: false }));
     if (r.ok) return r;
     const n = typeof monitor.enviarAdmins === 'function' ? await monitor.enviarAdmins(text).catch(() => 0) : 0;
     return { ok: n > 0, sent: n };

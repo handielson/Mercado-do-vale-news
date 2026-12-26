@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1302-precisa-so-telegram",
+  "version": "v1.2.1303-resultados-so-telegram",
   "date": "2026-12-26",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1302-precisa-so-telegram",
+  "tag": "v1.2.1303-resultados-so-telegram",
   "release_vps": "/var/www/mdv-site/releases/20261225-122500-v1299-aviso-abre-no-admin",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Agentes: o grupo Precisa de você saiu do WhatsApp; tudo vai só para o bot do Telegram. Só API; site igual.",
+  "summary": "Agentes: o grupo Resultados também saiu do WhatsApp; tudo vai só para o bot do Telegram. Só API; site igual.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

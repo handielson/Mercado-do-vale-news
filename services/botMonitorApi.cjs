@@ -355,8 +355,10 @@ function createBotMonitorApi({ pool, key = process.env.MDV_MONITOR_KEY, evolutio
     // telegram-sem-grupo-v1 (26/12/2026, dono: "quero tirar esse grupo do whatsapp e jogar para o telegram"): o 📥 Precisa de você saiu do WhatsApp.
     // Vale para todo setor que cai no mesmo grupo (sistema, kits). Telegram fora do ar → privado do dono, para nada se perder.
     const jidSetor = setor ? await groupJid(setor).catch(() => null) : null;
-    const semGrupo = !!setor && typeof api.telegram?.semGrupo === 'function' && await api.telegram.semGrupo(setor === 'precisa' ? 'precisa' : jidSetor).catch(() => false);
-    const setorT = semGrupo ? 'precisa' : setor;
+    // telegram-sem-grupo-v2 (dono: "📊 MdV · Resultados fazer o mesmo"): semGrupo devolve o setor do bot (precisa ou resultados)
+    const semGrupo = setor && typeof api.telegram?.semGrupo === 'function'
+      ? await api.telegram.semGrupo(setor).catch(() => false) || await api.telegram.semGrupo(jidSetor).catch(() => false) : false;
+    const setorT = semGrupo || setor;
     // telegram-resultados-v1 (dono: "Telegram: Resultados"): o 📊 Resultados também vai inteiro para o bot; no WhatsApp, só o aviso curto
     if ((setorT === 'precisa' || setorT === 'resultados') && api.telegram && await api.telegram.ativo().catch(() => false)) {
       // telegram-analisar-v1: "Resposta do comando" de aprovar/recusar que deu certo não vai a lugar nenhum (o Telegram já mostra ⏳ e apaga

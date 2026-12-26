@@ -1,3 +1,6 @@
+## v1.2.1303-resultados-so-telegram — 2026-12-26 (API)
+- Agentes: o grupo 📊 Resultados também saiu do WhatsApp; tudo vai só para o bot do Telegram. Vendas e etiquetas, Preços e Email GCode continuam no WhatsApp.
+
 ## v1.2.1302-precisa-so-telegram — 2026-12-26 (API)
 - Agentes: o grupo 📥 Precisa de você saiu do WhatsApp; tudo vai só para o bot do Telegram (nem o aviso curto sai mais). Telegram fora do ar → privado do dono. No bot, "ok" respondendo um aviso apaga o aviso, e falha resolvida some sozinha.
 
