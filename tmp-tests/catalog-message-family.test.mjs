@@ -24,6 +24,7 @@ const { generateCatalogMessage, splitCatalogMessageForWhatsApp, generateProductS
     '@/utils/cartShareUtils': loadTypeScript('utils/cartShareUtils.ts', {
         '@/services/installmentCalculator': { calculateInstallments: async () => [], formatPrice: () => '' },
         '@/services/vpsApiService': { vpsApiService: {} },
+        '@/services/productGroupingCore.js': grouping,
         '@/utils/productSpecUtils': loadTypeScript('utils/productSpecUtils.ts'),
         '@/utils/sharedMessageFormatting': formatting,
     }),
@@ -216,7 +217,7 @@ assert.doesNotMatch(discountedShare, /Moedas/);
 assert.equal(JSON.stringify(noteVariants), beforeShare, 'sharing must not mutate catalog records');
 console.log('PDP sharing: selected variation, family memory/price/colors, visibility, payments and cashback: ok');
 
-const cartShare = loadTypeScript('utils/cartShareUtils.ts', {
+const cartShare = loadTypeScript('utils/cartShareUtils.ts', { '@/services/productGroupingCore.js': grouping,
     '@/services/installmentCalculator': {
         calculateInstallments: async total => Array.from({ length: 13 }, (_, installments) => ({
             installments, total, value: Math.round(total / (installments || 1)),
@@ -275,7 +276,7 @@ const withoutInstallments = await cartShare.generateBudgetText(budgetItems, { ..
 assert.ok(!withoutInstallments.includes('x de '));
 console.log('cart budget installments: standard 12x, selected option, Pix entry and hidden options: ok');
 
-const pricedCartShare = loadTypeScript('utils/cartShareUtils.ts', {
+const pricedCartShare = loadTypeScript('utils/cartShareUtils.ts', { '@/services/productGroupingCore.js': grouping,
     '@/services/installmentCalculator': {
         calculateInstallments: async total => {
             const cardTotal = Math.round(total * 1.119);
@@ -298,7 +299,7 @@ assert.match(multiMemoryBudget, /📱 4GB\/128GB\n   💰 R\$\s*950,00 à vista 
 assert.match(multiMemoryBudget, /📱 4GB\/256GB\n   💰 R\$\s*1\.050,00 à vista no PIX\n   💳 Cartão: 12x de R\$\s*97,91 \(total R\$\s*1\.174,95\)/);
 assert.equal((multiMemoryBudget.match(/💳 Cartão: 12x de /g) || []).length, 2);
 
-const unavailableCardShare = loadTypeScript('utils/cartShareUtils.ts', {
+const unavailableCardShare = loadTypeScript('utils/cartShareUtils.ts', { '@/services/productGroupingCore.js': grouping,
     '@/services/installmentCalculator': {
         calculateInstallments: async total => [{ installments: 1, total, value: total }],
         formatPrice: cents => String(cents),

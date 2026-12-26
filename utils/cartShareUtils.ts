@@ -7,6 +7,7 @@
 
 import { calculateInstallments, formatPrice } from '@/services/installmentCalculator';
 import { vpsApiService } from '@/services/vpsApiService';
+import { getCatalogFamilyName } from '@/services/productGroupingCore.js';
 import { getMemorySpecs, normalizeSpecValue, readSpecValue } from '@/utils/productSpecUtils';
 import {
     formatSharedColor,
@@ -146,9 +147,17 @@ function getBudgetVariantColor(product: any): string {
     return readSpecValue(product?.specs || {}, ['color', 'cor', 'colour']);
 }
 
+// orcamento-sem-sku-v1: o SKU interno ("A07 - AXXX0002") nunca vai no texto para o cliente.
+function stripBudgetSku(name: string, sku: unknown): string {
+    const code = String(sku || '').trim();
+    if (!code) return name;
+    const suffix = ` - ${code}`.toLowerCase();
+    return name.toLowerCase().endsWith(suffix) ? name.slice(0, -suffix.length).trim() || name : name;
+}
+
 function getBudgetVariantName(product: any): string {
     const name = stripSharedProductColorVariation(
-        product?.parent_name || product?.model || product?.name || 'Produto',
+        getCatalogFamilyName(product) || stripBudgetSku(product?.model || product?.name || 'Produto', product?.sku),
         getBudgetVariantColor(product)
     );
     const specLine = getBudgetVariantSpecLine(product);

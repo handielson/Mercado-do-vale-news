@@ -1,3 +1,6 @@
+## v1.2.1305-orcamento-sem-sku — 2026-12-26 (site)
+- Loja: o orçamento e a simulação de pagamento copiados do carrinho saem sem o SKU no nome do aparelho ("A07" em vez de "A07 - AXXX0002"), no texto e no link. Só site; API igual.
+
 ## v1.2.1304-bling-saida-429 — 2026-12-26 (API)
 - Estoque: a baixa da venda do PDV no Bling tenta de novo quando o Bling recusa por excesso de chamadas (antes a saída se perdia e o Bling ficava com saldo maior). API; site igual.
 
