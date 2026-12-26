@@ -12023,7 +12023,7 @@ async function handleBlingApiVps(request, reply) {
           .trim();
         const preferredDepositKey = normalizeDepositName(preferredDepositName);
 
-        const depositResponse = await fetch('https://api.bling.com.br/Api/v3/depositos?pagina=1&limite=100', {
+        const depositResponse = await require('./services/blingStockRetry.cjs').fetchBling429('https://api.bling.com.br/Api/v3/depositos?pagina=1&limite=100', {
           headers: { Authorization: authHeader, Accept: 'application/json' },
         });
         const depositBody = await readBlingProxyResponse(depositResponse);
@@ -12049,7 +12049,8 @@ async function handleBlingApiVps(request, reply) {
       const depositoId = selectedDeposit?.id;
       if (!depositoId) return reply.code(422).send({ error: 'No Bling deposit found' });
 
-      const stockResponse = await fetch('https://api.bling.com.br/Api/v3/estoques', {
+      // bling-saida-429-v1: 429 não lança nada no Bling, então pode tentar de novo
+      const stockResponse = await require('./services/blingStockRetry.cjs').fetchBling429('https://api.bling.com.br/Api/v3/estoques', {
         method: 'POST',
         headers: { Authorization: authHeader, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({

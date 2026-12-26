@@ -1,3 +1,6 @@
+## v1.2.1304-bling-saida-429 — 2026-12-26 (API)
+- Estoque: a baixa da venda do PDV no Bling tenta de novo quando o Bling recusa por excesso de chamadas (antes a saída se perdia e o Bling ficava com saldo maior). API; site igual.
+
 ## v1.2.1303-resultados-so-telegram — 2026-12-26 (API)
 - Agentes: o grupo 📊 Resultados também saiu do WhatsApp; tudo vai só para o bot do Telegram. Vendas e etiquetas, Preços e Email GCode continuam no WhatsApp.
 

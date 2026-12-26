@@ -1485,6 +1485,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // bling-saida-429-v1: a baixa do PDV no Bling tenta de novo no 429 (módulo novo + 2 trocas no stock-sync)
+  if (process.argv.includes('--bling-saida-429-only') || process.argv.includes('--bling-saida-429-check')) {
+    await require('./scripts/deploy-bling-saida-429.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--bling-saida-429-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // telegram-agentes-v1: avisos dos agentes no bot do Telegram com botões (módulo novo + 1 linha depois da Clara)
   if (process.argv.includes('--telegram-agentes-only') || process.argv.includes('--telegram-agentes-check')) {
     await require('./scripts/deploy-telegram-agentes.cjs').deploy({appDir,apiProc,exec,root:__dirname,
