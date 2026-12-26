@@ -4,6 +4,7 @@ const { execFileSync } = require('node:child_process');
 const { deployProductReadPrivacy } = require('./deploy-product-read-privacy.cjs');
 const ENTRIES = ['server.js', 'vps_server.js', 'vps_server.cjs'];
 const MODULE = 'services/companySettingsBotView.cjs';
+const CALENDAR = 'services/storeCalendar.cjs'; // calendario-loja-v1
 const BASELINE = 'fc53728b';
 function settingsBlock(source) {
   const normalized = source.replace(/\r\n/g, '\n');
@@ -22,10 +23,10 @@ function patchEntry(source, updatedSource, baselineSource) {
   return source.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
 }
 async function deployCompanySettingsBot(options) {
-  return deployProductReadPrivacy({ ...options, files: [...ENTRIES, MODULE], backupPrefix: 'company-settings-bot',
+  return deployProductReadPrivacy({ ...options, files: [...ENTRIES, CALENDAR, MODULE], backupPrefix: 'company-settings-bot',
     patchFile(source, file) {
       const local = fs.readFileSync(path.join(options.root, file), 'utf8');
-      if (file === MODULE) return local;
+      if (file === MODULE || file === CALENDAR) return local;
       const before = execFileSync('git', ['show', BASELINE + ':' + file], { cwd: options.root, encoding: 'utf8', maxBuffer: 15e6 });
       return patchEntry(source, local, before);
     },

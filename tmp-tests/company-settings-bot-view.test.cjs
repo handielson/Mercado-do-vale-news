@@ -16,6 +16,8 @@ const fixture = {
   ...Object.fromEntries(BOT_FIELDS.map(field => [field, null])),
   name: 'Loja Teste', address_street: 'Rua Teste', address_number: '123',
   business_hours: JSON.stringify({ friday: { isOpen: true, openTime: '08:00', closeTime: '18:00' } }),
+  // calendario-loja-v1: a loja abre em todos os próximos dias, para o horário sair igual ao cadastrado em qualquer data.
+  holiday_overrides: JSON.stringify(Array.from({ length: 9 }, (_, i) => new Date(Date.now() + (i - 1) * 864e5).toISOString().slice(0, 10))),
   pix_key: 'fixture-key', pix_beneficiary_name: 'Fixture',
   logo: 'data:image/png;base64,' + 'A'.repeat(200000),
   favicon: 'data:image/png;base64,' + 'B'.repeat(200000), watermark_url: 'data:image/png;base64,' + 'C'.repeat(200000),

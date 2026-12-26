@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1306-entrega-imediata",
+  "version": "v1.2.1307-robo-calendario-loja",
   "date": "2026-12-26",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1306-entrega-imediata",
+  "tag": "v1.2.1307-robo-calendario-loja",
   "release_vps": "/var/www/mdv-site/releases/20261226-112500-v1305-orcamento-sem-sku",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô (WhatsApp, Facebook e Instagram): responde na hora que a entrega é grátis e imediata, mostra entrega e retirada, entende o bairro com interrogação e pergunta o aparelho; promessa de consultar a equipe avisa no Telegram. API e n8n; site igual.",
+  "summary": "Robô (WhatsApp, Facebook e Instagram): segue o calendário da loja (feriados, feriados em que a loja abre e dias em que fecha) para entrega, horário, retirada e visita. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

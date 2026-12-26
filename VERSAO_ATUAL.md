@@ -1,3 +1,6 @@
+## v1.2.1307-robo-calendario-loja — 2026-12-26 (API)
+- Robô (WhatsApp, Facebook e Instagram): segue o calendário da loja (feriados, feriados em que a loja abre e dias em que fecha) para entrega, horário, retirada e visita. Só API; site e n8n iguais.
+
 ## v1.2.1306-entrega-imediata — 2026-12-26 (API e n8n)
 - Robô (WhatsApp, Facebook e Instagram): responde na hora que a entrega é grátis e imediata, mostra entrega e retirada, entende o bairro com interrogação e pergunta o aparelho; promessa de consultar a equipe avisa no Telegram. API e n8n; site igual.
 
