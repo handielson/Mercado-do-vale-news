@@ -1,3 +1,6 @@
+## v1.2.1301-bot-escolha-entrega — 2026-12-26 (n8n)
+- Robô (WhatsApp, Facebook e Instagram): pergunta quando "a 17" pode ser o A17 ou o nº 17; "não, um A17" já mostra o A17; "S" vale como sim; "receber" / "em casa" é entrega; "S" + "N 40" confirma o endereço e guarda o número; "Azul" + "Essa" não repete o card. Só n8n; API e site iguais.
+
 ## v1.2.1300-bancada-nota-pendente — 2026-12-26 (API)
 - Bancada: pedido que ainda não tem nota fiscal aparece em primeiro, com a faixa "PENDENTE DE NOTA FISCAL" (Shopee, Mercado Livre e TikTok). Antes ficava no fim, como "Erro na etiqueta". API e app da TV Box (0.2.63); site igual.
 

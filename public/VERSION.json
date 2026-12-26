@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1300-bancada-nota-pendente",
+  "version": "v1.2.1301-bot-escolha-entrega",
   "date": "2026-12-26",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1300-bancada-nota-pendente",
+  "tag": "v1.2.1301-bot-escolha-entrega",
   "release_vps": "/var/www/mdv-site/releases/20261225-122500-v1299-aviso-abre-no-admin",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Bancada: pedido sem nota fiscal aparece em primeiro, com o aviso \"PENDENTE DE NOTA FISCAL\". Só API e app da TV Box; site igual.",
+  "summary": "Robô: entende \"a 17\" (modelo ou número), \"S\", \"receber em casa\" e o número da casa junto do sim; não repete o card. Só n8n; API e site iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
