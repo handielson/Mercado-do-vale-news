@@ -18,7 +18,7 @@ const MARK = 'agent-tiktok-v1';
 const TITULO_MIN = 25;
 const TITULO_MAX = 255;
 const LIMITE_PADRAO = 20;
-const LIMITE_MAXIMO = 100;
+const LIMITE_MAXIMO = 2000; // tiktok-fila-inteira-v1: a equipe tira os travados antes de escolher; com 100 eles escondiam os liberados
 const MAX_TENTATIVAS = 3;
 
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });

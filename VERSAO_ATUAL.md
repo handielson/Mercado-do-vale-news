@@ -1,3 +1,6 @@
+## v1.2.1308-tiktok-fila-inteira — 2026-12-27 (API)
+- Anúncios do TikTok: a equipe passa a receber a fila inteira de produtos (antes só os primeiros, quase todos travados, e centenas de liberados nunca eram vistos). Só API; site e n8n iguais.
+
 ## v1.2.1307-robo-calendario-loja — 2026-12-26 (API)
 - Robô (WhatsApp, Facebook e Instagram): segue o calendário da loja (feriados, feriados em que a loja abre e dias em que fecha) para entrega, horário, retirada e visita. Só API; site e n8n iguais.
 

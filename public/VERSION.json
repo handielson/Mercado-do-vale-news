@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1307-robo-calendario-loja",
-  "date": "2026-12-26",
+  "version": "v1.2.1308-tiktok-fila-inteira",
+  "date": "2026-12-27",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1307-robo-calendario-loja",
+  "tag": "v1.2.1308-tiktok-fila-inteira",
   "release_vps": "/var/www/mdv-site/releases/20261226-112500-v1305-orcamento-sem-sku",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô (WhatsApp, Facebook e Instagram): segue o calendário da loja (feriados, feriados em que a loja abre e dias em que fecha) para entrega, horário, retirada e visita. Só API; site e n8n iguais.",
+  "summary": "Anúncios do TikTok: a equipe passa a receber a fila inteira de produtos (antes só os primeiros, quase todos travados, e centenas de liberados nunca eram vistos). Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

@@ -37,3 +37,14 @@ test('deploy: bloco entra uma vez antes da âncora', () => {
   assert.strictEqual(dep.patch(out), out);
   assert.throws(() => dep.patch('nada'), /âncora/);
 });
+// tiktok-fila-inteira-v1 (27/12/2026, dono: "aumente o numero de postagens"): com teto de 100 itens, os travados (Anatel, sem margem)
+// ocupavam o começo da lista e a equipe nunca via os produtos liberados que vinham depois.
+test('candidatos: a fila inteira chega na equipe, não só os 100 primeiros', async () => {
+  const rows = Array.from({ length: 700 }, (_, i) => ({ id: `p${i}`, sku: `SKU${String(i).padStart(4, '0')}`, name: `Cabo de teste ${i}`, status: 'active', price_retail: 3000, price_cost: 500,
+    stock_quantity: 5, images: '["https://exemplo.com/a.jpg"]', specs: '{}', weight_kg: 0.1, dimensions: '{"height":2,"width":10,"depth":10}', is_parent: 0, is_combo: 0 }));
+  const pool = { query: async (sql) => [/FROM products p WHERE p\.status = 'active'/.test(sql) ? rows : []] };
+  const ag = t.createAgentTikTok({ pool, tiktok: async () => ({}), armazens: async () => [], listagem: (x) => x, comAtributos: async (x) => x });
+  assert.strictEqual((await ag.candidatos({ limite: 2000 })).length, 700);
+  assert.strictEqual((await ag.candidatos({ limite: 30 })).length, 30);
+  assert.strictEqual((await ag.candidatos({})).length, 20);
+});
