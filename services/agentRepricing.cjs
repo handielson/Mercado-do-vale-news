@@ -184,8 +184,10 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
       if (!excluir && !(l.precoCents > 0)) excluir = 'preço não lido no canal';
       // mesma decisão da equipe de anúncios (07/12): custo >= preço é cadastro suspeito; não sobe preço às cegas
       if (!excluir && custoCents >= l.precoCents) excluir = 'custo igual ou maior que o preço (conferir o custo no cadastro)';
-      return { ...l, sku: txt(p?.sku || l.sku, 120), nome: txt(p?.name || l.titulo, 160), custoCents, envioCents: e ? Math.max(0, Math.round(Number(e.custoCents) || 0)) : 0,
-        envioResumo: txt(e?.resumo, 120), excluir };
+      // medida-padrao-v1: só no TikTok (entrou no reajuste em 27/12/2026); ML e Shopee continuam como estavam
+      const envioCents = l.canal === 'tiktok' ? require('./insumosEnvio.cjs').envioParaPreco(e) : e ? Math.max(0, Math.round(Number(e.custoCents) || 0)) : 0;
+      return { ...l, sku: txt(p?.sku || l.sku, 120), nome: txt(p?.name || l.titulo, 160), custoCents, envioCents,
+        ...(l.canal === 'tiktok' && e?.medidaPadrao ? { medidaPadrao: true } : {}), envioResumo: txt(e?.resumo, 120), excluir };
     }) };
   }
 
@@ -303,7 +305,7 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
   async function anunciosTiktok({ offset, limite, skus }) {
     const rows = await consulta(`SELECT t.product_id, t.tiktok_product_id, t.tiktok_sku_id, p.sku FROM tiktok_shop_products t
       LEFT JOIN products p ON p.id COLLATE utf8mb4_unicode_ci = t.product_id COLLATE utf8mb4_unicode_ci
-      WHERE t.status = 'ACTIVATE' AND t.tiktok_product_id IS NOT NULL AND t.tiktok_product_id <> '' ${skus.length ? 'AND p.sku IN (?)' : ''} ORDER BY t.tiktok_product_id`, skus.length ? [skus] : []);
+      WHERE t.status = 'ACTIVATE' AND t.tiktok_product_id IS NOT NULL AND t.tiktok_product_id <> '' ${skus.length ? 'AND (p.sku IN (?) OR p.id IN (SELECT f.parent_id FROM products f WHERE f.sku IN (?)))' : ''} ORDER BY t.tiktok_product_id`, skus.length ? [skus, skus] : []);
     const total = rows.length;
     const pagina = rows.slice(offset, offset + limite);
     const linhas = [];
@@ -312,6 +314,18 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
       try {
         const d = (await tiktok.call({ method: 'GET', pathname: `/product/202309/products/${encodeURIComponent(base.itemId)}` }))?.data || {};
         const lista = Array.isArray(d.skus) ? d.skus : [];
+        // tiktok-cores-v1 (27/12/2026): o custo da família fica em cada cor, não no pai ("sem custo no cadastro" tirava 145 anúncios do reajuste).
+        // Anúncio com cores = uma linha por cor, casada pelo SKU da cor.
+        const cores = lista.length ? await consulta('SELECT id, sku FROM products WHERE parent_id = ? AND sku IN (?)', [base.productId, lista.map((s) => txt(s.seller_sku, 120) || '-')]) : [];
+        const porSku = new Map(cores.filter((c) => c?.sku).map((c) => [String(c.sku), String(c.id)]));
+        if (porSku.size) {
+          for (const s of lista) {
+            const pid = porSku.get(txt(s.seller_sku, 120));
+            linhas.push({ ...base, skuId: String(s.id), productId: pid || base.productId, sku: txt(s.seller_sku, 120), titulo: txt(d.title, 160), status: txt(d.status, 20), precoCents: precoTiktok(s),
+              excluir: d.status && d.status !== 'ACTIVATE' ? `status ${txt(d.status, 20)}` : pid ? '' : 'cor do TikTok não encontrada no MdV' });
+          }
+          continue;
+        }
         const sku = (base.skuId ? lista.find((s) => String(s.id) === base.skuId) : null) || (lista.length === 1 ? lista[0] : null);
         const status = txt(d.status, 20);
         linhas.push({ ...base, skuId: sku ? String(sku.id) : base.skuId, titulo: txt(d.title, 160), status, precoCents: sku ? precoTiktok(sku) : null,
@@ -345,7 +359,8 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
   }
   async function vinculado(p) {
     if (p.canal === 'ml') return (await consulta('SELECT 1 AS x FROM mercado_livre_products WHERE item_id = ? AND product_id = ? LIMIT 1', [p.itemId, p.productId])).length > 0;
-    if (p.canal === 'tiktok') return (await consulta('SELECT 1 AS x FROM tiktok_shop_products WHERE tiktok_product_id = ? AND product_id = ? LIMIT 1', [p.itemId, p.productId])).length > 0;
+    if (p.canal === 'tiktok') return (await consulta(`SELECT 1 AS x FROM tiktok_shop_products WHERE tiktok_product_id = ? AND (product_id = ?
+      OR product_id COLLATE utf8mb4_unicode_ci = (SELECT f.parent_id COLLATE utf8mb4_unicode_ci FROM products f WHERE f.id = ? LIMIT 1)) LIMIT 1`, [p.itemId, p.productId, p.productId])).length > 0;
     const conn = p.canal === 'shopee_m' ? "(connection_id = 'primary' OR connection_id IS NULL OR connection_id = '')" : 'connection_id = ?';
     return (await consulta(`SELECT 1 AS x FROM shopee_products WHERE shopee_item_id = ? AND product_id = ? AND ${conn} LIMIT 1`, [p.itemId, p.productId, ...(p.canal === 'shopee_g' ? [p.connectionId] : [])])).length > 0;
   }

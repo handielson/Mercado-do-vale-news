@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1308-tiktok-fila-inteira",
+  "version": "v1.2.1309-tiktok-preco-completo",
   "date": "2026-12-27",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1308-tiktok-fila-inteira",
+  "tag": "v1.2.1309-tiktok-preco-completo",
   "release_vps": "/var/www/mdv-site/releases/20261226-112500-v1305-orcamento-sem-sku",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Anúncios do TikTok: a equipe passa a receber a fila inteira de produtos (antes só os primeiros, quase todos travados, e centenas de liberados nunca eram vistos). Só API; site e n8n iguais.",
+  "summary": "TikTok: o preço dos anúncios novos passa a contar imposto e embalagem, e o ajuste automático de preço enxerga os anúncios com cores. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

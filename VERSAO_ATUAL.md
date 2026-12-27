@@ -1,3 +1,6 @@
+## v1.2.1309-tiktok-preco-completo — 2026-12-27 (API)
+- TikTok: o preço dos anúncios novos passa a contar imposto e embalagem, e o ajuste automático de preço enxerga os anúncios com cores. Só API; site e n8n iguais.
+
 ## v1.2.1308-tiktok-fila-inteira — 2026-12-27 (API)
 - Anúncios do TikTok: a equipe passa a receber a fila inteira de produtos (antes só os primeiros, quase todos travados, e centenas de liberados nunca eram vistos). Só API; site e n8n iguais.
 

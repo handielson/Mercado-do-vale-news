@@ -151,6 +151,13 @@ function custoPedido(regrasItens, insumos, config) {
   if (gas > 0) linhas.push({ id: null, nome: 'Gasolina (por pacote)', tipo: 'gasolina', cents: gas });
   return { cents: linhas.reduce((a, l) => a + l.cents, 0), linhas };
 }
+// medida-padrao-v1 (27/12/2026, dono: capinhas com medida de caixa): 20 × 14 × 7 cm é a medida que o cadastro preenchia sozinho, não a do
+// produto. Quem calcula preço usa `minimoCents` (menor envelope) nesse caso, para não subir o preço por causa de caixa que não existe.
+function medidaPadrao(dimensions) {
+  const d = json(dimensions); const v = [d.height_cm, d.width_cm, d.depth_cm].map(Number).sort((a, b) => b - a);
+  return v[0] === 20 && v[1] === 14 && v[2] === 7;
+}
+function envioParaPreco(e) { return e ? Math.max(0, Math.round(Number(e.minimoCents ?? e.custoCents) || 0)) : 0; }
 function gasolinaPorPacote(config = {}) {
   const v = Number(config.gasolina_viagem_cents) || 0; const p = Math.max(1, Number(config.pacotes_por_viagem) || 1);
   return Math.round(v / p);
@@ -276,7 +283,9 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
     for (const p of prods) {
       const regra = regraEfetiva(p, rg, { insumos: ins, folgaCm: cfg.folga_cm, espMaxCm: cfg.envelope_esp_max_cm });
       const c = custoPedido([regra], ins, cfg);
-      envio[p.id] = { custoCents: c.cents, linhas: c.linhas, origem: regra.origem, resumo: resumoRegra(regra, ins), ...(regra.semAuto ? { semAuto: regra.semAuto } : {}) };
+      const env = regra.escopo === 'auto' && medidaPadrao(p.dimensions) ? ins.filter((i) => i.tipo === 'envelope' && Number(i.ativo) !== 0).sort((a, b) => Number(a.custo_cents) - Number(b.custo_cents))[0] : null;
+      const minimo = env ? custoPedido([{ ...regra, caixaId: Number(env.id) }], ins, cfg).cents : null;
+      envio[p.id] = { ...(minimo != null && minimo < c.cents ? { medidaPadrao: true, minimoCents: minimo } : {}), custoCents: c.cents, linhas: c.linhas, origem: regra.origem, resumo: resumoRegra(regra, ins), ...(regra.semAuto ? { semAuto: regra.semAuto } : {}) };
     }
     return { config: { imposto_pct: cfg.imposto_pct, gasolina_por_pacote_cents: gasolinaPorPacote(cfg) }, envio };
   }
@@ -523,5 +532,5 @@ function createInsumosEnvio({ pool, notify = async () => {}, logger = console, n
     divergentesDaCategoria, aplicarPadraoATodos, paraProdutos, tick, start, register };
 }
 
-module.exports = { createInsumosEnvio, regraEfetiva, custoPedido, envioDaVenda, gasolinaPorPacote, custoEm, resumoRegra, itensSaidos, PADRAO, TIPOS, brl,
+module.exports = { medidaPadrao, envioParaPreco, createInsumosEnvio, regraEfetiva, custoPedido, envioDaVenda, gasolinaPorPacote, custoEm, resumoRegra, itensSaidos, PADRAO, TIPOS, brl,
   caixaAutomatica, medidasProduto, medidasInsumo, cabe, nomeComMedidas, lerMedidas, EMBALAGEM, FOLGA_PADRAO_CM, ESP_MAX_PADRAO_CM };

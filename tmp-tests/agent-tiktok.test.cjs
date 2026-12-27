@@ -31,9 +31,9 @@ test('publicar exige aprovação e título', async () => {
 });
 test('deploy: bloco entra uma vez antes da âncora', () => {
   const src = ['async function callTikTokShopOpenApiVps', 'async function loadTikTokShopOAuthSettingsVps', 'async function loadTikTokShopWarehousesVps', 'function buildTikTokShopListingPayloadVps',
-    'async function applyTikTokShopAutomaticAttributesVps', 'async function syncMarketplaceStockAfterLocalMutationVps', 'botMonitorApiVps', "'/api/tiktok-shop/products/drafts'", dep.ANCHOR].join('\n');
+    'async function applyTikTokShopAutomaticAttributesVps', 'async function syncMarketplaceStockAfterLocalMutationVps', 'botMonitorApiVps', "'/api/tiktok-shop/products/drafts'", 'const insumosEnvioVps = {}', dep.ANCHOR].join('\n');
   const out = dep.patch(src);
-  assert.ok(out.indexOf(dep.MARK) < out.indexOf(dep.ANCHOR));
+  assert.ok(out.indexOf(dep.MARK) < out.indexOf(dep.ANCHOR)); assert.ok(out.includes('insumos: insumosEnvioVps,'));
   assert.strictEqual(dep.patch(out), out);
   assert.throws(() => dep.patch('nada'), /âncora/);
 });

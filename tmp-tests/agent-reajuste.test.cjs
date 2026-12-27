@@ -142,3 +142,23 @@ test('custo igual ou maior que o preço fica fora (cadastro suspeito, mesma deci
   const r = await api.anuncios({ canal: 'tiktok' });
   assert.match(r.itens[0].excluir, /custo igual ou maior/);
 });
+
+// tiktok-cores-v1 + medida-padrao-v1 (27/12/2026)
+test('TikTok com cores: uma linha por cor com o custo da cor; medida padrão usa o envelope', async () => {
+  const pool = { query: async (sql, params) => {
+    if (/FROM tiktok_shop_products t/.test(sql)) return [[{ product_id: 'pai', tiktok_product_id: '9', tiktok_sku_id: '8', sku: 'CAPA' }]];
+    if (/WHERE parent_id = \? AND sku IN/.test(sql)) return [[{ id: 'azul', sku: 'CAPA-AZ' }, { id: 'rosa', sku: 'CAPA-RS' }]];
+    if (/FROM products WHERE id IN/.test(sql)) return [[{ id: 'azul', sku: 'CAPA-AZ', name: 'Capa azul', price_cost: 500, status: 'active' }, { id: 'rosa', sku: 'CAPA-RS', name: 'Capa rosa', price_cost: 400, status: 'active' }, { id: 'pai', sku: 'CAPA', name: 'Capa', price_cost: null }].filter((x) => params[0].includes(x.id))];
+    return [[]];
+  } };
+  const sku = (id, s) => ({ id, seller_sku: s, price: { sale_price: '14.90' } });
+  const tiktok = { call: async () => ({ data: { status: 'ACTIVATE', title: 'Capa', skus: [sku('1', 'CAPA-AZ'), sku('2', 'CAPA-RS'), sku('3', 'SUMIU')] } }) };
+  const insumos = { paraProdutos: async () => ({ config: { imposto_pct: 6 }, envio: { azul: { custoCents: 714, minimoCents: 287, medidaPadrao: true }, rosa: { custoCents: 287 } } }) };
+  const r = await createAgentRepricing({ pool, tiktok, insumos, ml: {}, shopee: {} }).anuncios({ canal: 'tiktok' });
+  assert.deepEqual(r.itens.map((x) => [x.skuId, x.sku, x.custoCents, x.envioCents, x.excluir]), [['1', 'CAPA-AZ', 500, 287, ''], ['2', 'CAPA-RS', 400, 287, ''], ['3', 'CAPA', 0, 0, 'cor do TikTok não encontrada no MdV']]);
+});
+test('medida padrão: só 20 × 14 × 7 conta, em qualquer ordem', () => {
+  const { medidaPadrao, envioParaPreco } = require('../services/insumosEnvio.cjs');
+  assert.equal(medidaPadrao({ height_cm: 14, width_cm: 20, depth_cm: 7 }), true); assert.equal(medidaPadrao('{"height_cm":17,"width_cm":8,"depth_cm":2}'), false); assert.equal(medidaPadrao(null), false);
+  assert.equal(envioParaPreco({ custoCents: 714, minimoCents: 287 }), 287); assert.equal(envioParaPreco({ custoCents: 714 }), 714); assert.equal(envioParaPreco(null), 0);
+});

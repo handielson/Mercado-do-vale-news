@@ -81,7 +81,7 @@ function situacaoDoVinculo(link) {
   return '';
 }
 
-function createAgentTikTok({ pool, tiktok, subirVideo = null, armazens, listagem, comAtributos, inject = null, resync = async () => null, logger = console, now = () => Date.now(),
+function createAgentTikTok({ pool, insumos = null, tiktok, subirVideo = null, armazens, listagem, comAtributos, inject = null, resync = async () => null, logger = console, now = () => Date.now(),
   acessorios = ACCESSORY_CATEGORY_IDS } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
   for (const [n, f] of Object.entries({ tiktok, armazens, listagem, comAtributos })) if (typeof f !== 'function') throw new Error(`${MARK}: falta ${n}`);
@@ -194,12 +194,20 @@ function createAgentTikTok({ pool, tiktok, subirVideo = null, armazens, listagem
     if (Number(row.is_combo)) pecas = (await q(`SELECT c.sku, c.name, pc.quantity FROM product_combos pc JOIN products c ON c.id = pc.child_product_id WHERE pc.combo_product_id = ?`, [String(row.id)]).catch(() => []))
       .map((x) => ({ sku: String(x.sku), nome: txt(x.name, 200), quantidade: Number(x.quantity) || 1 }));
     const m = catalogMeasures(row);
+    // tiktok-preco-completo-v1 (27/12/2026, dono "4 sim"): imposto e embalagem entram no preço do anúncio novo; sem a leitura, não monta (nada sai no prejuízo)
+    let impostoPct = 0; let envioCents = 0;
+    if (insumos?.paraProdutos) {
+      const env = await insumos.paraProdutos([String(row.id), ...variacoes.map((v) => v.productId)]);
+      const { envioParaPreco } = require('./insumosEnvio.cjs');
+      impostoPct = Number(env?.config?.imposto_pct) || 0; envioCents = envioParaPreco(env?.envio?.[String(row.id)]);
+      for (const v of variacoes) v.envioCents = envioParaPreco(env?.envio?.[v.productId]);
+    }
     let motivoReprovacao = [];
     if (situacaoDoVinculo(link) === 'reprovado') {
       try { const d = await tiktok({ method: 'GET', pathname: `/product/202309/products/${encodeURIComponent(link.tiktok_product_id)}`, query: { locale: 'pt-BR' } }); motivoReprovacao = motivosReprovacao(d?.data); }
       catch (e) { motivoReprovacao = [txt(e?.message || e, 200)]; }
     }
-    return { productId: String(row.id), sku: String(row.sku), nome: txt(row.name, 300), marca: txt(row.brand_name, 120) || null, descricao: String(row.description || '').slice(0, 9000),
+    return { impostoPct, envioCents, productId: String(row.id), sku: String(row.sku), nome: txt(row.name, 300), marca: txt(row.brand_name, 120) || null, descricao: String(row.description || '').slice(0, 9000),
       specs: json(row.specs, {}) || {}, preco: reais(row.price_retail), custo: reais(row.price_cost), estoque: Number(row.is_parent) ? null : estoqueEfetivo(row),
       fotos: fotosDe(row), pesoKg: m.grams ? m.grams / 1000 : null, temMedidas: Boolean(m.height), categoriaMdv: txt(ctx.categorias.get(String(row.category_id || ''))?.name, 80) || null,
       categoria: await categoriaDoProduto(row), situacao: situacaoDoVinculo(link), motivoReprovacao, certificacoes: certificacoesDe(row), kit: Number(row.is_combo) === 1, pecas, variacoes };

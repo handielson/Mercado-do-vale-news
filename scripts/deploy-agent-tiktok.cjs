@@ -8,7 +8,17 @@ const ANCHOR = '// kits-auto-v2: kit aprovado pelo dono';
 const NEEDS = ['async function callTikTokShopOpenApiVps', 'async function loadTikTokShopOAuthSettingsVps', 'async function loadTikTokShopWarehousesVps',
   'function buildTikTokShopListingPayloadVps', 'async function applyTikTokShopAutomaticAttributesVps', 'async function syncMarketplaceStockAfterLocalMutationVps', 'botMonitorApiVps',
   "'/api/tiktok-shop/products/drafts'"];
-const MODULES = ['services/agentTikTokDraft.cjs'];
+const MODULES = ['services/agentTikTokDraft.cjs', 'services/agentRepricing.cjs', 'services/insumosEnvio.cjs'];
+// tiktok-preco-completo-v1 (27/12/2026): a equipe recebe imposto e embalagem (insumosEnvioVps) para o preço
+const MARK3 = 'tiktok-preco-completo-v1';
+const CRIAR = "require('./services/agentTikTokDraft.cjs').createAgentTikTok({ pool, logger: console,\n";
+const LINHA_INSUMOS = `  insumos: insumosEnvioVps, // ${MARK3}\n`;
+function comInsumos(s) {
+  if (s.includes(MARK3)) return s;
+  if (s.split(CRIAR).length !== 2) throw Error(`${MARK3}: criação do agente não achada`);
+  if (!s.includes('const insumosEnvioVps')) throw Error(`${MARK3}: falta insumosEnvioVps no server.js`);
+  return s.replace(CRIAR, () => CRIAR + LINHA_INSUMOS);
+}
 // tiktok-video-v1 (16/12/2026, dono: "vamos colocar o video sim no tiktok"): o agente recebe o upload de vídeo do server.js
 const MARK2 = 'tiktok-video-v1';
 const LINHA_TIKTOK = '  tiktok: async (o) => (await callTikTokShopOpenApiVps(await loadTikTokShopOAuthSettingsVps(), o)).payload,\n';
@@ -23,7 +33,8 @@ require('./services/agentTikTokDraft.cjs').createAgentTikTok({ pool, logger: con
   resync: (ids) => syncMarketplaceStockAfterLocalMutationVps(ids, 'agent_tiktok'),
 }).register(fastify, { authorize: (h) => botMonitorApiVps.authorize(h) });
 `;
-function patch(source) {
+function patch(source) { return comInsumos(patchBase(source)); }
+function patchBase(source) {
   const next = String(source).replace(/\r\n/g, '\n');
   if (next.includes(MARK)) {
     if (next.includes(MARK2)) return next;
@@ -38,4 +49,4 @@ function patch(source) {
   return next.replace(ANCHOR, () => BLOCO + ANCHOR);
 }
 function deploy(ctx) { return openAiFinance.deploy({ ...ctx, patchSource: patch, moduleFiles: MODULES, backupSlug: 'agent-tiktok' }); }
-module.exports = { patch, deploy, MARK, MARK2, ANCHOR, MODULES };
+module.exports = { patch, comInsumos, deploy, MARK, MARK2, MARK3, ANCHOR, MODULES };
