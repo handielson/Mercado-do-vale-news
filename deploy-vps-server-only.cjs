@@ -1458,6 +1458,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // kit-custo-v1: custo do kit = soma das peças (módulo novo + 1 linha depois do plantão do peso)
+  if (process.argv.includes('--kit-custo-only') || process.argv.includes('--kit-custo-check')) {
+    await require('./scripts/deploy-kit-custo.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--kit-custo-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // custo-bling-v1: rota do custo para o anúncio parado sem custo (1 linha depois do plantão do peso)
   if (process.argv.includes('--custo-bling-only') || process.argv.includes('--custo-bling-check')) {
     await require('./scripts/deploy-custo-bling.cjs').deploy({appDir,apiProc,exec,root:__dirname,

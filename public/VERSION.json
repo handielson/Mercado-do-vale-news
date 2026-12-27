@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1309-tiktok-preco-completo",
+  "version": "v1.2.1310-kit-custo-pecas",
   "date": "2026-12-27",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1309-tiktok-preco-completo",
+  "tag": "v1.2.1310-kit-custo-pecas",
   "release_vps": "/var/www/mdv-site/releases/20261226-112500-v1305-orcamento-sem-sku",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "TikTok: o preço dos anúncios novos passa a contar imposto e embalagem, e o ajuste automático de preço enxerga os anúncios com cores. Só API; site e n8n iguais.",
+  "summary": "Kits: o custo passa a ser sempre a soma das peças (custo × quantidade) e acompanha sozinho quando o custo da peça muda. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

@@ -1,3 +1,6 @@
+## v1.2.1310-kit-custo-pecas — 2026-12-27 (API)
+- Kits: o custo passa a ser sempre a soma das peças (custo × quantidade) e acompanha sozinho quando o custo da peça muda. Só API; site e n8n iguais.
+
 ## v1.2.1309-tiktok-preco-completo — 2026-12-27 (API)
 - TikTok: o preço dos anúncios novos passa a contar imposto e embalagem, e o ajuste automático de preço enxerga os anúncios com cores. Só API; site e n8n iguais.
 
