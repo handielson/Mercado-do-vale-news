@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1311-descricao-automatica",
+  "version": "v1.2.1312-descricao-ficha-celular",
   "date": "2026-12-28",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1311-descricao-automatica",
+  "tag": "v1.2.1312-descricao-ficha-celular",
   "release_vps": "/var/www/mdv-site/releases/20261226-112500-v1305-orcamento-sem-sku",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Produtos: a descrição curta ou do fornecedor se ajusta sozinha em todos os produtos ativos (kits montados das peças; o resto na fila da Débora). Só API; site e n8n iguais.",
+  "summary": "Descrição automática: o celular usa a ficha técnica que é igual em todas as variações (antes o texto saía sem ficha). Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

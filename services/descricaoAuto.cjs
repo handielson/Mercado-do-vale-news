@@ -26,6 +26,20 @@ function herda(p) {
 /** A descrição que o cliente vê (mesma regra de resolveStorefrontDescription). */
 const efetiva = (p, descPai) => (herda(p) && String(descPai || '').trim() ? descPai : p?.description) || '';
 
+/** Ficha comum das variações (celular: o pai quase não tem ficha). Só o que é igual em todas; cor, RAM e armazenamento são da variação. Pura. */
+const DA_VARIACAO = /^(cor|color|colou?r_?\w*|ram|storage|armazenamento|memoria|condition|condicao|unit|version|versao|ean|sku|_.*|mercado_livre|shopee|tiktok)$/i;
+function fichaComum(filhos = []) {
+  const ls = filhos.map((x) => { if (x && typeof x === 'object') return x; try { return JSON.parse(x || '{}') || {}; } catch { return {}; } });
+  const cheio = (v) => ['string', 'number', 'boolean'].includes(typeof v) && String(v).trim() !== '';
+  const out = {};
+  for (const k of new Set(ls.flatMap((x) => Object.keys(x)))) {
+    if (DA_VARIACAO.test(k)) continue;
+    const vs = ls.map((x) => x[k]).filter(cheio);
+    if (vs.length && vs.every((v) => String(v).trim().toLowerCase() === String(vs[0]).trim().toLowerCase())) out[k] = vs[0];
+  }
+  return out;
+}
+
 function criarDescricaoAuto({ pool, logger = console, montar }) {
   const q = async (sql, v = []) => (await pool.query(sql, v))[0];
   let pronto = null;
@@ -90,9 +104,11 @@ function criarDescricaoAuto({ pool, logger = console, montar }) {
         CASE p.warranty_type WHEN 'brand' THEN ${brandWarrantySql('p')} WHEN 'category' THEN (SELECT c.warranty_days FROM categories c WHERE c.id = p.category_id LIMIT 1) END AS garantia
       FROM products p LEFT JOIN brands b ON b.id = p.brand_id LEFT JOIN categories cat ON cat.id = p.category_id WHERE p.id IN (${ids.map(() => '?').join(',')})`, ids);
     const por = new Map(rows.map((r) => [String(r.id), r]));
+    const filhos = await q(`SELECT parent_id, specs FROM products WHERE status = 'active' AND parent_id IN (${ids.map(() => '?').join(',')})`, ids);
+    const ficha = (id) => fichaComum(filhos.filter((f) => String(f.parent_id) === id).map((f) => f.specs));
     return { fila: f.length, itens: ids.map((id) => por.get(id)).filter(Boolean).map((r) => ({ auto: true, conferenciaId: null, productId: String(r.id), sku: String(r.sku || ''), nome: semSku(r.name, r.sku).slice(0, 300),
       marca: r.marca || null, categoria: r.categoria || null, ean: r.ean || null, pesoKg: r.weight_kg == null ? null : Number(r.weight_kg),
-      garantiaDias: r.garantia == null ? null : Number(r.garantia), descricaoAtual: String(r.description || '').slice(0, 12000) })) };
+      garantiaDias: r.garantia == null ? null : Number(r.garantia), fichaFilhos: ficha(String(r.id)), descricaoAtual: String(r.description || '').slice(0, 12000) })) };
   }
   /** Grava o texto da Débora (já conferido por quem chama). Só troca se a descrição ainda estiver curta. */
   async function gravar({ productId, html, nota }) {
@@ -128,4 +144,4 @@ function passoCurta(s) {
   }
   return ['fazendo', 'na fila: a Débora ajusta sozinha, não precisa clicar'];
 }
-module.exports = { MARK, MINIMO, curta, semCor, semSku, herda, efetiva, passoCurta, criarDescricaoAuto };
+module.exports = { MARK, MINIMO, curta, semCor, semSku, fichaComum, herda, efetiva, passoCurta, criarDescricaoAuto };

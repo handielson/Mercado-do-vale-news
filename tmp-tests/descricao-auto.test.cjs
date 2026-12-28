@@ -14,6 +14,7 @@ function banco(produtos, pecas = {}, espera = []) {
     if (/FROM product_combos pc JOIN products p/.test(sql)) return [pecas[v[0]] || []];
     if (/proxima > NOW/.test(sql)) return [espera.map((product_id) => ({ product_id }))];
     if (/FROM entrada_conferencias/.test(sql)) return [[]];
+    if (/^SELECT parent_id, specs/.test(sql)) return [produtos.filter((p) => v.includes(p.parent_id))];
     if (/AS garantia/.test(sql)) return [produtos.filter((p) => v.includes(p.id)).reverse()];
     if (/^SELECT description FROM products/.test(sql)) return [produtos.filter((p) => p.id === v[0])];
     if (/^INSERT INTO mdv_descricao_auto/.test(sql)) { ups.push(['reg', v[0], v[1]]); return [{}]; }
@@ -59,4 +60,9 @@ test('card: descrição curta fica azul "na fila", nunca pede clique; variação
   assert.match(passoCurta({ reg: { estado: 'pulada', nota: 'motivo', proxima: '2027-01-04T12:00:00Z' } })[1], /em 04\/01/);
   assert.equal(semSku('A17 - AXXX0001', 'AXXX0001'), 'A17'); assert.equal(semSku('Mouse LEY-28', 'X1'), 'Mouse LEY-28');
   assert.equal(semCor('Película 3D Cor:Preto'), 'Película 3D'); assert.ok(curta('<p>0</p>')); assert.equal(efetiva({ parent_id: 'p', description: 'd' }, BOA), BOA);
+});
+test('ficha do pai vem do que é igual em todas as variações (sem cor, RAM e armazenamento)', () => {
+  const { fichaComum } = require('../services/descricaoAuto.cjs');
+  assert.deepEqual(fichaComum([{ color: 'Azul', ram: '4GB', bateria: '5000 mAh', tela: '6.7', _x: 1 }, '{"color":"Preto","ram":"6GB","bateria":"5000 mAh","tela":"6.9"}', { bateria: '' }]), { bateria: '5000 mAh' });
+  assert.deepEqual(fichaComum([]), {});
 });

@@ -1,3 +1,6 @@
+## v1.2.1312-descricao-ficha-celular — 2026-12-28 (API)
+- Descrição automática: o celular usa a ficha técnica que é igual em todas as variações (antes o texto saía sem ficha). Só API; site e n8n iguais.
+
 ## v1.2.1311-descricao-automatica — 2026-12-28 (API)
 - Produtos: a descrição curta ou do fornecedor se ajusta sozinha em todos os produtos ativos (kits montados das peças; o resto na fila da Débora). Só API; site e n8n iguais.
 
