@@ -1,3 +1,6 @@
+## v1.2.1313-variacao-atributo — 2026-12-28 (site)
+- Loja: a página do produto mostra as variações que mudam por conector, kit, tamanho, chip ou memória (antes só uma aparecia). Carrinho e pedido dizem qual foi escolhida. Só site; API e n8n iguais.
+
 ## v1.2.1312-descricao-ficha-celular — 2026-12-28 (API)
 - Descrição automática: o celular usa a ficha técnica que é igual em todas as variações (antes o texto saía sem ficha). Só API; site e n8n iguais.
 

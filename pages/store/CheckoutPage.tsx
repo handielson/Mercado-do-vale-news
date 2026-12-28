@@ -4,6 +4,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useCart } from '@/contexts/CartContext';
+import { cartVariationText } from './productVariantAttribute.js';
 import { createOrder, createGuestOrder } from '@/services/orderService';
 import { paymentIntegrationService } from '@/services/paymentIntegrationService';
 import type { PublicCheckoutPaymentIntegration } from '@/services/paymentIntegrationService';
@@ -229,7 +230,7 @@ export default function CheckoutPage() {
                 product_image_url: i.product.images?.[0] || undefined,
                 product_color: (i.comboSelections || [])
                     .map(selection => `${selection.label}: ${selection.option?.name || selection.option?.sku}`)
-                    .join(' | ') || i.product.specs?.color || i.product.specs?.Cor || undefined,
+                    .join(' | ') || i.product.specs?.color || i.product.specs?.Cor || cartVariationText(i.product) || undefined,
                 comboSelections: i.comboSelections,
                 quantity: i.quantity,
                 unit_price: i.unit_price,

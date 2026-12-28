@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1312-descricao-ficha-celular",
+  "version": "v1.2.1313-variacao-atributo",
   "date": "2026-12-28",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1312-descricao-ficha-celular",
-  "release_vps": "/var/www/mdv-site/releases/20261226-112500-v1305-orcamento-sem-sku",
+  "tag": "v1.2.1313-variacao-atributo",
+  "release_vps": "/var/www/mdv-site/releases/20261228-120500-v1313-variacao-atributo",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Descrição automática: o celular usa a ficha técnica que é igual em todas as variações (antes o texto saía sem ficha). Só API; site e n8n iguais.",
+  "summary": "Loja: a página do produto mostra as variações que mudam por conector, kit, tamanho, chip ou memória (antes sumiam). Carrinho e pedido dizem qual foi. Só site; API e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -121,7 +121,7 @@
     "status_agente_teste": "Primeiro Story real pelo agente (POCO do CCE): conferir com o dono que saiu no WhatsApp. WAHA de Status desvinculado em 21/12; container waha_status_canary e o vigia /root/mdv-ops/waha-vigia.py seguem ligados (Davi alerta \"WAHA fora\"): desligar depois do teste.",
     "peso_pelicula_bling": "O Bling ainda tem 300/215 g nas películas (peso padrão da caixa 14x20x7). O MdV já está certo; reimportar o cadastro do Bling traria o peso antigo."
   },
-  "site_source_base": "a6b1d18b",
+  "site_source_base": "58ba90d1",
   "changed_files": [
     "utils/catalogStorage.js",
     "contexts/CartContext.tsx",

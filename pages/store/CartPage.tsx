@@ -9,6 +9,7 @@ import {
 import { formatCurrency, calculateCartVolume } from '@/utils/saleCalculations';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { extractVariants } from '@/services/productVariants';
+import { cartVariationText } from './productVariantAttribute.js';
 import { QuoteModal } from '@/components/catalog/QuoteModal';
 import type { MixedPaymentState } from '@/components/catalog/MixedPaymentSimulator';
 import { MixedPaymentSimulator } from '@/components/catalog/MixedPaymentSimulator';
@@ -602,6 +603,11 @@ function CartPageContent() {
                                     {storage && (
                                         <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
                                             💾 {storage}
+                                        </span>
+                                    )}
+                                    {!item.product.catalog_quote_variants && cartVariationText(item.product) && (
+                                        <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                                            {cartVariationText(item.product)}
                                         </span>
                                     )}
                                     {sku && (

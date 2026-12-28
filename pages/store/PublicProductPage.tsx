@@ -42,6 +42,7 @@ import { resolveDisplayVideoUrl } from '@/utils/productVideoExistence.js';
 import { getPublicProductName } from './publicProductName.js';
 import { getCatalogTitle } from '../../services/catalogTitle.js';
 import { ProductConditionBadge, ProductConditionNote } from '../../components/catalog/ProductConditionBadge';
+import { labelProductVariants } from './productVariantAttribute.js';
 import { getPublicProductDisambiguatedRouteTarget, getPublicProductRouteTarget, getPublicProductVariantRouteTarget } from './productRouteTarget.js';
 import { buildCategoryBreadcrumb } from './categoryBreadcrumb.js';
 import { vpsClient } from '@/services/vpsClient';
@@ -881,22 +882,10 @@ export const PublicProductPage: React.FC = () => {
     });
     const variantPool = Array.from(variantsById.values());
 
-    variantPool.forEach(item => {
-        const labelPieces = [];
-        if (item.specs?.color) labelPieces.push(item.specs.color);
-        if (item.specs?.storage) labelPieces.push(item.specs.storage);
-        if (item.specs?.ram) labelPieces.push(`RAM ${item.specs.ram}`);
-
-        let itemLbl = labelPieces.join(' - ');
-        if (!itemLbl) {
-            if (item.name.includes(' - ')) {
-                itemLbl = item.name.split(' - ').pop()?.trim() || 'Padrão';
-            } else {
-                itemLbl = 'Padrão';
-            }
-        }
-        if (itemLbl.startsWith('-')) itemLbl = itemLbl.substring(1).trim();
-        (item as any)._displayLabel = itemLbl;
+    // pdp-variacao-atributo-v1: conector, kit, tamanho etc. também separam as variações.
+    labelProductVariants(variantPool).forEach(({ item, label, attribute }) => {
+        (item as any)._displayLabel = label;
+        (item as any)._variantAttribute = attribute;
     });
 
     const uniqueVariants: CatalogProduct[] = [];
@@ -908,7 +897,7 @@ export const PublicProductPage: React.FC = () => {
             uniqueVariants.push(item);
         }
     });
-    uniqueVariants.sort((a, b) => ((a as any)._displayLabel || '').localeCompare((b as any)._displayLabel || ''));
+    uniqueVariants.sort((a, b) => ((a as any)._displayLabel || '').localeCompare((b as any)._displayLabel || '', 'pt-BR', { numeric: true }));
 
     const isSellableCatalogProduct = (item: CatalogProduct): boolean => {
         if (item.track_inventory === false) return true;
@@ -1031,6 +1020,8 @@ export const PublicProductPage: React.FC = () => {
 
     const getVariantParts = (item: CatalogProduct) => {
         const displayLabel = String((item as any)._displayLabel || '');
+        const attribute = (item as any)._variantAttribute as { title: string; value: string } | null;
+        if (attribute) return { storage: attribute.title || 'Outras opções', ram: '', color: attribute.value };
         const storage = normalizeStorageLabel(
             readVariantSpec(item, ['storage', 'armazenamento', 'capacidade', 'memoria_interna']) ||
             getStorageFromLabel(displayLabel)
@@ -1067,7 +1058,7 @@ export const PublicProductPage: React.FC = () => {
                 memoryLabel,
                 ram: options[0]?.ram || '',
                 storage: options[0]?.storage || memoryLabel,
-                options: options.sort((a, b) => a.color.localeCompare(b.color)),
+                options: options.sort((a, b) => a.color.localeCompare(b.color, 'pt-BR', { numeric: true })),
                 showRam: ramCount > 1,
             };
         })
