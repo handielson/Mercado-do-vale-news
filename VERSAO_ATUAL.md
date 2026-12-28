@@ -1,3 +1,6 @@
+## v1.2.1316-fotos-sem-mistura — 2026-12-28 (site e API)
+- Loja: a foto de uma variação não aparece mais na outra. Sem foto própria, mostra só a capa do produto. A Vivi procura sozinha as variações com estoque e sem foto e separa pelo Canva. Site e API; n8n igual.
+
 ## v1.2.1315-fotos-por-variacao — 2026-12-28 (API)
 - Fotos do Canva: quando a cor não separa as variações (conector, kit, tamanho ou foto da família no meio), a IA da Vivi olha as fotos e cada variação fica só com as dela. Só API; site e n8n iguais.
 

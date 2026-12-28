@@ -1186,10 +1186,28 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
           catch (e) { feitos.push({ sku, erro: e.message, novo: true }); }
         }
       } catch (e) { logger.error?.(`[${MARK}] Vivi novos: ${e?.message || e}`); }
+      try { for (const x of await variacoesSemFoto()) feitos.push(x); } catch (e) { logger.error?.(`[${MARK}] fotos-sem-mistura: ${e?.message || e}`); }
       if (feitos.length) logger.info?.(`[${MARK}] Vivi: ${JSON.stringify(feitos)}`);
       return { feitos };
     } catch (e) { logger.error?.(`[${MARK}] Vivi vigia: ${e?.message || e}`); return { erro: e.message }; }
     finally { vigiando = false; }
+  }
+  // fotos-sem-mistura-v1 (dono, 28/12/2026: "isso está acontecendo direto"): a vigia só olhava produto dos últimos 3 dias; família antiga
+  // (LE-0239) ficava sem foto por variação para sempre. Variação ativa com estoque e sem foto própria → a Vivi separa de novo.
+  // Uma família por rodada; a mesma volta só depois de 7 dias (guardado em arquivo: reinício da API não repete). Design mudou = vigia normal.
+  const ARQ_SEM_FOTO = process.env.MDV_VIVI_SEM_FOTO || require('node:path').join(__dirname, '..', 'data', 'vivi-variacoes-sem-foto.json');
+  async function variacoesSemFoto() {
+    const fs = require('node:fs');
+    let ja = {}; try { ja = JSON.parse(fs.readFileSync(ARQ_SEM_FOTO, 'utf8')); } catch { ja = {}; }
+    const fam = await q(`SELECT p.id, p.sku, GROUP_CONCAT(f.sku ORDER BY f.sku) AS faltam FROM products p JOIN products f ON f.parent_id = p.id
+      WHERE p.status = 'active' AND p.sku IS NOT NULL AND p.sku <> '' AND f.status = 'active' AND f.stock_quantity > 0
+        AND COALESCE(JSON_LENGTH(f.images), 0) = 0 GROUP BY p.id, p.sku ORDER BY p.sku`, []);
+    const n = fam.find((x) => Date.now() - (Number(ja[x.id]?.em) || 0) > 7 * 24 * 60 * 60 * 1000);
+    if (!n) return [];
+    ja[n.id] = { sku: n.sku, em: Date.now(), faltam: n.faltam };
+    fs.mkdirSync(require('node:path').dirname(ARQ_SEM_FOTO), { recursive: true }); fs.writeFileSync(ARQ_SEM_FOTO, JSON.stringify(ja, null, 1));
+    try { const m = await midiaCanva({ productId: n.id, so: 'fotos' }); return [{ sku: n.sku, semFoto: n.faltam, fotos: m.fotos, variacoes: m.variacoes, aindaSem: m.variacoesSemFoto, duvida: m.variacoesDuvida }]; }
+    catch (e) { return [{ sku: n.sku, semFoto: n.faltam, erro: e.message }]; }
   }
   function register(fastify, { requireAdminBearerToken, getAuth } = {}) {
     if (!process.env.MDV_TESTE && !register.descricoes) { // descricao-auto-v1: kit que nasce é montado sozinho em até 15 min
@@ -1250,7 +1268,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/agent/monitor/video/canva', agente((req) => midiaCanva({ productId: (req.body || {}).productId, so: 'video' })));
   }
 
-  return { resolverProposta, painelProposta, naoPostarAdd, naoPostarLista, naoPostarRemover, filaMarketplaces, foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, midiaCanva, atualizarCanva, situacaoCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
+  return { resolverProposta, painelProposta, naoPostarAdd, naoPostarLista, naoPostarRemover, filaMarketplaces, foraDoMdv, buscar, concluir, gravarCusto, lotes, criarLote, reposicaoPrevia, reposicao, criarCategoriaBling, descricoesPendentes, gravarDescricao, rolo, trocarRolo, variacoesSemFoto, midiaCanva, atualizarCanva, situacaoCanva, statusProdutos, lojas, acaoProduto, passosDoProduto, videosPlataformas, enviarVideoPlataforma, montarDescricaoComposta, refazerKits, fotosDoKit, viviVigia, register };
 }
 
 // vivi-video-economico-v1: até 3 vantagens da descrição (lista depois de "Vantagens"/"Destaques"; senão as 3 primeiras da lista). Pura.

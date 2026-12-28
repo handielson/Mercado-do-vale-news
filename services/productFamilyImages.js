@@ -18,7 +18,21 @@ export function resolveProductFamilyImages(product, candidates = [], selectedVar
   let specs = product.specs;
   if (typeof specs === 'string') { try { specs = JSON.parse(specs); } catch { specs = {}; } }
   const ownImages = productImageList(product.images, product.image_url);
-  if (!parentFirst && selectedVariation && specs?._inherit_parent_images !== true && ownImages.length) return ownImages;
+  const inherits = specs?._inherit_parent_images === true;
+  if (!parentFirst && selectedVariation && !inherits && ownImages.length) return ownImages;
+  // fotos-sem-mistura-v1 (dono, 28/12/2026: "as fotos estão se misturando nas variações"): variação sem foto própria nunca mostra as fotos
+  // das irmãs. Vale a foto da mesma cor (outra memória); senão, só a capa do pai. Antes vinham todas as do pai (azul, branca, roxa na rosa).
+  if (!parentFirst && selectedVariation && !inherits && product.parent_id) {
+    const colorOf = item => {
+      let own = item.specs;
+      if (typeof own === 'string') { try { own = JSON.parse(own); } catch { own = {}; } }
+      return String(own?.color || own?.cor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+    };
+    const color = colorOf(product);
+    const sameColor = color && family.filter(item => item.id !== product.id && colorOf(item) === color)
+      .map(item => productImageList(item.images, item.image_url)).find(images => images.length);
+    return sameColor || parentImages.slice(0, 1);
+  }
   if (parentImages.length) return parentImages;
   if (selectedVariation && ownImages.length) return ownImages;
   // Stable legacy cover regardless of selected color, inventory order or price.

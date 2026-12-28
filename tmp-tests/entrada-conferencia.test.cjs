@@ -359,6 +359,26 @@ test('canva-olhar-v1: a cor não separou (CA39: conector) → a IA da Vivi olha 
   assert.ok(!ups.find((u) => u[2] === 'z')); assert.equal(JSON.parse(ups.find((u) => u[2] === 'pai')[0]).length, 15);
 });
 
+test('fotos-sem-mistura-v1: a vigia pega família antiga com variação sem foto, uma por rodada, e não repete por 7 dias nem com reinício', async () => {
+  const fs = require('node:fs'); const arq = require('node:path').join(require('node:os').tmpdir(), `vivi-sem-foto-${process.pid}.json`);
+  process.env.MDV_VIVI_SEM_FOTO = arq; let sqlFam = ''; const pedidos = [];
+  const pool = { async query(sql, p = []) {
+    if (/GROUP_CONCAT\(f\.sku/.test(sql)) { sqlFam = sql; return [[{ id: 'a', sku: 'LE-0239', faltam: 'LE-0239ROS' }, { id: 'b', sku: 'CA39', faltam: 'CA39-2,CA39-3' }]]; }
+    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: p[0], sku: p[0], images: '[]', video_url: null }]];
+    if (/FROM products WHERE parent_id = \?/.test(sql)) return [[]];
+    throw new Error(`sql? ${sql.slice(0, 60)}`);
+  } };
+  const fetchFn = async (url, o = {}) => { if (url.endsWith('/api/vivi/midia')) { pedidos.push(JSON.parse(o.body).sku); return { ok: true, json: async () => ({ achou: false, fotos: [], video: null }) }; } throw new Error(`url? ${url}`); };
+  const nova = () => createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, fetchFn });
+  try {
+    assert.equal((await nova().variacoesSemFoto())[0].sku, 'LE-0239'); assert.equal((await nova().variacoesSemFoto())[0].sku, 'CA39');
+    assert.deepEqual(await nova().variacoesSemFoto(), []); assert.deepEqual(pedidos, ['a', 'b']);
+    assert.match(sqlFam, /stock_quantity > 0/); assert.match(sqlFam, /JSON_LENGTH\(f\.images\), 0\) = 0/); assert.doesNotMatch(sqlFam, /INTERVAL 3 DAY/);
+    const src = fs.readFileSync(require.resolve('../services/entradaConferenciaServer.cjs'), 'utf8');
+    assert.match(src, /await variacoesSemFoto\(\)\) feitos\.push/, 'a vigia chama');
+  } finally { fs.rmSync(arq, { force: true }); delete process.env.MDV_VIVI_SEM_FOTO; }
+});
+
 test('canva-variacoes-v1: a vigia confere de hora em hora os produtos novos sem fotos do Canva', () => {
   const fs = require('node:fs'); const src = fs.readFileSync(require.resolve('../services/entradaConferenciaServer.cjs'), 'utf8');
   assert.match(src, /INTERVAL 3 DAY/); assert.match(src, /55 \* 60 \* 1000/); assert.match(src, /feitosNovos >= 5/);

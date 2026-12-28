@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1315-fotos-por-variacao",
+  "version": "v1.2.1316-fotos-sem-mistura",
   "date": "2026-12-28",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1315-fotos-por-variacao",
-  "release_vps": "/var/www/mdv-site/releases/20261228-122500-v1314-link-variacao",
+  "tag": "v1.2.1316-fotos-sem-mistura",
+  "release_vps": "/var/www/mdv-site/releases/20261228-130500-v1316-fotos-sem-mistura",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Fotos do Canva: quando a cor não separa as variações (conector, kit, tamanho ou foto da família no meio), a IA da Vivi olha as fotos e cada variação fica só com as dela. Só API; site e n8n iguais.",
+  "summary": "Loja: a foto de uma variação não aparece mais na outra. Sem foto própria, mostra só a capa do produto. A Vivi procura sozinha as variações com estoque e sem foto e separa pelo Canva. Site e API; n8n igual.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -121,7 +121,7 @@
     "status_agente_teste": "Primeiro Story real pelo agente (POCO do CCE): conferir com o dono que saiu no WhatsApp. WAHA de Status desvinculado em 21/12; container waha_status_canary e o vigia /root/mdv-ops/waha-vigia.py seguem ligados (Davi alerta \"WAHA fora\"): desligar depois do teste.",
     "peso_pelicula_bling": "O Bling ainda tem 300/215 g nas películas (peso padrão da caixa 14x20x7). O MdV já está certo; reimportar o cadastro do Bling traria o peso antigo."
   },
-  "site_source_base": "8eec7f50",
+  "site_source_base": "0f4ad65e",
   "changed_files": [
     "utils/catalogStorage.js",
     "contexts/CartContext.tsx",

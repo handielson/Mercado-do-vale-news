@@ -141,7 +141,8 @@ test('famílias antigas usam primeira foto disponível de forma estável, sem cr
   assert.deepEqual(resolveProductFamilyImages(blank, [foreign, blue, red]), ['red.jpg']);
   assert.deepEqual(resolveProductFamilyImages(blue, [red, blank]), ['red.jpg']);
   assert.deepEqual(resolveProductFamilyImages(blue, [red, blank], true), ['blue.jpg']);
-  assert.deepEqual(resolveProductFamilyImages(blank, [foreign, blue, red], true), ['red.jpg']);
+  // fotos-sem-mistura-v1 (28/12/2026): variação escolhida sem foto própria não usa mais a foto da irmã
+  assert.deepEqual(resolveProductFamilyImages(blank, [foreign, blue, red], true), []);
   assert.deepEqual(resolveProductFamilyImages(blank, [foreign]), []);
 });
 
