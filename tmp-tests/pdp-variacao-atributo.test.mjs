@@ -34,4 +34,5 @@ assert.match(read('PublicProductPage.tsx'), /labelProductVariants\(/);
 assert.match(read('PublicProductPage.tsx'), /_variantAttribute/);
 assert.match(read('CartPage.tsx'), /cartVariationText\(item\.product\)/);
 assert.match(read('CheckoutPage.tsx'), /cartVariationText\(i\.product\)/);
+assert.match(read('PublicProductPage.tsx'), /canonicalRouteTarget !== slug && !isVariationLink/, 'o link da variação não perde o final');
 console.log('ok pdp-variacao-atributo');

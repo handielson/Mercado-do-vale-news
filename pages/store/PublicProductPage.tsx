@@ -419,7 +419,9 @@ export const PublicProductPage: React.FC = () => {
                 const canonicalRouteTarget = isUuid
                     ? getPublicProductDisambiguatedRouteTarget(data)
                     : getPublicProductRouteTarget(data);
-                if (canonicalRouteTarget && canonicalRouteTarget !== slug) {
+                // pdp-variacao-link-v1: o link da variação (final com a cor ou o SKU) fica como está; sem o final, recarregar abria outra variação.
+                const isVariationLink = slug.toLowerCase() === getPublicProductDisambiguatedRouteTarget(data).toLowerCase();
+                if (canonicalRouteTarget && canonicalRouteTarget !== slug && !isVariationLink) {
                     window.history.replaceState(null, '', `/produto/${encodeURIComponent(canonicalRouteTarget)}`);
                 }
 

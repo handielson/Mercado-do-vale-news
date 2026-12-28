@@ -1,3 +1,6 @@
+## v1.2.1314-link-variacao — 2026-12-28 (site)
+- Loja: o link de uma variação continua nela ao abrir ou recarregar a página (antes voltava para o link da família e abria outra). Só site; API e n8n iguais.
+
 ## v1.2.1313-variacao-atributo — 2026-12-28 (site)
 - Loja: a página do produto mostra as variações que mudam por conector, kit, tamanho, chip ou memória (antes só uma aparecia). Carrinho e pedido dizem qual foi escolhida. Só site; API e n8n iguais.
 
