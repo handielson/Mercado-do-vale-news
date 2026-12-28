@@ -574,11 +574,17 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       if (m.variacoes?.duvida && filhos.length && porPagina.length > 1 && porPagina.every(Boolean)) {
         try {
           const s = await fetchFn(`${PAINEL()}/api/vivi/separar`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sku: p.sku, design: out.design, fotos: porPagina, filhos: filhos.map((f) => ({ sku: f.sku, rotulo: f.rotulo })) }), signal: AbortSignal.timeout(150000) });
+            body: JSON.stringify({ sku: p.sku, design: out.design, fotos: porPagina, filhos: filhos.map((f) => ({ sku: f.sku, rotulo: f.rotulo })), temReserva: !!m.variacoes.porCor }), signal: AbortSignal.timeout(150000) });
           const d = await s.json().catch(() => ({}));
           if (s.ok && d?.porFilho && typeof d.porFilho === 'object') { pfVar = d.porFilho; if (d.faltam?.length) out.variacoesSemFoto = d.faltam.map(String).slice(0, 30); }
           else m.variacoes.duvida = d?.duvida || d?.erro || m.variacoes.duvida;
         } catch (e) { logger.error?.(`[${MARK}] canva-olhar ${p.sku}: ${e.message}`); }
+      }
+      // canva-olhar-v2: a IA olha sempre; se ela falhar ou deixar variação sem foto, vale o que a cor separou (reserva do painel)
+      const porCor = m.variacoes?.porCor && typeof m.variacoes.porCor === 'object' ? m.variacoes.porCor : null;
+      if (porCor) {
+        pfVar = { ...porCor, ...(pfVar || {}) }; m.variacoes.duvida = null;
+        if (out.variacoesSemFoto) { out.variacoesSemFoto = out.variacoesSemFoto.filter((x) => !porCor[x]); if (!out.variacoesSemFoto.length) delete out.variacoesSemFoto; }
       }
       const pf = pfVar;
       if (pf && filhos.length) {

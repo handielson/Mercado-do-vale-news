@@ -359,6 +359,31 @@ test('canva-olhar-v1: a cor não separou (CA39: conector) → a IA da Vivi olha 
   assert.ok(!ups.find((u) => u[2] === 'z')); assert.equal(JSON.parse(ups.find((u) => u[2] === 'pai')[0]).length, 15);
 });
 
+test('canva-olhar-v2: a IA manda; a cor é só reserva (IA fora do ar ou variação que ela não achou)', async () => {
+  const roda = async (separar) => {
+    const ups = [];
+    const pool = { async query(sql, p = []) {
+      if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'LE', images: '[]', video_url: null }]];
+      if (/FROM products WHERE parent_id = \?/.test(sql)) return [[{ id: 'b', sku: 'BR', cor: 'Branco', specs: { color: 'Branco' } }, { id: 'p', sku: 'PRE', cor: 'Preto', specs: { color: 'Preto' } }]];
+      if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
+      if (/product_combos|kit/i.test(sql)) return [[]];
+      throw new Error(`sql? ${sql.slice(0, 60)}`);
+    } };
+    const fetchFn = async (url, o = {}) => {
+      if (url.endsWith('/api/vivi/midia')) return { ok: true, json: async () => ({ achou: true, fotos: [1, 2, 3, 4, 5].map((n) => `https://export-download.canva.com/p${n}.png`), video: null, variacoes: { duvida: 'a IA vai olhar as fotos', porCor: { BR: [1], PRE: [3] } } }) };
+      if (url.endsWith('/api/vivi/separar')) { assert.equal(JSON.parse(o.body).temReserva, true); return separar(); }
+      if (url.startsWith('https://export-download.canva.com/')) return { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer };
+      if (url.includes('/upload-image')) return { ok: true, json: async () => ({ url: `https://img/${o.body.get('file').name.match(/(\d+)/)[1]}.png` }) };
+      throw new Error(`url? ${url}`);
+    };
+    const r = await createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, fetchFn }).midiaCanva({ productId: 'pai', so: 'fotos' });
+    return { r, n: (id) => JSON.parse(ups.find((u) => u[2] === id)[0]).length };
+  };
+  const ok = await roda(() => ({ ok: true, json: async () => ({ porFilho: { BR: [1, 2], PRE: [3, 4] }, faltam: [] }) })); assert.equal(ok.n('b'), 2); assert.equal(ok.n('p'), 2);
+  const fora = await roda(() => { throw new Error('fora do ar'); }); assert.equal(fora.n('b'), 1); assert.equal(fora.n('p'), 1); assert.ok(!fora.r.variacoesDuvida);
+  const meia = await roda(() => ({ ok: true, json: async () => ({ porFilho: { BR: [1, 2] }, faltam: ['PRE'] }) })); assert.equal(meia.n('b'), 2); assert.equal(meia.n('p'), 1); assert.ok(!meia.r.variacoesSemFoto);
+});
+
 test('fotos-sem-mistura-v1: a vigia pega família antiga com variação sem foto, uma por rodada, e não repete por 7 dias nem com reinício', async () => {
   const fs = require('node:fs'); const arq = require('node:path').join(require('node:os').tmpdir(), `vivi-sem-foto-${process.pid}.json`);
   process.env.MDV_VIVI_SEM_FOTO = arq; let sqlFam = ''; const pedidos = [];

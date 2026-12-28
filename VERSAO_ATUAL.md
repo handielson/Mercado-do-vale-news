@@ -1,3 +1,6 @@
+## v1.2.1317-ia-olha-sempre — 2026-12-28 (API)
+- Fotos do Canva: a IA da Vivi olha as fotos em toda importação e a cor fica só como reserva (a cor perdia fotos com fundo de madeira). Bloco duplicado no Canva sem trocar as fotos vira aviso com as páginas. Só API; site e n8n iguais.
+
 ## v1.2.1316-fotos-sem-mistura — 2026-12-28 (site e API)
 - Loja: a foto de uma variação não aparece mais na outra. Sem foto própria, mostra só a capa do produto. A Vivi procura sozinha as variações com estoque e sem foto e separa pelo Canva. Site e API; n8n igual.
 

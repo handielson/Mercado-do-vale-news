@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1316-fotos-sem-mistura",
+  "version": "v1.2.1317-ia-olha-sempre",
   "date": "2026-12-28",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1316-fotos-sem-mistura",
+  "tag": "v1.2.1317-ia-olha-sempre",
   "release_vps": "/var/www/mdv-site/releases/20261228-130500-v1316-fotos-sem-mistura",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Loja: a foto de uma variação não aparece mais na outra. Sem foto própria, mostra só a capa do produto. A Vivi procura sozinha as variações com estoque e sem foto e separa pelo Canva. Site e API; n8n igual.",
+  "summary": "Fotos do Canva: a IA da Vivi olha as fotos em toda importação e a cor fica só como reserva (a cor perdia fotos com fundo de madeira). Bloco duplicado no Canva sem trocar as fotos vira aviso com as páginas. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
