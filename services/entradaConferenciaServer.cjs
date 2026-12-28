@@ -514,6 +514,18 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   // O vídeo novo grava o link no cadastro (video_url) quando ele está vazio, para o card, o site e os marketplaces verem.
   // card-canva-v1: um por vez em cada produto (a vigia e o botão do card ao mesmo tempo misturariam os números das fotos).
   // b.trocarVideo = o vídeo do Canva entra no lugar do que está no cadastro (só o botão do card manda isso).
+  // canva-olhar-v1 (28/12/2026, dono: "as fotos estão se misturando nas variações?"): o que muda na variação, para a IA da Vivi reconhecer na foto.
+  // Cor primeiro; sem cor (CA39 muda no conector), o atributo do cadastro. Mesma lista de pages/store/productVariantAttribute.js.
+  const ATRIBUTOS_VARIACAO = ['conector', 'kit', 'size', 'tamanho', 'comprimento', 'medida', 'chip', 'operadora', 'memoria', 'capacity', 'capacidade', 'mah', 'voltagem', 'tensao', 'potencia', 'aro'];
+  function rotuloVariacao(specs) {
+    let o = specs; if (typeof o === 'string') { try { o = JSON.parse(o); } catch { o = {}; } }
+    const vals = Object.entries(o && typeof o === 'object' ? o : {}).map(([k, v]) => [String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), v])
+      .filter(([, v]) => (typeof v === 'string' && v.trim()) || typeof v === 'number');
+    const cor = vals.find(([k]) => k === 'color' || k === 'cor');
+    const partes = cor ? [`cor: ${String(cor[1]).trim()}`] : [];
+    for (const a of ATRIBUTOS_VARIACAO) { const v = vals.find(([k]) => k === a); if (v) partes.push(`${a}: ${String(v[1]).trim()}`); }
+    return partes.join(', ').slice(0, 80);
+  }
   const midiaEmCurso = new Set();
   async function midiaCanva(b = {}) {
     const id = txt(b.productId, 36);
@@ -531,19 +543,19 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     let filhos = [];
     if (so !== 'video') {
       try {
-        filhos = (await q("SELECT id, sku, JSON_UNQUOTE(JSON_EXTRACT(specs, '$.color')) AS cor FROM products WHERE parent_id = ? AND status = 'active'", [productId]))
-          .filter((f) => f.sku).map((f) => ({ id: String(f.id), sku: String(f.sku), cor: f.cor && f.cor !== 'null' ? String(f.cor) : '' }));
+        filhos = (await q("SELECT id, sku, JSON_UNQUOTE(JSON_EXTRACT(specs, '$.color')) AS cor, specs FROM products WHERE parent_id = ? AND status = 'active'", [productId]))
+          .filter((f) => f.sku).map((f) => ({ id: String(f.id), sku: String(f.sku), cor: f.cor && f.cor !== 'null' ? String(f.cor) : '', rotulo: rotuloVariacao(f.specs) }));
       } catch { filhos = []; }
     }
     const r = await fetchFn(`${PAINEL()}/api/vivi/midia`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sku: p.sku, ...(filhos.length ? { filhos: filhos.map((f) => ({ sku: f.sku, cor: f.cor })) } : {}) }), signal: AbortSignal.timeout(170000) });
+      body: JSON.stringify({ sku: p.sku, ...(filhos.length ? { filhos: filhos.map((f) => ({ sku: f.sku, cor: f.cor })), separaDepois: true } : {}) }), signal: AbortSignal.timeout(170000) });
     const m = await r.json().catch(() => ({}));
     if (!r.ok) throw fail(`Canva: ${m?.erro || r.status}`, 502);
     const out = { sku: p.sku, design: m.designFoto?.titulo || null, fotos: 0, video: m.designVideo ? 'enviando' : 'nao-encontrado', videoDesign: m.designVideo?.titulo || null };
     // canva-variacoes-v1: o pai fica com até 15; páginas de variação depois da 15ª também sobem (KA-611: 17 páginas, cinza nas 14-17), até 40
-    const pfVar = m.variacoes?.porFilho && typeof m.variacoes.porFilho === 'object' ? m.variacoes.porFilho : null;
+    let pfVar = m.variacoes?.porFilho && typeof m.variacoes.porFilho === 'object' ? m.variacoes.porFilho : null;
     const ultimaVar = pfVar ? Math.max(-1, ...Object.values(pfVar).flat().map(Number).filter((n) => Number.isInteger(n) && n >= 0)) : -1;
-    const fotos = so === 'video' ? [] : Array.isArray(m.fotos) ? m.fotos.slice(0, Math.min(40, Math.max(15, ultimaVar + 1))) : [];
+    const fotos = so === 'video' ? [] : Array.isArray(m.fotos) ? m.fotos.slice(0, Math.min(40, m.variacoes?.duvida && filhos.length ? 40 : Math.max(15, ultimaVar + 1))) : [];
     if (fotos.length) {
       const urls = []; const porPagina = [];
       for (let i = 0; i < fotos.length; i++) {
@@ -558,6 +570,16 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         try { await refazerKits({ productId }); } catch {}
       }
       // canva-variacoes-v1: cada variação fica com as páginas dela (a 1ª = principal); a página 1 do design é só do pai
+      // canva-olhar-v1: a cor não separou (conector, kit, foto da família no meio): a IA da Vivi olha as fotos já guardadas. Falhou = fica como antes.
+      if (m.variacoes?.duvida && filhos.length && porPagina.length > 1 && porPagina.every(Boolean)) {
+        try {
+          const s = await fetchFn(`${PAINEL()}/api/vivi/separar`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sku: p.sku, design: out.design, fotos: porPagina, filhos: filhos.map((f) => ({ sku: f.sku, rotulo: f.rotulo })) }), signal: AbortSignal.timeout(150000) });
+          const d = await s.json().catch(() => ({}));
+          if (s.ok && d?.porFilho && typeof d.porFilho === 'object') { pfVar = d.porFilho; if (d.faltam?.length) out.variacoesSemFoto = d.faltam.map(String).slice(0, 30); }
+          else m.variacoes.duvida = d?.duvida || d?.erro || m.variacoes.duvida;
+        } catch (e) { logger.error?.(`[${MARK}] canva-olhar ${p.sku}: ${e.message}`); }
+      }
       const pf = pfVar;
       if (pf && filhos.length) {
         out.variacoes = {};

@@ -1,3 +1,6 @@
+## v1.2.1315-fotos-por-variacao — 2026-12-28 (API)
+- Fotos do Canva: quando a cor não separa as variações (conector, kit, tamanho ou foto da família no meio), a IA da Vivi olha as fotos e cada variação fica só com as dela. Só API; site e n8n iguais.
+
 ## v1.2.1314-link-variacao — 2026-12-28 (site)
 - Loja: o link de uma variação continua nela ao abrir ou recarregar a página (antes voltava para o link da família e abria outra). Só site; API e n8n iguais.
 

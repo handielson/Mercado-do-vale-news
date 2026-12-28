@@ -333,6 +333,32 @@ test('canva-variacoes-v1: dúvida da Vivi não mexe nas variações e volta no r
   assert.equal(ups.length, 1, 'só o pai');
 });
 
+test('canva-olhar-v1: a cor não separou (CA39: conector) → a IA da Vivi olha as fotos e cada variação fica só com as dela', async () => {
+  const ups = []; let midia = null; let separar = null;
+  const pool = { async query(sql, p = []) {
+    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'CA39', images: '[]', video_url: null }]];
+    if (/FROM products WHERE parent_id = \?/.test(sql)) return [[{ id: 'l', sku: 'CA39-2', cor: null, specs: '{"Conector":"Lightning","bateria":"x"}' }, { id: 'c', sku: 'CA39-3', cor: null, specs: { conector: 'Tipo-C' } }, { id: 'z', sku: 'CA39-9', cor: 'Preto', specs: { color: 'Preto', mah: 2300 } }]];
+    if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
+    if (/product_combos|kit/i.test(sql)) return [[]];
+    throw new Error(`sql? ${sql.slice(0, 60)}`);
+  } };
+  const fetchFn = async (url, o = {}) => {
+    if (url.endsWith('/api/vivi/midia')) { midia = JSON.parse(o.body); return { ok: true, json: async () => ({ achou: true, fotos: Array.from({ length: 20 }, (_, n) => `https://export-download.canva.com/p${n + 1}.png`), video: null, designFoto: { titulo: 'CA39' }, variacoes: { duvida: 'cor que não sei ver' } }) }; }
+    if (url.endsWith('/api/vivi/separar')) { separar = JSON.parse(o.body); return { ok: true, json: async () => ({ porFilho: { 'CA39-2': [17, 18, 19], 'CA39-3': [1, 2] }, faltam: ['CA39-9'] }) }; }
+    if (url.startsWith('https://export-download.canva.com/')) return { ok: true, arrayBuffer: async () => new Uint8Array([1]).buffer };
+    if (url.includes('/upload-image')) { const n = Number(o.body.get('file').name.match(/(\d+)/)[1]); return { ok: true, json: async () => ({ url: `https://img/${n}.png` }) }; }
+    throw new Error(`url? ${url}`);
+  };
+  const api = createEntradaConferencia({ pool, bling: { get() {}, put() {} }, manualCost: {}, logger: { error() {} }, fetchFn });
+  const r = await api.midiaCanva({ productId: 'pai', so: 'fotos' });
+  assert.equal(midia.separaDepois, true, 'a Vivi não avisa o dono antes de a IA olhar');
+  assert.deepEqual(separar.filhos, [{ sku: 'CA39-2', rotulo: 'conector: Lightning' }, { sku: 'CA39-3', rotulo: 'conector: Tipo-C' }, { sku: 'CA39-9', rotulo: 'cor: Preto, mah: 2300' }]);
+  assert.equal(separar.fotos.length, 20, 'na dúvida sobem todas as páginas, não só 15');
+  assert.deepEqual(r.variacoes, { 'CA39-2': 3, 'CA39-3': 2 }); assert.deepEqual(r.variacoesSemFoto, ['CA39-9']);
+  assert.deepEqual(JSON.parse(ups.find((u) => u[2] === 'l')[0]), ['https://img/18.png', 'https://img/19.png', 'https://img/20.png']);
+  assert.ok(!ups.find((u) => u[2] === 'z')); assert.equal(JSON.parse(ups.find((u) => u[2] === 'pai')[0]).length, 15);
+});
+
 test('canva-variacoes-v1: a vigia confere de hora em hora os produtos novos sem fotos do Canva', () => {
   const fs = require('node:fs'); const src = fs.readFileSync(require.resolve('../services/entradaConferenciaServer.cjs'), 'utf8');
   assert.match(src, /INTERVAL 3 DAY/); assert.match(src, /55 \* 60 \* 1000/); assert.match(src, /feitosNovos >= 5/);

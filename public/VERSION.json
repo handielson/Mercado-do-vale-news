@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1314-link-variacao",
+  "version": "v1.2.1315-fotos-por-variacao",
   "date": "2026-12-28",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1314-link-variacao",
+  "tag": "v1.2.1315-fotos-por-variacao",
   "release_vps": "/var/www/mdv-site/releases/20261228-122500-v1314-link-variacao",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Loja: o link de uma variação continua nela ao abrir ou recarregar a página (antes voltava para o link da família). Só site; API e n8n iguais.",
+  "summary": "Fotos do Canva: quando a cor não separa as variações (conector, kit, tamanho ou foto da família no meio), a IA da Vivi olha as fotos e cada variação fica só com as dela. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
