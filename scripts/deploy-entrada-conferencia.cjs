@@ -22,7 +22,7 @@ require('./services/entradaConferenciaServer.cjs').createEntradaConferencia({ po
   ${BLING_PUT}
   ${BLING_POST}
 } }).register(fastify, { requireAdminBearerToken, getAuth: getVpsBearerAuthContext });`;
-const MODULES = ['services/entradaConferenciaServer.cjs'];
+const MODULES = ['services/descricaoAuto.cjs', 'services/entradaConferenciaServer.cjs']; // descricao-auto-v1
 
 function patch(source) {
   const s = String(source).replace(/\r\n/g, '\n');

@@ -1,3 +1,6 @@
+## v1.2.1311-descricao-automatica — 2026-12-28 (API)
+- Produtos: a descrição curta ou do fornecedor se ajusta sozinha em todos os produtos ativos (kits montados das peças; o resto na fila da Débora). Só API; site e n8n iguais.
+
 ## v1.2.1310-kit-custo-pecas — 2026-12-27 (API)
 - Kits: o custo passa a ser sempre a soma das peças (custo × quantidade) e acompanha sozinho quando o custo da peça muda. Só API; site e n8n iguais.
 
