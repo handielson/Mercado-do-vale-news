@@ -1,3 +1,6 @@
+## v1.2.1327-tv-video-leve — 2026-12-30 (API)
+- TV da loja: vídeo grande demais para o chip da TV (720x1280) ganha sozinho uma cópia leve só para ela; o vídeo do cadastro não muda. Só API; site e n8n iguais.
+
 ## v1.2.1326-tv-clima — 2026-12-30 (site e API)
 - TV da loja: cards com a temperatura e a sensação térmica de Petrolina e Juazeiro no canto superior esquerdo; o vídeo de um aparelho só abre depois que a TV solta o anterior (antes o programa de vídeo da TV quebrava na troca). Site e API; n8n igual.
 

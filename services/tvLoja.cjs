@@ -277,11 +277,47 @@ function createTvLoja(deps) {
     cache = null; // a TV pega na próxima leitura do catálogo
     return v;
   }
+  // tv-video-leve-v1 (30/12/2026): o chip da TV não aceita vídeo de 720×1280; ele cai no decodificador reserva, que quebra ao fechar.
+  // O servidor da loja (tv-videos.mjs) confere cada vídeo da TV e manda uma cópia de até 864 px a 30 quadros só para ela; o vídeo do
+  // cadastro não muda. tv_loja_config 'videos-tv' = { linkOriginal: { assinatura, url } } (url vazio = o original já serve).
+  async function lerVideosTv() {
+    await ensureProg();
+    const [[r]] = await pool.query("SELECT v FROM tv_loja_config WHERE k = 'videos-tv'");
+    const v = json(r?.v); return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  }
+  const originaisDe = (c) => [...new Set(c.marcas.flatMap((b) => b.modelos.map((m) => m.video)).filter(Boolean))];
+  async function listarVideosTv() {
+    const [c, feitos] = [await catalogo(), await lerVideosTv()];
+    return { videos: originaisDe(c).map((original) => ({ original, assinatura: feitos[original]?.assinatura || '', url: feitos[original]?.url || '' })) };
+  }
+  async function salvarVideoTv(b = {}) {
+    const original = String(b.original || ''); const assinatura = String(b.assinatura || '').slice(0, 120);
+    const atuais = originaisDe(await catalogo());
+    if (!assinatura || !atuais.includes(original)) throw Object.assign(new Error('vídeo fora da TV'), { statusCode: 404 });
+    let url = '';
+    if (b.mp4) {
+      const buf = Buffer.from(String(b.mp4), 'base64');
+      if (buf.length < 10000 || buf.length > 40e6 || buf.toString('latin1', 4, 8) !== 'ftyp') throw Object.assign(new Error('vídeo inválido (MP4 de até 40 MB)'), { statusCode: 400 });
+      const fs = require('node:fs'); const pth = require('node:path');
+      const dir = pth.join(deps.uploadsDir || pth.join(__dirname, '..', 'uploads'), 'tv-videos');
+      const nome = `${crypto.createHash('sha256').update(buf).digest('hex').slice(0, 20)}.mp4`;
+      fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(pth.join(dir, nome), buf);
+      url = `${process.env.API_BASE_URL || 'https://api.xiaomipetrolina.com.br'}/images/tv-videos/${nome}`;
+    }
+    const mapa = await lerVideosTv(); mapa[original] = { assinatura, url };
+    for (const k of Object.keys(mapa)) if (!atuais.includes(k)) delete mapa[k]; // aparelho saiu da TV
+    await pool.query("INSERT INTO tv_loja_config (k, v) VALUES ('videos-tv', ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [JSON.stringify(mapa)]);
+    return { ok: true, url };
+  }
+  /** Troca o vídeo do aparelho pela cópia leve, quando existe. Pura. */
+  const comVideoLeve = (marcas, mapa) => marcas.map((b) => ({ ...b, modelos: b.modelos.map((m) => (m.video && mapa[m.video]?.url ? { ...m, video: mapa[m.video].url } : m)) }));
+
   async function catalogoComProg() {
     const c = await catalogo();
     let programacao = { ...PADRAO_PROG };
     try { programacao = await lerProg(); } catch { /* sem a tabela: padrão */ }
-    return { ...c, marcas: aplicarCorFoto(c.marcas, programacao.corFoto), programacao, campos: CAMPOS_FICHA, clima: clima.ler() }; // clima-tv-v1
+    let leves = {}; try { leves = await lerVideosTv(); } catch { /* sem a tabela: vídeo original */ }
+    return { ...c, marcas: comVideoLeve(aplicarCorFoto(c.marcas, programacao.corFoto), leves), programacao, campos: CAMPOS_FICHA, clima: clima.ler() }; // clima-tv-v1
   }
 
   /** tv-loja-v13: grava o blueprint (JPEG da ficha) no modelo. Só aceita o hash que o catálogo calcula agora. */
@@ -306,7 +342,7 @@ function createTvLoja(deps) {
     return { ok: true, url };
   }
 
-  return { catalogo, catalogoComProg, lerEstado, mostrar, lerProg, salvarProg, salvarBlueprint };
+  return { catalogo, catalogoComProg, lerEstado, mostrar, lerProg, salvarProg, salvarBlueprint, listarVideosTv, salvarVideoTv };
 }
 
 const IP = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
@@ -397,6 +433,8 @@ function registerTvLojaRoutes(fastify, deps) {
   fastify.post('/agent/monitor/tv/status', monitor(cad.status));
   fastify.post('/agent/monitor/tv/codigo', monitor(cad.codigo));
   fastify.post('/agent/monitor/tv/blueprint', monitor((b) => tv.salvarBlueprint(b))); // tv-loja-v13
+  fastify.get('/agent/monitor/tv/videos', monitor(() => tv.listarVideosTv(), 'q')); // tv-video-leve-v1
+  fastify.post('/agent/monitor/tv/video', monitor((b) => tv.salvarVideoTv(b)));
   return tv;
 }
 

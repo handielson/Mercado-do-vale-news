@@ -39,3 +39,22 @@ test('página: vídeo só pelo VideoTv (solta o anterior antes de abrir); clima 
   assert.match(s, /removeAttribute\('src'\); v\.load\(\)/);
   assert.match(s, /cat=\{cat\} semClima/);
 });
+test('tv-video-leve-v1: a TV recebe a cópia leve; vídeo do cadastro não muda; fora da TV e arquivo ruim são recusados', async () => {
+  const os = require('node:os'); const path = require('node:path'); const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tvv-'));
+  const O = 'https://v/a.mp4'; const banco = {};
+  const pool = { query: async (sql, p) => { if (/^INSERT/.test(sql)) { banco['videos-tv'] = p[0]; return [{}]; } if (/videos-tv/.test(sql)) return [banco['videos-tv'] ? [{ v: banco['videos-tv'] }] : []]; return [[]]; } };
+  const cat = { marcas: [{ marca: 'X', modelos: [{ id: '1', video: O, variacoes: [] }, { id: '2', video: '', variacoes: [] }] }] };
+  const tv = createTvLoja({ pool, uploadsDir: dir, gerarCatalogo: async () => cat, clima: { ler: () => [] } });
+  assert.deepEqual((await tv.listarVideosTv()).videos, [{ original: O, assinatura: '', url: '' }]);
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(12000)]);
+  await assert.rejects(tv.salvarVideoTv({ original: 'https://v/outro.mp4', assinatura: 'e', mp4: mp4.toString('base64') }), /fora da TV/);
+  await assert.rejects(tv.salvarVideoTv({ original: O, assinatura: 'e', mp4: Buffer.alloc(12000).toString('base64') }), /inválido/);
+  await tv.salvarVideoTv({ original: O, assinatura: 'e' });
+  assert.equal((await tv.catalogoComProg()).marcas[0].modelos[0].video, O); // original já serve
+  const r = await tv.salvarVideoTv({ original: O, assinatura: 'e2', mp4: mp4.toString('base64') });
+  assert.equal((await tv.catalogoComProg()).marcas[0].modelos[0].video, r.url);
+  assert.equal(cat.marcas[0].modelos[0].video, O);
+  assert.equal((await tv.listarVideosTv()).videos[0].assinatura, 'e2');
+  assert.equal(fs.readdirSync(path.join(dir, 'tv-videos')).length, 1);
+  fs.rmSync(dir, { recursive: true });
+});

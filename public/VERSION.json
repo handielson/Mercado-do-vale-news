@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1326-tv-clima",
+  "version": "v1.2.1327-tv-video-leve",
   "date": "2026-12-30",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1326-tv-clima",
+  "tag": "v1.2.1327-tv-video-leve",
   "release_vps": "/var/www/mdv-site/releases/20261230-151500-v1326-tv-clima",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "TV da loja: cards com a temperatura e a sensação térmica de Petrolina e Juazeiro no canto superior esquerdo; o vídeo de um aparelho só abre depois que a TV solta o anterior (antes o programa de vídeo da TV quebrava na troca). Site e API; n8n igual.",
+  "summary": "TV da loja: vídeo grande demais para o chip da TV (720x1280) ganha sozinho uma cópia leve só para ela; o vídeo do cadastro não muda. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
