@@ -1,3 +1,6 @@
+## v1.2.1322-bot-marca-completa — 2026-12-30 (n8n)
+- Robô (WhatsApp, Messenger e Instagram): perguntou só da marca, recebe todos os aparelhos dela em estoque (antes no máximo 6) e o aviso das outras marcas. Xiaomi, Redmi e POCO/Pocophone andam sempre juntos. Só n8n; site e API iguais.
+
 ## v1.2.1321-bot-outras-marcas — 2026-12-30 (n8n)
 - Robô (WhatsApp, Messenger e Instagram): depois da lista de uma marca, avisa uma vez que há celulares de outras marcas; "sim" traz só as outras marcas, com a numeração seguindo, e "lista completa" traz todas. Só n8n; site e API iguais.
 

@@ -68,9 +68,11 @@ test('Soraya generic confirmation preserves POCO and Realme, with card prices an
     'Vendas - Preparar Busca':prepared, 'Vendas - Buscar Produtos':products,
     'switc Mensagens':prepared }, {}, [{channel:'presencial',installments:12,applied_fee_pct:11.9}])[0].json;
   const blocks = String(result.deterministicCatalogOutput || '').split('[[MSG]]');
-  assert.equal(result.productLookupCount, 5);
+  // grupo-xiaomi-v1 (30/12/2026, dono: "xiaomi e pocophone tem que andar junto"): POCO traz a Redmi junto.
+  assert.equal(result.productLookupCount, 6);
   assert.match(blocks.join('\n'), /Poco C81 Pro[\s\S]*Realme Note 70/);
-  assert.doesNotMatch(blocks.join('\n'), /Redmi Note 15|C17 Plus|Nao encontrei esse modelo/);
+  assert.doesNotMatch(blocks.join('\n'), /C17 Plus|Nao encontrei esse modelo/);
+  assert.match(blocks.join('\n'), /Redmi Note 15[\s\S]*Poco C81 Pro/);
   assert.match(blocks.join('\n'), /à vista no PIX[\s\S]*Cartão: 12x/);
   assert.ok(blocks.slice(0,-1).every(block => [...block.matchAll(/\d+\. [A-Z]/g)].length <= 3));
   assert.match(blocks.at(-1), /Qual modelo/i);

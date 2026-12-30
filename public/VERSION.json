@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1321-bot-outras-marcas",
+  "version": "v1.2.1322-bot-marca-completa",
   "date": "2026-12-30",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1321-bot-outras-marcas",
+  "tag": "v1.2.1322-bot-marca-completa",
   "release_vps": "/var/www/mdv-site/releases/20261230-114500-v1320-clique-meio",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô (WhatsApp, Messenger e Instagram): depois da lista de uma marca, avisa uma vez que há celulares de outras marcas; \"sim\" traz só as outras marcas, com a numeração seguindo, e \"lista completa\" traz todas. Só n8n; site e API iguais.",
+  "summary": "Robô (WhatsApp, Messenger e Instagram): perguntou só da marca, recebe todos os aparelhos dela em estoque (antes no máximo 6) e o aviso das outras marcas. Xiaomi, Redmi e POCO/Pocophone andam sempre juntos. Só n8n; site e API iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -205,10 +205,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "9ca14041f450e278f3d0559f1ec3b37f447b845c381420de2d8afe9e6be513d3",
-    "previous_fingerprint": "fc94d701dfe26ee726be9eec1fa826b0bc20d834921f12f49b550b540e98c9e7",
-    "backup": "ver docs/versoes/2026-12-30-v1.2.1321-bot-outras-marcas.md",
-    "note": "outras-marcas-v1 (scripts/deploy-n8n-outras-marcas.cjs --apply)"
+    "fingerprint": "7848b1fe575f2f5790e170afb39974045090f95edd8534ad68ea7bf7e4d60fd9",
+    "previous_fingerprint": "9ca14041f450e278f3d0559f1ec3b37f447b845c381420de2d8afe9e6be513d3",
+    "backup": "ver docs/versoes/2026-12-30-v1.2.1322-bot-marca-completa.md",
+    "note": "marca-completa-v1 e grupo-xiaomi-v1 (scripts/deploy-n8n-marca-completa.cjs --apply)"
   },
   "db_release": {
     "status": "publicada",
