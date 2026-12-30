@@ -169,3 +169,14 @@ test('ml-um-por-um-v1: anúncio que falha fica de fora; se todos falharem, a lis
   assert.equal(out.semLer, 1); assert.ok(out.itens.length > 0 && !out.itens.some((x) => x.itemId === 'MLB1001'));
   await assert.rejects(novo((r) => /^\/items\/MLB\d+\?/.test(r)).publicados({}));
 });
+
+test('ml-scan-v1: conta com mais de 1.000 anúncios é lida inteira (scan com scroll_id, sem offset)', async () => {
+  const ml = fakeMl(); const ids = Array.from({ length: 1057 }, (_, i) => `MLB${900000 + i}`); let p = 0;
+  const request = async (r, o) => {
+    if (r.includes('/items/search?')) { const q = new URLSearchParams(r.split('?')[1]); assert.equal(q.get('search_type'), 'scan'); assert.equal(q.get('offset'), null); assert.equal(q.get('scroll_id'), p ? `s${p}` : null); const lote = ids.slice(p * 100, p * 100 + 100); p++; return { paging: { total: 1057 }, results: lote, scroll_id: `s${p}` }; }
+    const m = /^\/items\/(MLB9\d+)\?/.exec(r); if (m) return { ...ITENS.MLB1001, id: m[1] };
+    return ml.request(r, o);
+  };
+  const out = await createAgentMlDescricao({ pool: fakePool(), request, now: () => 1, ...semEspera }).publicados({});
+  assert.equal(out.total, 1057); assert.equal(p, 11);
+});

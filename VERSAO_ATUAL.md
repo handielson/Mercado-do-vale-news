@@ -1,3 +1,6 @@
+## v1.2.1330-ml-lista-inteira — 2026-12-30 (API)
+- Mercado Livre: a lista de anúncios da Débora e a de vídeos passam de 1.000 anúncios (a conta tem 1.057 ativos e 57 ficavam de fora). Só API; site e n8n iguais.
+
 ## v1.2.1329-ml-um-por-um — 2026-12-30 (API)
 - Mercado Livre: a lista de anúncios da Débora e a de vídeos leem um por um (o ML desligou a consulta em lote). Bling: atualizar um produto não zera mais o estoque mínimo nem a localização. Só API; site e n8n iguais.
 

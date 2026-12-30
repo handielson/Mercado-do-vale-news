@@ -33,7 +33,7 @@ const CACHE_CATEGORIA_MS = 24 * 3600e3;
 const ESPACO_MS = 100;
 const MAX_VISITAS = 100;
 const BACKOFF_MS = [1000, 2000, 4000];
-const MAX_PUBLICADOS = 1000;
+const MAX_PUBLICADOS = 5000; // 30/12: eram 1000 e a conta passou disso (1.057)
 const CATEGORIA_ML_BLOQUEADA = /^(celulares( e smartphones)?|smartphones?|tablets?|tablets e ipads?|ipads?)$/;
 const NOME_DE_APARELHO = /\b(celular(es)?|smartphones?|tablets?|iphones?|redmi|poco|galaxy)\b/;
 const NOME_DE_ACESSORIO = /\b(capa|capas|capinha|case|pelicula|vidro|carregador|fonte|cabo|fone|fones|headset|suporte|adaptador|bateria externa|power ?bank|caneta|pulseira|lente|protetor|chaveiro|tripe|bolsa|controle|mouse|teclado)\b/;
@@ -140,16 +140,21 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     if (lote.length && falhas === lote.length) throw new Error('o Mercado Livre não respondeu nenhum anúncio do lote'); // não troca a lista boa por uma vazia
     return { r, falhas };
   }
+  /** Todos os anúncios ativos da conta: search_type=scan, porque a busca por offset do ML para em 1.000. */
+  async function idsAtivos(vendedor) {
+    const ids = new Set(); let scroll = '';
+    for (let n = 0; n < MAX_PUBLICADOS / 100; n++) {
+      const r = await get(`/users/${vendedor}/items/search?${new URLSearchParams({ status: 'active', search_type: 'scan', limit: '100', ...(scroll ? { scroll_id: scroll } : {}) })}`);
+      const lote = (Array.isArray(r?.results) ? r.results : []).filter((x) => /^MLB\d+$/.test(String(x)));
+      for (const id of lote) ids.add(String(id));
+      scroll = String(r?.scroll_id || '');
+      if (!lote.length || !scroll || ids.size >= (inteiro(r?.paging?.total) || 0)) break;
+    }
+    return [...ids];
+  }
   async function montarPublicados() {
     const vendedor = await seller();
-    const ids = [];
-    for (let offset = 0; offset < MAX_PUBLICADOS; offset += 100) {
-      const r = await get(`/users/${vendedor}/items/search?${new URLSearchParams({ status: 'active', limit: '100', offset: String(offset) })}`);
-      const lote = (Array.isArray(r?.results) ? r.results : []).filter((x) => /^MLB\d+$/.test(String(x)));
-      ids.push(...lote);
-      const total = inteiro(r?.paging?.total) || 0;
-      if (!lote.length || offset + 100 >= total) break;
-    }
+    const ids = await idsAtivos(vendedor);
     const itens = [];
     let semLer = 0;
     for (let i = 0; i < ids.length; i += 20) {
@@ -292,14 +297,7 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
   }
   async function montarVideos() {
     const vendedor = await seller();
-    const ids = [];
-    for (let offset = 0; offset < MAX_PUBLICADOS; offset += 100) {
-      const r = await get(`/users/${vendedor}/items/search?${new URLSearchParams({ status: 'active', limit: '100', offset: String(offset) })}`);
-      const lote = (Array.isArray(r?.results) ? r.results : []).filter((x) => /^MLB\d+$/.test(String(x)));
-      ids.push(...lote);
-      const total = inteiro(r?.paging?.total) || 0;
-      if (!lote.length || offset + 100 >= total) break;
-    }
+    const ids = await idsAtivos(vendedor);
     const CAMPOS = 'id,title,sold_quantity,seller_custom_field,attributes,status,seller_id,permalink,thumbnail,secure_thumbnail';
     const itens = [];
     let semLer = 0;
