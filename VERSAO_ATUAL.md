@@ -1,3 +1,6 @@
+## v1.2.1328-kit-peso-auto — 2026-12-30 (API)
+- Kits: mudou o peso de uma peça, o kit e os anúncios dele na Shopee e no TikTok acompanham sozinhos, com ou sem venda. Só API; site e n8n iguais.
+
 ## v1.2.1327-tv-video-leve — 2026-12-30 (API)
 - TV da loja: vídeo grande demais para o chip da TV (720x1280) ganha sozinho uma cópia leve só para ela; o vídeo do cadastro não muda. Só API; site e n8n iguais.
 

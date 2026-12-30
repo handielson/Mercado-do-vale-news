@@ -6,7 +6,7 @@ const openAiFinance = require('./deploy-openai-finance.cjs');
 const MARK = 'peso-plantao-v1';
 const ANCHOR = "require('./services/telegramAgentes.cjs').registerTelegramAgentes(fastify, { pool, requireAdminBearerToken, monitor: botMonitorApiVps, clara: claraComandosVps });";
 const HOOK = `// ${MARK}: peso que o dono põe no Bling vai sozinho para o MdV (e o líquido vazio igual ao bruto)\nrequire('./services/pesoBlingPlantao.cjs').registerPesoPlantao({ pool, getToken: () => getValidBlingAccessTokenForReconcileVps(), monitor: botMonitorApiVps });`;
-const MODULES = ['services/pesoBlingPlantao.cjs'];
+const MODULES = ['services/kitPesoAuto.cjs', 'services/pesoBlingPlantao.cjs'];
 
 function patch(source) {
   const s = String(source).replace(/\r\n/g, '\n');

@@ -67,6 +67,7 @@ function createPesoPlantao({ pool, getToken, alert, fetchImpl = globalThis.fetch
 function registerPesoPlantao({ pool, getToken, monitor, logger = console } = {}) {
   const p = createPesoPlantao({ pool, getToken, logger, alert: (b) => monitor.alert(b) });
   p.iniciar();
+  require('./kitPesoAuto.cjs').createKitPesoAuto({ pool, logger, alert: (b) => monitor.alert(b) }).iniciar(); // kit-peso-auto-v1: mudou a peça, o kit e os anúncios acompanham
   return p;
 }
 
