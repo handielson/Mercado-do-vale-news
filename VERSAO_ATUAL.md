@@ -1,3 +1,6 @@
+## v1.2.1326-tv-clima — 2026-12-30 (site e API)
+- TV da loja: cards com a temperatura e a sensação térmica de Petrolina e Juazeiro no canto superior esquerdo; o vídeo de um aparelho só abre depois que a TV solta o anterior (antes o programa de vídeo da TV quebrava na troca). Site e API; n8n igual.
+
 ## v1.2.1325-bot-regex-memoria — 2026-12-30 (n8n)
 - Robô (WhatsApp, Messenger e Instagram): a memória que o cliente cita (128 gb, 8/256, o de 256) leva à opção certa da lista. Regras que nunca rodavam foram corrigidas e o deploy agora para se isso se repetir. Só n8n; site e API iguais.
 

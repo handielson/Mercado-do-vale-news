@@ -7,6 +7,7 @@
 // - POST /admin/tv/mostrar    → { modelo } abre a tela do modelo; { modelo: null } volta ao catálogo.
 const { buildPriceListGroups, resolveBrand } = require('./phonePriceListServer.cjs');
 const { normalizeProductSpecsRam } = require('./physicalRamCore.cjs');
+const { createClimaTv } = require('./climaTv.cjs');
 
 // tv-loja-v2 (14/12/2026, dono: "preciso disso direto no sistema, para quando colocar outra tv"): cadastro das TVs no sistema
 // e depois "veja como funciona o totem que temos hoje, quero da mesma forma"): cada TV é um Display Android (como o totem), marcado
@@ -189,7 +190,7 @@ async function fotosDosPais(pool, grupos) {
 }
 
 function createTvLoja(deps) {
-  const { pool, calculateCardInstallment, attachCatalogModelColorImages, loadBrandOrder, agora = () => Date.now(), gerarCatalogo = null } = deps;
+  const { pool, calculateCardInstallment, attachCatalogModelColorImages, loadBrandOrder, agora = () => Date.now(), gerarCatalogo = null, clima = createClimaTv() } = deps;
   let cache = null; let cacheEm = 0; let carregando = null;
   const estados = new Map(); // tela ('' = todas) → estado
 
@@ -280,7 +281,7 @@ function createTvLoja(deps) {
     const c = await catalogo();
     let programacao = { ...PADRAO_PROG };
     try { programacao = await lerProg(); } catch { /* sem a tabela: padrão */ }
-    return { ...c, marcas: aplicarCorFoto(c.marcas, programacao.corFoto), programacao, campos: CAMPOS_FICHA };
+    return { ...c, marcas: aplicarCorFoto(c.marcas, programacao.corFoto), programacao, campos: CAMPOS_FICHA, clima: clima.ler() }; // clima-tv-v1
   }
 
   /** tv-loja-v13: grava o blueprint (JPEG da ficha) no modelo. Só aceita o hash que o catálogo calcula agora. */

@@ -13,7 +13,7 @@ export type TvModelo = { id: string; marca: string; nome: string; foto: string; 
 // tv-loja-v3: programação (Admin → TV da loja)
 export type TvProgramacao = { modo: 'intercalado' | 'aparelhos' | 'paginas'; segModelo: number; segCatalogo: number; cardsPorTela: number; marcas: string[]; ocultos: string[]; tema: string; destaques: string[]; corFoto: Record<string, string> };
 export const PROG_PADRAO: TvProgramacao = { modo: 'aparelhos', segModelo: 12, segCatalogo: 15, cardsPorTela: 6, marcas: [], ocultos: [], tema: 'natal-azul', destaques: ['nfc'], corFoto: {} };
-export type TvCatalogo = { atualizadoEm: string; tema: string; instagram: string; site: string; marcas: Array<{ marca: string; modelos: TvModelo[] }>; programacao?: TvProgramacao; campos?: Array<{ chave: string; rotulo: string }> };
+export type TvCatalogo = { atualizadoEm: string; tema: string; instagram: string; site: string; marcas: Array<{ marca: string; modelos: TvModelo[] }>; programacao?: TvProgramacao; campos?: Array<{ chave: string; rotulo: string }>; clima?: TvClima[] };
 type TvEstado = { modo: 'catalogo' | 'modelo' | 'comparar'; modelo: string | null; modelos?: string[]; exibir?: 'aparelho' | 'specs' | 'video' | 'comparar'; ate: number; agora: number };
 
 const AZUL = '#0B1B8F'; const LARANJA = '#C25A00'; const CINZA = '#3A4580';
@@ -198,6 +198,46 @@ export function quatroDestaques(m: TvModelo) {
 export const temNfc = (m: TvModelo) => /^sim\b/i.test((m.ficha || []).find((f) => f.chave === 'nfc')?.valor || '');
 const ROTULO_CURTO: Record<string, string> = { display: 'Tela', celular_fps_display: 'Atualização da tela', cam_principal_mpx: 'Câmera principal', battery_mah: 'Bateria' };
 
+// video-tv-v1 (30/12/2026): o chip da TV toca um vídeo por vez. Na troca de aparelho a página abria o vídeo novo antes de soltar o
+// antigo, o novo caía no decodificador reserva do Android (c2.android.avc) e ele quebrava (7 vezes em 1 h). Agora solta e só depois abre.
+let videoSoltoEm = 0;
+export const FOLGA_VIDEO_MS = 900;
+/** Quanto falta para poder abrir o próximo vídeo. Pura. */
+export const esperaVideo = (agora: number, soltoEm: number) => Math.max(0, Math.min(FOLGA_VIDEO_MS, soltoEm + FOLGA_VIDEO_MS - agora));
+export function VideoTv({ src, ...props }: { src: string } & Omit<React.VideoHTMLAttributes<HTMLVideoElement>, 'src'>) {
+  const ref = React.useRef<HTMLVideoElement>(null);
+  React.useLayoutEffect(() => {
+    const v = ref.current; if (!v) return undefined;
+    const t = setTimeout(() => { v.src = src; }, esperaVideo(Date.now(), videoSoltoEm)); // autoPlay começa sozinho
+    return () => {
+      clearTimeout(t);
+      if (!v.getAttribute('src')) return;
+      v.pause(); v.removeAttribute('src'); v.load(); // é isto que devolve o chip na hora
+      videoSoltoEm = Date.now();
+    };
+  }, [src]);
+  return <video ref={ref} {...props} />;
+}
+
+export type TvClima = { cidade: string; temp: number; sensacao: number };
+/** clima-tv-v1: temperatura e sensação de Petrolina e Juazeiro no canto superior esquerdo (a faixa de 150 px acima do nome fica livre). */
+function Clima({ itens }: { itens?: TvClima[] }) {
+  if (!itens?.length) return null;
+  return (
+    <div data-tv-clima style={{ position: 'absolute', left: 38, top: 24, width: 576, display: 'flex', gap: 14 }}>
+      {itens.slice(0, 2).map((c) => (
+        <div key={c.cidade} style={{ flex: 1, background: 'rgba(255,255,255,0.95)', borderRadius: 20, padding: '10px 18px', boxSizing: 'border-box', height: 108, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, boxShadow: '0 6px 18px rgba(11,27,143,0.10)' }}>
+          <div>
+            <div style={{ fontSize: 27, fontWeight: 800, lineHeight: 1.15 }}>{c.cidade}</div>
+            <div style={{ fontSize: 23, fontWeight: 600, color: CINZA, lineHeight: 1.2, whiteSpace: 'nowrap' }}>Sensação {c.sensacao}°</div>
+          </div>
+          <div style={{ fontSize: 54, fontWeight: 900, letterSpacing: '-0.04em', color: LARANJA, lineHeight: 1 }}>{c.temp}°</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** tv-loja-v8 (dono mandou a arte "Redmi 17 4G"): tela do aparelho em 3 colunas — nome, cores e 4 números | vídeo (ou foto) | memórias e preços. */
 function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[]; cat: TvCatalogo }) {
   const cores = useMemo(() => coresDe(m), [m]);
@@ -242,7 +282,7 @@ function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[];
       </div>
       <div style={{ position: 'absolute', left: 656, top: 0, width: 608, height: 1080, background: comVideo ? '#000' : 'rgba(255,255,255,0.72)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         {/* tv-loja-v8b (dono: "antes de mostrar o vídeo abre uma imagem fora do padrão, a foto do pai, fora da proporção"): sem poster; o vídeo só aparece quando começa a tocar */}
-        {comVideo ? <video key={m.video} src={m.video} autoPlay muted loop playsInline preload="auto" onPlaying={() => setVideoTocando(true)} onError={() => setVideoFalhou(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: videoTocando ? 1 : 0, transition: 'opacity 300ms' }} />
+        {comVideo ? <VideoTv key={m.video} src={m.video as string} autoPlay muted loop playsInline preload="auto" onPlaying={() => setVideoTocando(true)} onError={() => setVideoFalhou(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: videoTocando ? 1 : 0, transition: 'opacity 300ms' }} />
           : principal ? <img src={principal} alt={m.nome} style={{ width: 540, height: 900, objectFit: 'contain', mixBlendMode: 'multiply' }} /> : null}
       </div>
       {destaques.includes('nfc') && temNfc(m) && (
@@ -262,6 +302,7 @@ function Modelo({ m, destaques = [], cat }: { m: TvModelo; destaques?: string[];
           </div>
         ))}
       </div>
+      <Clima itens={cat.clima} />
       <Rodape instagram={cat.instagram} site={cat.site} esq={{ left: 0, width: 652 }} dir={{ left: 1316, width: 556 }} />
     </>
   );
@@ -287,7 +328,7 @@ export function tamValor(valor: string, largura: number, k = 1, altura = 150) {
 }
 
 /** tv-loja-v8 (arte "Galaxy A17 — ficha"): foto grande e todas as características do cadastro em cards. */
-function Especificacoes({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
+function Especificacoes({ m, cat, semClima = false }: { m: TvModelo; cat: TvCatalogo; semClima?: boolean }) {
   const ficha = m.ficha || [];
   if (!ficha.length) return <EspecificacoesTexto m={m} />;
   const g = gradeDaFicha(ficha.length, 1060, 680);
@@ -313,6 +354,7 @@ function Especificacoes({ m, cat }: { m: TvModelo; cat: TvCatalogo }) {
           </div>
         ))}
       </div>
+      {!semClima && <Clima itens={cat.clima} />}
       <Rodape instagram={cat.instagram} site={cat.site} esq={{ left: 120, width: 600 }} />
     </>
   );
@@ -405,7 +447,7 @@ function EspecificacoesTexto({ m }: { m: TvModelo }) {
 function VideoAparelho({ m, onFim }: { m: TvModelo; onFim: () => void }) {
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#000' }}>
-      <video src={m.video} autoPlay playsInline onEnded={onFim} onError={onFim} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+      <VideoTv src={m.video as string} autoPlay playsInline onEnded={onFim} onError={onFim} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
       <div style={{ position: 'absolute', left: 40, bottom: 36, background: 'rgba(255,255,255,0.92)', borderRadius: 18, padding: '12px 24px', display: 'flex', gap: 18, alignItems: 'baseline', color: AZUL }}>
         <span style={{ fontSize: 34, fontWeight: 900 }}>{m.nome}</span>
         {m.variacoes[0] && <span style={{ fontSize: 30, fontWeight: 900 }}>a partir de {real(Math.min(...m.variacoes.map((v) => v.pix)))} no Pix</span>}
@@ -546,7 +588,7 @@ export default function TvLojaPage() {
     return (
       <div style={{ position: 'fixed', inset: 0, background: '#000' }} data-tv-loja data-tv-pronto={modeloFicha ? '1' : cat ? 'sem-modelo' : ''} data-tv-hash={modeloFicha?.blueprintHash || ''}>
         <div style={{ width: 1920, height: 1080, position: 'relative', overflow: 'hidden', fontFamily: 'Inter, system-ui, sans-serif', color: AZUL, background: '#C6E4FA' }}>
-          {cat && modeloFicha ? <Especificacoes m={modeloFicha} cat={cat} /> : null}
+          {cat && modeloFicha ? <Especificacoes m={modeloFicha} cat={cat} semClima /> : null}
         </div>
       </div>
     );
