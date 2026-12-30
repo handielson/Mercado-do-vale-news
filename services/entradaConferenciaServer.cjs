@@ -15,7 +15,7 @@
 //   - categoria: a do Bling entra na sugestão; sem igual no MdV → sugere categoria nova; aprovada → cria no MdV (tela) e no Bling (aqui).
 const crypto = require('node:crypto');
 const { ehPilhaBateria, garantirTabela: garantirNaoPostar, listaNaoPostar } = require('./naoPostar.cjs'); // nao-postar-pilhas-v1
-const { midiaPreservada } = require('./blingMidia.cjs');
+const { midiaPreservada, semSaldo } = require('./blingMidia.cjs');
 const { criarDescricaoAuto, passoCurta, curta: descricaoCurta } = require('./descricaoAuto.cjs'); // descricao-auto-v1
 
 const MARK = 'entrada-conferencia-v1';
@@ -406,7 +406,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     const obs = `Conferido na Entrada do MdV em ${hoje}${lote ? ` (lote ${lote.nome})` : ''}: custo R$ ${(custo / 100).toFixed(2).replace('.', ',')} = site + 10% imposto + frete ${(taxa * 100).toFixed(2).replace('.', ',')}%.`;
     const payload = { ...d, preco: precoVenda / 100, pesoBruto: pesoKg, pesoLiquido: pesoKg, gtin: ean, situacao: 'A', observacoes: guardaObs(d.observacoes, obs), midia: midiaPreservada(d) }; // ativo: guarda a observação que já tinha
-    delete payload.estoque;
+    semSaldo(payload); // bling-estoque-minimo-v1
     const r = await chamar(() => bling.put(`produtos/${blingId}`, payload));
     if (!ok(r)) throw fail(`Bling não aceitou: ${erroBling(r)}`, 502);
     await pool.query(`INSERT INTO entrada_conferencias (sku,bling_id,preco_site_cents,taxa_frete,custo_cents,preco_venda_cents,peso_kg,ean,lote_id,por)
@@ -445,8 +445,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     const obs = `Conferido na Entrada do MdV em ${hoje}${lote ? ` (lote ${lote.nome})` : ''}: custo = site + 10% imposto + frete ${(taxa * 100).toFixed(2).replace('.', ',')}%.`;
     const payload = { ...d, situacao: 'A', observacoes: guardaObs(d.observacoes, obs), midia: midiaPreservada(d), preco: Math.max(...linhas.map((l) => l.venda)) / 100,
-      variacoes: linhas.map((l) => { const c = { ...l.v, preco: l.venda / 100, pesoBruto: l.peso, pesoLiquido: l.peso, gtin: l.ean, situacao: 'A', midia: midiaPreservada(l.v) }; delete c.estoque; return c; }) };
-    delete payload.estoque;
+      variacoes: linhas.map((l) => { const c = { ...l.v, preco: l.venda / 100, pesoBruto: l.peso, pesoLiquido: l.peso, gtin: l.ean, situacao: 'A', midia: midiaPreservada(l.v) }; return semSaldo(c); }) };
+    semSaldo(payload); // bling-estoque-minimo-v1
     const r = await chamar(() => bling.put(`produtos/${d.id}`, payload));
     if (!ok(r)) throw fail(`Bling não aceitou: ${erroBling(r)}`, 502);
     for (const l of linhas) await pool.query(`INSERT INTO entrada_conferencias (sku,bling_id,preco_site_cents,taxa_frete,custo_cents,preco_venda_cents,peso_kg,ean,lote_id,por)

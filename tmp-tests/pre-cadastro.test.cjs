@@ -121,7 +121,7 @@ function fakeDesc(prod) {
   return { puts, api: createPreCadastro({ pool, bling: cli, logger: { info() {} }, pausaMs: 0 }) };
 }
 const TXT = 'Carregador turbo de parede.\nVantagens\n- Carrega rápido\n- Compacto';
-test('descricao: grava no pai e nas variações, mantém as fotos e não manda estoque', async () => {
+test('descricao: grava no pai e nas variações, mantém as fotos e não manda saldo', async () => {
   const prod = { id: 7, codigo: 'CA15', situacao: 'I', formato: 'V', descricaoCurta: '', estoque: { minimo: 1 },
     midia: { imagens: { internas: [{ link: 'https://s3/a.jpg' }] } }, variacoes: [{ codigo: 'CA15-2', estoque: {}, midia: { imagens: { internas: [{ link: 'https://s3/b.jpg' }] } } }] };
   const { puts, api } = fakeDesc(prod);
@@ -129,7 +129,7 @@ test('descricao: grava no pai e nas variações, mantém as fotos e não manda e
   assert.deepEqual(r.feitos.map((x) => x.sku), ['CA15']);
   assert.equal(puts[0].descricaoCurta, TXT); assert.equal(puts[0].variacoes[0].descricaoCurta, TXT);
   assert.equal(puts[0].midia.imagens.imagensURL[0].link, 'https://s3/a.jpg'); assert.equal(puts[0].variacoes[0].midia.imagens.imagensURL[0].link, 'https://s3/b.jpg');
-  assert.ok(!('estoque' in puts[0]) && !('estoque' in puts[0].variacoes[0]));
+  assert.deepEqual(puts[0].estoque, { minimo: 1, maximo: 0, crossdocking: 0, localizacao: '' }); assert.ok(!('estoque' in puts[0].variacoes[0])); // bling-estoque-minimo-v1
 });
 test('descricao: produto ativo ou já com descrição não é tocado (sem forcar)', async () => {
   const a = fakeDesc({ id: 7, codigo: 'X1', situacao: 'A', formato: 'S' });
@@ -160,7 +160,7 @@ test('entradas: soma por produto, liga ao MdV, novo x reposição; produto fora 
   assert.equal(por['11'].quantidade, 5); assert.equal(por['11'].tipo, 'reposicao'); assert.equal(por['11'].mdv.descricao, 'Capa boa');
   assert.equal(por['22'].tipo, 'novo'); assert.equal(por['33'].mdv, null); assert.equal(por['33'].bling.codigo, 'C3');
 });
-test('backup: só grava quando a nova é maior e ainda não está lá; ativo também; estoque fora do PUT', async () => {
+test('backup: só grava quando a nova é maior e ainda não está lá; ativo também; saldo fora do PUT', async () => {
   const puts = [];
   const atual = { a: 'curta', b: 'x'.repeat(500) };
   const cli = { async get(path) { const c = decodeURIComponent((path.match(/codigos\[\]=([^&]+)/) || [])[1] || '');
@@ -169,6 +169,6 @@ test('backup: só grava quando a nova é maior e ainda não está lá; ativo tam
     async put(path, body) { puts.push({ path, body }); return { status: 200, json: {} }; } };
   const api = createPreCadastro({ pool: { async query() { return [[]]; } }, bling: cli, pausaMs: 0 });
   const r = await api.preCadastro({ modo: 'backup', itens: [{ sku: 'A', descricao: 'D'.repeat(200) }, { sku: 'B', descricao: 'E'.repeat(200) }, { sku: 'C', descricao: 'curta' }] });
-  assert.deepEqual(r.feitos.map((f) => f.sku), ['A']); assert.equal(puts.length, 1); assert.equal(puts[0].body.estoque, undefined);
+  assert.deepEqual(r.feitos.map((f) => f.sku), ['A']); assert.equal(puts.length, 1); assert.deepEqual(puts[0].body.estoque, { minimo: 1, maximo: 0, crossdocking: 0, localizacao: '' });
   assert.deepEqual(r.pulados.map((p) => p.motivo), ['a do Bling já é maior', 'descrição curta demais']);
 });

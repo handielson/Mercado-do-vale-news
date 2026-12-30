@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1328-kit-peso-auto",
+  "version": "v1.2.1329-ml-um-por-um",
   "date": "2026-12-30",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1328-kit-peso-auto",
+  "tag": "v1.2.1329-ml-um-por-um",
   "release_vps": "/var/www/mdv-site/releases/20261230-151500-v1326-tv-clima",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Kits: mudou o peso de uma peça, o kit e os anúncios dele na Shopee e no TikTok acompanham sozinhos, com ou sem venda. Só API; site e n8n iguais.",
+  "summary": "Mercado Livre: a lista de anúncios da Débora e a de vídeos leem um por um (o ML desligou a consulta em lote). Bling: atualizar um produto não zera mais o estoque mínimo nem a localização. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

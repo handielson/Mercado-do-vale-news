@@ -132,6 +132,14 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     return '';
   }
 
+  // ml-um-por-um-v1 (30/12/2026): o ML desligou a consulta de vários anúncios (/items?ids= responde 410 Gone; antes, 403 em alguns lotes).
+  // O 410 derrubava a leitura inteira: a Débora ficou com a lista de 21/12 e a página de vídeos dava erro. Agora lê um por um, no ritmo de sempre.
+  async function lerItens(lote, campos) {
+    const r = []; let falhas = 0;
+    for (const id of lote) { try { r.push({ code: 200, body: await get(`/items/${id}?attributes=${campos}`) }); } catch (e) { if (Number(e?.remoteStatus) === 429) throw e; falhas++; } }
+    if (lote.length && falhas === lote.length) throw new Error('o Mercado Livre não respondeu nenhum anúncio do lote'); // não troca a lista boa por uma vazia
+    return { r, falhas };
+  }
   async function montarPublicados() {
     const vendedor = await seller();
     const ids = [];
@@ -145,17 +153,9 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     const itens = [];
     let semLer = 0;
     for (let i = 0; i < ids.length; i += 20) {
-      // vírgula LITERAL: com %2C o ML responde 403 "ResourceDeprecated" (visto em produção, 07/12)
       const lote = ids.slice(i, i + 20);
       const CAMPOS = 'id,title,sold_quantity,category_id,seller_custom_field,attributes,status,seller_id,catalog_listing';
-      let r = null;
-      try { r = await get(`/items?ids=${lote.join(',')}&attributes=${CAMPOS}`); }
-      catch (e) {
-        // 07/12 em produção: alguns lotes respondem 403 "ResourceDeprecated" no multiget; aí lê um por um (o que falhar fica de fora)
-        if (Number(e?.remoteStatus) !== 403) throw e;
-        r = [];
-        for (const id of lote) { try { r.push({ code: 200, body: await get(`/items/${id}?attributes=${CAMPOS}`) }); } catch (e2) { if (Number(e2?.remoteStatus) === 429) throw e2; semLer++; } }
-      }
+      const { r, falhas } = await lerItens(lote, CAMPOS); semLer += falhas;
       for (const x of Array.isArray(r) ? r : []) if (x?.code === 200 && x.body?.id && String(x.body.seller_id) === vendedor) itens.push(x.body);
     }
     // visitas: o ML só aceita 1 anúncio por chamada em /visits/items (07/12: "maximum amount of items to query is 1").
@@ -304,14 +304,7 @@ function createAgentMlDescricao({ pool, request, now = () => Date.now(), espera 
     const itens = [];
     let semLer = 0;
     for (let i = 0; i < ids.length; i += 20) {
-      const lote = ids.slice(i, i + 20); // vírgula LITERAL (com %2C o ML responde 403)
-      let r = null;
-      try { r = await get(`/items?ids=${lote.join(',')}&attributes=${CAMPOS}`); }
-      catch (e) {
-        if (Number(e?.remoteStatus) !== 403) throw e;
-        r = [];
-        for (const id of lote) { try { r.push({ code: 200, body: await get(`/items/${id}?attributes=${CAMPOS}`) }); } catch (e2) { if (Number(e2?.remoteStatus) === 429) throw e2; semLer++; } }
-      }
+      const { r, falhas } = await lerItens(ids.slice(i, i + 20), CAMPOS); semLer += falhas;
       for (const x of Array.isArray(r) ? r : []) if (x?.code === 200 && x.body?.id && String(x.body.seller_id) === vendedor && String(x.body.status || 'active') === 'active') itens.push(x.body);
     }
     const links = await consulta('SELECT product_id, item_id FROM mercado_livre_products');

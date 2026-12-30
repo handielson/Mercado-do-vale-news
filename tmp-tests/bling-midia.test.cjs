@@ -58,3 +58,13 @@ test('rotas fiscal e dimensões e patch de produção usam a preservação de m�
     assert.equal(patch(source), source);
   }
 });
+
+test('bling-estoque-minimo-v1: o PUT leva mínimo e localização de volta, nunca o saldo', () => {
+  const { paraPut, semSaldo } = require('../services/blingMidia.cjs');
+  const e = { minimo: 1, maximo: 0, crossdocking: 0, localizacao: ' A-3 ', saldoVirtualTotal: 7, saldoFisicoTotal: 7 };
+  const p = paraPut({ id: 1, estoque: e, variacoes: [{ id: 2, estoque: { ...e, minimo: 2 } }, { id: 3, estoque: { minimo: 0, maximo: 0, crossdocking: 0, localizacao: '', saldoVirtualTotal: 5 } }] });
+  assert.deepEqual(p.estoque, { minimo: 1, maximo: 0, crossdocking: 0, localizacao: 'A-3' });
+  assert.equal(p.variacoes[0].estoque.minimo, 2); assert.equal('estoque' in p.variacoes[1], false);
+  assert.ok(!JSON.stringify(p).includes('saldo')); assert.equal('estoque' in semSaldo({ id: 1 }), false);
+  for (const f of ['blingMidia', 'entradaConferenciaServer', 'preCadastroBling']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'services', `${f}.cjs`), 'utf8'), /delete (payload|c|x)\.estoque;/);
+});

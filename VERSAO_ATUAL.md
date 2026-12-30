@@ -1,3 +1,6 @@
+## v1.2.1329-ml-um-por-um — 2026-12-30 (API)
+- Mercado Livre: a lista de anúncios da Débora e a de vídeos leem um por um (o ML desligou a consulta em lote). Bling: atualizar um produto não zera mais o estoque mínimo nem a localização. Só API; site e n8n iguais.
+
 ## v1.2.1328-kit-peso-auto — 2026-12-30 (API)
 - Kits: mudou o peso de uma peça, o kit e os anúncios dele na Shopee e no TikTok acompanham sozinhos, com ou sem venda. Só API; site e n8n iguais.
 

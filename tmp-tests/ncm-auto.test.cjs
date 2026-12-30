@@ -44,7 +44,7 @@ test('aplicar: pai e filhos fora do tipo; PUT com o produto inteiro e só o NCM 
   const [path, body] = puts[0];
   assert.equal(path, 'produtos/91');
   assert.deepEqual(body.tributacao, { ncm: '3926.90.90', origem: 0 });
-  assert.equal(body.estoque, undefined); assert.deepEqual(body.variacoes, [{ id: 1, midia: { imagens: {} } }]); // resto do produto igual (bling-midia-v1: cada variação leva a própria mídia)
+  assert.deepEqual(body.estoque, { minimo: 1, maximo: 0, crossdocking: 0, localizacao: '' }); /* bling-estoque-minimo-v1: o mínimo volta, o saldo nunca vai */ assert.deepEqual(body.variacoes, [{ id: 1, midia: { imagens: {} } }]); // resto do produto igual (bling-midia-v1: cada variação leva a própria mídia)
   assert.deepEqual(f.updates.map((u) => u[1]), ['1', '2', '4']);
   assert.equal(f.log.length, 3);
 });

@@ -22,7 +22,8 @@ function fakeMl() {
   const request = async (resource, options = {}) => {
     calls.push({ resource, method: options.method || 'GET', body: options.body });
     if (resource.startsWith(`/users/${SELLER}/items/search?`)) return { paging: { total: 5 }, results: Object.keys(ITENS) };
-    if (resource.startsWith('/items?')) { const ids = new URLSearchParams(resource.split('?')[1]).get('ids').split(','); return ids.map((id) => ({ code: 200, body: ITENS[id] })); }
+    if (resource.startsWith('/items?')) throw Object.assign(new Error('Mercado Livre API 410: Gone'), { remoteStatus: 410 }); // ml-um-por-um-v1: o ML desligou a consulta em lote
+    const um = /^\/items\/(MLB\d+)\?/.exec(resource); if (um) return ITENS[um[1]];
     if (resource.startsWith('/visits/items?')) { const id = resource.split('ids=')[1]; assert.doesNotMatch(id, /,/); return { [id]: { MLB1001: 500, MLB1003: 20 }[id] ?? 0 }; }
     const m = /^\/item\/(MLB\d+)\/performance$/.exec(resource);
     if (m) { if (m[1] === 'MLB1001') return perf('PENDING'); if (m[1] === 'MLB1002') return perf('COMPLETED'); throw Object.assign(new Error('404'), { remoteStatus: 404 }); }

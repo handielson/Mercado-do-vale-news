@@ -14,7 +14,7 @@
 //   que já existe no Bling (para conferir os campos). 'criar' = POST /produtos no Bling, um por vez; SKU que já existe é pulado.
 // Nunca apaga nem altera produto que já existe.
 const MARK = 'pre-cadastro-v1'; // v4 (13/12): modos 'ler' e 'descricao' (Débora no Bling); v5 (14/12): 'entradas' e 'backup' (Bia do Bling)
-const { midiaPreservada } = require('./blingMidia.cjs'); // bling-midia-v1
+const { midiaPreservada, semSaldo } = require('./blingMidia.cjs'); // bling-midia-v1
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const txt = (v, n = 200) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const digitos = (v) => String(v || '').replace(/\D/g, '');
@@ -123,9 +123,9 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         const im = d.midia?.imagens || {};
         if (body.forcar !== true && [...(im.internas || []), ...(im.externas || []), ...(im.imagensURL || [])].length) { pulados.push({ sku, motivo: 'já tem foto' }); continue; } // v4: forcar = troca a foto (só inativo)
         const payload = { ...d, midia: { ...(d.midia || {}), imagens: { imagensURL: [{ link: u }] } } };
-        delete payload.estoque;
+        semSaldo(payload); // bling-estoque-minimo-v1
         // produto com variações: o Bling exige as variações no PUT; vão como vieram do GET (sem estoque). Sem variações: só a foto deste.
-        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, midia: midiaPreservada(v) }; delete c.estoque; return c; }); // bling-midia-v1: cada variação leva a própria foto
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, midia: midiaPreservada(v) }; return semSaldo(c); }); // bling-midia-v1: cada variação leva a própria foto
         else delete payload.variacoes;
         const r = await chamar(() => bling.put(`produtos/${id}`, payload));
         if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
@@ -154,7 +154,7 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         delete x.estoque.saldoVirtualTotal; delete x.estoque.saldoFisicoTotal;
         if (c.minimo != null) x.estoque.minimo = Number(c.minimo);
         if (c.crossdocking != null) x.estoque.crossdocking = Number(c.crossdocking);
-      } else delete x.estoque;
+      } else semSaldo(x);
       const ce = cest[sku] ?? cest[o.codigo];
       if (ce !== undefined) x.tributacao = { ...(o.tributacao || {}), cest: ce ? String(ce) : '' };
       return x;
@@ -214,8 +214,8 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         // cert-caixa-v1: descrição só com a linha do Inmetro/Anatel da caixa conta como vazia (a Débora escreve e a linha fica)
         if (body.forcar !== true && !soCertificacao(d.descricaoCurta)) { pulados.push({ sku, motivo: 'já tem descrição' }); continue; }
         const payload = { ...d, descricaoCurta: comCertificacao(texto, d.descricaoCurta), midia: midiaPreservada(d) };
-        delete payload.estoque;
-        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: comCertificacao(texto, v.descricaoCurta || d.descricaoCurta), midia: midiaPreservada(v) }; delete c.estoque; return c; });
+        semSaldo(payload); // bling-estoque-minimo-v1
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: comCertificacao(texto, v.descricaoCurta || d.descricaoCurta), midia: midiaPreservada(v) }; return semSaldo(c); });
         else delete payload.variacoes;
         const r = await chamar(() => bling.put(`produtos/${id}`, payload));
         if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }
@@ -294,8 +294,8 @@ function createPreCadastro({ pool, bling, logger = console, pausaMs = 1200 } = {
         if (body.forcar !== true && norm(limpaHtml(atual)).length >= norm(texto).length) { pulados.push({ sku, motivo: 'a do Bling já é maior' }); continue; }
         const final = comCertificacao(texto, atual); // cert-caixa-v1: a linha do Inmetro/Anatel da caixa fica
         const payload = { ...d, descricaoCurta: final, midia: midiaPreservada(d) };
-        delete payload.estoque;
-        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: comCertificacao(texto, v.descricaoCurta || atual), midia: midiaPreservada(v) }; delete c.estoque; return c; });
+        semSaldo(payload); // bling-estoque-minimo-v1
+        if (d.formato === 'V' && Array.isArray(d.variacoes)) payload.variacoes = d.variacoes.map((v) => { const c = { ...v, descricaoCurta: comCertificacao(texto, v.descricaoCurta || atual), midia: midiaPreservada(v) }; return semSaldo(c); });
         else delete payload.variacoes;
         const r = await chamar(() => bling.put(`produtos/${id}`, payload));
         if (!okBling(r)) { erros.push({ sku, erro: erroBling(r) }); continue; }

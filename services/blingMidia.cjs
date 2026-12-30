@@ -15,15 +15,24 @@ function midiaPreservada(produto) {
   if (produto?.midia?.video) midia.video = produto.midia.video;
   return midia;
 }
+// bling-estoque-minimo-v1 (30/12/2026): sem `estoque` no corpo, o Bling zera o estoque mínimo, o máximo, os dias de crossdocking e a localização
+// (visto na cadeira CEMOF588: mínimo 1 → 0). Vão só esses quatro campos; o saldo nunca vai, então a quantidade não muda.
+/** Troca o estoque lido no GET pelo que pode voltar no PUT; sem nada preenchido, tira o campo. Muda o objeto e devolve ele. */
+function semSaldo(o) {
+  const e = o?.estoque; const n = (v) => Number(v) || 0; const local = String(e?.localizacao || '').trim();
+  if (e && (n(e.minimo) || n(e.maximo) || n(e.crossdocking) || local)) o.estoque = { minimo: n(e.minimo), maximo: n(e.maximo), crossdocking: n(e.crossdocking), localizacao: local };
+  else delete o.estoque;
+  return o;
+}
 /** Payload do PUT com a mídia preservada no produto e em cada variação; tira o estoque (o PUT não mexe em saldo). Puro. */
 function paraPut(produto, extra = {}) {
   const p = { ...produto, ...extra };
-  delete p.estoque;
+  semSaldo(p);
   if (!('midia' in extra)) p.midia = midiaPreservada(produto);
   if (Array.isArray(produto?.variacoes)) {
-    p.variacoes = produto.variacoes.map((v) => { const c = { ...v, midia: midiaPreservada(v) }; delete c.estoque; return c; });
+    p.variacoes = produto.variacoes.map((v) => { const c = { ...v, midia: midiaPreservada(v) }; return semSaldo(c); });
   }
   return p;
 }
 const temFoto = (produto) => { const im = produto?.midia?.imagens || {}; return [...(im.internas || []), ...(im.externas || []), ...(im.imagensURL || [])].length > 0; };
-module.exports = { midiaPreservada, paraPut, temFoto };
+module.exports = { midiaPreservada, paraPut, semSaldo, temFoto };

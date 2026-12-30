@@ -26,11 +26,7 @@ function fakeMl({ falhar429 = 0 } = {}) {
     calls.push({ resource, method: options.method || 'GET', body: options.body });
     if (f429 > 0) { f429--; throw Object.assign(new Error('Mercado Livre API 429: too many'), { remoteStatus: 429 }); }
     if (resource.startsWith(`/users/${SELLER}/items/search?`)) return { paging: { total: 4 }, results: Object.keys(ITENS) };
-    if (resource.startsWith('/items?')) {
-      assert.doesNotMatch(resource, /%2C/i, 'ids com vírgula literal (o ML recusa %2C)');
-      const ids = new URLSearchParams(resource.split('?')[1]).get('ids').split(',');
-      return ids.map((id) => ({ code: 200, body: ITENS[id] }));
-    }
+    if (resource.startsWith('/items?')) throw Object.assign(new Error('Mercado Livre API 410: Gone'), { remoteStatus: 410 }); // ml-um-por-um-v1: o ML desligou a consulta em lote
     if (resource.startsWith('/visits/items?')) { assert.doesNotMatch(resource, /%2C/i); }
     if (resource.startsWith('/visits/items?')) { const id = resource.split('ids=')[1]; assert.doesNotMatch(id, /,/, '1 por chamada'); return { [id]: { MLB1001: 300, MLB1003: 900 }[id] ?? 0 }; }
     const m = /^\/items\/(MLB\d+)(\/description)?/.exec(resource);
@@ -141,7 +137,7 @@ test('catálogo: fora do rodízio (contado em catalogo) e descrição 409', asyn
     const out = await api.publicados({});
     assert.ok(!out.itens.some((x) => x.itemId === 'MLB1004'));
     assert.equal(out.catalogo, 1);
-    assert.match(ml.calls.find((c) => c.resource.startsWith('/items?')).resource, /catalog_listing/);
+    assert.match(ml.calls.find((c) => /^\/items\/MLB\d+\?/.test(c.resource)).resource, /catalog_listing/);
     await assert.rejects(api.descricao({ itemId: 'MLB1004' }), (e) => e.statusCode === 409 && /catálogo/.test(e.message));
     assert.ok(!ml.calls.some((c) => c.resource === '/items/MLB1004/description'), 'nem lê a descrição');
   } finally { delete ITENS.MLB1004; }
@@ -164,4 +160,12 @@ test('ml-publicados-disco-v1: lista vai para o arquivo; depois do reinício volt
   const c = await api2.publicados({});
   assert.equal(c.atualizando, true, 'devolve na hora e atualiza por trás');
   fs.rmSync(path.dirname(arq), { recursive: true, force: true });
+});
+
+test('ml-um-por-um-v1: anúncio que falha fica de fora; se todos falharem, a lista antiga não é trocada', async () => {
+  const ml = fakeMl(); const um = (falha) => async (r, o) => { if (falha(r)) throw Object.assign(new Error('fora'), { remoteStatus: 500 }); return ml.request(r, o); };
+  const novo = (falha) => createAgentMlDescricao({ pool: fakePool(), request: um(falha), now: () => 1, ...semEspera });
+  const out = await novo((r) => r.startsWith('/items/MLB1001?')).publicados({});
+  assert.equal(out.semLer, 1); assert.ok(out.itens.length > 0 && !out.itens.some((x) => x.itemId === 'MLB1001'));
+  await assert.rejects(novo((r) => /^\/items\/MLB\d+\?/.test(r)).publicados({}));
 });
