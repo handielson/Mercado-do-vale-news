@@ -3,6 +3,7 @@ import { modelColorImagesService } from './model-color-images';
 import { modelService } from './models';
 import { brandService } from './brands';
 import { crossSellTagsService } from './cross-sell-tags';
+import { canonicalBrand } from '../utils/canonicalBrand.mjs';
 import { vpsApiService } from './vpsApiService';
 import { blingUpdateRow, buildBlingImportSelection, buildBlingKitOfferLink, expandBlingSearchFamilies, getBlingParentId, inheritFromFamily, isBlingKitProduct, isBlingStructureProduct, mergeBlingUpdate, ownVariationImages, parseBlingKitComponents } from './blingVariationImport';
 import { buildVpsUrl, getVpsSyncHeaders, VPS_DIRECT_BASE_URL } from './vpsProxyBase';
@@ -759,7 +760,7 @@ function mapBlingToDb(item: any, companyId: string, _enabledFields: Set<string>,
         sku: item.codigo && !['PCS', 'UN', 'PC', 'CX'].includes(item.codigo.toUpperCase()) ? item.codigo : null,
         ean: item.gtin || null,
         alternative_eans: item.gtin ? [item.gtin] : [],
-        brand: typeof item.marca === 'object' ? item.marca?.nome || null : item.marca || null,
+        brand: canonicalBrand(typeof item.marca === 'object' ? item.marca?.nome : item.marca, item.nome) || null, // marca-unica-v1
         description: resolveBlingDescription(item) || modelDescription || null,
         status: item.situacao === 'A' ? 'active' : 'inactive',
         // Categoria
@@ -785,7 +786,7 @@ function mapBlingToDb(item: any, companyId: string, _enabledFields: Set<string>,
         _color_id: resolveColorId(variacaoNome ? variacaoNome.split(';').find((p: string) => p.toLowerCase().startsWith('cor'))?.split(':')[1]?.trim() : undefined) || null,
         // Specs (variação: color, size...) + auto-tag da marca para cross-sell
         specs: (() => {
-            const brandValue = typeof item.marca === 'object' ? item.marca?.nome || null : item.marca || null;
+            const brandValue = canonicalBrand(typeof item.marca === 'object' ? item.marca?.nome : item.marca, item.nome) || null;
             if (!brandValue) return specs;
             return {
                 ...specs,
@@ -1600,11 +1601,11 @@ export async function importBlingProducts(
             finalModelIdForDebug = finalModelId || null;
 
             // --- AUTO-CREATE/RESOLVE BRAND LOGIC (Always runs) ---
-            // Extrai a marca do Bling ou assume "Diversos" caso falhe e precisemos gerar um modelo
-            let rawBrandName = 'Diversos';
+            // Extrai a marca do Bling ou assume "Genérica" caso falhe e precisemos gerar um modelo
+            let rawBrandName = 'Genérica';
             const extractedMarca = typeof enriched.marca === 'object' ? enriched.marca?.nome : enriched.marca;
             if (typeof extractedMarca === 'string' && extractedMarca.trim()) {
-                rawBrandName = extractedMarca.trim();
+                rawBrandName = canonicalBrand(extractedMarca, enriched.nome); // marca-unica-v1
             }
 
             // Formata para Title Case (ex: "CINEBOX" -> "Cinebox", "cinebox supremo" -> "Cinebox Supremo")
@@ -1620,7 +1621,7 @@ export async function importBlingProducts(
             row.brand = (extractedMarca && typeof extractedMarca === 'string' && extractedMarca.trim()) ? brandName : null;
 
             // Se o produto já existe e tem um modelo, sincronizamos a marca real do Bling via server-side (bypassa RLS)
-            if (existing && finalModelId && brandName && brandName !== 'Diversos') {
+            if (existing && finalModelId && brandName && brandName !== 'Genérica') {
                 fetch('/api/bling?resource=sync-model-brand', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1656,8 +1657,8 @@ export async function importBlingProducts(
                     
                     if (existingModel) {
                         resolvedModelId = existingModel.id;
-                        // If the model was previously under "Diversos" (or another brand), update it to the true brand via server-side endpoint
-                        if (existingModel.brand_id !== resolvedBrandId && brandName !== 'Diversos') {
+                        // If the model was previously under "Genérica" (or another brand), update it to the true brand via server-side endpoint
+                        if (existingModel.brand_id !== resolvedBrandId && brandName !== 'Genérica') {
                             fetch('/api/bling?resource=sync-model-brand', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },

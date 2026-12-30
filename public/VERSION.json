@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1323-marca-do-cadastro",
+  "version": "v1.2.1324-marca-unica",
   "date": "2026-12-30",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1323-marca-do-cadastro",
-  "release_vps": "/var/www/mdv-site/releases/20261230-114500-v1320-clique-meio",
+  "tag": "v1.2.1324-marca-unica",
+  "release_vps": "/var/www/mdv-site/releases/20261230-133500-v1324-marca-unica",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Robô (WhatsApp, Messenger e Instagram): a marca do celular vem do cadastro. Marca nova cadastrada já entra sozinha na pergunta, na lista e no aviso das outras marcas; filtro vale para a marca inteira. API e n8n; site igual.",
+  "summary": "Marcas: importação do Bling e cadastro corrigem a marca sozinhos (Genérico, Importado, Diversos e escrita errada viram Genérica; Poco, Redmi e Mi viram Xiaomi; Iphone em acessório vira Genérica). Só site; API e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -207,7 +207,7 @@
     "workflow": "SkrkB4vyKVDnQ68t",
     "fingerprint": "19f4135f5169fc56f46fafed3d2bd48780bd9058162b9fd4fa5a46d1bb707e43",
     "previous_fingerprint": "7848b1fe575f2f5790e170afb39974045090f95edd8534ad68ea7bf7e4d60fd9",
-    "backup": "ver docs/versoes/2026-12-30-v1.2.1323-marca-do-cadastro.md",
+    "backup": "ver docs/versoes/2026-12-30-v1.2.1324-marca-unica.md",
     "note": "marca-do-cadastro-v1 (scripts/deploy-n8n-marca-do-cadastro.cjs --apply)"
   },
   "db_release": {

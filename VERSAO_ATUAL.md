@@ -1,3 +1,6 @@
+## v1.2.1324-marca-unica — 2026-12-30 (site)
+- Marcas: importação do Bling e cadastro corrigem a marca sozinhos (Genérico, Importado, Diversos e escrita errada viram Genérica; Poco, Redmi e Mi viram Xiaomi; Iphone em acessório vira Genérica). Só site; API e n8n iguais.
+
 ## v1.2.1323-marca-do-cadastro — 2026-12-30 (API e n8n)
 - Robô (WhatsApp, Messenger e Instagram): a marca do celular vem do cadastro. Marca nova cadastrada já entra sozinha na pergunta, na lista e no aviso das outras marcas; filtro vale para a marca inteira. API e n8n; site igual.
 

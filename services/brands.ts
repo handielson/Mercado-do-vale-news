@@ -1,3 +1,4 @@
+import { canonicalBrand } from '../utils/canonicalBrand.mjs';
 import { Brand, BrandInput } from '../types/brand';
 import { vpsApiService } from './vpsApiService';
 import { getCompanyId } from './companyContext';
@@ -71,6 +72,7 @@ async function getById(id: string): Promise<Brand | null> {
 
 async function create(input: BrandInput): Promise<Brand> {
     const companyId = await getCompanyId();
+    input = { ...input, name: canonicalBrand(input.name) }; // marca-unica-v1: "Genérico", "Poco"… não viram marca nova
     const slug = generateSlug(input.name);
     const existing = (await list()).find(brand => brand.slug === slug || brand.name.toLowerCase() === input.name.toLowerCase());
     if (existing) return existing;
