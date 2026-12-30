@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1319-entrada-cor-auto",
+  "version": "v1.2.1320-clique-meio",
   "date": "2026-12-30",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1319-entrada-cor-auto",
-  "release_vps": "/var/www/mdv-site/releases/20261230-113500-v1319-entrada-cor-auto",
+  "tag": "v1.2.1320-clique-meio",
+  "release_vps": "/var/www/mdv-site/releases/20261230-114500-v1320-clique-meio",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada: cor nova de família que já está no MdV entra sozinha quando tem estoque e preço de compra no Bling (preço de venda das outras cores; custo = compra + 10% + frete do lote). As etiquetas ficam prontas na tela da Entrada. Produto totalmente novo continua na conferência. Site e API; n8n igual.",
+  "summary": "Loja: o botão do meio do mouse no card do produto abre a página em outra aba (antes ligava a rolagem do navegador). Cores novas: aceita o preço de compra dito pelo dono numa rodada, quando o Bling está vazio. Site e API; n8n igual.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

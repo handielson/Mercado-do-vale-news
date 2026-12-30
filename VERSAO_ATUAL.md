@@ -1,3 +1,6 @@
+## v1.2.1320-clique-meio — 2026-12-30 (site e API)
+- Loja: o botão do meio do mouse no card do produto abre a página em outra aba (antes ligava a rolagem do navegador). Cores novas: aceita o preço de compra dito pelo dono numa rodada, quando o Bling está vazio. Site e API; n8n igual.
+
 ## v1.2.1319-entrada-cor-auto — 2026-12-30 (site e API)
 - Entrada: cor nova de família que já está no MdV entra sozinha quando tem estoque e preço de compra no Bling (preço de venda das outras cores; custo = compra + 10% + frete do lote). As etiquetas ficam prontas na tela da Entrada. Produto totalmente novo continua na conferência. Site e API; n8n igual.
 

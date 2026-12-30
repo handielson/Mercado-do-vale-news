@@ -1,3 +1,4 @@
+import { middleClickProps } from '../../utils/middleClick';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Info, Heart, Share2, ChevronLeft, ChevronRight, ShoppingCart, Check, GitCompare, ShoppingBag, Pencil } from 'lucide-react';
@@ -296,6 +297,10 @@ export function ModernProductCard({
         setTimeout(() => setAddedToCart(false), 2000);
     };
 
+    // clique-meio-v1: mesmo destino do clique normal, em outra aba
+    const openCardInNewTab = middleClickProps(() => `/produto/${encodeURIComponent((currentProduct || product).id)}`);
+    const openEditInNewTab = middleClickProps(() => `/admin/products/${product.id}`);
+
     const handleTitleClick = (e: React.MouseEvent) => {
         e.stopPropagation();
         const targetProduct = currentProduct || product;
@@ -515,6 +520,7 @@ export function ModernProductCard({
                 <div
                     className="flex items-center gap-3 bg-white border border-slate-100 rounded-xl shadow-sm px-3 py-2.5 hover:shadow-md transition-all cursor-pointer"
                     onClick={handleTitleClick}
+                    {...openCardInNewTab}
                 >
                     {/* Imagem */}
                     <div className="w-16 h-16 shrink-0 rounded-lg overflow-hidden bg-slate-100">
@@ -560,6 +566,7 @@ export function ModernProductCard({
                     {/* Botão Admin Editar */}
                     {isAdmin && (
                         <button
+                            {...openEditInNewTab}
                             onClick={(e) => {
                                 e.stopPropagation();
                                 navigate(`/admin/products/${product.id}`);
@@ -588,6 +595,7 @@ export function ModernProductCard({
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}
                 onClick={handleTitleClick}
+                {...openCardInNewTab}
             >
                 {/* Image */}
                 <div
@@ -721,6 +729,7 @@ export function ModernProductCard({
                     >
                         {isAdmin && (
                             <button
+                                {...openEditInNewTab}
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     navigate(`/admin/products/${product.id}`);

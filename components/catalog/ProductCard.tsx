@@ -1,3 +1,4 @@
+import { middleClickProps } from '../../utils/middleClick';
 import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Heart, Share2, ShoppingCart, Pencil } from 'lucide-react';
@@ -128,6 +129,7 @@ export function ProductCard({
         onShare?.(product);
     };
 
+    const openCardInNewTab = middleClickProps(() => `/produto/${product.slug || product.id}`); // clique-meio-v1
     const handleTitleClick = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
@@ -142,7 +144,7 @@ export function ProductCard({
 
     if (variant === 'list') {
         return (
-            <div className="bg-white rounded-lg shadow-sm border border-slate-200 hover:shadow-md transition-shadow p-4">
+            <div className="bg-white rounded-lg shadow-sm border border-slate-200 hover:shadow-md transition-shadow p-4" {...openCardInNewTab}>
                 <div className="flex gap-4">
                     {/* Imagem */}
                     <div
@@ -274,6 +276,7 @@ export function ProductCard({
             className="group bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer"
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
+            {...openCardInNewTab}
         >
             {/* Imagem */}
             <div

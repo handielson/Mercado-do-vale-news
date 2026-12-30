@@ -48,6 +48,11 @@ test('fluxo: ativa no Bling, cadastra, grava custo, avisa e deixa a etiqueta pro
 });
 test('simular não grava nada', async () => { const c = cenario(); const r = await c.api.rodar({ simular: true }); assert.equal(r.familias[0].feitas.length, 1); assert.equal(c.concl.length + c.batch.length + c.avisos.length + c.estado.size, 0); });
 test('sem preço de compra: avisa uma vez só e não cadastra', async () => { const c = cenario({ variacao: v({ precoSiteCents: null }) }); await c.api.rodar({ sku: 'C' }); await c.api.rodar({ sku: 'C' }); assert.equal(c.batch.length, 0); assert.equal(c.avisos.length, 1); assert.equal(c.avisos[0].grupo, 'precisa'); });
+test('preço de compra dito pelo dono: vale só na família pedida e só onde o Bling está vazio', async () => {
+  const c = cenario({ variacao: v({ precoSiteCents: null }) }); await c.api.rodar({ compraCents: 443 }); assert.equal(c.batch.length, 0, 'sem a família não vale');
+  await c.api.rodar({ sku: 'C', compraCents: 443 }); assert.equal(c.concl[0][0].precoSiteCents, 443); assert.equal(c.concl[0][0].loteId, null);
+  const d = cenario({ variacao: v({ precoSiteCents: 400 }) }); await d.api.rodar({ sku: 'C', compraCents: 443 }); assert.equal(d.concl[0][0].precoSiteCents, 400);
+});
 test('celular (IMEI) fica só na Entrada; mexida há menos de 15 min espera', async () => {
   const c = cenario({ cat: 'Celulares' }); await c.api.rodar(); assert.equal(c.batch.length, 0); const d = cenario({ recebido: Date.now() - 60e3 }); await d.api.rodar(); assert.equal(d.batch.length, 0);
 });

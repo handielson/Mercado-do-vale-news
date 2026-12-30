@@ -1314,7 +1314,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       return { itens: [...itens, ...a.itens], filaAuto: a.fila };
     }));
     fastify.get('/agent/monitor/entrada/cor-auto', agente((req) => corAuto.rodar({ simular: true, sku: (req.query || {}).sku || '' }))); // entrada-cor-auto-v1
-    fastify.post('/agent/monitor/entrada/cor-auto', agente((req) => corAuto.rodar({ sku: (req.body || {}).sku || '' })));
+    fastify.post('/agent/monitor/entrada/cor-auto', agente((req) => corAuto.rodar({ sku: (req.body || {}).sku || '', compraCents: (req.body || {}).compraCents, simular: (req.body || {}).simular === true })));
     fastify.post('/agent/monitor/descricoes/kits', agente(() => auto.montarKits())); // descricao-auto-v1
     fastify.post('/agent/monitor/entrada/descricao', agente((req) => gravarDescricao(req.body || {})));
     fastify.post('/agent/monitor/seo/notas', agente((req) => gravarNotasSeo(req.body || {}))); // seo-nota-v1

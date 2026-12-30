@@ -81,7 +81,8 @@ function createEntradaCorAuto({ pool, bling, chamar, buscar, concluir, gravarCus
     const pais = await q("SELECT * FROM products WHERE bling_id IN (?) AND is_parent = 1 AND status = 'active'", [[...porPai.keys()]]);
     return pais.map((pai) => ({ pai, ultima: porPai.get(String(pai.bling_id)) }));
   }
-  async function olhar({ pai }) {
+  // compraCents: preço de compra dito pelo dono para esta rodada (só vale onde o Bling não tem; sem frete de lote)
+  async function olhar({ pai }, compraCents = 0) {
     const irmas = await q("SELECT * FROM products WHERE parent_id = ? AND COALESCE(is_combo, 0) = 0 ORDER BY (status = 'active') DESC, stock_quantity DESC, created_at DESC", [pai.id]);
     const viva = irmas.find((x) => x.status === 'active'); if (!viva) return { itens: [], irmas };
     const cats = await q('SELECT id, name, parent_id FROM categories');
@@ -90,7 +91,9 @@ function createEntradaCorAuto({ pool, bling, chamar, buscar, concluir, gravarCus
     const r = await buscar({ codigo: pai.sku });
     if (!r?.produto?.familiaNoMdv) return { itens: [], irmas };
     const taxa = Number(r.lote?.taxaFrete) || 0;
-    return { irmas, viva, lote: r.lote || null, itens: (r.produto.variacoes || []).map((v) => ({ v, a: avaliar(v, irmas, taxa) })) };
+    return { irmas, viva, lote: r.lote || null, itens: (r.produto.variacoes || []).map((v0) => {
+      const dita = !(Number(v0.precoSiteCents) > 0) && compraCents > 0; const v = dita ? { ...v0, precoSiteCents: compraCents } : v0;
+      return { v, dita, a: avaliar(v, irmas, dita ? 0 : taxa) }; }) };
   }
   const guardar = (v, estado, extra = {}) => q(`INSERT INTO mdv_entrada_cor_auto (bling_id, sku, product_id, estado, tentativas, detalhe, etiquetas) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON DUPLICATE KEY UPDATE sku = VALUES(sku), product_id = VALUES(product_id), estado = VALUES(estado), tentativas = VALUES(tentativas), detalhe = VALUES(detalhe), etiquetas = VALUES(etiquetas), atualizado_em = NOW()`,
@@ -113,7 +116,8 @@ function createEntradaCorAuto({ pool, bling, chamar, buscar, concluir, gravarCus
   const avisar = (grupo, linhas) => fetchFn(`${local()}/agent/monitor/alert`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') },
     body: JSON.stringify({ grupo, text: linhas.join('\n') }), signal: AbortSignal.timeout(20000) }).catch((e) => logger.warn?.(`[${MARK}] aviso: ${txt(e?.message, 120)}`));
 
-  async function rodar({ simular = false, sku = '' } = {}) {
+  async function rodar({ simular = false, sku = '', compraCents = 0 } = {}) {
+    const compra = sku && Number.isSafeInteger(Number(compraCents)) ? Number(compraCents) : 0; // só com a família dita
     if (rodando) return { rodando: true };
     rodando = true;
     try {
@@ -125,16 +129,16 @@ function createEntradaCorAuto({ pool, bling, chamar, buscar, concluir, gravarCus
           const ja = vistos.get(String(f.pai.id)); if (!sku && ja && ja.ultima === f.ultima && now() - ja.em < REVER_MS) continue;
           vistos.set(String(f.pai.id), { ultima: f.ultima, em: now() });
         }
-        let o; try { o = await olhar(f); } catch (e) { logger.warn?.(`[${MARK}] ${f.pai.sku}: ${txt(e?.message, 160)}`); continue; }
+        let o; try { o = await olhar(f, compra); } catch (e) { logger.warn?.(`[${MARK}] ${f.pai.sku}: ${txt(e?.message, 160)}`); continue; }
         const res = { sku: f.pai.sku, nome: txt(f.pai.name, 160), ...(o.fora ? { fora: o.fora } : {}), lote: o.lote?.nome || null, feitas: [], paradas: [], esperando: [] };
-        for (const { v, a } of o.itens) {
+        for (const { v, a, dita } of o.itens) {
           if (a.espera) { res.esperando.push({ sku: v.sku, motivo: a.espera }); continue; }
           if (simular) { (a.ok ? res.feitas : res.paradas).push({ sku: v.sku, ...a }); continue; }
           const [antes] = await q('SELECT estado, tentativas, detalhe FROM mdv_entrada_cor_auto WHERE bling_id = ?', [String(v.blingId)]);
           if (!a.ok) { if (antes?.detalhe !== txt(a.motivo, 300)) res.paradas.push({ sku: v.sku, blingId: v.blingId, motivo: a.motivo }); await guardar(v, 'parado', { detalhe: a.motivo }); continue; }
           if (antes?.estado === 'erro' && Number(antes.tentativas) >= MAX_TENTATIVAS) continue;
           try {
-            const r = await cadastrar(f.pai, o.viva, o.lote, v, a);
+            const r = await cadastrar(f.pai, o.viva, dita ? null : o.lote, v, a);
             if (r.espera) { res.esperando.push({ sku: v.sku, motivo: r.espera }); continue; }
             await guardar(v, 'feito', { productId: r.productId, etiquetas: a.estoque }); res.feitas.push({ sku: v.sku, ...a });
           } catch (e) {
