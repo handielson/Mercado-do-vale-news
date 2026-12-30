@@ -1,7 +1,7 @@
 // cores-novas-v1 (30/12/2026, capa CSRC855G): cor nova da Entrada entra sozinha no anúncio que a família já tem.
 process.env.MDV_TESTE = '1';
 const test = require('node:test'); const assert = require('node:assert/strict'); const fs = require('node:fs');
-const { createCoresNovas, travaDeCusto, anuncioIrmaoMl, skusTikTok } = require('../services/coresNovas.cjs');
+const { createCoresNovas, travaDeCusto, anuncioIrmaoMl, nomeSemCor, skusTikTok } = require('../services/coresNovas.cjs');
 const { createAgentShopee } = require('../services/agentShopeeDraft.cjs');
 const { patch } = require('../scripts/deploy-cores-novas.cjs');
 
@@ -24,6 +24,12 @@ test('ML: o irmão copia família, preço, tipo e garantia; troca cor, SKU, EAN 
   assert.match(anuncioIrmaoMl({ ...itemMl, family_name: null }, prod('n', 'C', 'Roxo')).motivo, /família/);
   assert.match(anuncioIrmaoMl(itemMl, prod('n', 'C', '')).motivo, /cor/);
 });
+test('ML (KA-611, 30/12): a cor e o SKU da irmã não passam para a cor nova', () => {
+  assert.equal(nomeSemCor('Mouse Kapbom Ka-611 6 Botões Usb Azul', ['Azul', 'Cinza']), 'Mouse Kapbom Ka-611 6 Botões Usb');
+  assert.equal(nomeSemCor('Capa Azul Claro X', ['Azul Claro']), 'Capa X'); assert.equal(nomeSemCor('Capa de Silicone', ['Preto']), 'Capa de Silicone');
+  const { corpo } = anuncioIrmaoMl({ ...itemMl, family_name: 'Mouse Gamer Usb Azul', attributes: [{ id: 'MODEL', value_name: 'KA-611AZL' }] }, prod('n', 'KA-611PRE', 'Preto'), { cores: ['Azul'], skus: ['KA-611AZL'], skuPai: 'KA-611' });
+  assert.equal(corpo.family_name, 'Mouse Gamer Usb'); assert.equal(corpo.attributes.find((a) => a.id === 'MODEL').value_name, 'KA-611');
+});
 const skuTT = (id, sku, cor) => ({ id, seller_sku: sku, price: { currency: 'BRL', sale_price: '19.9' }, inventory: [{ quantity: 2, warehouse_id: 'w' }], sales_attributes: [{ id: 'cor', name: 'Cor', value_id: `v${id}`, value_name: cor }] });
 test('TikTok: manda a lista inteira, a cor nova com o mesmo preço; foto em todas as cores ou em nenhuma', () => {
   const r = skusTikTok({ skus: [skuTT('1', 'C-PRE', 'Preto')] }, [prod('n', 'C-ROX', 'Roxo')], (s) => `uri-${s}`);
@@ -33,7 +39,7 @@ test('TikTok: manda a lista inteira, a cor nova com o mesmo preço; foto em toda
   assert.match(skusTikTok({ skus: [{ ...skuTT('1', 'A', 'x'), sales_attributes: [{ name: 'Cor' }, { name: 'Tamanho' }] }] }, [], () => null).motivo, /só por cor/);
 });
 
-function cenario({ custoNova = 487, mlFalha = 0, existeNoMl = false, naoPostar = false, todasNoTikTok = false } = {}) {
+function cenario({ custoNova = 487, mlFalha = 0, existeNoMl = false, encerradoNoMl = false, naoPostar = false, todasNoTikTok = false } = {}) {
   const pai = prod('pai', 'C', '', { parent_id: null, is_parent: 1 }), velha = prod('v', 'C-PRE', 'Preto', { price_cost: 600 }), nova = prod('n', 'C-ROX', 'Roxo', { price_cost: custoNova });
   const estado = new Map(); const shopee = [{ product_id: 'v', connection_id: 'primary', shopee_item_id: 5 }]; const mls = [{ product_id: 'v', item_id: 'MLB1' }]; const avisos = [], mlPosts = [], ttPosts = [], rotas = []; let falhas = mlFalha;
   const pool = { async query(sql, p = []) {
@@ -54,7 +60,7 @@ function cenario({ custoNova = 487, mlFalha = 0, existeNoMl = false, naoPostar =
   } };
   const resp = (o) => ({ json: async () => o });
   const ml = async (path, opt) => {
-    if (path === '/users/me') return resp({ id: 1 }); if (/items\/search/.test(path)) return resp({ results: existeNoMl ? ['MLB9'] : [] }); if (path === '/items/MLB1') return resp(itemMl);
+    if (path === '/users/me') return resp({ id: 1 }); if (/items\/search/.test(path)) return resp({ results: existeNoMl || encerradoNoMl ? ['MLB9'] : [] }); if (path === '/items/MLB9') return resp({ status: encerradoNoMl ? 'closed' : 'active' }); if (path === '/items/MLB1') return resp(itemMl);
     if (path === '/items') { mlPosts.push(JSON.parse(opt.body)); if (falhas-- > 0) throw new Error('ML 500'); return resp({ id: 'MLB2', permalink: 'https://ml/2' }); } return resp({});
   };
   const tiktok = async (o) => { if (o.method === 'GET') return { data: { skus: [skuTT('1', 'C-PRE', 'Preto'), ...(todasNoTikTok ? [skuTT('2', 'C-ROX', 'Roxo')] : [])], audit: { status: 'APPROVED' } } }; ttPosts.push(o); return { data: { skus: o.body.skus } }; };
@@ -74,6 +80,7 @@ test('ML: anúncio que já existe com o SKU é só ligado, nunca duplicado', asy
 test('TikTok: cor que já está no anúncio não é regravada nem avisada', async () => {
   const c = cenario({ todasNoTikTok: true }); const r = await c.api.rodar(); assert.equal(c.ttPosts.length, 0); assert.equal(r.familias[0].feitas.some((x) => x.canal === 'tiktok'), false); assert.equal(c.estado.get('n|tiktok').estado, 'publicado');
 });
+test('ML: anúncio encerrado com o SKU não conta como existente', async () => { const c = cenario({ encerradoNoMl: true }); await c.api.rodar(); assert.equal(c.mlPosts.length, 1); assert.equal(c.mls.some((x) => x.item_id === 'MLB9'), false); });
 test('produto na lista "não postar" do dono fica fora', async () => {
   const c = cenario({ naoPostar: true }); assert.equal((await c.api.rodar()).familias.length, 0);
 });

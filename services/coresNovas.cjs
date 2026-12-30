@@ -29,18 +29,33 @@ function travaDeCusto(nova, irmas) {
 }
 
 const ATRIBUTOS_DA_COR = new Set(['COLOR', 'GTIN', 'SELLER_SKU', 'ITEM_CONDITION', 'EMPTY_GTIN_REASON', 'MAIN_COLOR', 'DETAILED_MODEL', 'ALPHANUMERIC_MODEL', 'MPN']);
+const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Tira do nome da família as cores das irmãs (anúncio antigo: "… Usb Azul" viraria "… Usb Azul Preto"). Pura. */
+function nomeSemCor(nome, cores = []) {
+  const palavras = txt(nome, 200).split(' '); let mudou = true;
+  while (mudou) {
+    mudou = false;
+    for (const cor of cores) {
+      const c = semAcento(cor).split(' ').filter(Boolean); if (!c.length || c.length >= palavras.length) continue;
+      const i = palavras.findIndex((_, k) => c.every((x, j) => semAcento(palavras[k + j]) === x));
+      if (i >= 0) { palavras.splice(i, c.length); mudou = true; }
+    }
+  }
+  return palavras.join(' ').replace(/[\s,|\-–]+$/, '');
+}
 /** Anúncio irmão no ML a partir de uma cor que já está lá. Pura. */
-function anuncioIrmaoMl(item, p) {
+function anuncioIrmaoMl(item, p, { cores = [], skus = [], skuPai = '' } = {}) {
   if (!item?.family_name) return { motivo: 'o anúncio das outras cores não é do modelo de família do ML' };
   if (item.catalog_listing === true) return { motivo: 'o anúncio das outras cores é de catálogo' };
   if ((item.variations || []).length) return { motivo: 'o anúncio das outras cores usa variações antigas do ML' };
   const cor = corDe(p); if (!cor) return { motivo: 'a variação não tem cor no cadastro' };
   const fotos = fotosDe(p).slice(0, 10); if (!fotos.length) return { motivo: 'sem foto' };
   const ean = String(p.ean || '').trim();
-  const attributes = (item.attributes || []).filter((a) => !ATRIBUTOS_DA_COR.has(a.id) && (a.value_name != null || a.value_id === '-1'))
-    .map((a) => ({ id: a.id, ...(a.value_id ? { value_id: a.value_id } : {}), value_name: a.value_name }));
+  const attributes = (item.attributes || []).filter((a) => !ATRIBUTOS_DA_COR.has(a.id) && (a.value_name != null || a.value_id === '-1') && !cores.some((k) => semAcento(k) === semAcento(a.value_name)))
+    .map((a) => (skus.some((k) => semAcento(k) === semAcento(a.value_name)) // SKU da irmã gravado no "modelo"
+      ? (skuPai ? { id: a.id, value_name: skuPai } : null) : { id: a.id, ...(a.value_id ? { value_id: a.value_id } : {}), value_name: a.value_name })).filter(Boolean);
   attributes.push({ id: 'COLOR', value_name: cor }, { id: 'SELLER_SKU', value_name: String(p.sku) }, /^\d{8,14}$/.test(ean) ? { id: 'GTIN', value_name: ean } : { id: 'EMPTY_GTIN_REASON', value_id: '17055160' });
-  return { corpo: { family_name: item.family_name, category_id: item.category_id, price: Number(item.price), currency_id: item.currency_id || 'BRL', available_quantity: Math.trunc(Number(p.stock_quantity)),
+  return { corpo: { family_name: nomeSemCor(item.family_name, cores), category_id: item.category_id, price: Number(item.price), currency_id: item.currency_id || 'BRL', available_quantity: Math.trunc(Number(p.stock_quantity)),
     buying_mode: 'buy_it_now', condition: item.condition || 'new', listing_type_id: item.listing_type_id, ...(item.channels?.length ? { channels: item.channels } : {}),
     pictures: fotos.map((source) => ({ source })),
     shipping: { mode: item.shipping?.mode || 'me2', local_pick_up: item.shipping?.local_pick_up === true, free_shipping: item.shipping?.free_shipping === true },
@@ -135,20 +150,24 @@ function createCoresNovas({ pool, ml, tiktok, fotoTikTok, resync = async () => n
     const link = (r.atualizados || [])[0]?.link || null;
     return { ok: novas.filter((p) => lig.has(String(p.id))), falhou: novas.filter((p) => !lig.has(String(p.id))).map((p) => ({ p, motivo, espera })), link, aviso: (r.erros || []).map((x) => x.motivo).find((x) => /não voltou/.test(x || '')) };
   }
-  async function noMl(_fam, c, novas) {
+  async function noMl(fam, c, novas) {
     const json1 = async (path, opt) => (await ml(path, opt)).json();
+    const cores = c.irmas.map(corDe).filter(Boolean); const skus = c.irmas.map((x) => String(x.sku));
     const modelos = new Map();
-    for (const id of c.itens) { let it; try { it = await json1(`/items/${id}`); } catch { continue; } if (['active', 'paused'].includes(it.status) && !modelos.has(it.listing_type_id)) modelos.set(it.listing_type_id, it); }
+    for (const id of c.itens) { let it; try { it = await json1(`/items/${id}`); } catch { continue; } if (!['active', 'paused'].includes(it.status)) continue;
+      const limpo = nomeSemCor(it.family_name, cores) === txt(it.family_name, 200); const atual = modelos.get(it.listing_type_id);
+      if (!atual || (limpo && !atual.limpo)) modelos.set(it.listing_type_id, { it, limpo }); } // prefere a irmã sem cor no nome: a nova cai na mesma família
     if (!modelos.size) return { ok: [], falhou: novas.map((p) => ({ p, motivo: 'nenhuma cor antiga com anúncio ativo no ML' })) };
     const eu = (await json1('/users/me')).id; const ok = [], falhou = []; let link = null;
     for (const p of novas) {
       try {
         // nunca cria outro: se a tentativa anterior criou e a resposta se perdeu, acha pelo SKU e só liga
-        const vivos = ((await json1(`/users/${eu}/items/search?seller_sku=${encodeURIComponent(p.sku)}`)).results || []);
+        const vivos = []; // a busca traz também os encerrados: esses não contam
+        for (const id of (await json1(`/users/${eu}/items/search?seller_sku=${encodeURIComponent(p.sku)}`)).results || []) { const x = await json1(`/items/${id}`); if (!['closed', 'inactive'].includes(x.status)) vivos.push(id); }
         const criados = [];
         if (vivos.length) criados.push(...vivos);
-        else for (const it of modelos.values()) {
-          const { corpo, motivo } = anuncioIrmaoMl(it, p); if (motivo) throw new Error(motivo);
+        else for (const { it } of modelos.values()) {
+          const { corpo, motivo } = anuncioIrmaoMl(it, p, { cores, skus, skuPai: fam.sku }); if (motivo) throw new Error(motivo);
           const novo = await json1('/items', { method: 'POST', body: JSON.stringify(corpo) });
           if (!/^MLB\d+$/.test(String(novo?.id || ''))) throw new Error('o ML não devolveu o anúncio');
           criados.push(novo.id); link ||= novo.permalink || null;
@@ -235,4 +254,4 @@ function createCoresNovas({ pool, ml, tiktok, fotoTikTok, resync = async () => n
 function textoPuro(h) {
   return String(h || '').replace(/<br\s*\/?>/gi, '\n').replace(/<li[^>]*>/gi, '\n• ').replace(/<\/(p|h\d|ul|ol|div|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-module.exports = { MARK, createCoresNovas, travaDeCusto, anuncioIrmaoMl, skusTikTok, textoPuro };
+module.exports = { MARK, createCoresNovas, travaDeCusto, anuncioIrmaoMl, nomeSemCor, skusTikTok, textoPuro };
