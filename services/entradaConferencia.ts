@@ -8,6 +8,7 @@ export interface ConferenciaBusca {
     produto?: {
         id?: string; blingId?: number; sku: string; nome: string; marca?: string | null; ncm?: string | null; foto?: string | null;
         situacao?: string; preCadastro?: boolean; origem?: string | null; formato?: string;
+        familiaNoMdv?: boolean; coresNoMdv?: number; // cores-novas-v1: o pai já está no MdV; as variações são só as que faltam
         variacoes?: { blingId: number; sku: string; nome: string; precoSiteCents?: number | null; estoqueBling?: number | null; ean?: string | null; pesoKg?: number | null; precoVendaCents?: number | null }[];
         precoVendaCents?: number | null; pesoKg?: number | null; ean?: string | null; estoqueBling?: number | null;
         precoSiteCents?: number | null; estoqueMdv?: number; custoAtualCents?: number | null;

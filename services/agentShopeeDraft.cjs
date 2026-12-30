@@ -183,7 +183,7 @@ const PRODUTO_SQL = `p.id, p.sku, p.name, p.ean, p.price_retail, p.price_cost, p
   p.is_gift, p.is_combo, ${comboColunasSql('p')}, p.category_id, p.parent_id, p.images, p.image_url, p.specs, p.company_id,
   COALESCE((SELECT b.name FROM brands b WHERE b.id = p.brand_id LIMIT 1), NULLIF(p.brand, '')) AS brand_name`;
 
-function createAgentShopee({ pool, shopee, uploadImages, resync = async () => null, fetchImpl = globalThis.fetch, logger = console, now = () => Date.now(), acessorios = ACCESSORY_CATEGORY_IDS,
+function createAgentShopee({ pool, shopee, uploadImages, resync = async () => null, fetchImpl = globalThis.fetch, logger = console, now = () => Date.now(), pausaPromoMs = 5000, acessorios = ACCESSORY_CATEGORY_IDS,
   mlGet = async (path) => (await require('./mercadoLivreServer.cjs').mlRequest(pool, path)).json() } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
   if (typeof shopee !== 'function') throw new Error(`${MARK}: falta o cliente da Shopee`);
@@ -721,6 +721,74 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     return resultado;
   }
 
+  // cores-novas-v1 (30/12/2026): a Shopee responde error_cannt_init_tier_in_promotion para cor nova em anúncio com "leve N" (bundle deal).
+  // Guarda a promoção na tabela ANTES de encerrar: se a API cair no meio, a próxima rodada recria. Outro tipo de promoção (oferta relâmpago,
+  // desconto) ou promoção com vários anúncios não é mexida: a cor espera.
+  let promoPronta = null;
+  const promoTabela = () => (promoPronta ||= q(`CREATE TABLE IF NOT EXISTS mdv_shopee_promo_pausada (id BIGINT AUTO_INCREMENT PRIMARY KEY, connection_id VARCHAR(60) NOT NULL,
+    item_id BIGINT NOT NULL, dados JSON NOT NULL, criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, resolvida_em DATETIME NULL, resultado VARCHAR(300) NULL) DEFAULT CHARSET=utf8mb4`)
+    .catch((e) => { promoPronta = null; throw e; }));
+  const semErro = (r, oque) => { if (r?.error) throw new Error(`${oque}: ${txt(r.message || r.error, 200)}`); return r; };
+  async function tirarDaPromocao(conta, itemId) {
+    const r = await shopee(conta, 'GET', '/api/v2/product/get_item_promotion', { item_id_list: itemId });
+    const promos = (r?.response?.success_list || []).find((x) => Number(x.item_id) === Number(itemId))?.promotion || [];
+    if (!promos.length) return { linhas: [] };
+    const outra = promos.find((x) => !/bundle/i.test(String(x.promotion_type || '')));
+    if (outra) return { motivo: `o anúncio está na promoção "${txt(outra.promotion_type, 60)}" da Shopee: a cor nova entra quando ela acabar` };
+    const guardar = [];
+    for (const x of promos) {
+      const d = semErro(await shopee(conta, 'GET', '/api/v2/bundle_deal/get_bundle_deal', { bundle_deal_id: x.promotion_id }), 'ler a promoção')?.response;
+      const l = semErro(await shopee(conta, 'GET', '/api/v2/bundle_deal/get_bundle_deal_item', { bundle_deal_id: x.promotion_id }), 'ler os anúncios da promoção')?.response;
+      const ids = (l?.item_list || []).map((y) => Number(y?.item_id ?? y)).filter(Boolean);
+      if (!d?.bundle_deal_rule || ids.some((y) => y !== Number(itemId))) return { motivo: 'o anúncio divide a promoção com outros anúncios: a cor nova entra quando ela acabar' };
+      guardar.push({ d, futura: String(x.promotion_staging || '') === 'upcoming' });
+    }
+    await promoTabela();
+    const linhas = [];
+    for (const { d, futura } of guardar) {
+      const ins = await pool.query('INSERT INTO mdv_shopee_promo_pausada (connection_id, item_id, dados) VALUES (?, ?, ?)', [conta, itemId, JSON.stringify(d)]);
+      const linha = { id: ins?.[0]?.insertId, conta, itemId, d };
+      try { semErro(await shopee(conta, 'POST', `/api/v2/bundle_deal/${futura ? 'delete' : 'end'}_bundle_deal`, { bundle_deal_id: Number(d.bundle_deal_id) }), 'encerrar a promoção'); }
+      catch (e) { // não encerrou: nada a recriar desta; as que já encerraram voltam
+        await q('UPDATE mdv_shopee_promo_pausada SET resolvida_em = NOW(), resultado = ? WHERE id = ?', ['não foi encerrada', linha.id]);
+        if (linhas.length) await voltarPromocoes(linhas);
+        throw e;
+      }
+      linhas.push(linha);
+    }
+    return { linhas };
+  }
+  const regraDaPromocao = (r = {}) => ({ min_amount: Number(r.min_amount), ...(Number(r.rule_type) === 2 ? { discount_percentage: Number(r.discount_percentage) } : Number(r.rule_type) === 3 ? { discount_value: Number(r.discount_value) } : { fix_price: Number(r.fix_price) }) });
+  async function voltarPromocoes(linhas) {
+    const erros = [];
+    for (const { id, conta, itemId, d } of linhas) {
+      try {
+        const agora = Math.floor(now() / 1000); const inicio = Math.max(agora + 3720, Number(d.start_time) || 0); const fim = Number(d.end_time) || 0;
+        if (fim - inicio < 3700) { await q('UPDATE mdv_shopee_promo_pausada SET resolvida_em = NOW(), resultado = ? WHERE id = ?', ['já estava no fim: não recriei', id]); continue; }
+        const regra = d.bundle_deal_rule || {};
+        const n = semErro(await shopee(conta, 'POST', '/api/v2/bundle_deal/add_bundle_deal', { rule_type: Number(regra.rule_type) || 1, ...regraDaPromocao(regra),
+          ...((regra.additional_tiers || []).length ? { additional_tiers: regra.additional_tiers.map((t) => regraDaPromocao({ ...t, rule_type: regra.rule_type })) } : {}),
+          start_time: inicio, end_time: fim, purchase_limit: Number(d.purchase_limit) || 10, name: txt(d.name, 25) || 'Leve mais' }), 'criar a promoção')?.response?.bundle_deal_id;
+        if (!n) throw new Error('a Shopee não devolveu a promoção nova');
+        const i = semErro(await shopee(conta, 'POST', '/api/v2/bundle_deal/add_bundle_deal_item', { bundle_deal_id: n, item_list: [{ item_id: Number(itemId), status: 1 }] }), 'pôr o anúncio na promoção');
+        if ((i?.response?.failed_list || []).length) { await shopee(conta, 'POST', '/api/v2/bundle_deal/delete_bundle_deal', { bundle_deal_id: n }).catch(() => null); throw new Error(`anúncio recusado: ${txt(i.response.failed_list[0]?.fail_message || '', 150)}`); }
+        await q('UPDATE mdv_shopee_promo_pausada SET resolvida_em = NOW(), resultado = ? WHERE id = ?', [`recriada ${n}`, id]);
+        try { // a renovação mensal das capas (tarefa do dia 25) lê a lista daqui
+          const fs = require('node:fs'); const arq = process.env.MDV_PROMO_CAPAS || '/root/promocoes-capas-leve23.json';
+          const lista = JSON.parse(fs.readFileSync(arq, 'utf8')); const e = lista.find((y) => Number(y.item) === Number(itemId)); if (e) { e.bundle = n; fs.writeFileSync(arq, JSON.stringify(lista)); }
+        } catch {}
+      } catch (e) { erros.push(txt(e?.message || e, 200)); await q('UPDATE mdv_shopee_promo_pausada SET resultado = ? WHERE id = ?', [erros[erros.length - 1], id]).catch(() => null); }
+    }
+    return { erro: erros[0] || null };
+  }
+  /** Promoção que ficou encerrada (API reiniciou ou a Shopee falhou): tenta recriar. */
+  async function promocoesPendentes() {
+    await promoTabela();
+    const rows = await q('SELECT id, connection_id, item_id, dados FROM mdv_shopee_promo_pausada WHERE resolvida_em IS NULL AND criado_em < NOW() - INTERVAL 5 MINUTE ORDER BY id LIMIT 20');
+    if (!rows.length) return { pendentes: 0 };
+    const v = await voltarPromocoes(rows.map((r) => ({ id: r.id, conta: String(r.connection_id), itemId: Number(r.item_id), d: typeof r.dados === 'string' ? JSON.parse(r.dados) : r.dados })));
+    return { pendentes: rows.length, erro: v.erro };
+  }
   /** shopee-familia-variacao-v1 (10/12/2026, dono: "A Shopee não aceita um card com variações de cor?" / "Pode"): os kits de cor de uma
    *  família (pai no MdV/Bling) viram UM anúncio comum na Shopee com a variação Cor (add_item + init_tier_variation), como o Kit Mi A3.
    *  O kit nativo da Shopee (add_kit_item) recusa várias cores com a mesma película ("multiple main sku", 10/12).
@@ -749,7 +817,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         const precoLoja = reais(row.price_retail);
         const pedido = r2(body.precoShopee);
         const preco = pedido > 0 ? pedido : precoLoja;
-        if (taxaShopee(preco).liquido - reais(row.price_cost) <= 0) { resultado.pulados.push({ sku: row.sku, motivo: 'preço não cobre o custo e a taxa da Shopee' }); continue; }
+        if (body.manterPreco !== true && taxaShopee(preco).liquido - reais(row.price_cost) <= 0) { resultado.pulados.push({ sku: row.sku, motivo: 'preço não cobre o custo e a taxa da Shopee' }); continue; }
         cores.push({ row, cor, preco, estoque: Math.max(0, estoqueEfetivo(row)), pecas: variacao ? [] : await pecasDoKit(row.id) });
       } catch (e) { if (!(variacao && /sem estoque/.test(String(e?.message)))) resultado.pulados.push({ productId: id, motivo: txt(e?.message || e, 200) }); }
     }
@@ -844,27 +912,46 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           const tvAtual = ml?.response?.tier_variation?.[0];
           if (itens.length !== 1 || !tvAtual || (ml?.response?.tier_variation || []).length > 1 || !(ml?.response?.model || []).length) { resultado.pulados.push({ conta, motivo: `já tem anúncio de cor nessa conta (${ja.map((x) => x.sku).join(', ')}): apague o solto antes, para não duplicar` }); continue; }
           const ligados = new Set(ja.map((x) => String(x.product_id)));
-          const novas = cores.filter((c) => !ligados.has(String(c.row.id)) && !(tvAtual.option_list || []).some((o) => String(o.option || '').toLowerCase() === c.cor.toLowerCase()));
+          // cores-novas-v1 (30/12/2026, capa CSRC855G; dono: "corrija e faça ficar automatico"): a rodada anterior criou as opções e parou no
+          // add_model (a Shopee recusa cor nova em anúncio com promoção). A opção existia, então a família parecia completa. Agora vale o MODELO:
+          // opção sem modelo é cor que falta. E a cor nova entra pelo preço que o anúncio já usa, não pelo da conta da rodada.
+          const modelosAtuais = ml?.response?.model || [];
+          const comModelo = new Set(modelosAtuais.map((x) => String(x.model_sku || '')).filter(Boolean));
+          const temIndice = modelosAtuais.every((x) => Array.isArray(x.tier_index));
+          const indiceDaCor = (cor) => (tvAtual.option_list || []).findIndex((o) => String(o.option || '').toLowerCase() === cor.toLowerCase());
+          const opcaoVazia = (i) => i >= 0 && temIndice && !modelosAtuais.some((x) => Number(x.tier_index[0]) === i);
+          const semVinculo = cores.filter((c) => !ligados.has(String(c.row.id)) && comModelo.has(String(c.row.sku)));
+          if (semVinculo.length) { const m0 = new Map(modelosAtuais.map((x) => [String(x.model_sku || ''), Number(x.model_id) || null])); for (const c of semVinculo) await gravarCor(c, conta, itens[0], m0, base?.category_id, titulo); }
+          const novas = cores.filter((c) => { if (ligados.has(String(c.row.id)) || comModelo.has(String(c.row.sku))) return false; const i = indiceDaCor(c.cor); return i < 0 || opcaoVazia(i); });
+          const precoAnuncio = Math.max(0, ...modelosAtuais.map((x) => Number(x.price_info?.[0]?.original_price) || 0));
+          for (let k = novas.length - 1; k >= 0; k--) {
+            const c = novas[k]; if (precoAnuncio > 0) { novas[k] = { ...c, preco: precoAnuncio }; }
+            if (taxaShopee(novas[k].preco).liquido - reais(c.row.price_cost) <= 0) { resultado.pulados.push({ conta, sku: c.row.sku, motivo: `o preço do anúncio (R$ ${novas[k].preco.toFixed(2)}) não cobre o custo da cor ${c.cor}` }); novas.splice(k, 1); }
+          }
           const opcoes = (tvAtual.option_list || []).map((o) => ({ option: String(o.option || ''), ...(o.image?.image_id ? { image: { image_id: o.image.image_id } } : {}) }));
           // opção antiga sem foto: põe a foto da cor (a mesma melhoria das famílias novas)
           let fotoNova = false;
           for (const o of opcoes) { if (o.image) continue; const c = cores.find((x) => x.cor.toLowerCase() === o.option.toLowerCase()); const id = c ? await fotoDaCor(c, conta) : null; if (id) { o.image = { image_id: id }; fotoNova = true; } }
           if (!novas.length && !fotoNova) { resultado.pulados.push({ conta, motivo: 'família completa nessa conta' }); continue; }
-          const base0 = opcoes.length;
           // shopee-familia-foto-cor-v1 (16/12/2026, Nº 2415: "Please add image for all options in the first variation or leave them all empty"): a
           // Shopee quer foto em TODAS as cores ou em nenhuma. Cores antigas todas com foto → só entram as cores novas que têm foto; as sem foto
           // esperam (1 aviso: falta foto da cor X). Cores antigas sem foto → nenhuma opção leva foto (o anúncio sai igual, sem travar).
           const fotoNovas = [];
-          for (const c of novas) fotoNovas.push(await fotoDaCor(c, conta));
+          for (const c of novas) { const i = indiceDaCor(c.cor); fotoNovas.push((i >= 0 && opcoes[i].image?.image_id) || await fotoDaCor(c, conta)); }
           const antigasComFoto = opcoes.every((o) => o.image);
           const semFoto = antigasComFoto ? novas.filter((_c, k) => !fotoNovas[k]) : [];
           if (semFoto.length) resultado.pulados.push({ conta, motivo: `falta foto da cor ${semFoto.map((x) => x.cor).join(', ')} (entra quando a foto chegar)`, faltaFoto: semFoto.map((x) => x.row.sku) });
           for (let k = novas.length - 1; k >= 0; k--) if (semFoto.includes(novas[k])) { novas.splice(k, 1); fotoNovas.splice(k, 1); }
-          novas.forEach((c, k) => opcoes.push({ option: c.cor, ...(fotoNovas[k] ? { image: { image_id: fotoNovas[k] } } : {}) }));
+          let opcaoNova = false; const posicao = [];
+          novas.forEach((c, k) => { const i = indiceDaCor(c.cor); if (i >= 0) { posicao.push(i); return; } opcoes.push({ option: c.cor, ...(fotoNovas[k] ? { image: { image_id: fotoNovas[k] } } : {}) }); posicao.push(opcoes.length - 1); opcaoNova = true; });
           if (!opcoes.every((o) => o.image)) for (const o of opcoes) delete o.image;
           if (!novas.length && !fotoNova) continue;
           const tvNova = { item_id: itens[0], tier_variation: [{ name: String(tvAtual.name || 'Cor'), option_list: opcoes }] };
-          let up = await shopee(conta, 'POST', '/api/v2/product/update_tier_variation', tvNova);
+          // cores-novas-v1: tira da promoção "leve N" antes e recria igual depois (mesmo com erro no meio)
+          let pausa = null;
+          if (novas.length) { pausa = await tirarDaPromocao(conta, itens[0]); if (pausa.motivo) { resultado.pulados.push({ conta, motivo: pausa.motivo }); continue; } }
+          try {
+          let up = opcaoNova || fotoNova ? await shopee(conta, 'POST', '/api/v2/product/update_tier_variation', tvNova) : {};
           // shopee-gtin-modelo-v1 (13/12/2026, capa C85: "The GTIN code is mandatory"): modelo antigo sem GTIN → põe SEM GTIN (regra do dono, 09/12) e tenta de novo
           if (up?.error && /gtin/i.test(String(up?.message || up?.error))) {
             const mods = (ml?.response?.model || []).map((x) => ({ model_id: Number(x.model_id), gtin_code: SEM_GTIN })).filter((x) => x.model_id);
@@ -873,12 +960,19 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           }
           if (up?.error) throw new Error(`cores novas (variação): ${txt(up?.message || up?.error, 300)}`);
           if (novas.length) {
-            const am = await shopee(conta, 'POST', '/api/v2/product/add_model', { item_id: itens[0], model_list: novas.map((c, k) => ({ tier_index: [base0 + k], original_price: c.preco, model_sku: String(c.row.sku).slice(0, 100), seller_stock: [{ stock: c.estoque }], gtin_code: SEM_GTIN })) });
+            const pedidoModelos = { item_id: itens[0], model_list: novas.map((c, k) => ({ tier_index: [posicao[k]], original_price: c.preco, model_sku: String(c.row.sku).slice(0, 100), seller_stock: [{ stock: c.estoque }], gtin_code: SEM_GTIN })) };
+            let am;
+            for (let v = 0; v < 6; v++) { // a promoção encerrada leva alguns segundos para soltar o anúncio
+              am = await shopee(conta, 'POST', '/api/v2/product/add_model', pedidoModelos);
+              if (!/promotion/i.test(`${am?.error || ''} ${am?.message || ''}`)) break;
+              await new Promise((ok) => setTimeout(ok, pausaPromoMs));
+            }
             if (am?.error) throw new Error(`cores novas (modelos): ${txt(am?.message || am?.error, 300)}`);
             const ml2 = await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: itens[0] }).catch(() => ({}));
             const porSku2 = new Map((ml2?.response?.model || []).map((x) => [String(x.model_sku || ''), Number(x.model_id) || null]));
             for (const c of novas) await gravarCor(c, conta, itens[0], porSku2, base?.category_id, titulo);
           }
+          } finally { if (pausa?.linhas?.length) { const v = await voltarPromocoes(pausa.linhas); if (v.erro) resultado.erros.push({ conta, motivo: `a promoção "leve 2" do anúncio ${itens[0]} não voltou: ${v.erro}. Tento de novo sozinho na próxima rodada` }); } }
           resultado.atualizados = [...(resultado.atualizados || []), { conta, itemId: itens[0], link: await linkDoAnuncio(conta, itens[0]), coresNovas: novas.map((x) => x.cor), fotosNasCores: true }];
           continue;
         }
@@ -1106,13 +1200,14 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     fastify.get('/agent/monitor/shopee/kit/candidatos', rota(async (x) => ({ itens: await kitCandidatos(x) }), 'query'));
     fastify.post('/agent/monitor/shopee/kit/publicar', rota(publicarKit, 'body'));
     fastify.post('/agent/monitor/shopee/kit/familia/publicar', rota(publicarKitFamilia, 'body')); // shopee-kit-familia-v1
+    fastify.post('/agent/monitor/shopee/promocoes/voltar', rota(promocoesPendentes, 'body')); // cores-novas-v1
     fastify.get('/agent/monitor/shopee/item/situacao', rota(itemSituacao, 'query')); // marca-proibida-v1
     fastify.post('/agent/monitor/shopee/item/excluir', rota(itemExcluir, 'body')); // marca-proibida-v1
     fastify.get('/agent/monitor/shopee/kit/familia/candidatos', rota(async (x) => ({ itens: await familiaCandidatos(x) }), 'query')); // shopee-familia-candidatos-v1
     fastify.get('/agent/monitor/shopee/sku-vivo', rota(skuVivo, 'query')); // shopee-sku-vivo-v1
     fastify.get('/agent/monitor/plataformas/comunicados', rota(comunicados, 'query')); // plataformas-comunicados-v1
   }
-  return { videosDosItens, contas, candidatos, base, categoria, folha, ehFolha, inmetroNaoAplica, opcaoInmetroNA, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
+  return { videosDosItens, contas, candidatos, base, categoria, folha, ehFolha, inmetroNaoAplica, opcaoInmetroNA, publicar, kitBase, kitCandidatos, publicarKit, publicarKitFamilia, promocoesPendentes, skuVivo, comunicados, corrigirPeca, semRadio, familiaCandidatos, itemSituacao, itemExcluir, register, ensure };
 }
 
 module.exports = { travaShopee, MARK, createAgentShopee, videosCandidatos, ehFaltaGtin, taxaShopee, problemasRascunho, atributosDaArvore, valorDoAtributo, montarAtributos, modeloDoProduto };

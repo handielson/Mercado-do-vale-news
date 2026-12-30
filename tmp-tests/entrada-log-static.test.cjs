@@ -18,5 +18,5 @@ test('Entrada tem log copiável com os passos e as falhas', () => {
 test('Importação de produto com variações manda a família do Bling junto', () => {
   assert.match(src, /entrada-variacoes-import-v1/);
   assert.match(src, /searchBlingProducts\(sku\)/);
-  assert.match(src, /importBlingProducts\(\[bp\], DEFAULT_ENABLED_FIELDS, catId, \(\) => \{\}, undefined, false, familia\)/);
+  assert.match(src, /importBlingProducts\(\[bp\], DEFAULT_ENABLED_FIELDS, catId, \(\) => \{\}, undefined, false, familia, \{ keepExisting: soNovas \}\)/);
 });

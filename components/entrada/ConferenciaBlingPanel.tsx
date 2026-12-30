@@ -76,7 +76,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
         }
         setLogCopiado(true); window.setTimeout(() => setLogCopiado(false), 2000);
     };
-    const [pendenteImport, setPendenteImport] = useState<{ sku: string; skus: string[]; categoryId: string; quantidades: Record<string, number> } | null>(null);
+    const [pendenteImport, setPendenteImport] = useState<{ sku: string; skus: string[]; categoryId: string; quantidades: Record<string, number>; soNovas?: boolean } | null>(null);
     const [feito, setFeito] = useState('');
     // etiqueta-direta-v1: etiquetas que esperam o rolo (sem contagem ou faltando etiqueta). Saem sem abrir janela.
     const [pendentes, setPendentes] = useState<{ product: Product; copias: number }[]>([]);
@@ -199,7 +199,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
     };
     const mudar = (i: number, campo: keyof Linha, v: string | boolean) => setLinhas(ls => ls.map((l, k) => (k === i ? { ...l, [campo]: v } : l)));
 
-    const importarEImprimir = async (sku: string, skus: string[], catId: string, quantidades: Record<string, number>) => {
+    const importarEImprimir = async (sku: string, skus: string[], catId: string, quantidades: Record<string, number>, soNovas = false) => {
         setEtapa('Trazendo para o MdV…'); marcar('mdv', 'fazendo');
         const bp = await findBlingProductByExactSku(sku);
         if (!bp) { marcar('mdv', 'erro', 'o Bling ainda não devolveu o produto ativo'); throw new Error('O Bling ainda não devolveu o produto ativo. Tente "Importar de novo" em alguns segundos.'); }
@@ -217,12 +217,12 @@ export const ConferenciaBlingPanel: React.FC = () => {
                 }
             }
             const filhos = achados.filter(x => Number(x.variacao?.produtoPai?.id) === Number(bp.id) || (skus.includes(String(x.codigo || '')) && String(x.codigo) !== sku));
-            familia = [bp, ...filhos.filter(x => Number(x.id) !== Number(bp.id))];
+            familia = [bp, ...filhos.filter(x => Number(x.id) !== Number(bp.id) && (!soNovas || skus.includes(String(x.codigo || ''))))]; // cores-novas-v1: só as que faltam no MdV
             logar(`Bling: variações achadas ${filhos.map(x => `${x.codigo}(${x.id},${x.situacao || '-'})`).join(', ') || 'nenhuma'}`);
             const faltam = skus.filter(s => s !== sku && !filhos.some(x => String(x.codigo) === s));
             if (faltam.length) logar(`Bling: não voltaram na busca ${faltam.join(', ')}`);
         }
-        const res = await importBlingProducts([bp], DEFAULT_ENABLED_FIELDS, catId, () => {}, undefined, false, familia);
+        const res = await importBlingProducts([bp], DEFAULT_ENABLED_FIELDS, catId, () => {}, undefined, false, familia, { keepExisting: soNovas });
         logar(`Importação: criados ${res.created} · atualizados ${res.updated} · erros ${res.errors?.length || 0}`);
         if (res.errors?.length) { marcar('mdv', 'erro'); throw new Error(`Importação: ${res.errors.map((x) => `${x.sku || x.name}: ${x.reason}`).join('; ')}`); }
         marcar('mdv', 'ok');
@@ -273,15 +273,16 @@ export const ConferenciaBlingPanel: React.FC = () => {
             await entradaConferencia.concluir(variacao ? { blingId: p.blingId, loteId: loteId || null, variacoes: linhas.map(corpo) } : { ...corpo(linhas[0]), loteId: loteId || null });
             marcar('bling', 'ok');
             const skus = linhas.map(l => l.sku);
-            setPendenteImport({ sku: p.sku, skus, categoryId, quantidades });
-            await importarEImprimir(p.sku, skus, categoryId, quantidades);
+            const soNovas = !!p.familiaNoMdv;
+            setPendenteImport({ sku: p.sku, skus, categoryId, quantidades, soNovas });
+            await importarEImprimir(p.sku, skus, categoryId, quantidades, soNovas);
         } catch (err) { falha(err, 'concluir'); setPassos(ps => ps.map(x => (x.estado === 'fazendo' ? { ...x, estado: 'erro' as EstadoPasso } : x))); } finally { setEtapa(''); }
     };
     const tentarImportar = async () => {
         if (!pendenteImport || etapa) return;
         setErro('');
         logar(`Importar de novo ${pendenteImport.sku} (${pendenteImport.skus.join(', ')})`);
-        try { await importarEImprimir(pendenteImport.sku, pendenteImport.skus, pendenteImport.categoryId, pendenteImport.quantidades); }
+        try { await importarEImprimir(pendenteImport.sku, pendenteImport.skus, pendenteImport.categoryId, pendenteImport.quantidades, pendenteImport.soNovas); }
         catch (err) { falha(err, 'importar de novo'); } finally { setEtapa(''); }
     };
 
@@ -401,7 +402,8 @@ export const ConferenciaBlingPanel: React.FC = () => {
                         <div className="text-sm">
                             <p className="font-medium">{p.nome}</p>
                             <p className="text-slate-600">{p.sku} · {p.marca || 'sem marca'} · NCM {p.ncm || '—'}{p.origem ? ` · ${p.origem}` : ''}{p.formato === 'V' ? ` · ${linhas.length} variações` : ''}</p>
-                            {ativoForaMdv && <p className="text-amber-700">Ativo no Bling{p.estoqueBling != null ? ` (estoque ${p.estoqueBling})` : ''}, mas ainda fora do MdV: confira e conclua para trazer.</p>}
+                            {p.familiaNoMdv && <p className="text-emerald-700">Já está no MdV com {p.coresNoMdv} variação(ões): aqui aparecem só as {p.variacoes?.length} novas.</p>}
+                            {ativoForaMdv && !p.familiaNoMdv && <p className="text-amber-700">Ativo no Bling{p.estoqueBling != null ? ` (estoque ${p.estoqueBling})` : ''}, mas ainda fora do MdV: confira e conclua para trazer.</p>}
                         </div>
                     </div>
                     {loteSelect}

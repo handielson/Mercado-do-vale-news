@@ -1,3 +1,6 @@
+## v1.2.1318-cores-novas — 2026-12-30 (site e API)
+- Cores novas: a Entrada mostra só as cores que faltam de uma família que já existe; importar não apaga mais fotos, ficha, custo e vídeo do cadastro; a cor nova entra sozinha no anúncio da família na Shopee (a promoção leve N sai e volta), no Mercado Livre e no TikTok. Site e API; n8n igual.
+
 ## v1.2.1317-ia-olha-sempre — 2026-12-28 (API)
 - Fotos do Canva: a IA da Vivi olha as fotos em toda importação e a cor fica só como reserva (a cor perdia fotos com fundo de madeira). Bloco duplicado no Canva sem trocar as fotos vira aviso com as páginas. Só API; site e n8n iguais.
 

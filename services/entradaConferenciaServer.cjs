@@ -198,7 +198,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         if (itens.some((x) => x.blingId === pai)) continue;
         const rp = await chamar(() => bling.get(`produtos/${pai}`));
         const dp = ok(rp) ? rp.json?.data : null;
-        if (dp) { itens.push({ blingId: pai, sku: txt(dp.codigo, 60), nome: txt(dp.nome, 160), pai: null, variacoes: Array.isArray(dp.variacoes) ? dp.variacoes.length : null }); continue; }
+        if (dp) { const fam = await soVariacoesNovas(dp); itens.push({ blingId: pai, sku: txt(dp.codigo, 60), nome: txt(dp.nome, 160), pai: null, variacoes: Array.isArray(dp.variacoes) ? (fam || dp).variacoes.length : null, ...(fam ? { familiaNoMdv: true } : {}) }); continue; }
       }
       itens.push({ blingId: String(d.id), sku: txt(d.codigo, 60), nome: txt(d.nome, 160), pai });
     }
@@ -222,17 +222,36 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     return ok(r) ? Number(r.json?.data?.[0]?.saldoFisicoTotal ?? 0) || 0 : null;
   }
 
+  /** cores-novas-v1: produto pai do Bling cuja família já está no MdV → o mesmo produto só com as variações que faltam no MdV. null = família nova. */
+  async function soVariacoesNovas(d) {
+    const vars = Array.isArray(d?.variacoes) ? d.variacoes : [];
+    if (!d || d.formato !== 'V' || !vars.length) return null;
+    const ids = [d.id, ...vars.map((v) => v.id)].map(String); const skus = vars.map((v) => String(v.codigo || '').trim().toUpperCase()).filter(Boolean);
+    const tem = await q(`SELECT sku, bling_id FROM products WHERE bling_id IN (${ids.map(() => '?').join(',')})${skus.length ? ` OR UPPER(TRIM(sku)) IN (${skus.map(() => '?').join(',')})` : ''}`, [...ids, ...skus]);
+    const blings = new Set(tem.map((x) => String(x.bling_id || ''))); const noMdv = new Set(tem.map((x) => String(x.sku || '').trim().toUpperCase()));
+    if (!blings.has(String(d.id))) return null;
+    const novas = vars.filter((v) => !blings.has(String(v.id)) && !noMdv.has(String(v.codigo || '').trim().toUpperCase()));
+    return { ...d, variacoes: novas, familiaNoMdv: true, coresNoMdv: vars.length - novas.length };
+  }
   async function buscar(b = {}) {
     const codigo = txt(b.codigo, 60);
     if (!codigo) throw fail('Bipe ou digite o código.');
-    const mdv = await q(`SELECT id,sku,name,stock_quantity,price_cost,ean FROM products WHERE UPPER(TRIM(sku))=UPPER(?) OR TRIM(ean)=?
+    const mdv = await q(`SELECT id,sku,name,stock_quantity,price_cost,ean,is_parent,bling_id FROM products WHERE UPPER(TRIM(sku))=UPPER(?) OR TRIM(ean)=?
       OR (? REGEXP '^[0-9]{8,14}$' AND JSON_VALID(alternative_eans) AND JSON_CONTAINS(alternative_eans, JSON_QUOTE(?))) ORDER BY (UPPER(TRIM(sku))=UPPER(?)) DESC, (TRIM(ean)=?) DESC LIMIT 1`, [codigo, codigo, codigo, codigo, codigo, codigo]); // entrada-ean-v1: EAN alternativo também
-    if (mdv[0]) {
+    // cores-novas-v1 (30/12/2026, capa CSRC855G): o pai já está no MdV, mas o Bling ganhou cores novas → a tela mostra só as novas
+    let d = null;
+    if (mdv[0] && Number(mdv[0].is_parent) === 1 && mdv[0].bling_id) {
+      const rp = await chamar(() => bling.get(`produtos/${mdv[0].bling_id}`));
+      const novas = ok(rp) ? await soVariacoesNovas(rp.json?.data) : null;
+      if (novas?.variacoes?.length) d = novas;
+    }
+    if (mdv[0] && !d) {
       return { existe: 'mdv', produto: { id: mdv[0].id, sku: mdv[0].sku, nome: mdv[0].name, estoqueMdv: Number(mdv[0].stock_quantity) || 0,
         custoAtualCents: mdv[0].price_cost == null ? null : Math.round(Number(mdv[0].price_cost)), ean: mdv[0].ean || null } };
     }
-    const d = (await produtoBling(codigo)) || (codigo !== codigo.toUpperCase() ? await produtoBling(codigo.toUpperCase()) : null) || (await produtoBlingPorEan(codigo)); // entrada-ean-v1
+    d = d || (await produtoBling(codigo)) || (codigo !== codigo.toUpperCase() ? await produtoBling(codigo.toUpperCase()) : null) || (await produtoBlingPorEan(codigo)); // entrada-ean-v1
     if (!d) return { existe: 'nenhum', ean: /^\d{8,14}$/.test(codigo) };
+    if (d.formato === 'V' && !d.familiaNoMdv) d = (await soVariacoesNovas(d)) || d; // EAN de cor nova devolve o pai: também só as novas
     const origem = origemDe(d.observacoes);
     const nfs = nfsDe(origem);
     const todosLotes = await lotes();
@@ -255,7 +274,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         situacao: d.situacao, preCadastro: /aguardando confer[eê]ncia/i.test(String(d.observacoes || '')), origem,
         // entrada-variacao-dados-v1 (dono 16/12, LEY-180: "estoque e outras informações vieram 0"): a lista de variações do pai não traz
         // estoque, EAN nem fornecedor; lê o detalhe de cada variação e o saldo dela no Bling.
-        formato: d.formato, variacoes: await Promise.all((d.variacoes || []).map(async (v) => {
+        formato: d.formato, ...(d.familiaNoMdv ? { familiaNoMdv: true, coresNoMdv: d.coresNoMdv } : {}), variacoes: await Promise.all((d.variacoes || []).map(async (v) => {
           const rv = await chamar(() => bling.get(`produtos/${v.id}`));
           const dv = ok(rv) ? rv.json?.data || v : v;
           return { blingId: v.id, sku: v.codigo, nome: v.nome, precoSiteCents: precoSiteDoLote(lote, v.codigo) || (await compraBling(dv)) || precoSiteDoLote(lote, d.codigo) || null, // o pedido pode trazer só o SKU do pai
@@ -351,6 +370,20 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const d = r0.json.data;
     // entrada-bling-ativo-v1 (dono, 16/12/2026: "ele está ativo no bling, não deveria pegar?"): produto criado/ativado direto no Bling e que
     // ainda não está no MdV também passa pela conferência (antes só o pré-cadastro inativo; a reposição só serve para quem já está no MdV).
+    // cores-novas-v1: família que já está no MdV → confere cada cor nova sozinha (nada das cores antigas nem do pai é regravado no Bling)
+    if (d.formato === 'V') {
+      const fam = await soVariacoesNovas(d);
+      if (fam) {
+        const pedidas = Array.isArray(b.variacoes) ? b.variacoes : [];
+        const novas = new Set(fam.variacoes.map((v) => Number(v.id)));
+        if (!novas.size) throw fail(`Todas as variações de ${d.codigo} já estão no MdV: use a reposição.`, 409);
+        const minhas = pedidas.filter((x) => novas.has(Number(x.blingId)));
+        if (!minhas.length) throw fail('Preencha as variações novas.');
+        const feitas = [];
+        for (const x of minhas) { const r1 = await concluir({ ...x, loteId: b.loteId }, por); feitas.push({ sku: r1.sku, custoCents: r1.custoCents, taxa: r1.taxaFrete }); }
+        return { ok: true, sku: d.codigo, blingId: d.id, familiaNoMdv: true, variacoes: feitas.map(({ sku, custoCents }) => ({ sku, custoCents })), taxaFrete: feitas[0].taxa };
+      }
+    }
     if (d.situacao !== 'I') {
       const noMdv = await q('SELECT sku FROM products WHERE bling_id = ? OR UPPER(TRIM(sku)) = UPPER(?) LIMIT 1', [String(blingId), String(d.codigo || '').trim()]);
       if (noMdv[0]) throw fail(`Este produto já está no MdV (${noMdv[0].sku}): use a reposição.`, 409);
@@ -436,6 +469,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const r = await manualCost.updateCost(productId, { cost_cents: Number(c.custo_cents), expected_cost_cents: atual, note }, { customerId: null, context: 'entrada_conferencia' });
     await pool.query('UPDATE entrada_conferencias SET product_id=?, custo_gravado_em=NOW() WHERE id=?', [productId, c.id]);
     avisarDebora(); // entrada-descricao-v1
+    cacheFora = null; fotosDaFamilia(productId); // cores-novas-v1
     return { ok: true, custoCents: Number(c.custo_cents), resultado: r || null };
   }
 
@@ -526,6 +560,19 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     for (const a of ATRIBUTOS_VARIACAO) { const v = vals.find(([k]) => k === a); if (v) partes.push(`${a}: ${String(v[1]).trim()}`); }
     return partes.join(', ').slice(0, 80);
   }
+  // cores-novas-v1: cor nova sem foto própria → a Vivi procura no design da família logo depois da Entrada (junta as cores: espera 1 min parada).
+  const esperaFamilia = new Map();
+  function fotosDaFamilia(productId) {
+    if (process.env.MDV_TESTE || typeof setTimeout !== 'function') return;
+    (async () => {
+      const [f] = await q('SELECT parent_id, COALESCE(JSON_LENGTH(images), 0) AS fotos FROM products WHERE id = ? LIMIT 1', [productId]);
+      if (!f?.parent_id || Number(f.fotos) > 0) return;
+      const pai = String(f.parent_id);
+      clearTimeout(esperaFamilia.get(pai));
+      const t = setTimeout(() => { esperaFamilia.delete(pai); midiaCanva({ productId: pai, so: 'fotos' }).then((m) => logger.info?.(`[${MARK}] cores novas: ${JSON.stringify({ sku: m.sku, design: m.design, variacoes: m.variacoes })}`)).catch((e) => logger.error?.(`[${MARK}] cores novas: ${e?.message || e}`)); }, 60 * 1000);
+      t.unref?.(); esperaFamilia.set(pai, t);
+    })().catch(() => {});
+  }
   const midiaEmCurso = new Set();
   async function midiaCanva(b = {}) {
     const id = txt(b.productId, 36);
@@ -536,7 +583,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   async function puxarMidiaCanva(b = {}) {
     const productId = txt(b.productId, 36);
     const so = b.so === 'video' || b.so === 'fotos' ? b.so : null;
-    const [p] = await q('SELECT id, sku, images, video_url FROM products WHERE id=? LIMIT 1', [productId]);
+    const [p] = await q('SELECT id, sku, name, images, video_url FROM products WHERE id=? LIMIT 1', [productId]);
     if (!p) throw fail('Produto não encontrado.', 404);
     // canva-variacoes-v1 (21/12/2026, dono: "a primeira do design a do pai, sendo a primeira de cada variação a principal"): o design tem o SKU
     // do pai; as variações ativas vão junto com a cor do cadastro (specs.color) e a Vivi diz quais páginas são de cada uma.
@@ -548,7 +595,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       } catch { filhos = []; }
     }
     const r = await fetchFn(`${PAINEL()}/api/vivi/midia`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sku: p.sku, ...(filhos.length ? { filhos: filhos.map((f) => ({ sku: f.sku, cor: f.cor })), separaDepois: true } : {}) }), signal: AbortSignal.timeout(170000) });
+      body: JSON.stringify({ sku: p.sku, nome: p.name || '', ...(filhos.length ? { filhos: filhos.map((f) => ({ sku: f.sku, cor: f.cor })), separaDepois: true } : {}) }), signal: AbortSignal.timeout(170000) });
     const m = await r.json().catch(() => ({}));
     if (!r.ok) throw fail(`Canva: ${m?.erro || r.status}`, 502);
     const out = { sku: p.sku, design: m.designFoto?.titulo || null, fotos: 0, video: m.designVideo ? 'enviando' : 'nao-encontrado', videoDesign: m.designVideo?.titulo || null };

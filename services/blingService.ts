@@ -4,7 +4,7 @@ import { modelService } from './models';
 import { brandService } from './brands';
 import { crossSellTagsService } from './cross-sell-tags';
 import { vpsApiService } from './vpsApiService';
-import { buildBlingImportSelection, buildBlingKitOfferLink, expandBlingSearchFamilies, getBlingParentId, isBlingKitProduct, isBlingStructureProduct, parseBlingKitComponents } from './blingVariationImport';
+import { blingUpdateRow, buildBlingImportSelection, buildBlingKitOfferLink, expandBlingSearchFamilies, getBlingParentId, inheritFromFamily, isBlingKitProduct, isBlingStructureProduct, mergeBlingUpdate, ownVariationImages, parseBlingKitComponents } from './blingVariationImport';
 import { buildVpsUrl, getVpsSyncHeaders, VPS_DIRECT_BASE_URL } from './vpsProxyBase';
 import { companySettingsService } from './companySettingsService';
 import { getCompanyId } from './companyContext';
@@ -1337,6 +1337,7 @@ export async function importBlingProducts(
     modelId?: string,
     autoCreateModel: boolean = false,
     availableProducts: BlingProduct[] = selectedProducts,
+    { keepExisting = false }: { keepExisting?: boolean } = {}, // cores-novas-v1: não regrava o que já está no MdV (só cria o que falta)
 ): Promise<ImportResult> {
     selectedProducts = await resolveBlingImportSelection(selectedProducts, availableProducts);
     const companyId = await getCompanyId();
@@ -1411,48 +1412,6 @@ export async function importBlingProducts(
         if (postgrestMatch?.[1]) return postgrestMatch[1];
 
         return null;
-    };
-
-    const updateWithColumnFallback = async (id: string, initialFields: Record<string, any>): Promise<void> => {
-        let fields = { ...initialFields };
-        for (let attempt = 1; attempt <= 6; attempt++) {
-            const ok = await vpsApiService.updateProduct(id, fields);
-            const error = ok ? null : { message: 'Falha ao atualizar produto na VPS.' };
-            if (!error) return;
-
-            const fullMsg = formatPersistenceError(error);
-
-            // Trata conflitos de unique constraint: remove o campo conflitante e tenta novamente
-            if (fullMsg.toLowerCase().includes('duplicate key') || fullMsg.toLowerCase().includes('unique')) {
-                if ((fullMsg.toLowerCase().includes('slug')) && 'slug' in fields) {
-                    console.warn('[bling:import-fallback] conflito de slug no update, mantendo slug existente', { id });
-                    delete fields['slug'];
-                    continue;
-                }
-                if ((fullMsg.toLowerCase().includes('ean') || fullMsg.toLowerCase().includes('gtin')) && 'ean' in fields) {
-                    console.warn('[bling:import-fallback] conflito de EAN no update, removendo EAN', { id });
-                    delete fields['ean'];
-                    delete fields['alternative_eans'];
-                    continue;
-                }
-                if ((fullMsg.toLowerCase().includes('sku') || fullMsg.toLowerCase().includes('codigo')) && 'sku' in fields) {
-                    console.warn('[bling:import-fallback] conflito de SKU no update, removendo SKU', { id });
-                    delete fields['sku'];
-                    continue;
-                }
-                throw new Error(fullMsg);
-            }
-
-            const missingColumn = extractMissingColumn(fullMsg);
-            if (!missingColumn || !(missingColumn in fields)) {
-                throw new Error(fullMsg);
-            }
-
-            console.warn('[bling:import-fallback] removendo coluna ausente no update:', { missingColumn });
-            delete fields[missingColumn];
-        }
-
-        throw new Error('Falha ao atualizar produto após fallback de colunas.');
     };
 
     const insertWithColumnFallback = async (initialRow: Record<string, any>): Promise<{ id: string; resolvedRow: Record<string, any>; matchedExisting: boolean }> => {
@@ -1536,6 +1495,7 @@ export async function importBlingProducts(
     const modelCache = new Map<string, string>(); // cacheKey -> id
     const crossSellTagCache = new Set<string>(); // name defined
 
+    const parentImagesByBlingId = new Map<number, string[]>(); // cores-novas-v1
     for (let i = 0; i < selectedProducts.length; i++) {
 
         const item = selectedProducts[i];
@@ -1624,6 +1584,14 @@ export async function importBlingProducts(
                 Number(product.bling_id) === Number(item.id) &&
                 (!product.company_id || product.company_id === companyId)
             );
+
+            // cores-novas-v1: guarda as fotos do pai (para a variação não herdar) e, com keepExisting, não mexe no que já existe
+            if (structuralParent) parentImagesByBlingId.set(Number(item.id), Array.isArray(row.images) ? row.images : []);
+            if (existing && keepExisting) {
+                localIdByBlingId.set(Number(item.id), existing.id);
+                onProgress(i + 1, total, result);
+                continue;
+            }
 
             existingProductForDebug = existing
                 ? { id: existing.id || null, model_id: existing.model_id || null }
@@ -1777,6 +1745,11 @@ export async function importBlingProducts(
             if (!row.brand && modelBrandName && finalModelId === validImportModelId) row.brand = modelBrandName;
 
             row.model_id = finalModelId || null;
+            if (blingParentId) {
+                if (!existing) Object.assign(row, inheritFromFamily(row, existingVpsProducts.find((product: any) => Number(product.bling_id) === Number(blingParentId))));
+                row.images = ownVariationImages(row.images, parentImagesByBlingId.get(Number(blingParentId)));
+                row.image_url = row.images[0] || null;
+            }
             // Materializa as imagens do Bling na VPS. Se falhar, o item deve falhar
             // explicitamente para nunca persistir uma URL temporaria do Bling.
             const blingImages = Array.isArray(row.images) ? row.images : [];
@@ -1810,9 +1783,10 @@ export async function importBlingProducts(
                 const { company_id, bling_id, stock_quantity, track_inventory, is_gift, warranty_type, ...updateFields } = dbRow;
                 // product-archive-v1: arquivado não volta pela importação (o bling_id pode ser o mesmo de um cadastro ativo).
                 if (existing.status === 'archived') delete (updateFields as any).status;
-                await updateWithColumnFallback(existing.id, stripBlingNameFieldsWhenLocalManaged(existing, updateFields));
+                const merged = mergeBlingUpdate(existing, stripBlingNameFieldsWhenLocalManaged(existing, updateFields)); // cores-novas-v1
                 result.updated++;
-                vpsRows.push({ ...dbRow, id: existing.id });
+                // Só o lote grava (campo ausente = mantém). O PUT do produto troca a linha inteira e apagava foto, vídeo, custo e título de busca.
+                vpsRows.push(blingUpdateRow(existing, { ...merged, company_id, bling_id, stock_quantity, track_inventory }));
                 persistedProductId = existing.id;
             } else {
                 operation = 'criação';

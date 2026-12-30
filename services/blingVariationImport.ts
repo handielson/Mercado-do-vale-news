@@ -176,3 +176,45 @@ export function buildBlingKitOfferLink(
     combo_children,
   };
 }
+
+// cores-novas-v1 (30/12/2026, capa CSRC855G): importar uma cor nova regravava o produto pai com o que veio do Bling e apagava as fotos,
+// a ficha do Mercado Livre e o título de busca; e a cor nova herdava a foto do pai (outra cor).
+const vazio = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+const objeto = (v: any): Record<string, any> => {
+  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { return {}; } }
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+};
+const lista = (v: any): any[] => { if (typeof v === 'string') { try { v = JSON.parse(v); } catch { return []; } } return Array.isArray(v) ? v : []; };
+
+/** Reimportação de produto que já existe: vazio do Bling não apaga nada, a ficha é somada e as fotos do MdV ficam. */
+export function mergeBlingUpdate(existing: Record<string, any>, incoming: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(incoming)) if (!vazio(value)) out[key] = value;
+  if (incoming.specs) out.specs = { ...objeto(existing?.specs), ...objeto(incoming.specs) };
+  if (lista(existing?.images).length) { delete out.images; delete out.image_url; }
+  return out;
+}
+
+// No lote (/sync/products) campo ausente mantém o valor, MENOS estes, que voltariam ao padrão: vão sempre com o que já está no cadastro.
+const CAMPOS_SEM_PROTECAO = ['offer_type', 'offer_parent_product_id', 'offer_visibility', 'shopee_strategy', 'shopee_offer_status', 'shopee_offer_error', 'is_parent'];
+/** Linha do lote para produto que já existe: só o que mudou + os campos que o lote zeraria. */
+export function blingUpdateRow(existing: Record<string, any>, changes: Record<string, any>): Record<string, any> {
+  const row: Record<string, any> = {};
+  for (const key of CAMPOS_SEM_PROTECAO) if (existing[key] !== undefined) row[key] = existing[key];
+  return { ...row, name: existing.name, ...changes, id: existing.id };
+}
+
+const semAssinatura = (u: unknown) => String(u || '').split('?')[0];
+/** Fotos que são só da variação: tira as que o Bling repete do produto pai. */
+export function ownVariationImages(images: unknown, parentImages: Iterable<string> | undefined): string[] {
+  const doPai = new Set(Array.from(parentImages || [], semAssinatura));
+  return lista(images).filter((u): u is string => typeof u === 'string' && !!u && !doPai.has(semAssinatura(u)));
+}
+
+/** Cor nova de família que já existe: herda modelo, marca e a ficha do Mercado Livre do pai (só o que ela não tem). */
+export function inheritFromFamily<T extends Record<string, any>>(row: T, parent: Record<string, any> | undefined | null): T {
+  if (!parent) return row;
+  const specs = objeto(row.specs); const ml = objeto(parent.specs).mercado_livre;
+  return { ...row, model_id: row.model_id || parent.model_id || null, ...(!row.brand_id && parent.brand_id ? { brand_id: parent.brand_id } : {}),
+    specs: ml && !specs.mercado_livre ? { ...specs, mercado_livre: ml } : row.specs };
+}

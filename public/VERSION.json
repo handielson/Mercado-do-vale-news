@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1317-ia-olha-sempre",
-  "date": "2026-12-28",
+  "version": "v1.2.1318-cores-novas",
+  "date": "2026-12-30",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1317-ia-olha-sempre",
-  "release_vps": "/var/www/mdv-site/releases/20261228-130500-v1316-fotos-sem-mistura",
+  "tag": "v1.2.1318-cores-novas",
+  "release_vps": "/var/www/mdv-site/releases/20261230-111500-v1318-cores-novas",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Fotos do Canva: a IA da Vivi olha as fotos em toda importação e a cor fica só como reserva (a cor perdia fotos com fundo de madeira). Bloco duplicado no Canva sem trocar as fotos vira aviso com as páginas. Só API; site e n8n iguais.",
+  "summary": "Cores novas: a Entrada mostra só as cores que faltam de uma família que já existe; importar não apaga mais fotos, ficha, custo e vídeo do cadastro; a cor nova entra sozinha no anúncio da família na Shopee (a promoção leve N sai e volta), no Mercado Livre e no TikTok. Site e API; n8n igual.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

@@ -1101,6 +1101,15 @@ async function main() {
     });
     conn.end(); return;
   }
+  // cores-novas-v1 (30/12/2026): cor nova de família já anunciada entra sozinha na Shopee, no ML e no TikTok
+  if (process.argv.includes('--cores-novas-only') || process.argv.includes('--cores-novas-check')) {
+    await require('./scripts/deploy-cores-novas.cjs').deploy({appDir,apiProc,exec,root:__dirname,
+      checkOnly:process.argv.includes('--cores-novas-check'),
+      read: remote => withSftp(sftp => readRemoteText(sftp, remote)),
+      write: (remote, content) => withSftp(sftp => writeRemoteText(sftp, remote, content)),
+    });
+    conn.end(); return;
+  }
   // agent-shopee-v1 (09/12/2026): rotas da equipe de anúncios para a Shopee (as duas contas)
   if (process.argv.includes('--agent-shopee-only') || process.argv.includes('--agent-shopee-check')) {
     await require('./scripts/deploy-agent-shopee.cjs').deploy({appDir,apiProc,exec,root:__dirname,

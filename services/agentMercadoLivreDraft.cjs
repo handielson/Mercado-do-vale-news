@@ -254,7 +254,10 @@ function createAgentMlDraft({ pool, request, now = () => Date.now(), categoriasA
       UNION SELECT pc.combo_product_id FROM product_combos pc JOIN entrada_conferencias ec ON ec.product_id = pc.child_product_id WHERE ec.criado_em > NOW() - INTERVAL 7 DAY`).catch(() => [])).map((x) => String(x.id)));
     const rows = await consulta(`SELECT ${PRODUTO_SQL} FROM products p
       WHERE p.status = 'active' AND COALESCE(p.is_parent, 0) = 0 AND COALESCE(p.is_combo, 0) = 0 AND p.stock_quantity > 0
-        AND NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)`); // entrada-descricao-v1: espera a Débora corrigir a descrição do MdV // kit-um-produto-v1: kit vem só pelo fluxo dos kits
+        AND NOT EXISTS (SELECT 1 FROM entrada_conferencias ec WHERE ec.product_id = p.id AND ec.descricao_mdv_em IS NULL AND ec.criado_em > NOW() - INTERVAL 1 DAY)
+        -- cores-novas-v1: cor nova (Entrada) de família que já está no ML entra na mesma família por services/coresNovas.cjs, não como anúncio avulso
+        AND NOT (p.parent_id IS NOT NULL AND EXISTS (SELECT 1 FROM entrada_conferencias ec2 WHERE ec2.product_id = p.id AND ec2.criado_em > NOW() - INTERVAL 30 DAY)
+          AND EXISTS (SELECT 1 FROM mercado_livre_products mlp JOIN products irma ON irma.id = mlp.product_id COLLATE utf8mb4_unicode_ci WHERE irma.parent_id = p.parent_id AND irma.id <> p.id))`); // entrada-descricao-v1: espera a Débora corrigir a descrição do MdV // kit-um-produto-v1: kit vem só pelo fluxo dos kits
     const aptos = rows.filter((r) => !faltaParaAnunciar(r) && !motivoExclusao(r, ctx) && !travaSoMl(r) && !anunciado(r, links))
       .map((r) => ({ r, vendas30d: vendidos.get(String(r.id)) || 0 }))
       .sort((a, b) => (Number(novos.has(String(b.r.id))) - Number(novos.has(String(a.r.id)))) || (b.vendas30d - a.vendas30d) || (Number(b.r.stock_quantity) - Number(a.r.stock_quantity)) || String(a.r.sku).localeCompare(String(b.r.sku)));

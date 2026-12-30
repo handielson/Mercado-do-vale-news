@@ -43,12 +43,14 @@ function montar({ produto, mdv = [], saldo = 7 } = {}) {
     if (/SELECT sku FROM products WHERE TRIM\(ean\)/.test(sql)) return [mdv.filter((x) => x.ean === p[0])];
     if (/SELECT sku FROM products WHERE bling_id = \? OR UPPER/.test(sql)) return [mdv.filter((x) => String(x.bling_id) === String(p[0]) || x.sku.toUpperCase() === String(p[1]).toUpperCase())]; // entrada-bling-ativo-v1
     if (/SELECT sku FROM products WHERE UPPER\(TRIM\(sku\)\) IN/.test(sql)) return [mdv.filter((x) => p.map((y) => String(y).toUpperCase()).includes(x.sku.toUpperCase()))];
+    if (/SELECT sku, bling_id FROM products WHERE bling_id IN/.test(sql)) return [mdv.filter((x) => p.map((y) => String(y).toUpperCase()).some((y) => y === String(x.bling_id) || y === x.sku.toUpperCase()))]; // cores-novas-v1
     if (/SELECT name,category_id FROM products/.test(sql)) return [[]];
     if (/FROM categories/.test(sql)) return [[]];
     throw new Error(`sql? ${sql.slice(0, 60)}`);
   } };
   const bling = {
     async get(path) {
+      if (path.startsWith('produtos/') && produto?.variacoes && path !== `produtos/${produto.id}`) { const v = produto.variacoes.find((x) => path === `produtos/${x.id}`); if (v) return { status: 200, json: { data: { formato: 'S', situacao: 'A', preco: 14.9, ...v } } }; }
       if (path.startsWith('produtos?codigos')) return { status: 200, json: { data: produto && path.includes(encodeURIComponent(produto.codigo)) ? [{ id: produto.id, codigo: produto.codigo }] : [] } };
       if (path.startsWith('produtos/')) return { status: 200, json: { data: produto } };
       if (path.startsWith('estoques/saldos')) return { status: 200, json: { data: [{ saldoFisicoTotal: saldo }] } };
@@ -192,7 +194,7 @@ test('rolo-p50-loja-v1: restantes = capacidade − páginas enviadas à P50 depo
 test('entrada-midia-v1: fotos do Canva viram as fotos do produto (na ordem) e o vídeo vai como <SKU>.mp4; sem vídeo só informa', async () => {
   const ups = []; const chamadas = []; const vids = [];
   const pool = { async query(sql, p = []) {
-    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'p1', sku: 'LEY-28', images: '["bling.jpg"]', video_url: null }]];
+    if (/SELECT id, sku, name, images, video_url FROM products/.test(sql)) return [[{ id: 'p1', sku: 'LEY-28', images: '["bling.jpg"]', video_url: null }]];
     if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
     if (/^UPDATE products SET video_url/.test(sql)) { vids.push(p); return [{}]; }
     throw new Error(`sql? ${sql.slice(0, 60)}`);
@@ -286,7 +288,7 @@ test('card-agentes-v1 + kit-fotos-v1: plataformas na fila ficam azuis com o agen
 test('canva-variacoes-v1: o design do pai manda as páginas de cada cor para a variação (a 1ª = principal); a página 1 fica só no pai', async () => {
   const ups = []; let corpo = null;
   const pool = { async query(sql, p = []) {
-    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'KA-611', images: '[]', video_url: null }]];
+    if (/SELECT id, sku, name, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'KA-611', images: '[]', video_url: null }]];
     if (/FROM products WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f-azl', sku: 'KA-611AZL', cor: 'Azul' }, { id: 'f-pre', sku: 'KA-611PRE', cor: 'Preto' }, { id: 'f-x', sku: 'KA-611X', cor: null }]];
     if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
     if (/product_combos|kit/i.test(sql)) return [[]];
@@ -315,7 +317,7 @@ test('canva-variacoes-v1: o design do pai manda as páginas de cada cor para a v
 test('canva-variacoes-v1: dúvida da Vivi não mexe nas variações e volta no resultado', async () => {
   const ups = [];
   const pool = { async query(sql, p = []) {
-    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'EMJ60', images: '[]', video_url: null }]];
+    if (/SELECT id, sku, name, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'EMJ60', images: '[]', video_url: null }]];
     if (/FROM products WHERE parent_id = \?/.test(sql)) return [[{ id: 'g', sku: 'EMJ60G', cor: 'Gato' }]];
     if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
     if (/product_combos|kit/i.test(sql)) return [[]];
@@ -336,7 +338,7 @@ test('canva-variacoes-v1: dúvida da Vivi não mexe nas variações e volta no r
 test('canva-olhar-v1: a cor não separou (CA39: conector) → a IA da Vivi olha as fotos e cada variação fica só com as dela', async () => {
   const ups = []; let midia = null; let separar = null;
   const pool = { async query(sql, p = []) {
-    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'CA39', images: '[]', video_url: null }]];
+    if (/SELECT id, sku, name, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'CA39', images: '[]', video_url: null }]];
     if (/FROM products WHERE parent_id = \?/.test(sql)) return [[{ id: 'l', sku: 'CA39-2', cor: null, specs: '{"Conector":"Lightning","bateria":"x"}' }, { id: 'c', sku: 'CA39-3', cor: null, specs: { conector: 'Tipo-C' } }, { id: 'z', sku: 'CA39-9', cor: 'Preto', specs: { color: 'Preto', mah: 2300 } }]];
     if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
     if (/product_combos|kit/i.test(sql)) return [[]];
@@ -363,7 +365,7 @@ test('canva-olhar-v2: a IA manda; a cor é só reserva (IA fora do ar ou variaç
   const roda = async (separar) => {
     const ups = [];
     const pool = { async query(sql, p = []) {
-      if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'LE', images: '[]', video_url: null }]];
+      if (/SELECT id, sku, name, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'LE', images: '[]', video_url: null }]];
       if (/FROM products WHERE parent_id = \?/.test(sql)) return [[{ id: 'b', sku: 'BR', cor: 'Branco', specs: { color: 'Branco' } }, { id: 'p', sku: 'PRE', cor: 'Preto', specs: { color: 'Preto' } }]];
       if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
       if (/product_combos|kit/i.test(sql)) return [[]];
@@ -389,7 +391,7 @@ test('fotos-sem-mistura-v1: a vigia pega família antiga com variação sem foto
   process.env.MDV_VIVI_SEM_FOTO = arq; let sqlFam = ''; const pedidos = [];
   const pool = { async query(sql, p = []) {
     if (/GROUP_CONCAT\(f\.sku/.test(sql)) { sqlFam = sql; return [[{ id: 'a', sku: 'LE-0239', faltam: 'LE-0239ROS' }, { id: 'b', sku: 'CA39', faltam: 'CA39-2,CA39-3' }]]; }
-    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: p[0], sku: p[0], images: '[]', video_url: null }]];
+    if (/SELECT id, sku, name, images, video_url FROM products/.test(sql)) return [[{ id: p[0], sku: p[0], images: '[]', video_url: null }]];
     if (/FROM products WHERE parent_id = \?/.test(sql)) return [[]];
     throw new Error(`sql? ${sql.slice(0, 60)}`);
   } };
@@ -413,7 +415,7 @@ test('canva-variacoes-v1: a vigia confere de hora em hora os produtos novos sem 
 test('canva-variacoes-v1: página de variação depois da 15ª também sobe; o pai fica só com as 15 primeiras', async () => {
   const ups = [];
   const pool = { async query(sql, p = []) {
-    if (/SELECT id, sku, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'KA-611', images: '[]', video_url: null }]];
+    if (/SELECT id, sku, name, images, video_url FROM products/.test(sql)) return [[{ id: 'pai', sku: 'KA-611', images: '[]', video_url: null }]];
     if (/FROM products WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f-cnz', sku: 'KA-611CNZ', cor: 'Cinza' }]];
     if (/^UPDATE products SET images/.test(sql)) { ups.push(p); return [{}]; }
     if (/product_combos|kit/i.test(sql)) return [[]];
@@ -438,7 +440,7 @@ function mundoCard({ designs, produtos }) {
   const pool = { async query(sql, p = []) {
     const pr = produtos[p[p.length - 1]];
     if (/^SELECT id, sku, parent_id FROM products/.test(sql)) return [pr ? [{ id: p[0], ...pr }] : []];
-    if (/^SELECT id, sku, images, video_url FROM products/.test(sql)) return [pr ? [{ id: p[0], ...pr }] : []];
+    if (/^SELECT id, sku, name, images, video_url FROM products/.test(sql)) return [pr ? [{ id: p[0], ...pr }] : []];
     if (/^SELECT images, video_url FROM products/.test(sql)) return [[pr]];
     if (/WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[]];
     if (/^UPDATE products SET images/.test(sql)) { ups.push(['fotos', p[2]]); pr.images = p[0]; return [{}]; }
@@ -483,4 +485,20 @@ test('card-canva-v1: sem design no Canva nada muda; variação sem design própr
   const c = await w.esperar('e'); assert.equal(c.estado, 'erro'); assert.match(c.erro, /fora do Canva/);
   assert.equal(w.api.situacaoCanva({ productId: 'nunca' }).estado, 'nenhum');
   await assert.rejects(() => w.api.atualizarCanva({ productId: 'sumiu' }), /não encontrado/);
+});
+
+// cores-novas-v1 (30/12/2026, capa CSRC855G): o pai já está no MdV e o Bling ganhou cores novas.
+test('cores-novas-v1: buscar o pai (ou o EAN da cor) traz só as cores que faltam; concluir confere só elas e não regrava o pai nem as antigas', async () => {
+  const produto = { id: 900, codigo: 'CAPA', nome: 'Capa X', formato: 'V', situacao: 'A', preco: 14.9, variacoes: [
+    { id: 901, codigo: 'CAPAPRE', nome: 'Capa X Cor:Preto' }, { id: 902, codigo: 'CAPAROX', nome: 'Capa X Cor:Roxo', gtin: '7891234567895', pesoBruto: 0.035 }] };
+  const mdv = [{ id: 'p', sku: 'CAPA', name: 'Capa X', is_parent: 1, bling_id: '900', ean: '' }, { id: 'a', sku: 'CAPAPRE', bling_id: '901', ean: '' }];
+  const { api, puts } = montar({ produto, mdv, saldo: 1 });
+  const r = await api.buscar({ codigo: 'CAPA' });
+  assert.equal(r.existe, 'bling'); assert.equal(r.produto.familiaNoMdv, true); assert.equal(r.produto.coresNoMdv, 1);
+  assert.deepEqual(r.produto.variacoes.map((v) => v.sku), ['CAPAROX']);
+  const c = await api.concluir({ blingId: 900, variacoes: [{ blingId: 902, precoSiteCents: 443, precoVendaCents: 1490, pesoKg: 0.035, ean: '7891234567895' }] });
+  assert.deepEqual(c.variacoes, [{ sku: 'CAPAROX', custoCents: 487 }]); assert.equal(c.familiaNoMdv, true);
+  assert.deepEqual(puts.map((x) => x.path), ['produtos/902'], 'só a cor nova vai ao Bling');
+  mdv.push({ id: 'b', sku: 'CAPAROX', bling_id: '902', ean: '' });
+  assert.equal((await api.buscar({ codigo: 'CAPA' })).existe, 'mdv', 'família completa: volta a tela de sempre');
 });
