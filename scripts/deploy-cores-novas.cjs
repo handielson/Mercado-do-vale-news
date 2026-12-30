@@ -6,7 +6,7 @@ const openAiFinance = require('./deploy-openai-finance.cjs');
 const MARK = 'cores-novas-v1';
 const ANCHOR = '// kits-auto-v2: kit aprovado pelo dono';
 const NEEDS = ['async function callTikTokShopOpenApiVps', 'async function loadTikTokShopOAuthSettingsVps', 'async function uploadTikTokDraftImagesVps', 'async function syncMarketplaceStockAfterLocalMutationVps', 'botMonitorApiVps', 'agent-shopee-v1'];
-const MODULES = ['services/agentShopeeDraft.cjs', 'services/agentMercadoLivreDraft.cjs', 'services/entradaConferenciaServer.cjs', 'services/coresNovas.cjs'];
+const MODULES = ['services/agentShopeeDraft.cjs', 'services/agentMercadoLivreDraft.cjs', 'services/entradaConferenciaServer.cjs', 'services/coresNovas.cjs', 'services/entradaCorAuto.cjs'];
 const BLOCO = `// ${MARK}: cor nova de família já anunciada entra no mesmo anúncio (Shopee, Mercado Livre e TikTok), a cada 10 min.
 require('./services/coresNovas.cjs').createCoresNovas({ pool, logger: console,
   ml: (path, options) => require('./services/mercadoLivreServer.cjs').mlRequest(pool, path, options),

@@ -1262,7 +1262,10 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     try { const m = await midiaCanva({ productId: n.id, so: 'fotos' }); return [{ sku: n.sku, semFoto: n.faltam, fotos: m.fotos, variacoes: m.variacoes, aindaSem: m.variacoesSemFoto, duvida: m.variacoesDuvida }]; }
     catch (e) { return [{ sku: n.sku, semFoto: n.faltam, erro: e.message }]; }
   }
+  // entrada-cor-auto-v1: cor nova de família que já está no MdV entra sozinha (services/entradaCorAuto.cjs)
+  const corAuto = require('./entradaCorAuto.cjs').createEntradaCorAuto({ pool, bling, chamar, buscar, concluir, gravarCusto, fetchFn, local: LOCAL, logger });
   function register(fastify, { requireAdminBearerToken, getAuth } = {}) {
+    corAuto.start();
     if (!process.env.MDV_TESTE && !register.descricoes) { // descricao-auto-v1: kit que nasce é montado sozinho em até 15 min
       const cuidar = () => auto.montarKits().catch((e) => logger.error?.(`[descricao-auto-v1] ${e?.message || e}`));
       register.descricoes = setInterval(cuidar, 15 * 60 * 1000); register.descricoes.unref?.(); setTimeout(cuidar, 90 * 1000).unref?.();
@@ -1299,6 +1302,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     fastify.post('/admin/produtos/videos/enviar', opts, responder((req) => enviarVideoPlataforma(req.body || {}))); // tiktok-video-v1
     fastify.post('/admin/produtos/acao', opts, responder(async (req) => acaoProduto(req.body || {}, await quem(req))));
     fastify.post('/admin/produtos/kits/descricoes', opts, responder((req) => refazerKits(req.body || {})));
+    fastify.get('/admin/entrada/etiquetas-cor-nova', opts, responder(() => corAuto.etiquetas())); // entrada-cor-auto-v1
+    fastify.post('/admin/entrada/etiquetas-cor-nova', opts, responder((req) => corAuto.etiquetasFeitas(req.body || {})));
     fastify.get('/admin/entrada/rolo', opts, responder((req) => rolo(req.query || {})));
     fastify.post('/admin/entrada/rolo', opts, responder(async (req) => trocarRolo(req.body || {}, await quem(req))));
     const agente = (fn) => responder(async (req) => { if (!chaveAgente(req)) throw fail('chave inválida', 401); return fn(req); });
@@ -1308,6 +1313,8 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
       const a = await auto.pendentes(Math.max(0, n - itens.length)); // descricao-auto-v1: a Entrada vem primeiro, a fila completa a rodada
       return { itens: [...itens, ...a.itens], filaAuto: a.fila };
     }));
+    fastify.get('/agent/monitor/entrada/cor-auto', agente((req) => corAuto.rodar({ simular: true, sku: (req.query || {}).sku || '' }))); // entrada-cor-auto-v1
+    fastify.post('/agent/monitor/entrada/cor-auto', agente((req) => corAuto.rodar({ sku: (req.body || {}).sku || '' })));
     fastify.post('/agent/monitor/descricoes/kits', agente(() => auto.montarKits())); // descricao-auto-v1
     fastify.post('/agent/monitor/entrada/descricao', agente((req) => gravarDescricao(req.body || {})));
     fastify.post('/agent/monitor/seo/notas', agente((req) => gravarNotasSeo(req.body || {}))); // seo-nota-v1

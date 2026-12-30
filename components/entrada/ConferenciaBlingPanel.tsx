@@ -118,6 +118,16 @@ export const ConferenciaBlingPanel: React.FC = () => {
     const carregarRolo = () => entradaConferencia.rolo().then(r => { setRolo(r); return r; }).catch(() => null);
     useEffect(() => { void carregarRolo(); }, []);
     useEffect(() => { entradaConferencia.foraDoMdv().then(r => setFora(r.itens || [])).catch(() => {}); }, [feito]);
+    // entrada-cor-auto-v1: cores novas que entraram sozinhas e ainda estão sem etiqueta
+    const [corNova, setCorNova] = useState<{ sku: string; productId: string; qtd: number }[]>([]);
+    const carregarCorNova = () => entradaConferencia.etiquetasCorNova().then(r => setCorNova(r.itens || [])).catch(() => {});
+    useEffect(() => { void carregarCorNova(); }, []);
+    const baixarCorNova = async (skus: string[]) => { await entradaConferencia.etiquetasCorNovaFeitas(skus).catch(() => null); void carregarCorNova(); };
+    const imprimirCorNova = async () => {
+        const itens: { product: Product; copias: number }[] = [];
+        for (const x of corNova) { const product = await productService.getBySku(x.sku); if (product) itens.push({ product, copias: x.qtd }); }
+        if (itens.length) await imprimirConferindo(itens);
+    };
     /** etiqueta-direta-v1: manda direto para a P50, sem janela. Erro → fica pendente com o botão "Imprimir agora". */
     const mandarEtiquetas = async (itens: { product: Product; copias: number }[]) => {
         const total = itens.reduce((t, x) => t + x.copias, 0);
@@ -125,7 +135,7 @@ export const ConferenciaBlingPanel: React.FC = () => {
         const falhou: { product: Product; copias: number }[] = [];
         let msg = '';
         for (const x of itens) {
-            try { await imprimirEtiquetaDireto(x.product, x.copias); }
+            try { await imprimirEtiquetaDireto(x.product, x.copias); if (corNova.some(c => c.sku === x.product.sku)) await baixarCorNova([x.product.sku]); }
             catch (err) { falhou.push(x); msg = err instanceof Error ? err.message : 'Não consegui mandar para a P50.'; }
         }
         setImprimindo(false); void carregarRolo();
@@ -358,6 +368,16 @@ export const ConferenciaBlingPanel: React.FC = () => {
                     {buscando ? <Loader2 size={16} className="animate-spin" /> : <ScanLine size={16} />} Buscar
                 </button>
             </form>
+
+            {corNova.length > 0 && !busca && (
+                <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2 text-sm space-y-2">
+                    <p className="text-emerald-800">🎨 Cores novas que entraram sozinhas, sem etiqueta: {corNova.map(x => `${x.sku} (${x.qtd})`).join(', ')}</p>
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={imprimindo} onClick={() => void imprimirCorNova()} className="px-3 py-1.5 rounded-md bg-emerald-600 text-white disabled:opacity-50">Imprimir {corNova.reduce((t, x) => t + x.qtd, 0)} etiqueta(s)</button>
+                        <button type="button" onClick={() => void baixarCorNova(corNova.map(x => x.sku))} className="px-3 py-1.5 rounded-md border">Já etiquetei</button>
+                    </div>
+                </div>
+            )}
 
             {fora.length > 0 && !busca && (
                 <details className="rounded-md border border-amber-200 bg-amber-50 p-2 text-sm">

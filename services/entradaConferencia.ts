@@ -41,6 +41,8 @@ export const entradaConferencia = {
     gravarCusto: (sku: string, productId: string) => vpsClient.post<{ ok: boolean; custoCents: number }>('/admin/entrada/conferencia/custo', { sku, productId }, T),
     lotes: () => vpsClient.get<{ lotes: LoteFrete[] }>('/admin/entrada/conferencia/lotes', T),
     foraDoMdv: () => vpsClient.get<{ itens: { blingId: string; sku: string; nome: string; pai: string | null; variacoes?: number | null }[] }>('/admin/entrada/conferencia/fora-do-mdv', T), // entrada-bling-ativo-v1
+    etiquetasCorNova: () => vpsClient.get<{ itens: { sku: string; productId: string; qtd: number }[] }>('/admin/entrada/etiquetas-cor-nova', T), // entrada-cor-auto-v1
+    etiquetasCorNovaFeitas: (skus: string[]) => vpsClient.post<{ ok: boolean }>('/admin/entrada/etiquetas-cor-nova', { skus }, T),
     criarLote: (body: { nome: string; freteCents: number; valorCents: number; nfs: string[]; itens?: { sku: string; nome: string; unitCents: number; qtd: number }[] }) => vpsClient.post<{ lote: LoteFrete }>('/admin/entrada/conferencia/lotes', body, T),
 };
 

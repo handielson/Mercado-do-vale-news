@@ -1,3 +1,6 @@
+## v1.2.1319-entrada-cor-auto — 2026-12-30 (site e API)
+- Entrada: cor nova de família que já está no MdV entra sozinha quando tem estoque e preço de compra no Bling (preço de venda das outras cores; custo = compra + 10% + frete do lote). As etiquetas ficam prontas na tela da Entrada. Produto totalmente novo continua na conferência. Site e API; n8n igual.
+
 ## v1.2.1318-cores-novas — 2026-12-30 (site e API)
 - Cores novas: a Entrada mostra só as cores que faltam de uma família que já existe; importar não apaga mais fotos, ficha, custo e vídeo do cadastro; a cor nova entra sozinha no anúncio da família na Shopee (a promoção leve N sai e volta), no Mercado Livre e no TikTok. Site e API; n8n igual.
 
