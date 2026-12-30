@@ -1,3 +1,6 @@
+## v1.2.1321-bot-outras-marcas — 2026-12-30 (n8n)
+- Robô (WhatsApp, Messenger e Instagram): depois da lista de uma marca, avisa uma vez que há celulares de outras marcas; "sim" traz só as outras marcas, com a numeração seguindo, e "lista completa" traz todas. Só n8n; site e API iguais.
+
 ## v1.2.1320-clique-meio — 2026-12-30 (site e API)
 - Loja: o botão do meio do mouse no card do produto abre a página em outra aba (antes ligava a rolagem do navegador). Cores novas: aceita o preço de compra dito pelo dono numa rodada, quando o Bling está vazio. Site e API; n8n igual.
 
