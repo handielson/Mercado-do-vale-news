@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1324-marca-unica",
+  "version": "v1.2.1325-bot-regex-memoria",
   "date": "2026-12-30",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1324-marca-unica",
+  "tag": "v1.2.1325-bot-regex-memoria",
   "release_vps": "/var/www/mdv-site/releases/20261230-133500-v1324-marca-unica",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Marcas: importação do Bling e cadastro corrigem a marca sozinhos (Genérico, Importado, Diversos e escrita errada viram Genérica; Poco, Redmi e Mi viram Xiaomi; Iphone em acessório vira Genérica). Só site; API e n8n iguais.",
+  "summary": "Robô (WhatsApp, Messenger e Instagram): a memória que o cliente cita (128 gb, 8/256, o de 256) leva à opção certa da lista. Regras que nunca rodavam foram corrigidas e o deploy agora para se isso se repetir. Só n8n; site e API iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
@@ -205,10 +205,10 @@
   "n8n_release": {
     "status": "publicada",
     "workflow": "SkrkB4vyKVDnQ68t",
-    "fingerprint": "19f4135f5169fc56f46fafed3d2bd48780bd9058162b9fd4fa5a46d1bb707e43",
-    "previous_fingerprint": "7848b1fe575f2f5790e170afb39974045090f95edd8534ad68ea7bf7e4d60fd9",
-    "backup": "ver docs/versoes/2026-12-30-v1.2.1324-marca-unica.md",
-    "note": "marca-do-cadastro-v1 (scripts/deploy-n8n-marca-do-cadastro.cjs --apply)"
+    "fingerprint": "012380546421a07d08f4d4f9c47fb6d1b8f140ec6b791fe5109925e62fc5fe17",
+    "previous_fingerprint": "19f4135f5169fc56f46fafed3d2bd48780bd9058162b9fd4fa5a46d1bb707e43",
+    "backup": "ver docs/versoes/2026-12-30-v1.2.1325-bot-regex-memoria.md",
+    "note": "regex-limpa-v1 e memoria-citada-v1 (scripts/deploy-n8n-regex-memoria.cjs --apply)"
   },
   "db_release": {
     "status": "publicada",

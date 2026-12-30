@@ -9,6 +9,8 @@ const {patchWorkflow,NAMES,NORMALIZE,AGGREGATE,BLOCKED}=require('./build-n8n-met
 // paridade-canais-v1 (17/12/2026, dono: "quando alterar um fluxo, que seja alterado nas 2"): todo deploy do bot grava pelo casSql;
 // o fluxo novo só é gravado se WhatsApp e Meta seguirem as mesmas regras (scripts/lib/n8n-paridade-canais.cjs).
 const {assertParidadeCanais}=require('./lib/n8n-paridade-canais.cjs');
+// regex-limpa-v1 (30/12/2026): barra perdida ao gerar o código (\b vira backspace, \d vira "d") deixa a regra no ar sem funcionar; aqui o deploy para.
+const {assertRegexLimpa}=require('./lib/n8n-regex-limpa.cjs');
 const WORKFLOW_ID='SkrkB4vyKVDnQ68t';
 const MAIN='n8n_n8n',RUNNER='n8n_n8n-runner';
 const CREDENTIAL_NAME='Meta Atendimento Interno';
@@ -52,7 +54,7 @@ function createPlan(snapshot){
 }
 function casSql(snapshot,expected,next,{rollback=false}={}){
  assertAligned(snapshot);
- if(!rollback)assertParidadeCanais(next); // volta (rollback) restaura o que estava no ar
+ if(!rollback){assertParidadeCanais(next);assertRegexLimpa(next);} // volta (rollback) restaura o que estava no ar
  const id=sqlLiteral(WORKFLOW_ID),version=sqlLiteral(snapshot.workflow.activeVersionId);
  return `BEGIN;
 DO $meta_cas$ DECLARE affected integer; BEGIN

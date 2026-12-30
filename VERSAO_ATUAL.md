@@ -1,3 +1,6 @@
+## v1.2.1325-bot-regex-memoria — 2026-12-30 (n8n)
+- Robô (WhatsApp, Messenger e Instagram): a memória que o cliente cita (128 gb, 8/256, o de 256) leva à opção certa da lista. Regras que nunca rodavam foram corrigidas e o deploy agora para se isso se repetir. Só n8n; site e API iguais.
+
 ## v1.2.1324-marca-unica — 2026-12-30 (site)
 - Marcas: importação do Bling e cadastro corrigem a marca sozinhos (Genérico, Importado, Diversos e escrita errada viram Genérica; Poco, Redmi e Mi viram Xiaomi; Iphone em acessório vira Genérica). Só site; API e n8n iguais.
 

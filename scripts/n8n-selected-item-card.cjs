@@ -104,13 +104,13 @@ const stockOfMemoryV1 = (colors, memory) => (Array.isArray(colors) ? colors : []
 
 const COMPLEMENT = `  // ${MARK}: "De 512gb" / "a opção 2" / "essa" logo depois de escolher = mesma escolha.
   const draftV1 = activeState?.orderDraft;
-  const memoryTokensV1 = [...normalized.matchAll(/\b(\d{2,4})\s*gb\b|\b(\d)\s*tb\b/g)].map((match) => match[1] ? match[1] + 'gb' : match[2] + 'tb');
-  const draftMemoryV1 = normalize(draftV1?.memory || '').replace(/\s+/g, '');
+  const memoryTokensV1 = [...normalized.matchAll(/\\b(\\d{2,4})\\s*gb\\b|\\b(\\d)\\s*tb\\b/g)].map((match) => match[1] ? match[1] + 'gb' : match[2] + 'tb');
+  const draftMemoryV1 = normalize(draftV1?.memory || '').replace(/\\s+/g, '');
   const sameNumberV1 = Number(source.salesFlowItemNumber || 0) > 0 && Number(source.salesFlowItemNumber) === Number(activeState?.selectedOptionNumber || 0);
   const sameMemoryV1 = memoryTokensV1.length > 0 && memoryTokensV1.every((token) => draftMemoryV1.includes(token));
   const sameColorV1 = Boolean(draftV1?.color) && normalize(text).includes(normalize(draftV1.color));
   const shortComplementV1 = normalized.split(' ').filter(Boolean).length <= 6 && !/[?？]/.test(text)
-    && !/\b(?:outro|outra|outros|outras|mais barato|mais barata|diferente|tambem|tbm|foto|fotos|video|parcela|parcelas|entrega|frete)\b/.test(normalized);
+    && !/\\b(?:outro|outra|outros|outras|mais barato|mais barata|diferente|tambem|tbm|foto|fotos|video|parcela|parcelas|entrega|frete)\\b/.test(normalized);
   if (draftV1?.productId && shortComplementV1 && (sameMemoryV1 || sameNumberV1 || sameColorV1 || /^(?:esse|essa|este|esta|ele|ela|isso)$/.test(normalized))) {
     const optionV1 = (activeState.options || []).find((item) => Number(item?.number) === Number(activeState.selectedOptionNumber)) || {};
     const colorsV1 = (optionV1.colors || []).filter((row) => !row?.memory || normalize(row.memory) === normalize(draftV1.memory));

@@ -19,7 +19,9 @@ const tests=['tmp-tests/n8n-sales-end-to-end.test.cjs','tmp-tests/n8n-sales-vari
   // marca-completa-v1 (30/12/2026): "tem xiaomi?" lista todos os aparelhos da marca (antes no máximo 6)
   'tmp-tests/n8n-marca-completa.test.cjs',
   // marca-do-cadastro-v1 (30/12/2026): a marca vem do campo do cadastro; marca nova funciona sem mexer no fluxo
-  'tmp-tests/n8n-marca-do-cadastro.test.cjs'];
+  'tmp-tests/n8n-marca-do-cadastro.test.cjs',
+  // regex-limpa-v1 + memoria-citada-v1 (30/12/2026): nenhuma regex com barra perdida; "128 gb", "8/256" e "o de 256" levam à opção certa
+  'tmp-tests/n8n-regex-memoria.test.cjs'];
 function fingerprint(workflow){return crypto.createHash('sha256').update(JSON.stringify({nodes:workflow.nodes,connections:workflow.connections})).digest('hex');}
 function runGate(snapshot,{stdio='inherit'}={}){
   if(!snapshot)throw new Error('Informe --snapshot com o candidato exato. A suite nao altera automaticamente o workflow nem ignora testes.');
