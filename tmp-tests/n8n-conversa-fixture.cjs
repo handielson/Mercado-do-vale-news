@@ -9,7 +9,8 @@ const LINHAS = [
   produto('c17', 'C17 Plus', 'Oukitel', 6, 256, 'Preto', 130000, 2), produto('n80', 'Note 80', 'Realme', 4, 128, 'Azul', 114900, 1), produto('m35', 'Moto G35', 'Motorola', 4, 128, 'Preto', 99900, 0),
 ];
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-function conversa(w, { meta = false, linhas = LINHAS } = {}) {
+// marcas: o que a API manda em company-settings?view=bot (marcas dos celulares ativos do catálogo de teste)
+function conversa(w, { meta = false, linhas = LINHAS, marcas = [...new Set(linhas.filter((p) => p.category_id === CAT && p.status === 'active').map((p) => p.brand).filter(Boolean))] } = {}) {
   const jid = 'teste@s.whatsapp.net', sd = {}, rows = []; let n = 0;
   const no = (nome) => w.nodes.find((x) => x.name === nome);
   const roda = async (nome, json, dados, todos = [json]) => {
@@ -26,7 +27,7 @@ function conversa(w, { meta = false, linhas = LINHAS } = {}) {
     const src = { remoteJid: jid, messageId, conversation: texto, classificacaoMensagem: texto, intencao: 'fallback', salesFlowAction: 'indefinido', recentMessages: structuredClone(rows), n8nBotControl: {},
       ...(meta ? { metaAttendance: { channel: 'instagram', eventKey: 'k', conversationKey: 'c' } } : {}), ...cls };
     const d = { 'switc Mensagens': src, 'Parse Classificacao': src, 'Controle Bot - Aplicar Controle': src };
-    const [pos] = await roda('Vendas - Verificar Pos Lista', {}, d); d['Vendas - Verificar Pos Lista'] = pos;
+    const [pos] = await roda('Vendas - Verificar Pos Lista', { phone_brands: marcas }, d); d['Vendas - Verificar Pos Lista'] = pos;
     let r = pos, direto = false;
     if (!pos.salesPostListHandled) {
       const [res] = await roda('Resolver Acao de Conversacao', pos, d); d['Resolver Acao de Conversacao'] = res;

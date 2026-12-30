@@ -364,10 +364,11 @@ test('v1.2.945 (79169): "Manda os modelos redimi note / E valores" → todos os 
   assert.deepEqual(list, redmiNoteAll, 'grafia certa também lista a linha toda');
 });
 
-test('v1.2.945: "manda os redimi 256gb" → só os Redmi com 256GB (inclui o Note), sem Poco/Realme', { skip }, () => {
+// marca-do-cadastro-v1 (30/12/2026, dono: "tem que fazer pela marca"): Redmi = marca Xiaomi inteira + o filtro.
+test('v1.2.945: "manda os redimi 256gb" → toda a marca Xiaomi com 256GB, sem Realme', { skip }, () => {
   const { r, list } = buscaContexto('Manda os redimi 256gb', { salesSearchQuery: 'redimi 256gb' });
   assert.equal(r.requiresSpecialistHandoff, false);
-  assert.deepEqual([...list].sort(), ['Redmi 15C 4GB/256GB', 'Redmi 17 4G 6GB/256GB', 'Redmi Note 17 8GB/256GB']);
+  assert.deepEqual([...list].sort(), ['Poco X8 Pro 5G 8GB/256GB', 'Redmi 15C 4GB/256GB', 'Redmi 17 4G 6GB/256GB', 'Redmi Note 17 8GB/256GB']);
 });
 
 test('v1.2.945 (79170): "Mandar todos modelos" logo depois de pedir Redmi Note continua no Redmi Note; sem família antes → lista completa', { skip }, () => {

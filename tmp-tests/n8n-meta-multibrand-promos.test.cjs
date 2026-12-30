@@ -72,7 +72,7 @@ test('Soraya generic confirmation preserves POCO and Realme, with card prices an
   assert.equal(result.productLookupCount, 6);
   assert.match(blocks.join('\n'), /Poco C81 Pro[\s\S]*Realme Note 70/);
   assert.doesNotMatch(blocks.join('\n'), /C17 Plus|Nao encontrei esse modelo/);
-  assert.match(blocks.join('\n'), /Redmi Note 15[\s\S]*Poco C81 Pro/);
+  assert.match(blocks.join('\n'), /Poco C81 Pro[\s\S]*Redmi Note 15[\s\S]*Realme/);
   assert.match(blocks.join('\n'), /à vista no PIX[\s\S]*Cartão: 12x/);
   assert.ok(blocks.slice(0,-1).every(block => [...block.matchAll(/\d+\. [A-Z]/g)].length <= 3));
   assert.match(blocks.at(-1), /Qual modelo/i);

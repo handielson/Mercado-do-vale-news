@@ -1,3 +1,6 @@
+## v1.2.1323-marca-do-cadastro — 2026-12-30 (API e n8n)
+- Robô (WhatsApp, Messenger e Instagram): a marca do celular vem do cadastro. Marca nova cadastrada já entra sozinha na pergunta, na lista e no aviso das outras marcas; filtro vale para a marca inteira. API e n8n; site igual.
+
 ## v1.2.1322-bot-marca-completa — 2026-12-30 (n8n)
 - Robô (WhatsApp, Messenger e Instagram): perguntou só da marca, recebe todos os aparelhos dela em estoque (antes no máximo 6) e o aviso das outras marcas. Xiaomi, Redmi e POCO/Pocophone andam sempre juntos. Só n8n; site e API iguais.
 

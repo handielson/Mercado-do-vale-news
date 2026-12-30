@@ -17,7 +17,9 @@ const tests=['tmp-tests/n8n-sales-end-to-end.test.cjs','tmp-tests/n8n-sales-vari
   // outras-marcas-v1 (30/12/2026): depois da lista de uma marca, avisa das outras; "sim" traz só o complemento
   'tmp-tests/n8n-outras-marcas.test.cjs',
   // marca-completa-v1 (30/12/2026): "tem xiaomi?" lista todos os aparelhos da marca (antes no máximo 6)
-  'tmp-tests/n8n-marca-completa.test.cjs'];
+  'tmp-tests/n8n-marca-completa.test.cjs',
+  // marca-do-cadastro-v1 (30/12/2026): a marca vem do campo do cadastro; marca nova funciona sem mexer no fluxo
+  'tmp-tests/n8n-marca-do-cadastro.test.cjs'];
 function fingerprint(workflow){return crypto.createHash('sha256').update(JSON.stringify({nodes:workflow.nodes,connections:workflow.connections})).digest('hex');}
 function runGate(snapshot,{stdio='inherit'}={}){
   if(!snapshot)throw new Error('Informe --snapshot com o candidato exato. A suite nao altera automaticamente o workflow nem ignora testes.');

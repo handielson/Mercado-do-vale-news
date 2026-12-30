@@ -46,7 +46,7 @@ try {
   const soMarcaV1 = (${perguntaDeMarca.toString()})(rawText, classifiedSearchQuery, normalize);
   // grupo-xiaomi-v1: "redmi e poco" não é modelo; pedido de Redmi ou POCO sem modelo vale para o grupo inteiro ("redmi note" continua sendo a linha).
   if (outM.requestedDeviceBrand === 'xiaomi' && !source.outrasMarcasPedidoV1?.modo && !outM.payjoyApprovedListV1 && !outM.modelAliasNoticeV1) {
-    if (soMarcaV1 && !/\bnote\b/.test(normalized)) Object.assign(outM, { specificDeviceModelRequest: false, requestedDeviceModelQuery: '', requestedDeviceModelLabel: '' });
+    if (soMarcaV1 && !/\\bnote\\b/.test(normalized)) Object.assign(outM, { specificDeviceModelRequest: false, requestedDeviceModelQuery: '', requestedDeviceModelLabel: '' });
     // com filtro (memória, NFC, 5G, preço) continua a parte pedida: "redmi 256gb" são os Redmi (v1.2.945).
     const comFiltroV1 = outM.phoneMemoryFilterRequest || outM.phoneNfcFilterRequest || outM.phone5gFilterRequest || Number(outM.maxPriceCents) > 0 || (outM.requestedRamGb || []).length || (outM.requestedStorageGb || []).length;
     if (!comFiltroV1 && !outM.specificDeviceModelRequest && !outM.requestedDeviceModelQuery && ['poco', 'redmi'].includes(outM.requestedDeviceFamily)) outM.requestedDeviceFamily = '';

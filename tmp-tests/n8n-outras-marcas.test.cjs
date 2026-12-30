@@ -47,22 +47,22 @@ test('nós reais', { skip }, async (t) => {
     assert.equal(ofertas(a).length, 1);
     const i = a.msgs.findIndex((m) => m.includes(OFERTA));
     assert.equal(a.msgs[i], '📱 Também temos celulares de outras marcas: Samsung, Realme e Oukitel.\nQuer ver? É só responder *SIM* que eu envio. 😊');
-    assert.match(a.msgs[i - 1], /🏷️ \*POCO\*/); assert.equal(a.msgs[i + 1], 'Qual modelo voce quer ver em mais detalhes? 😊');
+    assert.match(a.msgs[i - 1], /🏷️ \*Xiaomi\/POCO\*/); assert.equal(a.msgs[i + 1], 'Qual modelo voce quer ver em mais detalhes? 😊');
     assert.deepEqual(a.estado.options.map((o) => o.number), [1, 2, 3]);
     await c.diz('Tudo bem sim! Obrigado', { intencao: 'saudacao' });
     const b = await c.diz('Sim'); const texto = b.msgs.join('\n');
     assert.equal(b.acao, 'catalogo_outras_marcas'); assert.match(b.msgs.find((m) => m.includes('Orçamento')), /^Seguem os celulares das outras marcas\. 📱/);
     assert.doesNotMatch(texto, /Redmi|Poco|A17|Moto/); assert.match(texto, /4\. A07[\s\S]*5\. Note 80[\s\S]*6\. C17 Plus/); assert.equal(ofertas(b).length, 0);
-    assert.deepEqual(b.estado.options.map((o) => [o.number, o.name]), [[1, 'Redmi 15'], [2, 'Redmi Note 17'], [3, 'Poco C95 Pro'], [4, 'A07'], [5, 'Note 80'], [6, 'C17 Plus']]);
+    assert.deepEqual(b.estado.options.map((o) => [o.number, o.name]), [[1, 'Poco C95 Pro'], [2, 'Redmi 15'], [3, 'Redmi Note 17'], [4, 'A07'], [5, 'Note 80'], [6, 'C17 Plus']]);
     const d = await c.diz('5', escolhe(5)); assert.match(d.msgs.join('\n'), /Note 80/);
     // o número da primeira lista continua valendo depois do complemento
     const o = conversa(w, { meta }); await o.diz('me envia os modelos do xiaomi', pede('Xiaomi')); await o.diz('sim');
-    assert.match((await o.diz('1', escolhe(1))).msgs.join('\n'), /Redmi 15/);
+    assert.match((await o.diz('2', escolhe(2))).msgs.join('\n'), /Redmi 15/);
   });
   await t.test('lista completa quando pede tudo', async () => {
     for (const x of ['manda a lista completa', 'quero ver todos os celulares']) {
       const c = conversa(w); await c.diz('modelos da xiaomi', pede('Xiaomi')); const r = await c.diz(x, cat);
-      assert.match(r.msgs.join('\n'), /1\. A07[\s\S]*Redmi 15[\s\S]*Poco C95 Pro[\s\S]*C17 Plus/); assert.equal(r.estado.options.length, 6); assert.equal(ofertas(r).length, 0);
+      assert.match(r.msgs.join('\n'), /1\. A07[\s\S]*Poco C95 Pro[\s\S]*Redmi 15[\s\S]*C17 Plus/); assert.equal(r.estado.options.length, 6); assert.equal(ofertas(r).length, 0);
     }
   });
   await t.test('não repete na conversa; "sim" depois do complemento segue o caminho normal', async () => {

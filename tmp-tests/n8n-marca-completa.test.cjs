@@ -60,7 +60,7 @@ test('nós reais', { skip }, async (t) => {
     // quem pediu Samsung vê um nome só, e o complemento traz o grupo colado mesmo se a ordem das marcas separar os dois
     const c = conversa(w, { meta, linhas: SEPARADA }); c.sd.brandOrderV1 = { em: Date.now(), marcas: ['Samsung', 'Xiaomi', 'Apple', 'Realme', 'POCO'] };
     const s = await c.diz('tem samsung?', pede('Samsung')); assert.match(s.msgs.join('\n'), /outras marcas: Xiaomi\/POCO, Apple \/ iPhone, Realme e Oukitel\./);
-    assert.deepEqual((await c.diz('sim')).estado.options.map((o) => o.name), ['A07', 'Redmi 15', 'Redmi Note 17', 'C95 Pro', 'Poco X7', 'iPhone 13', 'Note 80', 'C17 Plus']);
+    assert.deepEqual((await c.diz('sim')).estado.options.map((o) => o.name), ['A07', 'C95 Pro', 'Poco X7', 'Redmi 15', 'Redmi Note 17', 'iPhone 13', 'Note 80', 'C17 Plus']);
     // quem viu a linha Redmi Note não recebe POCO como "outra marca"
     const n = conversa(w, { meta, linhas: SEPARADA }); assert.doesNotMatch((await n.diz('tem redmi note?', pede('Redmi Note'))).msgs.find((m) => /outras marcas/.test(m)), /POCO|Xiaomi/);
     // modelo continua indo ao modelo
@@ -72,7 +72,7 @@ test('nós reais', { skip }, async (t) => {
   });
   await t.test('modelo, filtro, acessório, marca sem estoque e outros assuntos ficam como antes', async () => {
     for (const [x, q] of [['tem redmi 15c?', 'Redmi 15C'], ['tem poco c95 pro?', 'Poco C95 Pro'], ['xiaomi de 256gb', 'Xiaomi 256gb'], ['xiaomi até 1400', 'Xiaomi'], ['xiaomi 5g', 'Xiaomi 5G'], ['manda os redmi 256gb', 'Redmi 256gb'], ['poco de 256gb', 'Poco 256gb'], ['tem capa xiaomi?', 'capa xiaomi'], ['carregador samsung', 'carregador samsung'],
-      ['tem motorola?', 'Motorola'], ['tem iphone?', 'iPhone'], ['O Samsung não tem nota fiscal', 'Samsung'], ['tem oukitel?', 'Oukitel'], ['tem xiaomi ou samsung?', 'Xiaomi']]) {
+      ['tem motorola?', 'Motorola'], ['tem iphone?', 'iPhone'], ['O Samsung não tem nota fiscal', 'Samsung'], ['tem xiaomi ou samsung?', 'Xiaomi']]) {
       const a = await conversa(antes, { linhas: MUITOS }).diz(x, pede(q)), d = await conversa(w, { linhas: MUITOS }).diz(x, pede(q));
       assert.deepEqual(d.msgs, a.msgs, x); assert.equal(d.direto, a.direto, x);
     }

@@ -28,6 +28,9 @@ assert.deepEqual(selectBotCompanySettings({ name: 'Loja', secret: 'no' }), { nam
 assert.equal(companySettingsReadSql(undefined), 'SELECT * FROM company_settings LIMIT 1');
 assert.equal(companySettingsReadSql("bot'; DROP TABLE x"), companySettingsReadSql(undefined));
 assert.doesNotMatch(companySettingsReadSql('bot'), /SELECT \*|logo|favicon|watermark|token|secret|partner_key/);
+// marca-do-cadastro-v1: as marcas vêm do cadastro dos celulares ativos, com a marca do modelo de reserva.
+assert.match(companySettingsReadSql('bot'), /p\.brand[\s\S]*b\.name[\s\S]*p\.status='active'[\s\S]*AS phone_brands/);
+assert.deepEqual(selectBotCompanySettings({ name: 'Loja', phone_brands: ['Marcateste'] }), { name: 'Loja', phone_brands: ['Marcateste'] });
 async function exercise(block, leanExpected) {
   const app = fastifyFactory(); let row = fixture; const queries = [];
   const context = {
