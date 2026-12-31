@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1331-pendencias",
+  "version": "v1.2.1332-pendencias-contagem",
   "date": "2026-12-31",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1331-pendencias",
-  "release_vps": "/var/www/mdv-site/releases/20261231-090500-v1331-pendencias",
+  "tag": "v1.2.1332-pendencias-contagem",
+  "release_vps": "/var/www/mdv-site/releases/20261231-104500-v1332-pendencias",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Página Pendências (tipo planilha): uma linha por produto com custo, preço, peso, medidas, foto, vídeo e NCM que faltam; ao preencher grava no MdV e o agente de correção leva ao Bling e aos anúncios; aba Corrigidos e link para quem vai preencher. Site e API; n8n igual.",
+  "summary": "Pendências: o que é para contar na prateleira aparece mesmo com o estoque zerado. Só site; API e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

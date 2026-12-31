@@ -1,3 +1,6 @@
+## v1.2.1332-pendencias-contagem — 2026-12-31 (site)
+- Pendências: o que é para contar na prateleira aparece mesmo com o estoque zerado. Só site; API e n8n iguais.
+
 ## v1.2.1331-pendencias — 2026-12-31 (site e API)
 - Página Pendências (tipo planilha): uma linha por produto com custo, preço, peso, medidas, foto, vídeo e NCM que faltam; ao preencher grava no MdV e o agente de correção leva ao Bling e aos anúncios; aba Corrigidos e link para quem vai preencher. Site e API; n8n igual.
 

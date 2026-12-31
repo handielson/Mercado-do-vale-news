@@ -237,7 +237,7 @@ function Planilha({ codigo }: { codigo: string | null }) {
     return () => window.clearInterval(t);
   }, [enviando, codigo, receber]);
 
-  const base = useMemo(() => { const t = busca.trim().toLowerCase(); return (itens || []).filter((x) => (!soEstoque || x.estoque > 0) && (!categoria || x.categoria === categoria) && (!t || `${x.nome} ${x.sku}`.toLowerCase().includes(t))); }, [itens, busca, soEstoque, categoria]);
+  const base = useMemo(() => { const t = busca.trim().toLowerCase(); return (itens || []).filter((x) => (!soEstoque || x.estoque > 0 || !!x.pend.outro) && (!categoria || x.categoria === categoria) && (!t || `${x.nome} ${x.sku}`.toLowerCase().includes(t))); }, [itens, busca, soEstoque, categoria]);
   const contagem = useMemo(() => { const c = {} as Record<Campo, number>; for (const x of base) for (const k of Object.keys(x.pend) as Campo[]) c[k] = (c[k] || 0) + 1; return c; }, [base]);
   const lista = useMemo(() => (filtro ? base.filter((x) => x.pend[filtro]) : base), [base, filtro]);
   const categorias = useMemo(() => [...new Set((itens || []).map((x) => x.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [itens]);

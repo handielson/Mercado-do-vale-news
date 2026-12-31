@@ -82,5 +82,6 @@ test('rotas: sem link vale só administrador; link cancelado ou errado não entr
 test('tela: rota do admin protegida, rota do link, menu e módulo no deploy', () => {
   const l = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   assert.match(l('routes/index.tsx'), /path: "\/admin\/pendencias"[\s\S]{0,160}requireAdmin=\{true\}/); assert.match(l('routes/index.tsx'), /path: "\/pendencias"/); assert.match(l('layouts/AdminLayout.tsx'), /'\/admin\/pendencias'/);
+  assert.match(l('pages/admin/PendenciasPage.tsx'), /x\.estoque > 0 \|\| !!x\.pend\.outro/); // contagem de prateleira aparece mesmo com estoque zerado
   assert.match(l('scripts/deploy-entrada-conferencia.cjs'), /pendenciasCadastro\.cjs/); assert.match(l('services/entradaConferenciaServer.cjs'), /pendenciasCadastro\.cjs/);
 });
