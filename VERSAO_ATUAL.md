@@ -1,3 +1,6 @@
+## v1.2.1336-compra-tela-pai — 2026-12-31 (API)
+- Entrada: o preço de compra pela tela do Bling não é procurado no produto pai (só nas variações), para a tela abrir mais rápido. Só API; site e n8n iguais.
+
 ## v1.2.1335-compra-tela-bling — 2026-12-31 (API)
 - Entrada e cor nova automática leem o preço de compra também do lançamento de estoque do Bling (saldo inicial), que a API do Bling não mostra. Só API; site e n8n iguais.
 

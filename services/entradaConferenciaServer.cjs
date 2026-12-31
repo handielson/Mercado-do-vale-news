@@ -217,6 +217,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const l = ok(r) && Array.isArray(r.json?.data) ? r.json.data : [];
     const doFornecedor = compraDe(l.find((f) => f?.padrao && compraDe(f))) || compraDe(l.find((f) => compraDe(f))); if (doFornecedor) return doFornecedor;
     // compra-tela-bling-v1: digitado no saldo inicial, o preço só existe no lançamento de estoque (a API não mostra)
+    if (x.formato === 'V') return null; // o pai não tem lançamento: o preço está em cada variação
     const t = await compraTela.ler(x.id); if (t.lido) compraNaoLida.delete(String(x.id)); else compraNaoLida.add(String(x.id));
     return t.cents || null;
   }

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1335-compra-tela-bling",
+  "version": "v1.2.1336-compra-tela-pai",
   "date": "2026-12-31",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1335-compra-tela-bling",
+  "tag": "v1.2.1336-compra-tela-pai",
   "release_vps": "/var/www/mdv-site/releases/20261231-104500-v1332-pendencias",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Entrada e cor nova automática leem o preço de compra também do lançamento de estoque do Bling (saldo inicial), que a API do Bling não mostra. Só API; site e n8n iguais.",
+  "summary": "Entrada: o preço de compra pela tela do Bling não é procurado no produto pai (só nas variações), para a tela abrir mais rápido. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

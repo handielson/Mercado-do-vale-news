@@ -71,5 +71,6 @@ test('preço de compra no lançamento de estoque: lê pelo painel, uma vez só; 
   let n = 0; let resp = { ok: true, compraCents: 277 }; const c = createCompraTelaBling({ painel: () => 'http://p', logger: {}, fetchFn: async (u, o) => { n++; assert.match(u, /compra-bling$/); assert.ok(JSON.parse(o.body).blingId); return { ok: true, status: 200, json: async () => resp }; } });
   const [a, b] = await Promise.all([c.ler('16757252864'), c.ler('16757252864')]); assert.deepEqual([a, b], [{ lido: true, cents: 277 }, { lido: true, cents: 277 }]); await c.ler('16757252864'); assert.equal(n, 1);
   resp = { ok: true, compraCents: null }; assert.deepEqual(await c.ler('5'), { lido: true, cents: null }); resp = { ok: false, erro: 'ocupado' }; assert.deepEqual(await c.ler('6'), { lido: false });
+  assert.match(fs.readFileSync(require.resolve('../services/entradaConferenciaServer.cjs'), 'utf8'), /x\.formato === 'V'\) return null;[^\n]*\n\s*const t = await compraTela/); // o pai não tem lançamento
   const f = [irma('Preto')]; assert.ok(avaliar(v({ precoSiteCents: null, compraNaoLida: true }), f).espera); assert.ok(avaliar(v({ precoSiteCents: null }), f).semCompra);
 });
