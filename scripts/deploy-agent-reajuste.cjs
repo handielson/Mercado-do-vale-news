@@ -8,7 +8,7 @@ const MARK = 'agent-reajuste-v1';
 const ANCHOR = 'insumosEnvioVps.start();';
 const NEEDS = ['async function getShopeeCatalogCredentialsVps', 'async function shopeeCatalogGetVps', 'async function shopeeCatalogPostVps',
   'function encodeShopeeCatalogParamsVps', 'async function callTikTokShopOpenApiVps', 'async function loadTikTokShopOAuthSettingsVps', 'botMonitorApiVps'];
-const MODULES = ['services/agentRepricing.cjs'];
+const MODULES = ['services/pausaPrejuizo.cjs', 'services/agentRepricing.cjs', 'services/pendenciasCadastro.cjs']; // pausa-prejuizo-v1
 
 function patch(source) {
   const next = String(source).replace(/\r\n/g, '\n');

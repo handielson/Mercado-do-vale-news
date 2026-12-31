@@ -24,6 +24,7 @@
 //   abaixo de R$ 50 = 10% + R$ 4 por item; a partir de R$ 50 = 6% + R$ 6; programa de frete 6% (teto R$ 50).
 // - ML: o painel consulta a rota de custos (listing_prices do ML: comissão, taxa fixa por faixa e frete do vendedor).
 
+const { conferidos, createPausaPrejuizo } = require('./pausaPrejuizo.cjs');
 const MARK = 'agent-reajuste-v1';
 const CANAIS = ['ml', 'shopee_m', 'shopee_g', 'tiktok'];
 // reajuste-teto-cadastro-v1 (dono, 31/12/2026: "tire esse limite", "coloque 200"): com o cadastro confiável o preço sobe até +200% de uma vez;
@@ -97,13 +98,14 @@ function motivoAparelho(row, { categorias = new Map(), unidades = new Map() } = 
   }
   return '';
 }
-/** Por que o cadastro não dá para confiar num aumento grande, ou '' (confiável). e = envio do MdV (insumos.paraProdutos). */
-function duvidaCadastro(p, e) {
+/** Por que o cadastro não dá para confiar num aumento grande, ou '' (confiável). e = envio do MdV (insumos.paraProdutos); conf = o que a pessoa
+ *  confirmou em Pendências ({ medidas, custo }: "está certo"). */
+function duvidaCadastro(p, e, conf = {}) {
   const custo = Number(p?.price_cost) || 0; const loja = Number(p?.price_retail) || 0;
   if (!(custo > 0)) return 'sem custo no cadastro';
-  if (loja > 0 && custo >= loja * 0.9) return 'custo quase igual (ou maior) que o preço da loja';
+  if (loja > 0 && custo >= loja * 0.9 && !conf?.custo) return 'custo quase igual (ou maior) que o preço da loja';
   if (!e) return 'sem custo de envio calculado';
-  if (e.medidaPadrao) return 'medida padrão no cadastro';
+  if (e.medidaPadrao && !conf?.medidas) return 'medida padrão no cadastro';
   if (e.semAuto) return 'sem medida no cadastro';
   return '';
 }
@@ -165,7 +167,7 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
     const lista = [...new Set(ids.map((x) => txt(x, 64)).filter(Boolean))];
     const out = new Map();
     for (const l of lotes(lista, 500)) {
-      for (const r of await consulta('SELECT id, sku, name, price_cost, price_retail, status, category_id, specs FROM products WHERE id IN (?)', [l])) out.set(String(r.id), r);
+      for (const r of await consulta('SELECT id, sku, name, price_cost, price_retail, dimensions, status, category_id, specs FROM products WHERE id IN (?)', [l])) out.set(String(r.id), r);
     }
     return out;
   }
@@ -187,6 +189,7 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
     const ctx = await contexto();
     const prods = await produtos(linhas.map((l) => l.productId));
     const env = await envios([...prods.keys()]);
+    const conf = await conferidos(consulta, [...prods.values()]);
     return { impostoPct: env.impostoPct, itens: linhas.map((l) => {
       const p = prods.get(String(l.productId));
       const custoCents = p ? Math.round(Number(p.price_cost) || 0) : 0;
@@ -201,7 +204,7 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
       // medida-padrao-v1: só no TikTok (entrou no reajuste em 27/12/2026); ML e Shopee continuam como estavam
       const envioCents = l.canal === 'tiktok' ? require('./insumosEnvio.cjs').envioParaPreco(e) : e ? Math.max(0, Math.round(Number(e.custoCents) || 0)) : 0;
       return { ...l, sku: txt(p?.sku || l.sku, 120), nome: txt(p?.name || l.titulo, 160), custoCents, envioCents,
-        ...(l.canal === 'tiktok' && e?.medidaPadrao ? { medidaPadrao: true } : {}), envioResumo: txt(e?.resumo, 120), duvida: duvidaCadastro(p, e), excluir };
+        ...(l.canal === 'tiktok' && e?.medidaPadrao ? { medidaPadrao: true } : {}), envioResumo: txt(e?.resumo, 120), duvida: duvidaCadastro(p, e, conf.get(String(p?.id))), excluir };
     }) };
   }
 
@@ -457,11 +460,11 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
     try {
       if (!(await vinculado(p))) throw fail('Este anúncio não está vinculado a esse produto no MdV.', 404);
       sku = (await consulta('SELECT sku FROM products WHERE id = ? LIMIT 1', [p.productId]))[0]?.sku || null;
-      const [prod] = await consulta('SELECT id, category_id, specs, price_cost, price_retail FROM products WHERE id = ? LIMIT 1', [p.productId]);
+      const [prod] = await consulta('SELECT id, category_id, specs, price_cost, price_retail, dimensions FROM products WHERE id = ? LIMIT 1', [p.productId]);
       const aparelho = prod ? motivoAparelho(prod, await contexto()) : '';
       if (aparelho) throw fail(`Fora do reajuste: ${aparelho}.`, 409);
       if (p.novo > Math.round(p.atual * (1 + TETO_AUMENTO))) { // a API confere o cadastro de novo: não confia no painel
-        const duvida = duvidaCadastro(prod, (await envios([p.productId])).envio[p.productId]);
+        const duvida = duvidaCadastro(prod, (await envios([p.productId])).envio[p.productId], (await conferidos(consulta, [prod])).get(String(prod.id)));
         if (duvida) throw fail(`Aumento acima de ${Math.round(TETO_AUMENTO * 100)}% com cadastro duvidoso (${duvida}): corrija o cadastro antes.`, 409);
       }
       if (p.modo === 'aplicar') aplicadas.push(now());
@@ -496,13 +499,33 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
     return { historico: rows };
   }
 
+  // pausa-prejuizo-v1: anúncio no prejuízo com cadastro duvidoso sai do ar e volta sozinho quando o cadastro é corrigido em Pendências
+  const local = (rota, corpo) => fetch(`http://127.0.0.1:${process.env.PORT || 4000}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(60000) });
+  const pausa = createPausaPrejuizo({ pool, shopee, tiktok, ml, vinculado, duvidaCadastro, insumosDe: envios, logger,
+    taxasDoCanal: async (canal) => { const regra = regraTaxas(canal, canal === 'tiktok' ? await tiktokSalvo() : null); return (preco) => taxasPorFaixa(regra, preco); },
+    custosMl: async (corpo) => { const r = await local('/agent/monitor/ml/custos', corpo); const j = await r.json().catch(() => ({})); if (!r.ok || !Array.isArray(j.opcoes)) throw new Error('os custos do ML não responderam'); return corpo.precos.map((x) => { const o = j.opcoes.find((y) => Math.abs(y.preco - x) < 0.005); return o && !(o.frete == null && x >= 79) ? o : null; }); },
+    avisar: (grupo, linhas) => local('/agent/monitor/alert', { grupo, text: linhas.join('\n') }).catch(() => {}),
+    mudarPreco: async ({ canal, conn, itemId, ref, productId, sku, atual, novo, vivo }) => {
+      const p = { canal, connectionId: conn || null, itemId, modelId: canal.startsWith('shopee') ? ref || null : null, skuId: canal === 'tiktok' ? ref : null, productId, atual, novo, motivo: 'cadastro corrigido em Pendências', origem: 'pendencias', modo: 'aplicar' };
+      const reais = (c) => c / 100;
+      try {
+        if (canal === 'ml') await ml.request(`/items/${itemId}`, { method: 'PUT', body: JSON.stringify(vivo.variacoes?.length ? { variations: vivo.variacoes.map((id) => ({ id, price: reais(novo) })) } : { price: reais(novo) }) });
+        else if (canal === 'tiktok') await tiktok.call({ method: 'POST', pathname: `/product/202309/products/${encodeURIComponent(itemId)}/prices/update`, body: { skus: [{ id: ref, price: { amount: reais(novo).toFixed(2), currency: 'BRL' } }] } });
+        else {
+          const r = await shopee.post(conn, '/api/v2/product/update_price', { item_id: Number(itemId), price_list: vivo.skus.map((s) => ({ model_id: Number(s.ref) || 0, original_price: reais(s.ref === ref || vivo.skus.length === 1 ? novo : s.precoCents) })) });
+          if (r?.error || r?.response?.failure_list?.length) throw new Error(`A Shopee recusou: ${txt(r?.message || r?.error || r.response.failure_list[0]?.failed_reason, 160)}`);
+        }
+        await registrar(p, 'aplicado', '', sku);
+      } catch (e) { await registrar(p, 'recusado', e?.message || String(e), sku); throw e; }
+    } });
+
   function register(fastify, { authorize }) {
     if (typeof authorize !== 'function') throw new Error(`${MARK}: falta authorize`);
     const rota = (fn, de) => async (req, reply) => {
       if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
       try { reply.header('Cache-Control', 'no-store'); return await fn(de === 'body' ? (req.body || {}) : (req.query || {})); }
       catch (error) {
-        if (error?.statusCode) return reply.code(error.statusCode).send({ error: error.message });
+        if (error?.statusCode) return reply.code([502, 504].includes(error.statusCode) ? 422 : error.statusCode).send({ error: error.message }); // a Cloudflare esconde o corpo do 502
         if (error?.remoteStatus) return reply.code(502).send({ error: `O canal não respondeu (status ${Number(error.remoteStatus) || 0}).` });
         logger.error?.(`[${MARK}]`, txt(error?.message || error, 200));
         return reply.code(500).send({ error: 'Falha no reajuste de preços.' });
@@ -512,6 +535,9 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
     fastify.post('/agent/monitor/reajuste/preco', rota(preco, 'body'));
     fastify.get('/agent/monitor/reajuste/vendas-negativas', rota(vendasNegativas, 'query'));
     fastify.get('/agent/monitor/reajuste/historico', rota(historico, 'query'));
+    fastify.post('/agent/monitor/reajuste/pausar', rota(pausa.pausar, 'body'));
+    fastify.get('/agent/monitor/reajuste/pausados', rota(pausa.resumo, 'query'));
+    pausa.start();
   }
   return { anuncios, preco, vendasNegativas, historico, register, ensure };
 }

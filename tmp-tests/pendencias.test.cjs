@@ -85,3 +85,9 @@ test('tela: rota do admin protegida, rota do link, menu e módulo no deploy', ()
   assert.match(l('pages/admin/PendenciasPage.tsx'), /x\.estoque > 0 \|\| !!x\.pend\.outro/); // contagem de prateleira aparece mesmo com estoque zerado
   assert.match(l('scripts/deploy-entrada-conferencia.cjs'), /pendenciasCadastro\.cjs/); assert.match(l('services/entradaConferenciaServer.cjs'), /pendenciasCadastro\.cjs/);
 });
+
+test('medida padrão entra na lista mesmo com o peso certo, sai quando a pessoa confirma, e avisa se tem anúncio pausado', () => {
+  const p = { ...OK, dimensions: '{"height_cm":20,"width_cm":14,"depth_cm":7}' };
+  assert.equal(avaliar(p).medidas, 'medida padrão, conferir'); assert.match(avaliar(p, { pausados: 2 }).medidas, /2 anúncios pausados/);
+  assert.deepEqual(avaliar(p, { conferido: (_, c) => (c === 'medidas' ? '20x14x7' : null) }), {});
+});

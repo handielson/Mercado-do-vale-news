@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1333-reajuste-cadastro",
+  "version": "v1.2.1334-pausa-prejuizo",
   "date": "2026-12-31",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1333-reajuste-cadastro",
+  "tag": "v1.2.1334-pausa-prejuizo",
   "release_vps": "/var/www/mdv-site/releases/20261231-104500-v1332-pendencias",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Reajuste de preços: com o cadastro confiável o preço sobe até +200% de uma vez (duvidoso continua em +60%) e até 200 por hora. Erro do TikTok chega à equipe com o motivo. Só API; site e n8n iguais.",
+  "summary": "Anúncio no prejuízo com cadastro duvidoso sai do ar e volta sozinho, com o preço certo, quando a pessoa corrige em Pendências. Pendências mostra todos os produtos com medida padrão (20 × 14 × 7). Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

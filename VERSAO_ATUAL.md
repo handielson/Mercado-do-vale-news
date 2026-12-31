@@ -1,3 +1,6 @@
+## v1.2.1334-pausa-prejuizo — 2026-12-31 (API)
+- Anúncio no prejuízo com cadastro duvidoso sai do ar e volta sozinho, com o preço certo, quando a pessoa corrige em Pendências. Pendências mostra todos os produtos com medida padrão (20 × 14 × 7). Só API; site e n8n iguais.
+
 ## v1.2.1333-reajuste-cadastro — 2026-12-31 (API)
 - Reajuste de preços: com o cadastro confiável o preço sobe até +200% de uma vez (duvidoso continua em +60%) e até 200 por hora. Erro do TikTok chega à equipe com o motivo. Só API; site e n8n iguais.
 

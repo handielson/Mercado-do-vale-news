@@ -64,7 +64,7 @@ function poolFake() {
     if (/FROM shopee_products WHERE shopee_item_id = \?/.test(sql)) return [[{ x: 1 }]];
     if (/FROM tiktok_shop_products WHERE tiktok_product_id = \?/.test(sql)) return [[{ x: 1 }]];
     if (/SELECT sku FROM products WHERE id = \?/.test(sql)) return [[{ sku: 'FLP2P+TF' }]];
-    if (/SELECT id, category_id, specs, price_cost, price_retail FROM products WHERE id = \?/.test(sql)) return [[{ id: params[0], category_id: 'cabos', specs: null, price_cost: 270, price_retail: 999 }]];
+    if (/SELECT id, category_id, specs, price_cost, price_retail, dimensions FROM products WHERE id = \?/.test(sql)) return [[{ id: params[0], category_id: 'cabos', specs: null, price_cost: 270, price_retail: 999 }]];
     if (/FROM categories/.test(sql)) return [[{ id: 'cabos', parent_id: null }]];
     if (/FROM units/.test(sql)) return [[]];
     return [[]];

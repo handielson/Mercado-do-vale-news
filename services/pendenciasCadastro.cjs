@@ -59,8 +59,9 @@ function avaliar(p, ctx = {}) {
     if (pelicula && !kit && o[0] >= 5) f.medidas = 'medida de caixa em película';
     else if (cel && o[0] < 2.5) f.medidas = 'medida do aparelho, não da caixa';
     else if (kit && pecas.length === 1 && Number(pecas[0].q) >= 2 && !pelicula && !/\bcapa/i.test(nome) && chaveMedidas(medidasDe(pecas[0])) === chaveMedidas(m)) f.medidas = 'medida de uma peça só';
-    else if (f.peso && !kit && o.join('x') === PADRAO) f.medidas = 'medida padrão, conferir';
+    else if ((!kit || ctx.pausados) && o.join('x') === PADRAO) f.medidas = 'medida padrão, conferir'; // 31/12/2026 (dono: "3 sim"): todos com 20 × 14 × 7, mesmo com o peso já certo
   }
+  if (ctx.pausados) for (const c of ['medidas', 'custo']) if (f[c]) f[c] += ` (${ctx.pausados} ${ctx.pausados === 1 ? 'anúncio pausado' : 'anúncios pausados'} até corrigir)`;
   if (!Number(p.fotos) && !String(p.image_url || '').trim()) f.foto = 'sem foto';
   if (String(p.video_url || '').trim()) { if (ctx.videoQuebrado) f.video = 'link do vídeo não abre'; }
   else if (!ctx.familiaTemVideo) f.video = 'sem vídeo';
@@ -117,14 +118,15 @@ function createPendencias({ pool, bling, manualCost, enviarArquivo, logger = con
     const kitsBling = new Set((await q('SELECT DISTINCT kit_id FROM mdv_kit_custo_pecas').catch(() => [])).map((r) => String(r.kit_id))); // kit-custo-v1: custo vem da composição do Bling, ninguém digita
     const vivo = (u) => String(u || '').trim() && !quebrados.has(String(u).trim());
     const familia = new Set(); for (const r of await q("SELECT id, parent_id, video_url FROM products WHERE video_url IS NOT NULL AND TRIM(video_url) <> ''")) if (vivo(r.video_url)) { familia.add(String(r.id)); if (r.parent_id) familia.add(String(r.parent_id)); }
-    return { conferido: (id, campo) => aceitos.get(`${id}:${campo}`), avisos, pecas, quebrados, kitsBling, vivo, familia };
+    const pausados = new Map(); for (const r of await q("SELECT product_ids FROM mdv_pausa_prejuizo WHERE estado = 'pausado'").catch(() => [])) for (const id of json(r.product_ids, []) || []) pausados.set(String(id), (pausados.get(String(id)) || 0) + 1); // pausa-prejuizo-v1
+    return { pausados, conferido: (id, campo) => aceitos.get(`${id}:${campo}`), avisos, pecas, quebrados, kitsBling, vivo, familia };
   }
   function linha(p, c) {
     const id = String(p.id); const pecas = c.pecas.get(id) || []; const m = medidasDe(p);
-    const pend = avaliar(p, { conferido: c.conferido, avisos: c.avisos.get(id), pecas, custoDasPecas: c.kitsBling.has(id), videoQuebrado: c.quebrados.has(String(p.video_url || '').trim()),
+    const pend = avaliar(p, { conferido: c.conferido, avisos: c.avisos.get(id), pecas, custoDasPecas: c.kitsBling.has(id), pausados: c.pausados.get(id) || 0, videoQuebrado: c.quebrados.has(String(p.video_url || '').trim()),
       familiaTemVideo: (p.parent_id && c.familia.has(String(p.parent_id))) || pecas.some((x) => c.vivo(x.video_url)) });
     const env = {}; for (const campo of ['foto', 'video']) { const e = envios.get(`${id}:${campo}`); if (e) env[campo] = e; }
-    return { id, sku: p.sku, nome: p.name, categoria: p.categoria || '', estoque: Number(p.stock_quantity) || 0, vendas: Number(p.sales_count) || 0, foto: p.foto && p.foto !== 'null' ? p.foto : p.image_url || null, kit: Number(p.is_combo) === 1,
+    return { id, sku: p.sku, nome: p.name, categoria: p.categoria || '', estoque: Number(p.stock_quantity) || 0, vendas: Number(p.sales_count) || 0, pausados: c.pausados.get(id) || 0, foto: p.foto && p.foto !== 'null' ? p.foto : p.image_url || null, kit: Number(p.is_combo) === 1,
       bling: p.bling_id ? `https://www.bling.com.br/produtos.php#edit/${p.bling_id}` : null, custoTravado: Number(p.unidades) > 0 || Number(p.is_combo) === 1 || c.kitsBling.has(id),
       valores: { custo: Number(p.price_cost) || 0, preco: Number(p.price_retail) || 0, peso: Math.round((Number(p.weight_kg) || 0) * 1000), medidas: m, ncm: String(p.ncm || ''), video: p.video_url || '' }, pend, envio: env };
   }
@@ -132,7 +134,7 @@ function createPendencias({ pool, bling, manualCost, enviarArquivo, logger = con
     await ensure();
     const [ps, c] = await Promise.all([q(SQL), contexto()]);
     const itens = ps.map((p) => linha(p, c)).filter((x) => Object.keys(x.pend).length || Object.keys(x.envio).length)
-      .sort((a, b) => (b.estoque > 0) - (a.estoque > 0) || b.vendas - a.vendas || b.estoque - a.estoque || String(a.nome).localeCompare(String(b.nome)));
+      .sort((a, b) => b.pausados - a.pausados || (b.estoque > 0) - (a.estoque > 0) || b.vendas - a.vendas || b.estoque - a.estoque || String(a.nome).localeCompare(String(b.nome)));
     const [[r]] = [await q("SELECT COUNT(DISTINCT product_id) AS n, SUM(estado = 'erro') AS erros FROM mdv_pendencias WHERE reaberto = 0")];
     return { itens, corrigidos: Number(r?.n) || 0, erros: Number(r?.erros) || 0 };
   }
@@ -267,7 +269,7 @@ function createPendencias({ pool, bling, manualCost, enviarArquivo, logger = con
       try { await espera(pausaMs); const conta = String(s.conta || 'primary'); const it = await cl.shopee.ler(conta, s.item); if (!it || !/^(NORMAL|UNLIST)$/.test(it.item_status || 'NORMAL')) continue;
         await cl.shopee.editar(conta, it, { ...(campos.has('peso') && kg ? { weight: kg } : {}), ...(campos.has('medidas') && m.a ? { dimension: { package_height: cm(m.a), package_width: cm(m.l), package_length: cm(m.c) } } : {}) }); n++; } catch (e) { erros.push(e.message); }
     }
-    for (const t of await q("SELECT tiktok_product_id AS id FROM tiktok_shop_products WHERE product_id = ? AND tiktok_product_id IS NOT NULL AND UPPER(COALESCE(status, '')) = 'ACTIVATE'", [p.id])) {
+    for (const t of await q("SELECT tiktok_product_id AS id FROM tiktok_shop_products WHERE product_id = ? AND tiktok_product_id IS NOT NULL AND UPPER(COALESCE(status, '')) IN ('ACTIVATE', 'SELLER_DEACTIVATED')", [p.id])) {
       try { await espera(pausaMs); await cl.tiktok('POST', `/product/202309/products/${encodeURIComponent(String(t.id))}/partial_edit`, { ...(campos.has('peso') && kg ? { package_weight: { unit: 'KILOGRAM', value: String(kg) } } : {}),
         ...(campos.has('medidas') && m.a ? { package_dimensions: { unit: 'CENTIMETER', height: String(cm(m.a)), width: String(cm(m.l)), length: String(cm(m.c)) } } : {}) }); n++; } catch (e) { erros.push(e.message); }
     }

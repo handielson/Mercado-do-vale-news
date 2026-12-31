@@ -8,7 +8,7 @@ const ANCHOR = '// kits-auto-v2: kit aprovado pelo dono';
 const NEEDS = ['async function callTikTokShopOpenApiVps', 'async function loadTikTokShopOAuthSettingsVps', 'async function loadTikTokShopWarehousesVps',
   'function buildTikTokShopListingPayloadVps', 'async function applyTikTokShopAutomaticAttributesVps', 'async function syncMarketplaceStockAfterLocalMutationVps', 'botMonitorApiVps',
   "'/api/tiktok-shop/products/drafts'"];
-const MODULES = ['services/agentTikTokDraft.cjs', 'services/agentRepricing.cjs', 'services/insumosEnvio.cjs'];
+const MODULES = ['services/agentTikTokDraft.cjs', 'services/pausaPrejuizo.cjs', 'services/agentRepricing.cjs', 'services/insumosEnvio.cjs'];
 // tiktok-preco-completo-v1 (27/12/2026): a equipe recebe imposto e embalagem (insumosEnvioVps) para o preço
 const MARK3 = 'tiktok-preco-completo-v1';
 const CRIAR = "require('./services/agentTikTokDraft.cjs').createAgentTikTok({ pool, logger: console,\n";
