@@ -1,3 +1,6 @@
+## v1.2.1335-compra-tela-bling — 2026-12-31 (API)
+- Entrada e cor nova automática leem o preço de compra também do lançamento de estoque do Bling (saldo inicial), que a API do Bling não mostra. Só API; site e n8n iguais.
+
 ## v1.2.1334-pausa-prejuizo — 2026-12-31 (API)
 - Anúncio no prejuízo com cadastro duvidoso sai do ar e volta sozinho, com o preço certo, quando a pessoa corrige em Pendências. Pendências mostra todos os produtos com medida padrão (20 × 14 × 7). Só API; site e n8n iguais.
 

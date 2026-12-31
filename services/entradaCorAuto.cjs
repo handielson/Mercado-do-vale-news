@@ -30,7 +30,9 @@ function avaliar(v, irmas, taxa = 0) {
   if (vivas.some((x) => semAcento(json(x.specs, {}).color) === semAcento(cor))) return { motivo: `a cor ${cor} já existe nessa família com outro SKU` };
   const precos = [...new Set(vivas.map((x) => Math.round(Number(x.price_retail) || 0)).filter((x) => x > 0))];
   if (precos.length !== 1) return { motivo: precos.length ? `as outras cores têm preços de venda diferentes (${precos.map(reais).join(', ')})` : 'as outras cores estão sem preço de venda' };
-  const compra = Math.round(Number(v.precoSiteCents) || 0); if (!(compra > 0)) return { motivo: 'falta o preço de compra no Bling', semCompra: true };
+  const compra = Math.round(Number(v.precoSiteCents) || 0);
+  if (!(compra > 0) && v.compraNaoLida) return { espera: 'não consegui ler o preço de compra no Bling agora' }; // compra-tela-bling-v1: não é "sem preço"
+  if (!(compra > 0)) return { motivo: 'falta o preço de compra no Bling (nem no produto, nem no lançamento de estoque)', semCompra: true };
   const custo = Math.round(compra * (1.1 + (Number(taxa) || 0)));
   const trava = travaDeCusto({ price_cost: custo }, vivas); if (trava) return { motivo: trava };
   const peso = Number(v.pesoKg) > 0 && Number(v.pesoKg) < 100 ? Number(v.pesoKg) : Number(vivas.find((x) => Number(x.weight_kg) > 0)?.weight_kg) || 0;

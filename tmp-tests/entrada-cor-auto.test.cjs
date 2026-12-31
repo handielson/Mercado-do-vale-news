@@ -64,3 +64,12 @@ test('a tela da Entrada mostra as etiquetas das cores que entraram sozinhas e o 
   const t = fs.readFileSync(require.resolve('../components/entrada/ConferenciaBlingPanel.tsx'), 'utf8'); assert.match(t, /etiquetasCorNova\(\)/); assert.match(t, /imprimirConferindo\(itens\)/);
   for (const f of ['deploy-cores-novas', 'deploy-entrada-conferencia']) assert.match(fs.readFileSync(require.resolve(`../scripts/${f}.cjs`), 'utf8'), /entradaCorAuto\.cjs/);
 });
+
+// compra-tela-bling-v1 (31/12/2026, CSPX8P5GTRAN: "ela possui o preço de compra sim")
+test('preço de compra no lançamento de estoque: lê pelo painel, uma vez só; falha de leitura não vira "falta o preço"', async () => {
+  const { createCompraTelaBling } = require('../services/compraTelaBling.cjs'); const { MODULES } = require('../scripts/deploy-entrada-conferencia.cjs'); assert.ok(MODULES.includes('services/compraTelaBling.cjs'));
+  let n = 0; let resp = { ok: true, compraCents: 277 }; const c = createCompraTelaBling({ painel: () => 'http://p', logger: {}, fetchFn: async (u, o) => { n++; assert.match(u, /compra-bling$/); assert.ok(JSON.parse(o.body).blingId); return { ok: true, status: 200, json: async () => resp }; } });
+  const [a, b] = await Promise.all([c.ler('16757252864'), c.ler('16757252864')]); assert.deepEqual([a, b], [{ lido: true, cents: 277 }, { lido: true, cents: 277 }]); await c.ler('16757252864'); assert.equal(n, 1);
+  resp = { ok: true, compraCents: null }; assert.deepEqual(await c.ler('5'), { lido: true, cents: null }); resp = { ok: false, erro: 'ocupado' }; assert.deepEqual(await c.ler('6'), { lido: false });
+  const f = [irma('Preto')]; assert.ok(avaliar(v({ precoSiteCents: null, compraNaoLida: true }), f).espera); assert.ok(avaliar(v({ precoSiteCents: null }), f).semCompra);
+});

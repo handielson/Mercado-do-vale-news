@@ -215,8 +215,13 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     const doDetalhe = compraDe(x.fornecedor) || compraDe(x); if (doDetalhe) return doDetalhe;
     const r = await chamar(() => bling.get(`produtos/fornecedores?idProduto=${encodeURIComponent(x.id)}`));
     const l = ok(r) && Array.isArray(r.json?.data) ? r.json.data : [];
-    return compraDe(l.find((f) => f?.padrao && compraDe(f))) || compraDe(l.find((f) => compraDe(f))) || null;
+    const doFornecedor = compraDe(l.find((f) => f?.padrao && compraDe(f))) || compraDe(l.find((f) => compraDe(f))); if (doFornecedor) return doFornecedor;
+    // compra-tela-bling-v1: digitado no saldo inicial, o preço só existe no lançamento de estoque (a API não mostra)
+    const t = await compraTela.ler(x.id); if (t.lido) compraNaoLida.delete(String(x.id)); else compraNaoLida.add(String(x.id));
+    return t.cents || null;
   }
+  const compraNaoLida = new Set();
+  const compraTela = require('./compraTelaBling.cjs').createCompraTelaBling({ painel: () => PAINEL(), fetchFn, logger });
   async function saldoBling(id) {
     const r = await chamar(() => bling.get(`estoques/saldos?idsProdutos[]=${id}`));
     return ok(r) ? Number(r.json?.data?.[0]?.saldoFisicoTotal ?? 0) || 0 : null;
@@ -277,7 +282,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
         formato: d.formato, ...(d.familiaNoMdv ? { familiaNoMdv: true, coresNoMdv: d.coresNoMdv } : {}), variacoes: await Promise.all((d.variacoes || []).map(async (v) => {
           const rv = await chamar(() => bling.get(`produtos/${v.id}`));
           const dv = ok(rv) ? rv.json?.data || v : v;
-          return { blingId: v.id, sku: v.codigo, nome: v.nome, precoSiteCents: precoSiteDoLote(lote, v.codigo) || (await compraBling(dv)) || precoSiteDoLote(lote, d.codigo) || null, // o pedido pode trazer só o SKU do pai
+          return { blingId: v.id, sku: v.codigo, nome: v.nome, precoSiteCents: precoSiteDoLote(lote, v.codigo) || (await compraBling(dv)) || precoSiteDoLote(lote, d.codigo) || null, ...(compraNaoLida.has(String(v.id)) ? { compraNaoLida: true } : {}), // o pedido pode trazer só o SKU do pai
             estoqueBling: await saldoBling(v.id), ean: String(dv.gtin || '').trim() || null, pesoKg: Number(dv.pesoBruto) || null,
             precoVendaCents: Math.round(Number(dv.preco || 0) * 100) || null };
         })),
