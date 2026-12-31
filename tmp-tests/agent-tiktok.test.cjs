@@ -48,3 +48,14 @@ test('candidatos: a fila inteira chega na equipe, não só os 100 primeiros', as
   assert.strictEqual((await ag.candidatos({ limite: 30 })).length, 30);
   assert.strictEqual((await ag.candidatos({})).length, 20);
 });
+
+// tiktok-motivo-visivel-v1 (31/12/2026): 59 anúncios falharam com "a API respondeu 502" e ninguém via que a loja tinha chegado a 1.000 anúncios
+test('erro do TikTok sai como 422 com o motivo (502 a Cloudflare troca pela página dela)', async () => {
+  const rotas = {}; const app = { get: (u, h) => { rotas[u] = h; }, post: (u, h) => { rotas[u] = h; } };
+  const { createAgentTikTok: criar } = require('../services/agentTikTokDraft.cjs');
+  const erro = Object.assign(new Error('TikTok Shop API failed: 12052093: Cannot list more products: at most `1000` total product listings.'), { statusCode: 502, tiktokCode: 12052093 });
+  criar({ pool: { query: async () => [[]] }, logger: { warn() {}, error() {} }, tiktok: async () => { throw erro; }, armazens: async () => [], listagem: (x) => x, comAtributos: async (x) => x }).register(app, { authorize: () => true });
+  let codigo = 200; let corpo; const reply = { header() { return reply; }, code(c) { codigo = c; return reply; }, send(b) { corpo = b; return b; } };
+  await rotas['/agent/monitor/tiktok/categoria']({ headers: {}, query: { categoriaId: '931976' } }, reply);
+  assert.equal(codigo, 422); assert.match(corpo.error, /1000/); assert.equal(corpo.tiktokCode, 12052093);
+});

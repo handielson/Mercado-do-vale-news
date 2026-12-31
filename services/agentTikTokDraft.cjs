@@ -430,6 +430,9 @@ function createAgentTikTok({ pool, insumos = null, tiktok, subirVideo = null, ar
       if (!authorize(req.headers || {})) return reply.code(401).send({ error: 'Chave do monitor inválida.' });
       reply.header('Cache-Control', 'no-store');
       try { return await fn(de === 'body' ? (req.body || {}) : (req.query || {})); } catch (error) {
+        // tiktok-motivo-visivel-v1 (31/12/2026): a Cloudflare troca o corpo de todo 502/504 pela página dela e a equipe só via "a API respondeu 502"
+        // (59 anúncios sem o motivo real: a loja no limite de 1.000). Erro que veio do TikTok sai como 422, com o motivo.
+        if (error?.tiktokCode != null || [502, 504].includes(Number(error?.statusCode))) return reply.code(422).send({ error: txt(error.message, 300), tiktokCode: error.tiktokCode ?? null });
         if (error?.statusCode) return reply.code(error.statusCode).send({ error: error.message });
         logger.error?.(`[${MARK}] falhou:`, txt(error?.message || error, 200));
         return reply.code(500).send({ error: `Falha na rota do TikTok da equipe: ${txt(error?.message || error, 200)}` });

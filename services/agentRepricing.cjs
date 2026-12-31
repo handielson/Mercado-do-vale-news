@@ -9,10 +9,10 @@
 // - GET  /agent/monitor/reajuste/vendas-negativas?desde=ISO  vendas com lucro negativo (marketplace_sale_profit) e os SKUs.
 // - GET  /agent/monitor/reajuste/historico?limite=           antes/depois/por quê de cada pedido de preço.
 // Travas da API (valem mesmo se o painel errar):
-// - nunca baixa preço; no máximo +60% por vez; o preço do canal tem que ser o que o painel viu (senão 409 "preço mudou");
+// - nunca baixa preço; no máximo +200% por vez (+60% com cadastro duvidoso); o preço do canal tem que ser o que o painel viu (senão 409 "preço mudou");
 // - só anúncio ativo; ML: fora catálogo (catalog_listing), automação de preço, promoção, preço por quantidade e canal além do
 //   marketplace (as quatro últimas pela mesma conferência do mercadoLivreListingPrice.cjs); Shopee: fora promoção (preço atual
-//   menor que o original); no máximo 60 aplicações por hora.
+//   menor que o original); no máximo 200 aplicações por hora.
 // - celular/tablet com IMEI fica fora (unidade serializada, IMEI no cadastro ou categoria de celular/tablet, mesma regra da equipe
 //   de anúncios: agentMercadoLivreDraft.cjs).
 // Taxas por unidade (o painel calcula com a regra que esta rota manda):
@@ -26,8 +26,12 @@
 
 const MARK = 'agent-reajuste-v1';
 const CANAIS = ['ml', 'shopee_m', 'shopee_g', 'tiktok'];
+// reajuste-teto-cadastro-v1 (dono, 31/12/2026: "tire esse limite", "coloque 200"): com o cadastro confiável o preço sobe até +200% de uma vez;
+// com o cadastro duvidoso (medida padrão, sem medida, custo >= preço da loja) continua o teto de +60%. Por quê: o AL-A155 vendia a R$ 10,00 no
+// prejuízo porque precisava de +79% e o robô só sugeria kit. Fila: 200 por hora (eram 60; havia 880 esperando).
 const TETO_AUMENTO = 0.6;
-const MAX_APLICAR_HORA = 60;
+const TETO_CONFIAVEL = 2;
+const MAX_APLICAR_HORA = 200;
 const SHOPEE_PRIMARY = 'primary';
 const SHOPEE_FAIXAS = [
   { ateCents: 7999, pct: 20, fixoCents: 450 },
@@ -93,6 +97,16 @@ function motivoAparelho(row, { categorias = new Map(), unidades = new Map() } = 
   }
   return '';
 }
+/** Por que o cadastro não dá para confiar num aumento grande, ou '' (confiável). e = envio do MdV (insumos.paraProdutos). */
+function duvidaCadastro(p, e) {
+  const custo = Number(p?.price_cost) || 0; const loja = Number(p?.price_retail) || 0;
+  if (!(custo > 0)) return 'sem custo no cadastro';
+  if (loja > 0 && custo >= loja * 0.9) return 'custo quase igual (ou maior) que o preço da loja';
+  if (!e) return 'sem custo de envio calculado';
+  if (e.medidaPadrao) return 'medida padrão no cadastro';
+  if (e.semAuto) return 'sem medida no cadastro';
+  return '';
+}
 /** Travas da API para um pedido de preço (antes de falar com o canal). Volta o corpo normalizado ou lança 400. */
 function conferirPedido(body = {}) {
   const canal = String(body.canal || '');
@@ -102,7 +116,7 @@ function conferirPedido(body = {}) {
   const atual = Number(body.precoAtualCents), novo = Number(body.precoNovoCents);
   if (!intOk(atual) || !intOk(novo) || novo > 10 ** 9) throw fail('Preços inválidos (centavos inteiros).');
   if (novo <= atual) throw fail('O reajuste nunca baixa preço (o novo tem que ser maior que o atual).');
-  if (novo > Math.round(atual * (1 + TETO_AUMENTO))) throw fail(`Aumento acima de ${Math.round(TETO_AUMENTO * 100)}%: não muda sozinho (vira sugestão de kit).`);
+  if (novo > Math.round(atual * (1 + TETO_CONFIAVEL))) throw fail(`Aumento acima de ${Math.round(TETO_CONFIAVEL * 100)}%: não muda sozinho (vira sugestão de kit).`);
   const itemId = txt(body.itemId, 40);
   if (canal === 'ml' && !/^MLB\d{1,30}$/.test(itemId)) throw fail('Anúncio do ML inválido.');
   if (canal !== 'ml' && !/^\d{1,30}$/.test(itemId)) throw fail('Anúncio inválido.');
@@ -151,7 +165,7 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
     const lista = [...new Set(ids.map((x) => txt(x, 64)).filter(Boolean))];
     const out = new Map();
     for (const l of lotes(lista, 500)) {
-      for (const r of await consulta('SELECT id, sku, name, price_cost, status, category_id, specs FROM products WHERE id IN (?)', [l])) out.set(String(r.id), r);
+      for (const r of await consulta('SELECT id, sku, name, price_cost, price_retail, status, category_id, specs FROM products WHERE id IN (?)', [l])) out.set(String(r.id), r);
     }
     return out;
   }
@@ -187,7 +201,7 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
       // medida-padrao-v1: só no TikTok (entrou no reajuste em 27/12/2026); ML e Shopee continuam como estavam
       const envioCents = l.canal === 'tiktok' ? require('./insumosEnvio.cjs').envioParaPreco(e) : e ? Math.max(0, Math.round(Number(e.custoCents) || 0)) : 0;
       return { ...l, sku: txt(p?.sku || l.sku, 120), nome: txt(p?.name || l.titulo, 160), custoCents, envioCents,
-        ...(l.canal === 'tiktok' && e?.medidaPadrao ? { medidaPadrao: true } : {}), envioResumo: txt(e?.resumo, 120), excluir };
+        ...(l.canal === 'tiktok' && e?.medidaPadrao ? { medidaPadrao: true } : {}), envioResumo: txt(e?.resumo, 120), duvida: duvidaCadastro(p, e), excluir };
     }) };
   }
 
@@ -443,9 +457,13 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
     try {
       if (!(await vinculado(p))) throw fail('Este anúncio não está vinculado a esse produto no MdV.', 404);
       sku = (await consulta('SELECT sku FROM products WHERE id = ? LIMIT 1', [p.productId]))[0]?.sku || null;
-      const [prod] = await consulta('SELECT id, category_id, specs FROM products WHERE id = ? LIMIT 1', [p.productId]);
+      const [prod] = await consulta('SELECT id, category_id, specs, price_cost, price_retail FROM products WHERE id = ? LIMIT 1', [p.productId]);
       const aparelho = prod ? motivoAparelho(prod, await contexto()) : '';
       if (aparelho) throw fail(`Fora do reajuste: ${aparelho}.`, 409);
+      if (p.novo > Math.round(p.atual * (1 + TETO_AUMENTO))) { // a API confere o cadastro de novo: não confia no painel
+        const duvida = duvidaCadastro(prod, (await envios([p.productId])).envio[p.productId]);
+        if (duvida) throw fail(`Aumento acima de ${Math.round(TETO_AUMENTO * 100)}% com cadastro duvidoso (${duvida}): corrija o cadastro antes.`, 409);
+      }
       if (p.modo === 'aplicar') aplicadas.push(now());
       const r = p.canal === 'ml' ? await precoMl(p) : p.canal === 'tiktok' ? await precoTiktokPedido(p) : await precoShopeePedido(p);
       if (p.modo === 'aplicar') await registrar(p, 'aplicado', '', sku);
@@ -498,5 +516,5 @@ function createAgentRepricing({ pool, ml, shopee, tiktok, insumos, now = () => D
   return { anuncios, preco, vendasNegativas, historico, register, ensure };
 }
 
-module.exports = { MARK, CANAIS, TETO_AUMENTO, MAX_APLICAR_HORA, SHOPEE_FAIXAS, SHOPEE_EXTRA_PCT, createAgentRepricing, canalShopee, regraTaxas, taxasPorFaixa,
+module.exports = { MARK, CANAIS, TETO_AUMENTO, TETO_CONFIAVEL, duvidaCadastro, MAX_APLICAR_HORA, SHOPEE_FAIXAS, SHOPEE_EXTRA_PCT, createAgentRepricing, canalShopee, regraTaxas, taxasPorFaixa,
   motivoAparelho, conferirPedido, precoShopee, precoTiktok };

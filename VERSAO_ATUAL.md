@@ -1,3 +1,6 @@
+## v1.2.1333-reajuste-cadastro — 2026-12-31 (API)
+- Reajuste de preços: com o cadastro confiável o preço sobe até +200% de uma vez (duvidoso continua em +60%) e até 200 por hora. Erro do TikTok chega à equipe com o motivo. Só API; site e n8n iguais.
+
 ## v1.2.1332-pendencias-contagem — 2026-12-31 (site)
 - Pendências: o que é para contar na prateleira aparece mesmo com o estoque zerado. Só site; API e n8n iguais.
 

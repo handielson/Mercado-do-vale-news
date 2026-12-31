@@ -2,7 +2,7 @@
 // agent-reajuste-v1 (08/12/2026, pedido aprovado pelo dono): reajuste de preços dos anúncios com prejuízo.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createAgentRepricing, regraTaxas, taxasPorFaixa, conferirPedido, motivoAparelho, canalShopee, precoShopee, precoTiktok, TETO_AUMENTO } = require('../services/agentRepricing.cjs');
+const { createAgentRepricing, regraTaxas, taxasPorFaixa, conferirPedido, motivoAparelho, canalShopee, precoShopee, precoTiktok, TETO_AUMENTO, TETO_CONFIAVEL, duvidaCadastro } = require('../services/agentRepricing.cjs');
 const { patch, MARK } = require('../scripts/deploy-agent-reajuste.cjs');
 
 test('Shopee M: calibrada pelo repasse real (5 × R$ 5,99 deu R$ 22,47 de taxa; 79,00 → 24,25; 37,99 → 14,00; 150 → 48,50)', () => {
@@ -32,12 +32,13 @@ test('TikTok: tabela do canal (abaixo de R$ 50: 10% + R$ 4; depois 6% + R$ 6; pr
   assert.deepEqual(taxasPorFaixa(salvo, 100), { comissao: 7, taxaFixa: 5 });
   assert.equal(regraTaxas('ml').tipo, 'ml-api');
 });
-test('travas do pedido: nunca baixa, teto de +60%, modo obrigatório, ids válidos', () => {
+test('travas do pedido: nunca baixa, teto de +200%, modo obrigatório, ids válidos', () => {
   const base = { canal: 'shopee_m', modo: 'validar', itemId: '123', productId: 'p1', precoAtualCents: 599, precoNovoCents: 790 };
   assert.equal(conferirPedido(base).connectionId, 'primary');
   assert.throws(() => conferirPedido({ ...base, precoNovoCents: 599 }), /nunca baixa/);
   assert.throws(() => conferirPedido({ ...base, precoNovoCents: 500 }), /nunca baixa/);
-  assert.throws(() => conferirPedido({ ...base, precoNovoCents: Math.round(599 * (1 + TETO_AUMENTO)) + 1 }), /acima de 60%/);
+  assert.throws(() => conferirPedido({ ...base, precoNovoCents: Math.round(599 * (1 + TETO_CONFIAVEL)) + 1 }), /acima de 200%/);
+  assert.equal(conferirPedido({ ...base, precoNovoCents: Math.round(599 * (1 + TETO_AUMENTO)) + 1 }).novo, 959);
   assert.throws(() => conferirPedido({ ...base, modo: undefined }), /modo/);
   assert.throws(() => conferirPedido({ ...base, canal: 'ml' }), /ML inválido/);
   assert.throws(() => conferirPedido({ ...base, canal: 'tiktok' }), /SKU do TikTok/);
@@ -63,7 +64,7 @@ function poolFake() {
     if (/FROM shopee_products WHERE shopee_item_id = \?/.test(sql)) return [[{ x: 1 }]];
     if (/FROM tiktok_shop_products WHERE tiktok_product_id = \?/.test(sql)) return [[{ x: 1 }]];
     if (/SELECT sku FROM products WHERE id = \?/.test(sql)) return [[{ sku: 'FLP2P+TF' }]];
-    if (/SELECT id, category_id, specs FROM products WHERE id = \?/.test(sql)) return [[{ id: params[0], category_id: 'cabos', specs: null }]];
+    if (/SELECT id, category_id, specs, price_cost, price_retail FROM products WHERE id = \?/.test(sql)) return [[{ id: params[0], category_id: 'cabos', specs: null, price_cost: 270, price_retail: 999 }]];
     if (/FROM categories/.test(sql)) return [[{ id: 'cabos', parent_id: null }]];
     if (/FROM units/.test(sql)) return [[]];
     return [[]];
@@ -161,4 +162,25 @@ test('medida padrão: só 20 × 14 × 7 conta, em qualquer ordem', () => {
   const { medidaPadrao, envioParaPreco } = require('../services/insumosEnvio.cjs');
   assert.equal(medidaPadrao({ height_cm: 14, width_cm: 20, depth_cm: 7 }), true); assert.equal(medidaPadrao('{"height_cm":17,"width_cm":8,"depth_cm":2}'), false); assert.equal(medidaPadrao(null), false);
   assert.equal(envioParaPreco({ custoCents: 714, minimoCents: 287 }), 287); assert.equal(envioParaPreco({ custoCents: 714 }), 714); assert.equal(envioParaPreco(null), 0);
+});
+
+// reajuste-teto-cadastro-v1 (dono, 31/12/2026: "tire esse limite", "coloque 200")
+test('cadastro duvidoso: sem custo, custo perto do preço da loja, medida padrão ou sem medida', () => {
+  const p = { price_cost: 398, price_retail: 1000 }; const e = { custoCents: 287 };
+  assert.equal(duvidaCadastro(p, e), '');
+  assert.match(duvidaCadastro({ ...p, price_cost: 0 }, e), /sem custo/);
+  assert.match(duvidaCadastro({ ...p, price_cost: 950 }, e), /preço da loja/);
+  assert.match(duvidaCadastro(p, { ...e, medidaPadrao: true }), /medida padrão/);
+  assert.match(duvidaCadastro(p, { ...e, semAuto: 'x' }), /sem medida/);
+  assert.match(duvidaCadastro(p, null), /envio/);
+});
+test('acima de +60%: passa com o cadastro confiável (caso AL-A155) e é recusado com medida padrão, sem escrever no canal', async () => {
+  const pedido = { canal: 'shopee_m', itemId: '555', productId: 'p1', precoAtualCents: 1000, precoNovoCents: 1890, modo: 'aplicar' };
+  const com = (envio) => { const sh = shopeeFake({ original: 10 }); return { sh, api: createAgentRepricing({ pool: poolFake(), shopee: sh, ml: {}, tiktok: {}, insumos: { paraProdutos: async () => ({ envio: { p1: envio } }) } }) }; };
+  const bom = com({ custoCents: 287 });
+  assert.equal((await bom.api.preco(pedido)).aplicado, true);
+  const ruim = com({ custoCents: 714, medidaPadrao: true, minimoCents: 287 });
+  await assert.rejects(ruim.api.preco(pedido), /cadastro duvidoso \(medida padrão/);
+  assert.equal(ruim.sh.chamadas.length, 0);
+  assert.equal((await ruim.api.preco({ ...pedido, precoNovoCents: 1590 })).aplicado, true, 'até +60% continua igual');
 });
