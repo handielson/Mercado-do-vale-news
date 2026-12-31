@@ -46,6 +46,7 @@ function clienteShopee({ fetchImpl = globalThis.fetch, env = process.env }) {
   return {
     ler: async (conta, id) => (await pede(url('get_item_base_info', conta, `&item_id_list=${id}`)))?.response?.item_list?.[0] || null,
     // a Shopee exige o código de barras em toda edição: vai o que o anúncio já tem; sem nenhum, "SEM GTIN" (igual ao resto do sistema)
+    editar: (conta, it, campos) => { const g = String(it.gtin_code || it.tax_info?.gtin || '').trim(); return pede(url('update_item', conta), { item_id: it.item_id, ...campos, gtin_code: g || 'SEM GTIN' }); }, // pendencias-cadastro-v1
     peso: (conta, it, kg) => { const g = String(it.gtin_code || it.tax_info?.gtin || '').trim(); return pede(url('update_item', conta), { item_id: it.item_id, weight: kg, gtin_code: g || 'SEM GTIN' }); },
   };
 }
@@ -122,4 +123,4 @@ function createKitPesoAuto({ pool, alert = null, logger = console, fetchImpl = g
   }
   return { rodada, anuncios, iniciar };
 }
-module.exports = { MARK, createKitPesoAuto, pesoPelasPecas, longe };
+module.exports = { MARK, createKitPesoAuto, pesoPelasPecas, longe, clienteShopee, clienteTikTok };

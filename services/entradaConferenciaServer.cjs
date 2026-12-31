@@ -1272,6 +1272,9 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     }
     if (!process.env.MDV_TESTE && !register.vigia) { register.vigia = setInterval(() => { viviVigia().catch(() => {}); }, 30 * 60 * 1000); register.vigia.unref?.(); }
     appRef = fastify; // video-plataformas-v1
+    // pendencias-cadastro-v1: página de pendências (mesmo cliente do Bling, custo manual e envio de arquivo daqui)
+    if (requireAdminBearerToken) require('./pendenciasCadastro.cjs').createPendencias({ pool, bling, manualCost, enviarArquivo, logger, fetchFn,
+      avisar: (grupo, linhas) => fetchFn(`${LOCAL()}/agent/monitor/alert`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, body: JSON.stringify({ grupo, text: linhas.join('\n') }) }).catch(() => {}) }).register(fastify, { requireAdminBearerToken });
     const opts = requireAdminBearerToken ? { preHandler: requireAdminBearerToken } : {};
     const quem = async (req) => { try { const a = getAuth ? await getAuth(req) : null; return a?.customerId ? `admin ${a.customerId}` : 'admin'; } catch { return 'admin'; } };
     const responder = (fn) => async (req, reply) => {

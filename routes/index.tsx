@@ -151,6 +151,8 @@ const PrecosPage = lazy(() => import('../pages/admin/PrecosPage')); // preco-mon
 const TelegramAgentesPage = lazy(() => import('../pages/admin/TelegramAgentesPage')); // telegram-agentes-v1
 const TvLojaPage = lazy(() => import('../pages/display/TvLojaPage')); // tv-loja-v1
 const TvLojaControlePage = lazy(() => import('../pages/admin/TvLojaControlePage')); // tv-loja-v1
+const PendenciasPage = lazy(() => import('../pages/admin/PendenciasPage')); // pendencias-cadastro-v1
+const PendenciasLinkPage = lazy(() => import('../pages/admin/PendenciasPage').then(module => ({ default: module.PendenciasLinkPage })));
 const BlingPage = lazy(() => import('../pages/admin/settings/BlingPage'));
 const ShopeePage = lazy(() => import('../pages/admin/settings/ShopeePage'));
 const ShopeeTemplatesPage = lazy(() => import('../pages/admin/settings/ShopeeTemplatesPage'));
@@ -362,6 +364,18 @@ export const router = createBrowserRouter([
     element: (
       <ProtectedRoute requireAdmin={true}>
         <AdminLayout><MarketplaceReturnsPage /></AdminLayout>
+      </ProtectedRoute>
+    )
+  },
+  {
+    path: "/pendencias", // pendencias-cadastro-v1: quem recebeu o link preenche só esta página
+    element: <PendenciasLinkPage />
+  },
+  {
+    path: "/admin/pendencias",
+    element: (
+      <ProtectedRoute requireAdmin={true}>
+        <AdminLayout><PendenciasPage /></AdminLayout>
       </ProtectedRoute>
     )
   },

@@ -1,3 +1,6 @@
+## v1.2.1331-pendencias — 2026-12-31 (site e API)
+- Página Pendências (tipo planilha): uma linha por produto com custo, preço, peso, medidas, foto, vídeo e NCM que faltam; ao preencher grava no MdV e o agente de correção leva ao Bling e aos anúncios; aba Corrigidos e link para quem vai preencher. Site e API; n8n igual.
+
 ## v1.2.1330-ml-lista-inteira — 2026-12-30 (API)
 - Mercado Livre: a lista de anúncios da Débora e a de vídeos passam de 1.000 anúncios (a conta tem 1.057 ativos e 57 ficavam de fora). Só API; site e n8n iguais.
 

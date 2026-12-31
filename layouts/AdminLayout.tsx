@@ -159,6 +159,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
       items: [
         { to: '/admin/products', icon: <Package size={18} />, label: 'Produtos', keywords: 'catalogo itens mercadoria' },
         { to: '/admin/entrada', icon: <PackagePlus size={18} />, label: 'Entrada', keywords: 'cadastro entrada estoque imei bipar planilha foto' },
+        { to: '/admin/pendencias', icon: <ListChecks size={18} />, label: 'Pendências', keywords: 'pendencias corrigir falta custo peso medidas foto video ncm planilha' }, // pendencias-cadastro-v1
         { to: '/admin/products/drafts', icon: <FilePenLine size={18} />, label: 'Rascunhos de anúncios', keywords: 'cadastros incompletos continuar rascunho' },
         { to: '/admin/products/storefronts', icon: <Globe size={18} />, label: 'Publicação nos sites', keywords: 'precos canais lojas publicar' },
         { to: '/admin/inventory', icon: <ClipboardList size={18} />, label: 'Estoque', keywords: 'quantidade inventario' },
