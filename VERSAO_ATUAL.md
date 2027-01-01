@@ -1,3 +1,6 @@
+## v1.2.1338-custo-medio-auto — 2027-01-01 (API)
+- Custo médio automático: entrada lançada direto no Bling (preço de compra + 10% + frete do lote) recalcula a média do MdV em até 20 minutos; sem preço por 24 h ou com valor estranho vai para Pendências. Só API; site e n8n iguais.
+
 ## v1.2.1337-avisos-estoque — 2027-01-01 (API)
 - Avisos de estoque: a Estela volta a avisar (pelo Telegram, só venda com problema, sem travar as outras); a Marta diz o produto, o link e o que fazer quando ele ainda não está no MdV, sem repetir; o Miguel diz qual anúncio acertou, de quanto para quanto. Só API; site e n8n iguais.
 

@@ -356,6 +356,7 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
     if (!manualCost || typeof manualCost.updateCost !== 'function') throw fail('Serviço de custo indisponível.', 503);
     await ensure();
     const v = await reposicaoPrevia(b);
+    if (await custoMedio.jaContou(v.produto.id, Math.floor(Number(b.quantidade))).catch(() => false)) return { ok: true, ...v, custoMedioCents: v.custoAtualCents, base: 'esta entrada já entrou na média sozinha' }; // custo-medio-auto-v1
     const note = `Reposição: ${Math.floor(Number(b.quantidade))} un. a R$ ${(v.custoNovoCents / 100).toFixed(2)} (site + 10% + frete ${(v.taxaFrete * 100).toFixed(2)}%) · ${v.base}`;
     await manualCost.updateCost(v.produto.id, { cost_cents: v.custoMedioCents, expected_cost_cents: v.custoAtualCents, note }, { customerId: null, context: 'entrada_reposicao' });
     await pool.query(`INSERT INTO entrada_conferencias (sku,bling_id,product_id,preco_site_cents,taxa_frete,custo_cents,preco_venda_cents,peso_kg,ean,lote_id,por,custo_gravado_em)
@@ -1270,8 +1271,12 @@ function createEntradaConferencia({ pool, bling, manualCost, logger = console, p
   }
   // entrada-cor-auto-v1: cor nova de família que já está no MdV entra sozinha (services/entradaCorAuto.cjs)
   const corAuto = require('./entradaCorAuto.cjs').createEntradaCorAuto({ pool, bling, chamar, buscar, concluir, gravarCusto, fetchFn, local: LOCAL, logger });
+  // custo-medio-auto-v1: entrada lançada direto no Bling atualiza o custo médio do MdV (services/custoMedioAuto.cjs)
+  const custoMedio = require('./custoMedioAuto.cjs').createCustoMedioAuto({ pool, manualCost, logger, lerLancamentos: (id) => compraTela.lancamentos(id),
+    taxaFreteDe: async (sku, compraCents) => (await lotes()).find((l) => Math.abs((precoSiteDoLote(l, sku) || 0) - compraCents) <= 2)?.taxaFrete || 0, // só o lote em que o item custou o mesmo
+    avisar: (grupo, linhas) => fetchFn(`${LOCAL()}/agent/monitor/alert`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') }, body: JSON.stringify({ grupo, text: linhas.join('\n') }) }).catch(() => {}) });
   function register(fastify, { requireAdminBearerToken, getAuth } = {}) {
-    corAuto.start();
+    corAuto.start(); custoMedio.start();
     if (!process.env.MDV_TESTE && !register.descricoes) { // descricao-auto-v1: kit que nasce é montado sozinho em até 15 min
       const cuidar = () => auto.montarKits().catch((e) => logger.error?.(`[descricao-auto-v1] ${e?.message || e}`));
       register.descricoes = setInterval(cuidar, 15 * 60 * 1000); register.descricoes.unref?.(); setTimeout(cuidar, 90 * 1000).unref?.();

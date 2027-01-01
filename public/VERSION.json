@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1337-avisos-estoque",
+  "version": "v1.2.1338-custo-medio-auto",
   "date": "2027-01-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1337-avisos-estoque",
+  "tag": "v1.2.1338-custo-medio-auto",
   "release_vps": "/var/www/mdv-site/releases/20261231-104500-v1332-pendencias",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Avisos de estoque: a Estela volta a avisar (pelo Telegram, só venda com problema, sem travar as outras); a Marta diz o produto, o link e o que fazer quando ele ainda não está no MdV, sem repetir; o Miguel diz qual anúncio acertou, de quanto para quanto. Só API; site e n8n iguais.",
+  "summary": "Custo médio automático: entrada lançada direto no Bling (preço de compra + 10% + frete do lote) recalcula a média do MdV em até 20 minutos; sem preço por 24 h ou com valor estranho vai para Pendências. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

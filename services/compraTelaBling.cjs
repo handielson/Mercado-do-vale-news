@@ -23,6 +23,15 @@ function createCompraTelaBling({ painel, fetchFn = globalThis.fetch, now = () =>
     let t; const limite = new Promise((o) => { t = setTimeout(() => o({ lido: false }), esperaMs); }); // a tela não fica presa: a leitura segue por trás e fica guardada
     try { return await Promise.race([pedidos.get(id), limite]); } finally { clearTimeout(t); }
   }
-  return { ler };
+  /** Lançamentos de estoque do produto, como estão na tela: [{ em (ms), entrada, compra|null, custo|null, obs, origem, saldo?, saldoAntes? }]. Lança se não deu para ler. */
+  function lancamentos(blingId) {
+    const id = String(blingId || '').replace(/\D/g, ''); const p = fila.then(async () => {
+      const r = await fetchFn(`${painel()}/api/agente/compra-bling`, { method: 'POST', headers: { 'x-agent-key': String(process.env.MDV_MONITOR_KEY || ''), 'Content-Type': 'application/json' }, body: JSON.stringify({ blingId: id, lancamentos: true }), signal: AbortSignal.timeout(55000) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || j.ok !== true || !Array.isArray(j.lancamentos)) throw new Error(String(j.erro || `painel respondeu ${r.status}`).slice(0, 160));
+      return j.lancamentos;
+    });
+    fila = p.catch(() => {}); return p;
+  }
+  return { ler, lancamentos };
 }
 module.exports = { MARK, createCompraTelaBling };
