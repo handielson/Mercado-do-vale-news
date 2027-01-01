@@ -69,7 +69,7 @@ test('publicar: exige aprovação, preço >= loja, publica só nas contas que fa
     if (/add_item/.test(path)) { assert.equal(corpo.original_price, 35.9); assert.deepEqual(corpo.logistic_info, [{ logistic_id: 90006, enabled: true }]); return { response: { item_id: 777 } }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], resync: async () => null, fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], resync: async () => null, fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const corpo = { productId: 'p1', titulo: 'Cabo USB Tipo C 1 metro carregamento rápido', descricao: 'Cabo USB tipo C de 1 metro para carregar e transferir dados.', preco: 35.9, categoriaId: 1, atributos: { 10: 'Wired', 30: 'PVC' } };
   await assert.rejects(() => ag.publicar(corpo), /aprovação/);
   await assert.rejects(() => ag.publicar({ ...corpo, preco: 5, aprovacao: { por: 'dono', em: '2026-12-09' } }), /não cobre o custo/); // shopee-abaixo-loja-v1: abaixo da loja pode, fora da conta do custo não
@@ -115,7 +115,7 @@ test('shopee-video-v1: candidatos do vídeo e publicar com vídeo (falha no víd
     return {};
   };
   const fetchImpl = async () => ({ ok: true, headers: new Map([['content-type', 'video/mp4'], ['content-length', '2214173']]) });
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], fetchImpl });
   const injetados = [];
   ag.register({ get() {}, post() {}, inject: async (o) => { injetados.push(o.url); return /connection_id=g1/.test(o.url)
     ? { statusCode: 200, body: JSON.stringify({ error: 'error_param', message: 'video duration too long' }) }
@@ -142,7 +142,7 @@ test('shopee-sem-gtin-v1: sem EAN válido o anúncio sai com SEM GTIN; erro de G
     if (/add_item/.test(path)) { gtin = corpo.gtin_code; return { response: { item_id: 1 } }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   await ag.publicar({ productId: 'p1', titulo: 'Cabo USB Tipo C 1 metro carregamento rápido', descricao: 'Cabo USB tipo C de 1 metro para carregar e transferir dados.', preco: 35.9, categoriaId: 1, contas: ['primary'],
     aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
   assert.equal(gtin, 'SEM GTIN');
@@ -169,7 +169,7 @@ test('shopee-kit-v1: kit nativo só na conta com todas as peças; peça principa
     if (/add_kit_item/.test(path)) { kit = corpo; return { response: { item_id: 999 } }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const r = await ag.publicarKit({ productId: 'k1', titulo: 'Kit Capa e Película Compatível com Redmi Note 13', descricao: 'Kit com capa de silicone e três películas para Redmi Note 13.', preco: 49.9,
     aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } });
   assert.deepEqual(r.publicados.map((x) => [x.conta, x.itemId]), [['primary', 999]]);
@@ -193,7 +193,7 @@ test('shopee-kit-v1: duas publicações do mesmo kit ao mesmo tempo criam um só
     if (/add_kit_item/.test(path)) { criados++; await new Promise((r) => setTimeout(r, 30)); return { response: { item_id: 900 + criados } }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const corpo = { productId: 'k1', titulo: 'Kit Capa e Película Compatível com Redmi Note 13', descricao: 'Kit com capa de silicone e três películas para Redmi Note 13.', preco: 49.9, contas: ['primary'], aprovacao: { por: 'dono', em: '2026-12-09', proposta: '#1' } };
   const [a, b] = await Promise.all([ag.publicarKit(corpo), ag.publicarKit(corpo)]);
   assert.equal(criados, 1);
@@ -220,7 +220,7 @@ test('shopee-kit-sku-v1: antes de criar, busca o SKU na Shopee; achou vivo = nã
     if (/add_kit_item/.test(path)) { criados++; return { response: { item_id: 999 } }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const corpo = { productId: 'k1', titulo: 'Kit 3 Capas de Silicone Compatível com Redmi Note 13', descricao: 'Kit com três capas de silicone para Redmi Note 13.', preco: 49.9, contas: ['primary'], aprovacao: { por: 'dono', em: '2026-12-12', proposta: '#1' } };
   const a = await ag.publicarKit(corpo);
   assert.equal(criados, 0); assert.equal(a.publicados.length, 0);
@@ -261,7 +261,7 @@ test('shopee-familia-variacao-v1: as cores da família viram 1 anúncio comum co
     if (/get_model_list/.test(path)) return { response: { model: [{ model_id: 71, model_sku: 'K-PRE' }, { model_id: 72, model_sku: 'K-ROS' }] } };
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const ap = { por: 'dono', em: '2026-12-10', proposta: 'chat' };
   const r = await ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap });
   assert.deepEqual(r.publicados.map((x) => [x.conta, x.itemId, x.cores.join(',')]), [['primary', 777, 'Preto,Rosa']]);
@@ -300,7 +300,7 @@ test('shopee-familia-variacao-v1: a Shopee recusa as variações → o item novo
     if (/delete_item/.test(path)) { apagado = corpo.item_id; return { response: {} }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const r = await ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: { por: 'dono', em: '2026-12-10', proposta: 'chat' } });
   assert.equal(apagado, 888); assert.equal(r.publicados.length, 0); assert.match(r.erros[0].motivo, /variações: tier inválido/);
 });
@@ -322,14 +322,14 @@ test('shopee-kit-peca-model-v1: peça ligada sem model num item com várias core
     if (/add_kit_item/.test(path)) { kit = corpo; return { response: { item_id: 999 } }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   await ag.publicarKit({ productId: 'k1', titulo: 'Kit Capa e Película Compatível com Redmi Note 13', descricao: 'Kit com capa de silicone e três películas para Redmi Note 13.', preco: 49.9, contas: ['primary'],
     aprovacao: { por: 'dono', em: '2026-12-10', proposta: '#1' } });
   assert.equal(kit.item_setting.model_list[0].component_list[0].component_model_id, 502);
 });
 
 test('shopee-sem-radio-v1: "Contém Bluetooth/Wi-fi/Rádio?" = Não só em acessório sem rádio', () => {
-  const ag = createAgentShopee({ pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   for (const n of ['Cabo Extensor USB Macho x Fêmea 2 Metros LE-803', 'Capa de Silicone Compatível com Redmi Note 13', 'Película 3D Vidro iPhone 15', 'Suporte Veicular', 'Fonte 12V 1A Ruider', 'Mini Termômetro Digital LCD Redondo Branco com Medidor de Umidade', 'Adaptador Conversor HDMI para VGA com Saída P2 Áudio']) assert.equal(ag.semRadio(n), true, n);
   for (const n of ['Fone Bluetooth i12', 'Caixa de Som Portátil', 'Relógio Smartwatch D20', 'Controle Remoto TV Box', 'Adaptador Wifi GL-06', 'Cabo para Fone Sem Fio']) assert.equal(ag.semRadio(n), false, n);
 });
@@ -360,7 +360,7 @@ test('shopee-familia-cor-nova-v1: cor nova de uma família já publicada entra n
     if (/add_model/.test(path)) { add = corpo; modelos = [...modelos, { model_id: 73, model_sku: 'K-AZU' }]; return { response: {} }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async ({ images }) => [`img:${images[0]}`], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async ({ images }) => [`img:${images[0]}`], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const ap = { por: 'automático', em: '2026-12-12', proposta: 'auto' };
   const r = await ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: ap });
   assert.equal(chamadas.some((x) => /add_item/.test(x)), false, 'não cria outro anúncio');
@@ -384,7 +384,7 @@ test('shopee-familia-candidatos-v1: família nova numa conta e cores novas na ou
     if (/SELECT product_id, connection_id FROM shopee_products WHERE product_id IN/.test(sql)) return [params[0].includes('a1') ? [{ product_id: 'a1', connection_id: 'primary' }] : [{ product_id: 'b1', connection_id: 'primary' }, { product_id: 'b1', connection_id: 'g1' }]];
     return [[]];
   } };
-  const ag = createAgentShopee({ pool, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const r = await ag.familiaCandidatos({});
   assert.deepEqual(r.map((x) => x.parentId), ['pA']);
   assert.deepEqual(r[0].contas.map((c) => [c.id, c.estado, c.faltam.join(',')]), [['primary', 'cores', 'A2'], ['g1', 'nova', 'A1,A2']]);
@@ -419,7 +419,7 @@ test('shopee-familia-capa-v1: família de capa nova (sem cor na Shopee) usa a ca
     if (/get_model_list/.test(path)) return { response: { model: [{ model_id: 81, model_sku: 'CS-PRE' }, { model_id: 82, model_sku: 'CS-ROS' }] } };
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const ap = { por: 'automático', em: '2026-12-12', proposta: 'auto' };
   await assert.rejects(ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: ap }), /categoriaId/);
   // shopee-familia-parecido-v1: com um parecido anunciado, copia dele (sem precisar do Caio)
@@ -455,7 +455,7 @@ test('marca-proibida-v1: marca de receptor pirata trava (nome ou marca); excluir
     if (/delete_item/.test(path)) { apagou++; return { response: {} }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const ap = { por: 'dono', em: '2026-12-12' };
   await assert.rejects(ag.itemExcluir({ conta: 'primary', itemId: 5, aprovacao: ap }), /venda não se mexe/);
   assert.equal(apagou, 0);
@@ -484,7 +484,7 @@ test('shopee-medidas-v1 (Nº 1682): sem medidas no cadastro, usa as de um pareci
     if (/add_item/.test(path)) { item = corpo; return { response: { item_id: 9 } }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   await ag.publicar({ productId: 'p1', titulo: 'Película 3D Privativa Compatível com iPhone 12 Pró', descricao: 'Película privativa 3D com bordas curvas e proteção de tela.', preco: 29.9, categoriaId: 100, contas: ['primary'], semVideo: true, aprovacao: { por: 'dono', em: '2026-12-13' } });
   assert.deepEqual(item.dimension, { package_length: 20, package_width: 10, package_height: 2 });
   assert.equal(upd.length, 1); assert.equal(upd[0][1], 'p1'); assert.deepEqual(JSON.parse(upd[0][0]), { depth_cm: 20, width_cm: 10, height_cm: 2 });
@@ -527,7 +527,7 @@ test('shopee-gtin-modelo-v1: cor nova recusada por GTIN → modelos antigos ganh
     if (/add_model/.test(path)) { add = corpo; return { response: {} }; }
     return {};
   };
-  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool, shopee, uploadImages: async () => ['img'], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const r = await ag.publicarKitFamilia({ parentId: 'pai', tipo: 'variacao', contas: ['primary'], aprovacao: { por: 'dono', em: '2026-12-13' }, precoShopee: 15.9 });
   assert.equal(tentativas, 2);
   assert.deepEqual(chamadas.find((c) => /update_model/.test(c[0]))[1].model, [{ model_id: 701, gtin_code: 'SEM GTIN' }]);
@@ -543,14 +543,14 @@ test('shopee-categoria-folha-v1: categoria com filhas vira a folha recomendada d
     if (rota === '/api/v2/product/category_recommend') return { response: { category_id: [200, 110] } };
     return {};
   };
-  const ag = createAgentShopee({ pool: { query: async () => [[]] }, shopee, uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool: { query: async () => [[]] }, shopee, uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   assert.equal(await ag.folha(100, 'Pilha AAA Recarregável MOX C4'), 110, 'a recomendada debaixo da 100');
   assert.equal(await ag.folha(200, 'x'), 200, 'folha fica');
   assert.equal(await ag.ehFolha(100), false); assert.equal(await ag.ehFolha(110), true);
 });
 
 test('shopee-inmetro-na-balanca-v1: só balança de cozinha vai com "N/A – NBR não aplicável" (Nº 1865)', () => {
-  const ag = createAgentShopee({ pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   const a = { nomePt: 'Número de registro INMETRO', nome: 'Inmetro Certification', opcoes: [{ valueId: 17633, nome: 'N/A – NBR not applicable', nomePt: 'N/A – NBR não aplicável' }] };
   assert.equal(ag.opcaoInmetroNA(a, 'Balança Digital de Cozinha 10KG Original line')?.valueId, 17633);
   assert.equal(ag.opcaoInmetroNA(a, 'Kit 2 Balança Digital de Cozinha 10KG Alta Precisão')?.valueId, 17633);
@@ -585,9 +585,68 @@ test('shopee-sem-radio-v2 + shopee-familia-foto-cor-v1: "compatível com Echo" n
 });
 
 test('shopee-sem-radio-v1 (Nº 2990): diplex e peças coaxiais passivas sem rádio; antena e transmissor continuam com o dono', () => {
-  const ag = createAgentShopee({ pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
+  const ag = createAgentShopee({ pausaVariacaoMs: 0, pool: { query: async () => [[]] }, shopee: async () => ({}), uploadImages: async () => [], fetchImpl: async () => ({ ok: false, headers: new Map() }) });
   for (const n of ['Chave Diplex Misturador de Sinal 40~2150MHz Compatível com cabos coaxiais e sistemas de TV e RF',
     'Kit 5 Chave Diplex Misturador de Sinal 40~2150MHz Compatível com cabos coaxiais e sistemas de TV e RF',
     'Divisor de Sinal Coaxial 1x2', 'Conector F Compressão RG6 Kit 10', 'Cabo Coaxial RG6 10 metros']) assert.equal(ag.semRadio(n), true, n);
   for (const n of ['Transmissor de Áudio e Vídeo Sem Fio', 'Receptor de Sinal Wi-Fi USB']) assert.equal(ag.semRadio(n), false, n);
+});
+
+// ligacao-com-variacao-v1 (01/01/2027, Nº 7205): a ligação nascia sem a variação e o estoque só acertava na rodada da Marta (até 6 h).
+const mundoLigacao = ({ lista, respostaCriar = { response: {} }, respostaKit = { response: { item_id: 999 } } }) => {
+  const filho = (id, sku, cor) => ({ id, sku, name: `Capa Silicone Cor:${cor}`, ean: '', price_retail: 5490, price_cost: 1500, stock_quantity: 0, status: 'active', is_parent: 0, is_virtual: 0,
+    is_gift: 0, is_combo: 1, combo_filhos: 2, combo_escolha: 0, combo_estoque: 2, category_id: 'c1', parent_id: 'pai', images: `["https://x/${id}.png"]`, specs: JSON.stringify({ color: cor }),
+    weight_kg: 0.1, dimensions: null, company_id: 'co', brand_name: '', description: '<p>Capa de silicone macia para proteger o aparelho no dia a dia, com encaixe justo.</p>' });
+  const filhos = { f1: filho('f1', 'K-PRE', 'Preto'), f2: filho('f2', 'K-ROS', 'Rosa'), k1: { ...filho('k1', 'KIT-1', ''), name: 'Kit Capa + Película', parent_id: null } };
+  const gravados = []; let leituras = 0;
+  const pool = { query: async (sql, params) => {
+    if (/SELECT id, sku, name, is_parent FROM products WHERE id = \?/.test(sql)) return [[{ id: 'pai', sku: 'K-PAI', name: 'Capa de silicone', is_parent: 1 }]];
+    if (/WHERE parent_id = \? AND status = 'active'/.test(sql)) return [[{ id: 'f1' }, { id: 'f2' }]];
+    if (/FROM products p WHERE p.id/.test(sql)) return [[filhos[params[0]]]];
+    if (/FROM categories/.test(sql)) return [[{ id: 'c1', name: 'Capas', parent_id: null }]];
+    if (/FROM product_combos pc JOIN/.test(sql)) return [[{ id: params[0] === 'k1' ? 'cap' : `cap-${params[0]}`, qtd: 1, tipo: 'fixed', sku: 'CAP', name: 'Capa', price_retail: 990 }, { id: 'pel', qtd: 3, tipo: 'fixed', sku: 'PEL', name: 'Película', price_retail: 1490 }]];
+    if (/SELECT connection_id, shopee_item_id FROM shopee_products WHERE product_id = \?/.test(sql)) return [params[0] === 'cap-f1' ? [{ connection_id: 'primary', shopee_item_id: 11 }] : []];
+    if (/SELECT shopee_item_id, shopee_model_id FROM shopee_products WHERE product_id = \? AND connection_id = \?/.test(sql)) return [[{ shopee_item_id: params[0] === 'cap' ? 11 : 22, shopee_model_id: 111 }]];
+    if (/INSERT INTO shopee_products/.test(sql)) { gravados.push({ sql, params }); return [{}]; }
+    return [[]];
+  } };
+  const shopee = async (conta, metodo, path) => {
+    if (/get_item_base_info/.test(path)) return { response: { item_list: [{ item_id: 11, category_id: 100490, brand: { brand_id: 0 }, attribute_list: [] }] } };
+    if (/get_channel_list/.test(path)) return { response: { logistics_channel_list: [{ logistics_channel_id: 90006, enabled: true }] } };
+    if (/add_kit_item/.test(path)) return respostaKit;
+    if (/add_item/.test(path)) return { response: { item_id: 777 } };
+    if (/init_tier_variation/.test(path)) return respostaCriar;
+    if (/get_model_list/.test(path)) return lista(++leituras);
+    return {};
+  };
+  const avisos = [];
+  const ag = createAgentShopee({ pool, shopee, uploadImages: async () => ['img1'], fetchImpl: async () => ({ ok: false, headers: new Map() }), pausaVariacaoMs: 0, logger: { warn: (...a) => avisos.push(a.join(' ')), log() {} } });
+  return { ag, gravados, avisos, leituras: () => leituras };
+};
+const AP_LIG = { por: 'dono', em: '2027-01-01', proposta: 'chat' };
+const ligados = (w) => w.gravados.map((g) => g.params.filter((x) => typeof x === 'number').slice(0, 2));
+
+test('ligacao-com-variacao-v1: a Shopee demora a listar as cores novas → lê de novo e a ligação já nasce com a variação', async () => {
+  const w = mundoLigacao({ lista: (n) => (n === 1 ? { response: { model: [] } } : n === 2 ? { error: 'error_server' } : { response: { model: [{ model_id: 71, model_sku: 'K-PRE' }, { model_id: 72, model_sku: 'k-ros ' }] } }) });
+  await w.ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: AP_LIG });
+  assert.deepEqual(ligados(w), [[777, 71], [777, 72]]); assert.equal(w.leituras(), 3); assert.equal(w.avisos.length, 0);
+});
+
+test('ligacao-com-variacao-v1: a resposta da criação já traz as variações → não precisa ler a lista', async () => {
+  const w = mundoLigacao({ respostaCriar: { response: { model: [{ model_id: 71, model_sku: 'K-PRE' }, { model_id: 72, model_sku: 'K-ROS' }] } }, lista: () => ({ error: 'x' }) });
+  await w.ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: AP_LIG });
+  assert.deepEqual(ligados(w), [[777, 71], [777, 72]]); assert.equal(w.leituras(), 0);
+});
+
+test('ligacao-com-variacao-v1: a lista nunca chega → publica igual, grava sem a variação (a Marta completa) e deixa no log', async () => {
+  const w = mundoLigacao({ lista: () => { throw new Error('fetch failed'); } });
+  const r = await w.ag.publicarKitFamilia({ parentId: 'pai', contas: ['primary'], aprovacao: AP_LIG });
+  assert.equal(r.publicados.length, 1); assert.equal(r.erros.length, 0); assert.equal(w.gravados.length, 2);
+  assert.ok(w.gravados.every((g) => g.params[5] === null)); assert.match(w.avisos.join(' '), /777.*K-PRE, K-ROS/);
+});
+
+test('ligacao-com-variacao-v1: o kit grava a variação dele', async () => {
+  const w = mundoLigacao({ lista: (n) => (n === 1 ? { response: { model: [] } } : { response: { model: [{ model_id: 222, model_sku: 'KIT-1' }] } }) });
+  const r = await w.ag.publicarKit({ productId: 'k1', contas: ['primary'], titulo: 'Kit Capa e Película Compatível com Redmi Note 13', descricao: 'Kit com capa de silicone e três películas para Redmi Note 13.', preco: 49.9, aprovacao: AP_LIG });
+  assert.deepEqual(r.erros, []); assert.deepEqual(ligados(w), [[999, 222]]);
 });

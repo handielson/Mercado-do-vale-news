@@ -1,3 +1,6 @@
+## v1.2.1341-ligacao-com-variacao — 2027-01-01 (API)
+- Shopee: anúncio novo de capa (família), cor nova e kit já nasce ligado à variação certa; se a Shopee demora a listar, lê de novo. Antes a ligação só acertava na rodada da Marta (até 6 h). Só API; site e n8n iguais.
+
 ## v1.2.1340-marta-ligacoes — 2027-01-01 (API)
 - Aviso da Marta "Anúncios ligados ao estoque": diz o produto, a loja e o link, e vai para Resultados no Telegram, não para o grupo das vendas. Só API; site e n8n iguais.
 

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1340-marta-ligacoes",
+  "version": "v1.2.1341-ligacao-com-variacao",
   "date": "2027-01-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1340-marta-ligacoes",
+  "tag": "v1.2.1341-ligacao-com-variacao",
   "release_vps": "/var/www/mdv-site/releases/20261231-104500-v1332-pendencias",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Aviso da Marta \"Anúncios ligados ao estoque\": diz o produto, a loja e o link, e vai para Resultados no Telegram, não para o grupo das vendas. Só API; site e n8n iguais.",
+  "summary": "Shopee: anúncio novo de capa (família), cor nova e kit já nasce ligado à variação certa; se a Shopee demora a listar, lê de novo. Antes a ligação só acertava na rodada da Marta (até 6 h). Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76

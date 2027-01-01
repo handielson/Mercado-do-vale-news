@@ -183,7 +183,7 @@ const PRODUTO_SQL = `p.id, p.sku, p.name, p.ean, p.price_retail, p.price_cost, p
   p.is_gift, p.is_combo, ${comboColunasSql('p')}, p.category_id, p.parent_id, p.images, p.image_url, p.specs, p.company_id,
   COALESCE((SELECT b.name FROM brands b WHERE b.id = p.brand_id LIMIT 1), NULLIF(p.brand, '')) AS brand_name`;
 
-function createAgentShopee({ pool, shopee, uploadImages, resync = async () => null, fetchImpl = globalThis.fetch, logger = console, now = () => Date.now(), pausaPromoMs = 5000, acessorios = ACCESSORY_CATEGORY_IDS,
+function createAgentShopee({ pool, shopee, uploadImages, resync = async () => null, fetchImpl = globalThis.fetch, logger = console, now = () => Date.now(), pausaPromoMs = 5000, pausaVariacaoMs = 3000, acessorios = ACCESSORY_CATEGORY_IDS,
   mlGet = async (path) => (await require('./mercadoLivreServer.cjs').mlRequest(pool, path)).json() } = {}) {
   if (!pool || typeof pool.query !== 'function') throw new Error(`${MARK}: falta pool`);
   if (typeof shopee !== 'function') throw new Error(`${MARK}: falta o cliente da Shopee`);
@@ -494,6 +494,22 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
     if (rows.some((r) => r.tipo !== 'fixed')) throw fail('Combo com escolha não vira kit da Shopee.', 409);
     return rows.map((r) => ({ id: String(r.id), qtd: Math.max(1, Number(r.qtd) || 1), sku: String(r.sku), nome: txt(r.name, 120), preco: reais(r.price_retail) }));
   }
+  /** ligacao-com-variacao-v1 (01/01/2027, Nº 7205): Map(sku → model_id) do anúncio recém-criado. Usa a resposta da criação; se faltar cor, lê a lista
+   *  até 4 vezes (a Shopee leva alguns segundos para mostrar variação nova). Não achou: log, e a Marta completa na rodada dela (6 h). Nunca lança. */
+  async function variacoesDoAnuncio(conta, itemId, skus, resposta) {
+    const chave = (x) => String(x || '').trim().toUpperCase(); const achados = new Map();
+    const ler = (lista) => { for (const sku of skus) { if (achados.has(sku)) continue;
+      const m = (lista || []).find((x) => chave(x.model_sku) === chave(sku)) || (skus.length === 1 && lista?.length === 1 && !chave(lista[0].model_sku) ? lista[0] : null);
+      if (Number(m?.model_id) > 0) achados.set(sku, Number(m.model_id)); } };
+    ler(resposta?.response?.model);
+    for (let v = 0; v < 4 && achados.size < skus.length; v++) {
+      if (v) await new Promise((ok) => setTimeout(ok, pausaVariacaoMs));
+      try { ler((await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: itemId }))?.response?.model); } catch { /* tenta de novo */ }
+    }
+    const faltam = skus.filter((x) => !achados.has(x));
+    if (faltam.length) logger.warn?.(`[${MARK}] anúncio ${itemId} (${conta}) ligado sem a variação: ${faltam.join(', ')}`);
+    return achados;
+  }
   /** Peças do kit na conta: [{...peça, itemId, modelId}] e as que faltam anunciar nessa conta. */
   async function pecasNaConta(pecas, conta) {
     const out = []; const faltam = [];
@@ -664,8 +680,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
       catch (e) { resultado.pulados.push({ conta, motivo: `não consegui conferir o SKU na Shopee (${txt(e?.message || e, 100)}): tento na próxima rodada` }); continue; }
       if (vivo) {
         await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_category_id, shopee_price, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 'active', NOW(), NOW())
-          ON DUPLICATE KEY UPDATE shopee_item_id = VALUES(shopee_item_id), status = 'active', updated_at = NOW()`, [crypto.randomUUID(), row.company_id || null, conta, String(row.id), vivo]).catch(() => {});
+          VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, 'active', NOW(), NOW())
+          ON DUPLICATE KEY UPDATE shopee_item_id = VALUES(shopee_item_id), shopee_model_id = VALUES(shopee_model_id), status = 'active', updated_at = NOW()`, [crypto.randomUUID(), row.company_id || null, conta, String(row.id), vivo,
+          (await variacoesDoAnuncio(conta, vivo, [String(row.sku)])).get(String(row.sku)) || null]).catch(() => {});
         resultado.pulados.push({ conta, motivo: 'já tem anúncio na Shopee com esse SKU (achado na busca): gravei o vínculo, não criei outro', itemId: vivo });
         continue;
       }
@@ -704,9 +721,9 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
         const itemId = Number(resp?.response?.item_id);
         if (resp?.error || !itemId) throw new Error(txt(`${resp?.error || ''} ${resp?.message || ''}`.trim() || 'a Shopee não devolveu o item', 400));
         await q(`INSERT INTO shopee_products (id, company_id, connection_id, product_id, shopee_item_id, shopee_model_id, shopee_category_id, shopee_price, status, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, 'active', NOW(), NOW())
-          ON DUPLICATE KEY UPDATE shopee_item_id = VALUES(shopee_item_id), shopee_model_id = NULL, shopee_price = VALUES(shopee_price), status = 'active', updated_at = NOW()`,
-          [crypto.randomUUID(), row.company_id || null, conta, String(row.id), itemId, r.preco]); // linha antiga do produto sem anúncio: atualiza (não duplica o kit)
+          VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'active', NOW(), NOW())
+          ON DUPLICATE KEY UPDATE shopee_item_id = VALUES(shopee_item_id), shopee_model_id = VALUES(shopee_model_id), shopee_price = VALUES(shopee_price), status = 'active', updated_at = NOW()`,
+          [crypto.randomUUID(), row.company_id || null, conta, String(row.id), itemId, (await variacoesDoAnuncio(conta, itemId, [String(row.sku)], resp)).get(String(row.sku)) || null, r.preco]); // linha antiga do produto sem anúncio: atualiza (não duplica o kit)
         await q('INSERT INTO mdv_shopee_publicacoes (product_id, sku, connection_id, shopee_item_id, preco, titulo, estado, aprovacao) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
           [String(row.id), String(row.sku), conta, itemId, r.preco, r.titulo.slice(0, 200), 'publicado', JSON.stringify(ap)]);
         resultado.publicados.push({ conta, itemId, link: await linkDoAnuncio(conta, itemId), kit: true });
@@ -968,8 +985,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
               await new Promise((ok) => setTimeout(ok, pausaPromoMs));
             }
             if (am?.error) throw new Error(`cores novas (modelos): ${txt(am?.message || am?.error, 300)}`);
-            const ml2 = await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: itens[0] }).catch(() => ({}));
-            const porSku2 = new Map((ml2?.response?.model || []).map((x) => [String(x.model_sku || ''), Number(x.model_id) || null]));
+            const porSku2 = await variacoesDoAnuncio(conta, itens[0], novas.map((c) => String(c.row.sku)), am);
             for (const c of novas) await gravarCor(c, conta, itens[0], porSku2, base?.category_id, titulo);
           }
           } finally { if (pausa?.linhas?.length) { const v = await voltarPromocoes(pausa.linhas); if (v.erro) resultado.erros.push({ conta, motivo: `a promoção "leve 2" do anúncio ${itens[0]} não voltou: ${v.erro}. Tento de novo sozinho na próxima rodada` }); } }
@@ -1001,8 +1017,7 @@ function createAgentShopee({ pool, shopee, uploadImages, resync = async () => nu
           model: cores.map((x, i) => ({ tier_index: [i], original_price: x.preco, model_sku: String(x.row.sku).slice(0, 100), seller_stock: [{ stock: x.estoque }], gtin_code: SEM_GTIN })), // shopee-gtin-modelo-v1
         });
         if (tv?.error) throw new Error(`variações: ${txt(tv?.message || tv?.error, 300)}`);
-        const ml = await shopee(conta, 'GET', '/api/v2/product/get_model_list', { item_id: itemId }).catch(() => ({}));
-        const porSku = new Map((ml?.response?.model || []).map((x) => [String(x.model_sku || ''), Number(x.model_id) || null]));
+        const porSku = await variacoesDoAnuncio(conta, itemId, cores.map((x) => String(x.row.sku)), tv);
         for (const c of cores) await gravarCor(c, conta, itemId, porSku, base.category_id, titulo);
         resultado.publicados.push({ conta, itemId, link: await linkDoAnuncio(conta, itemId), cores: cores.map((x) => x.cor) });
       } catch (e) {
