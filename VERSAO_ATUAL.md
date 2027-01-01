@@ -1,3 +1,6 @@
+## v1.2.1340-marta-ligacoes — 2027-01-01 (API)
+- Aviso da Marta "Anúncios ligados ao estoque": diz o produto, a loja e o link, e vai para Resultados no Telegram, não para o grupo das vendas. Só API; site e n8n iguais.
+
 ## v1.2.1339-custo-medio-minuto — 2027-01-01 (API)
 - Custo médio automático: entradas iguais no mesmo minuto usam cada uma o estoque de antes dela. Só API; site e n8n iguais.
 

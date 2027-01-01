@@ -45,7 +45,7 @@ test('corrige variação, liga novo, duplicado vira extra, SKU repetido pula, ML
   assert.ok(w.db.main.find((l) => l.product_id === 'P3' && l.shopee_model_id === null));
   assert.equal(r['Mercado Livre'].ligado, 1);
   assert.deepEqual(resynced.sort(), ['P1', 'P2', 'P3', 'P6']);
-  assert.match(notes[0], /Anúncios ligados ao estoque/);
+  assert.match(notes[0], /Anúncios ligados ao estoque[\s\S]*SKU: A21AZU\nShopee MV: https:\/\/shopee\.com\.br\/product\/321114781\/200[\s\S]*Mercado Livre: https:\/\/produto\.mercadolivre\.com\.br\/MLB-1[\s\S]*não precisa fazer nada/); // marta-ligacoes-v1
   const r2 = await a.run();
   assert.deepEqual(r2['Shopee MV'], { ligado: 0, variacao_corrigida: 0, anuncio_extra: 0, sku_repetido: 1 });
   assert.equal(r2['Mercado Livre'].ligado, 0);
@@ -87,6 +87,6 @@ test('limite de requisições: espera e tenta de novo; aviso sai em português',
   const sempre = async (path, conn, p) => { if (path.endsWith('get_item_base_info')) throw new Error('Shopee /api/v2/product/get_item_base_info: Too many requests. You have reached the rate limit. Please try again later.'); return w2.shopee(path, conn, p); };
   const b = createMarketplaceAutoLink({ pool: w2.pool, shopee: sempre, ml: w2.ml, resync: async () => {}, notify: async (t) => notes2.push(t), logger: {}, pauseMs: 0, rateLimitWaitMs: 0 });
   await b.run();
-  assert.match(notes2[0], /erro: a Shopee limitou as consultas/);
+  assert.match(notes2[0], /⚠️ Shopee MV: a Shopee limitou as consultas[\s\S]*Tento de novo sozinha/);
   assert.doesNotMatch(notes2[0], /Too many requests|rate limit/i);
 });

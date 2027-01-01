@@ -10,6 +10,7 @@
 //  3) anúncio criado direto na Shopee/ML, sem passar pelo sistema: nunca ganhava ligação.
 // Nunca mexe em preço. Só liga quando o SKU bate com UM produto.
 const crypto = require('crypto');
+const { comAgente } = require('./marketplaceSalesGroup.cjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const up = (s) => String(s || '').trim().toUpperCase();
 
@@ -27,7 +28,25 @@ function erroEmPortugues(err) {
   return `erro da API (${m.slice(0, 160)})`;
 }
 
-function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async () => {}, logger = console, pauseMs = 250, rateLimitWaitMs = 20000 }) {
+// marta-ligacoes-v1, no formato do avisos-organizados-v1 (01/01/2027, Nº 7205): a mensagem dizia só "2 variações corrigidas". Agora diz o produto e a loja, vai para 📊 Resultados (Telegram) e não
+// para o grupo das vendas.
+/** feitas: [{ loja, sku, nome, link }]. Texto do aviso, ou '' se não há nada a dizer. Pura. */
+function mensagemLigacoes(feitas = [], out = {}) {
+  const erros = Object.entries(out).filter(([, r]) => r && typeof r === 'object' && r.erro); if (!feitas.length && !erros.length) return '';
+  const g = new Map(); for (const f of feitas) { const k = f.sku || f.nome; if (!g.has(k)) g.set(k, { ...f, lojas: [] }); const l = g.get(k).lojas; if (!l.some((x) => x.loja === f.loja && x.link === f.link)) l.push({ loja: f.loja, link: f.link }); }
+  const ps = [...g.values()]; const L = ['🔗 *Anúncios ligados ao estoque*'];
+  if (ps.length) L.push('', 'Liguei estes anúncios ao estoque da loja e mandei a quantidade certa.', 'Daqui em diante, quando vender, o número do anúncio baixa sozinho.');
+  for (const p of ps.slice(0, 8)) { L.push('', `📦 ${p.nome || p.sku}`, `SKU: ${p.sku || '—'}`); for (const l of p.lojas) L.push(`${l.loja}${l.link ? `: ${l.link}` : ''}`); }
+  if (ps.length > 8) L.push('', `… e mais ${ps.length - 8} produto(s).`);
+  for (const [loja, r] of erros) L.push('', `⚠️ ${loja}: ${r.erro}`);
+  L.push('', erros.length ? 'Tento de novo sozinha em até 6 horas.' : 'Você não precisa fazer nada.'); return L.join('\n');
+}
+/** 📊 Resultados pelo caminho dos avisos dos agentes. Fora do servidor (sem chave) = null. */
+const avisoResultados = process.env.MDV_MONITOR_KEY && !process.env.MDV_TESTE ? async (texto) => {
+  const r = await fetch(`http://127.0.0.1:${process.env.PORT || 4000}/agent/monitor/alert`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-agent-key': String(process.env.MDV_MONITOR_KEY) }, body: JSON.stringify({ grupo: 'resultados', text: comAgente('marta', texto) }), signal: AbortSignal.timeout(25000) });
+  if (!r.ok) throw new Error(`aviso respondeu ${r.status}`);
+} : null;
+function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async () => {}, avisar = avisoResultados || notify, logger = console, pauseMs = 250, rateLimitWaitMs = 20000 }) {
   let ready = null;
   let running = false;
   // Limite de requisições da Shopee: espera (20s, 40s, 80s) e tenta de novo antes de desistir da loja.
@@ -48,10 +67,11 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
     return ready;
   }
 
+  const nomes = new Map(); // produto → { sku, nome }, para o aviso
   async function productBySku() {
-    const [rows] = await pool.query("SELECT id, sku FROM products WHERE sku IS NOT NULL AND sku <> ''");
+    const [rows] = await pool.query("SELECT id, sku, name FROM products WHERE sku IS NOT NULL AND sku <> ''");
     const map = new Map();
-    for (const r of rows) { const k = up(r.sku); map.set(k, map.has(k) ? null : String(r.id)); } // null = SKU repetido
+    for (const r of rows) { nomes.set(String(r.id), { sku: r.sku, nome: r.name }); const k = up(r.sku); map.set(k, map.has(k) ? null : String(r.id)); } // null = SKU repetido
     return map;
   }
 
@@ -78,7 +98,7 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
     return units;
   }
 
-  async function linkShopee(conn, bySku, touched, report) {
+  async function linkShopee(conn, bySku, touched, report, anotar = () => {}) {
     const units = await shopeeUnits(conn);
     const [main] = await pool.query('SELECT id, product_id, shopee_item_id, shopee_model_id FROM shopee_products WHERE connection_id = ?', [conn]);
     const [extra] = await pool.query('SELECT product_id, shopee_item_id, shopee_model_id FROM shopee_stock_extra_links WHERE connection_id = ?', [conn]);
@@ -109,11 +129,11 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
         report.anuncio_extra++;
       }
       linked.add(key(u.item, u.model));
-      touched.add(pid);
+      touched.add(pid); anotar(pid, u.item);
     }
   }
 
-  async function linkMercadoLivre(bySku, touched, report) {
+  async function linkMercadoLivre(bySku, touched, report, anotar = () => {}) {
     const [[cfg]] = await pool.query('SELECT user_id FROM mercado_livre_settings LIMIT 1');
     if (!cfg?.user_id) return;
     const ids = [];
@@ -140,7 +160,7 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
           const pid = u.sku ? bySku.get(up(u.sku)) : undefined;
           if (!pid) { if (u.sku && pid === null) report.sku_repetido++; continue; }
           await pool.query('INSERT IGNORE INTO mercado_livre_products (product_id, item_id, variation_id, seller_sku) VALUES (?, ?, ?, ?)', [pid, it.id, u.v, u.sku]);
-          linked.add(`${it.id}:${u.v}`); touched.add(pid); report.ligado++;
+          linked.add(`${it.id}:${u.v}`); touched.add(pid); report.ligado++; anotar(pid, it.id);
         }
       }
       await sleep(pauseMs);
@@ -155,24 +175,22 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
     try {
       await ensure();
       const bySku = await productBySku();
-      const touched = new Set();
-      const [conns] = await pool.query("SELECT id, display_name FROM shopee_shop_connections WHERE active = 1 AND authorization_status = 'connected'");
-      const shops = [{ id: 'primary', name: 'Shopee MV' }, ...conns.map((c) => ({ id: String(c.id), name: c.display_name }))];
+      const touched = new Set(); const feitas = []; const anotador = (loja, link) => (pid, item) => feitas.push({ loja, ...(nomes.get(String(pid)) || {}), link: link(item) });
+      const [conns] = await pool.query("SELECT id, display_name, shopee_shop_id FROM shopee_shop_connections WHERE active = 1 AND authorization_status = 'connected'");
+      const shops = [{ id: 'primary', name: 'Shopee MV', shop: '321114781' }, ...conns.map((c) => ({ id: String(c.id), name: c.display_name, shop: c.shopee_shop_id }))];
       for (const s of only === 'ml' ? [] : shops) {
         const report = { ligado: 0, variacao_corrigida: 0, anuncio_extra: 0, sku_repetido: 0 };
-        try { await linkShopee(s.id, bySku, touched, report); } catch (e) { report.erro = erroEmPortugues(e); }
+        try { await linkShopee(s.id, bySku, touched, report, anotador(s.name, (item) => (s.shop ? `https://shopee.com.br/product/${s.shop}/${item}` : ''))); } catch (e) { report.erro = erroEmPortugues(e); }
         out[s.name] = report;
       }
       const mlReport = { ligado: 0, sku_repetido: 0 };
-      try { await linkMercadoLivre(bySku, touched, mlReport); } catch (e) { mlReport.erro = erroEmPortugues(e); }
+      try { await linkMercadoLivre(bySku, touched, mlReport, anotador('Mercado Livre', (item) => `https://produto.mercadolivre.com.br/${String(item).replace(/^MLB/, 'MLB-')}`)); } catch (e) { mlReport.erro = erroEmPortugues(e); }
       out['Mercado Livre'] = mlReport;
       const ids = [...touched];
       for (let i = 0; i < ids.length; i += 100) { await resync(ids.slice(i, i + 100)).catch((e) => logger.warn?.(`[auto-link] estoque: ${e.message}`)); }
       out.produtos_com_estoque_reenviado = ids.length;
       out.minutos = Math.round((Date.now() - started) / 6000) / 10;
-      const lines = Object.entries(out).filter(([, r]) => r && typeof r === 'object' && (r.ligado || r.variacao_corrigida || r.anuncio_extra || r.erro))
-        .map(([loja, r]) => `• *${loja}*: ${[r.ligado && `${r.ligado} ligados`, r.variacao_corrigida && `${r.variacao_corrigida} variações corrigidas`, r.anuncio_extra && `${r.anuncio_extra} duplicados ligados`, r.erro && `erro: ${r.erro}`].filter(Boolean).join(', ')}`);
-      if (lines.length) await notify(`🔗 *Anúncios ligados ao estoque*\n\n${lines.join('\n')}\n\n📦 Estoque reenviado para ${ids.length} produtos.`) /* avisos-organizados-v1 */.catch(() => {});
+      const texto = mensagemLigacoes(feitas, out); if (texto) await avisar(texto).catch((e) => logger.warn?.(`[auto-link] aviso: ${e?.message || e}`));
       logger.log?.('[auto-link]', JSON.stringify(out));
       return out;
     } finally { running = false; }
@@ -187,4 +205,4 @@ function createMarketplaceAutoLink({ pool, shopee, ml, resync, notify = async ()
   return { run, start, ensure };
 }
 
-module.exports = { createMarketplaceAutoLink, erroEmPortugues };
+module.exports = { mensagemLigacoes, createMarketplaceAutoLink, erroEmPortugues };

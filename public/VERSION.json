@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1339-custo-medio-minuto",
+  "version": "v1.2.1340-marta-ligacoes",
   "date": "2027-01-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1339-custo-medio-minuto",
+  "tag": "v1.2.1340-marta-ligacoes",
   "release_vps": "/var/www/mdv-site/releases/20261231-104500-v1332-pendencias",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Custo médio automático: entradas iguais no mesmo minuto usam cada uma o estoque de antes dela. Só API; site e n8n iguais.",
+  "summary": "Aviso da Marta \"Anúncios ligados ao estoque\": diz o produto, a loja e o link, e vai para Resultados no Telegram, não para o grupo das vendas. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
