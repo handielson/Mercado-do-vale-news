@@ -136,9 +136,17 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
     if (!res.ok) throw new Error(`Evolution respondeu ${res.status}: ${text.slice(0, 200)}`);
     return parse(text, {});
   }
-  async function send(text) {
+  // estela-telegram-v1 (01/01/2027, dono: "2 sim"): o grupo "📦 Estoque MdV" saiu do WhatsApp em 29/12 e o envio falhava (400) a cada 2 min, travando a
+  // conferência das vendas seguintes. Agora vai pelo caminho dos avisos dos agentes (📥 Precisa de você no Telegram; resumo do dia em 📊 Resultados).
+  async function send(text, grupo = 'precisa') {
     const cfg = await config();
     if (!cfg.group_jid || cfg.enabled === '0') return false;
+    if (cfg.grupo_antigo !== '1') {
+      const r = await fetchImpl(`http://127.0.0.1:${process.env.PORT || 4000}/agent/monitor/alert`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-agent-key': String(process.env.MDV_MONITOR_KEY || '') },
+        body: JSON.stringify({ grupo, text: semMeioEmoji(comAgente('estela', text)) }), signal: AbortSignal.timeout(25000) });
+      const j = parse(await r.text().catch(() => ''), {}); if (!r.ok || j.ok === false) throw new Error(`aviso respondeu ${r.status}: ${String(j.error || j.skipped || '').slice(0, 120)}`);
+      return true;
+    }
     // agentes-identificados-v1 + divisor-separado-v1: aviso assinado pela Estela; o divisor vai numa mensagem só dele, logo depois.
     const post = async (jid, texto) => { const j = await evoFetch(`/message/sendText/${encodeURIComponent(evo.instance)}`, { method: 'POST', body: JSON.stringify({ number: jid, text: texto }) }); return { ok: true, id: j?.key?.id || null }; }; // grupo-fim-do-dia-v1
     await sendWithDivisor(post, cfg.group_jid, semMeioEmoji(comAgente('estela', text)), { divisorDelayMs, logger });
@@ -268,13 +276,14 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
     };
   }
 
+  const falhasEnvio = new Map();
   async function tickSales() {
     if (salesRunning) return { skipped: 'rodando' };
     salesRunning = true;
     try {
       const cfg = await config();
       if (!cfg.group_jid || cfg.enabled === '0') return { skipped: 'sem grupo' };
-      const vendas = await recentSales();
+      const vendas = await recentSales(Math.min(240, Math.max(48, Number(cfg.horas_vendas) || 48)));
       const [done] = await pool.query(`SELECT ref FROM stock_audit_sale_checks WHERE checked_at > NOW() - INTERVAL 4 DAY`);
       const seen = new Set(done.map((r) => r.ref));
       const novas = vendas.filter((v) => !seen.has(v.ref));
@@ -302,7 +311,7 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
         if (result.status === 'pending') continue;
         let text = core.saleCheckMessage(v, result, { link: PAGE });
         let status = result.status;
-        let enviar = true;
+        let enviar = result.status !== 'ok'; // estela-telegram-v1: venda certa só fica registrada; o dono recebe só o que tem problema
         // vitor-verificacao-v1: venda com problema passa pelo Vítor antes do WhatsApp (falso não vai; painel fora = vai direto)
         if (result.status === 'problema' && vitor && typeof vitor.conferir === 'function') {
           const veredito = await vitor.conferir({ agente: 'estela', tipo: 'estoque-venda', texto: text, dados: dadosParaVitor(v, result) });
@@ -310,7 +319,11 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
         }
         let ok = false;
         if (enviar) {
-          try { ok = await send(text); } catch (e) { logger.warn?.(`[stock-auditor] envio falhou (${v.ref}): ${e.message}`); break; }
+          try { ok = await send(text); falhasEnvio.delete(v.ref); }
+          catch (e) { // uma falha não segura as outras vendas: tenta 3 vezes e depois registra como não enviada
+            const n = (falhasEnvio.get(v.ref) || 0) + 1; falhasEnvio.set(v.ref, n); logger.warn?.(`[stock-auditor] envio falhou (${v.ref}, ${n} de 3): ${e.message}`);
+            if (n < 3) continue; falhasEnvio.delete(v.ref);
+          }
         }
         await pool.query('INSERT IGNORE INTO stock_audit_sale_checks (ref, canal, occurred_at, status, message, sent) VALUES (?, ?, ?, ?, ?, ?)',
           [v.ref, v.canal, v.quando, status, text.slice(0, 4000), ok ? 1 : 0]);
@@ -334,7 +347,7 @@ function createStockAuditor({ pool, getBlingBalances = null, evolution = {}, fet
     await setConfig('last_daily_day', today);
     await setConfig('last_daily_at', new Date(now()).toISOString().slice(0, 19).replace('T', ' '));
     if (!Number(n)) return { sent: 0, novos: 0 };
-    await send(summaryMessage({ summary: res.summary || last.summary, novos: Number(n), titulo: `🌙 *${AGENT_NAME} · resumo do dia*` }));
+    await send(summaryMessage({ summary: res.summary || last.summary, novos: Number(n), titulo: `🌙 *${AGENT_NAME} · resumo do dia*` }), 'resultados');
     return { sent: 1, novos: Number(n) };
   }
 

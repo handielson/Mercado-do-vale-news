@@ -144,7 +144,7 @@ test('Estela, Miguel e propostas: cabeçalho, linha em branco e blocos separados
   const first = miguel.firstMessage(summary);
   assert.match(first, /🔎 Anúncios conferidos: \*120\*\n• Shopee MV: 80\n• Mercado Livre: 40\n\n📋 Problemas achados/);
   const auto = miguel.autoFixMessage({ reenviados: ['1'], baixados: [{ canal_label: 'Shopee MV', sku: 'S1', de: 5, para: 2 }] });
-  assert.match(auto, /\*Miguel do Mercado acertou sozinho o estoque de anúncios\*\n\n🔁 Reenviados.*\n\n⬇️ Shopee MV\n   SKU S1: 5 → 2\n\n🔗 /);
+  assert.match(auto, /\*Miguel do Mercado acertou sozinho o estoque de anúncios\*\n\n🔁 Reenviados.*\n\n⬇️ Shopee MV\n   SKU S1: 5 → 2\n\nVocê não precisa fazer nada\.\n\n🔗 /);
 
   const { summaryMessage } = require('../services/stockAuditServer.cjs');
   assert.match(summaryMessage({ summary: { total: 2, por_tipo: {} }, novos: 1 }), /^🔎 \*Estela do Estoque · resumo do estoque\*\n\n🆕/);

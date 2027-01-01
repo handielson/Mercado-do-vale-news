@@ -23,6 +23,10 @@ function fakePool(rows) {
     async getConnection() { return conn; },
     async query(sql, args = []) {
       if (/CREATE TABLE/.test(sql)) return [[]];
+      if (/FROM products WHERE bling_id/.test(sql)) return [(rows.noMdv || []).includes(args[0]) ? [{ id: 'p' }] : []];
+      if (/FROM mdv_entrada_cor_auto/.test(sql)) return [(rows.corParada || []).includes(args[0]) ? [{ bling_id: args[0] }] : []];
+      if (/WHERE status = 'failed_notified'/.test(sql)) return [rows.filter((r) => r.status === 'failed_notified' && JSON.parse(r.payload).data.produto.id == args[0])];
+      if (/SET status='pending',attempts=0.*WHERE id IN/.test(sql)) { rows.filter((r) => args.includes(r.id)).forEach((r) => { r.status = 'pending'; r.attempts = 0; }); return [[]]; }
       if (/WHERE status='failed' ORDER BY/.test(sql)) return [rows.filter((r) => r.status === 'failed')];
       if (/SET status='failed_notified'/.test(sql)) { rows.filter((r) => args.includes(r.id)).forEach((r) => { r.status = 'failed_notified'; }); return [[]]; }
       if (/SET status='pending',attempts=0/.test(sql)) { let n = 0; rows.filter((r) => /failed/.test(r.status)).forEach((r) => { r.status = 'pending'; r.attempts = 0; n += 1; }); return [{ affectedRows: n }]; }
@@ -42,10 +46,22 @@ test('desiste na tentativa máxima, grava o motivo e avisa uma vez agrupado', as
   await q.tick();
   assert.equal(rows[1].status, 'pending');
   await q.report(); await q.report();
-  assert.equal(sent.length, 1); assert.match(sent[0], /Bling 16697256815 \(1x\): MdV: produto/);
+  assert.equal(sent.length, 1); assert.match(sent[0], /Produto do Bling que ainda não está no MdV[\s\S]*produtos\/16697256815[\s\S]*tela Entrada/);
   assert.equal(rows[0].status, 'failed_notified');
   assert.deepEqual(await q.requeue({}), { requeued: 1 });
   assert.equal(rows[0].status, 'pending');
+});
+
+// marta-produto-novo-v1 (Nº 6646)
+test('produto fora do MdV: já cadastrado volta para a fila; cor nova parada e já avisado ficam calados; só o novo avisa, com nome e link', async () => {
+  const f = (id, prod, status = 'failed') => ({ id, attempts: 40, status, last_error: `MdV: produto do Bling ${prod} não está cadastrado no MdV`, payload: JSON.stringify({ data: { produto: { id: prod, codigo: `SKU${prod}` }, saldoFisicoTotal: 6 } }), request_context: '{}' });
+  const rows = [f('a', 11111111), f('b', 22222222), f('c', 33333333), f('c0', 33333333, 'failed_notified'), f('d', 44444444), f('e', 44444444), { ...f('x', 55555555), last_error: 'timeout' }];
+  rows.noMdv = ['11111111']; rows.corParada = ['22222222']; const sent = []; const precisa = [];
+  const q = createBlingStockWebhookQueue({ pool: fakePool(rows), processEvent: async () => ({ ok: true }), logger: {}, notify: async (t) => sent.push(t), notifyPrecisa: async (t) => precisa.push(t), nomeNoBling: async () => 'Capa Transparente' });
+  await q.report(); await q.report();
+  assert.equal(rows[0].status, 'pending'); assert.ok(rows.slice(1).every((r) => r.status === 'failed_notified'));
+  assert.equal(sent.length, 0, 'nada no grupo das vendas'); assert.equal(precisa.length, 2);
+  assert.match(precisa[0], /📦 Capa Transparente\nSKU: SKU44444444\nEstoque no Bling: 6\n🔗 .*44444444/); assert.ok(!/11111111|22222222|33333333/.test(precisa[0])); assert.match(precisa[1], /55555555 \(1x\): timeout/);
 });
 
 test('patch do servidor: motivo real e limite', { skip: !process.env.MDV_VPS_SNAPSHOT && 'sem cópia do vps_server' }, () => {

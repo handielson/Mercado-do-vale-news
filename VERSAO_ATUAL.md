@@ -1,3 +1,6 @@
+## v1.2.1337-avisos-estoque — 2027-01-01 (API)
+- Avisos de estoque: a Estela volta a avisar (pelo Telegram, só venda com problema, sem travar as outras); a Marta diz o produto, o link e o que fazer quando ele ainda não está no MdV, sem repetir; o Miguel diz qual anúncio acertou, de quanto para quanto. Só API; site e n8n iguais.
+
 ## v1.2.1336-compra-tela-pai — 2026-12-31 (API)
 - Entrada: o preço de compra pela tela do Bling não é procurado no produto pai (só nas variações), para a tela abrir mais rápido. Só API; site e n8n iguais.
 

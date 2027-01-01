@@ -71,7 +71,7 @@ test('loja nova entra sem mudar código: é lida, aparece com o nome cadastrado 
   assert.equal(r.conferidos.por_canal['Shopee - Loja Nova'], 1);
   assert.equal(r.findings[0].canal_label, 'Shopee - Loja Nova');
   assert.deepEqual(resyncs, [['p1']], 'reenvio pelo caminho normal do produto da loja nova');
-  assert.match(avisos[0], /acertou sozinho/);
+  assert.match(avisos[0], /acertou sozinho[\s\S]*📦 Capa p1\n   SKU ACC-p1\n   Shopee - Loja Nova: 6 → 0[\s\S]*não precisa fazer nada/); // miguel-diz-o-que-fez-v1
 });
 
 test('loja desconectada ou sem shop_id não é lida (o filtro é do banco, não do código)', async () => {

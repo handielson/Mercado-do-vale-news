@@ -282,3 +282,10 @@ test('(f) cópias arquivadas com o mesmo bling_id somam os aparelhos e geram uma
   assert.equal(bad[0].proposta.para, 1);
   assert.ok(bad.every((v) => v.severidade));
 });
+
+// estela-telegram-v1 (01/01/2027): o grupo saiu do WhatsApp e a primeira venda com problema travou a conferência por 3 dias
+test('Estela: avisa pelo caminho do Telegram, venda certa não avisa, e falha no envio não trava as outras', () => {
+  const src = require('node:fs').readFileSync(require.resolve('../services/stockAuditServer.cjs'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(src, /agent\/monitor\/alert/); assert.match(src, /async function send\(text, grupo = 'precisa'\)/); assert.match(src, /let enviar = result\.status !== 'ok'/);
+  const laco = src.slice(src.indexOf('for (const v of novas) {\n        if (v.canal'), src.indexOf('} finally { salesRunning = false; }')); assert.ok(laco.length > 500); assert.ok(!/\bbreak;/.test(laco)); assert.match(laco, /if \(n < 3\) continue;/);
+});

@@ -94,7 +94,7 @@ test('Estela: tudo o que sai pelo envio do grupo dela começa com "📦 *Estela 
   const estela = createStockAuditor({ pool, evolution, fetchImpl, divisorDelayMs: 0, logger: { warn() {}, info() {}, log() {} } });
   await estela.notice('✅ Correção aplicada');
   await estela.notice(comAgente('estela', 'já assinado'));
-  const msgs = avisos(sent);
+  const msgs = sent; // estela-telegram-v1: o divisor é do caminho dos avisos
   assert.equal(msgs.length, 2);
   for (const t of msgs) { assert.ok(t.startsWith(ESTELA), t); umaVez(t, ESTELA); }
 });

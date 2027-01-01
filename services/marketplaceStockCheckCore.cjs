@@ -329,19 +329,36 @@ function autoFixPlan(findings = [], { max = 150 } = {}) {
   return { resync, baixar, propor };
 }
 /** Aviso curto do que foi acertado sozinho (uma ideia por linha). */
-function autoFixMessage({ reenviados = [], baixados = [], erros = [] } = {}, { link = PAGE, max = 5 } = {}) {
+// miguel-diz-o-que-fez-v1 (01/01/2027, dono: "informando que ele acertou o estoque sozinho de um produto, o que é isso?"): diz o produto, a loja, o antes e o depois.
+function autoFixMessage({ reenviados = [], baixados = [], erros = [], detalhes = [] } = {}, { link = PAGE, max = 5 } = {}) {
   // avisos-organizados-v1 (05/12/2026): título; reenviados; um bloco por anúncio baixado; erros; link.
   const lines = [`🛠️ *${AGENT_NAME} acertou sozinho o estoque de anúncios*`];
-  if (reenviados.length) lines.push('', `🔁 Reenviados pelo caminho normal: *${nf(reenviados.length)}* produto(s)`);
+  if (reenviados.length && !detalhes.length) lines.push('', `🔁 Reenviados pelo caminho normal: *${nf(reenviados.length)}* produto(s)`);
+  if (detalhes.length) lines.push('', 'O anúncio mostrava um número diferente do estoque de verdade. Já corrigi.');
+  for (const d of detalhes.slice(0, max)) { lines.push('', `📦 ${d.nome || d.sku}`, `   SKU ${d.sku || '—'}`); for (const a of d.anuncios) lines.push(`   ${a.canal}: ${a.de} → ${a.para}`); }
+  if (detalhes.length > max) lines.push('', `… e mais ${nf(detalhes.length - max)} produto(s).`);
   for (const b of baixados.slice(0, max)) lines.push('', `⬇️ ${b.canal_label || 'Shopee'}`, `   SKU ${b.sku || b.item_id}: ${b.de} → ${b.para}`);
   if (baixados.length > max) lines.push('', `… e mais ${nf(baixados.length - max)} anúncio(s) sem ligação baixados.`);
   if (erros.length) lines.push('', `⚠️ Não consegui acertar: *${nf(erros.length)}* (ver na tela)`);
+  else if (detalhes.length || baixados.length) lines.push('', 'Você não precisa fazer nada.');
   lines.push('', `🔗 ${link}`);
   return finish(lines.join('\n'));
+}
+
+/** O que foi reenviado, por produto: [{ sku, nome, anuncios: [{ canal, de, para }] }]. Pura. */
+function detalhesReenvio(findings = [], ids = []) {
+  const quer = new Set(ids.map(String)); const g = new Map();
+  for (const f of findings || []) {
+    const id = String(f?.product_id || ''); if (!quer.has(id) || f.resolved_at || !podeReenviar(f)) continue;
+    if (!g.has(id)) g.set(id, { sku: f.sku || null, nome: f.produto || null, anuncios: [] });
+    const a = { canal: f.canal_label || CANAIS?.[f.canal] || f.canal, de: int(f.prova?.publicado), para: int(f.prova?.real) }; const l = g.get(id).anuncios;
+    if (a.de != null && a.para != null && !l.some((x) => x.canal === a.canal && x.de === a.de && x.para === a.para)) l.push(a);
+  }
+  return [...g.values()].filter((x) => x.anuncios.length);
 }
 
 /** Lista de achados (abertos) → propostas no formato único. */
 function propostas(findings = []) { return (findings || []).filter((f) => !f.resolved_at).map(propostaDe).filter(Boolean); }
 
-module.exports = { autoFixPlan, autoFixMessage, podeReenviar, podeBaixarSemLigacao, propostas, propostaDe, ACAO_REENVIAR, AGENT_NAME, PAGE, TYPES, CANAIS, SERIAL_CATEGORY_IDS, isSerial, stockNumbers, auditListings, auditQueues, summarize,
+module.exports = { detalhesReenvio, autoFixPlan, autoFixMessage, podeReenviar, podeBaixarSemLigacao, propostas, propostaDe, ACAO_REENVIAR, AGENT_NAME, PAGE, TYPES, CANAIS, SERIAL_CATEGORY_IDS, isSerial, stockNumbers, auditListings, auditQueues, summarize,
   firstMessage, newsMessage, dailyMessage, listingRef, proposta, ms };

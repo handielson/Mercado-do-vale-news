@@ -55,7 +55,7 @@ function createMarketplaceStockAutoFix({ resync, setShopeeStock = null, getConfi
 
       await saveStatus(out).catch(() => {});
       if (out.reenviados.length || out.baixados.length || out.erros.length) {
-        await notify(core.autoFixMessage(out)).catch((e) => logger.warn?.(`[miguel-auto] aviso: ${e.message}`));
+        await notify(core.autoFixMessage({ ...out, detalhes: core.detalhesReenvio(findings, out.reenviados) })).catch((e) => logger.warn?.(`[miguel-auto] aviso: ${e.message}`));
         logger.log?.('[miguel-auto]', JSON.stringify({ reenviados: out.reenviados.length, baixados: out.baixados.length, erros: out.erros.length }));
       }
       return { reenviados: out.reenviados.length, baixados: out.baixados.length, erros: out.erros.length, propostas: out.propostas };

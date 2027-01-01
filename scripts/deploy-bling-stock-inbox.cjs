@@ -40,7 +40,7 @@ function patch(source) {
 }
 
 function deploy(ctx) {
-  return openAiFinance.deploy({ ...ctx, patchSource: patch, moduleFiles: ['services/blingStockWebhookQueue.cjs'], backupSlug: 'bling-stock-inbox' });
+  return openAiFinance.deploy({ ...ctx, patchSource: patch, moduleFiles: ['services/blingStockWebhookQueue.cjs', 'services/stockAuditServer.cjs', 'services/marketplaceStockCheckCore.cjs', 'services/marketplaceStockAutoFix.cjs'], backupSlug: 'bling-stock-inbox' });
 }
 
 module.exports = { patch, deploy, MARK };
