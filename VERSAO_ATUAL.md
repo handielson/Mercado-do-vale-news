@@ -1,3 +1,6 @@
+## v1.2.1339-custo-medio-minuto — 2027-01-01 (API)
+- Custo médio automático: entradas iguais no mesmo minuto usam cada uma o estoque de antes dela. Só API; site e n8n iguais.
+
 ## v1.2.1338-custo-medio-auto — 2027-01-01 (API)
 - Custo médio automático: entrada lançada direto no Bling (preço de compra + 10% + frete do lote) recalcula a média do MdV em até 20 minutos; sem preço por 24 h ou com valor estranho vai para Pendências. Só API; site e n8n iguais.
 

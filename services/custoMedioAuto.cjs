@@ -122,7 +122,7 @@ function createCustoMedioAuto({ pool, manualCost, lerLancamentos, taxaFreteDe = 
         if (atual !== Number(f.custo_depois)) { await pendencia(p, `o preço da entrada de ${dia(c.em)} mudou no Bling para ${reais(c.compraCents)}: confira o custo`); await guardar(p, c, { ...f, custoNovo, antes: f.antes, custoAntes: f.custo_antes, custoDepois: f.custo_depois, estado: 'conferir', nota: 'preço mudou no Bling depois de o custo mudar por fora' }); continue; }
         antes = Number(f.antes); base = Number(f.custo_antes) > 0 ? Number(f.custo_antes) : null;
       } else if (antes == null) {
-        const e = ev.eventos.find((x) => x.q === c.quantidade && Math.abs(x.em - c.em) < 5 * 60e3 && Number.isFinite(x.saldo));
+        const e = ev.eventos.filter((x) => x.q === c.quantidade && Math.abs(x.em - c.em) < 5 * 60e3 && Number.isFinite(x.saldo)).sort((x, y) => Math.abs(x.em - c.em) - Math.abs(y.em - c.em))[0]; // várias iguais no mesmo minuto: a mais perto
         antes = Math.max(0, e ? e.saldo - c.quantidade : (Number(p.stock_quantity) || 0) - c.quantidade);
       }
       const motivo = suspeito({ custoNovo, custoAntes: base, precoLoja: Math.round(Number(p.price_retail) || 0) });

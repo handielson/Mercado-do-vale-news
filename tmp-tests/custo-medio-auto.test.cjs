@@ -70,3 +70,7 @@ test('ligado na Entrada e no deploy; a Reposição não conta a mesma entrada de
   const s = fs.readFileSync(require.resolve('../services/entradaConferenciaServer.cjs'), 'utf8'); assert.match(s, /custoMedio\.start\(\)/); assert.match(s, /custoMedio\.jaContou\(v\.produto\.id/);
   assert.ok(require('../scripts/deploy-entrada-conferencia.cjs').MODULES.includes('services/custoMedioAuto.cjs'));
 });
+test('duas entradas iguais no mesmo minuto: cada uma com o estoque de antes dela', async () => {
+  const m = await comeca({ custo: 500, estoque: 4 }); const a = m.t; m.evento('E', 1, 3); m.passa(20e3); m.evento('E', 1, 4); m.tela = [ent(a, 1, 10), ent(a + 20e3, 1, 10)]; m.passa(16 * 60e3); await m.api.rodada();
+  assert.deepEqual(m.linhas.map((l) => l.antes), [2, 3]); assert.deepEqual(m.custos, [700, 800]);
+});

@@ -1,12 +1,12 @@
 {
-  "version": "v1.2.1338-custo-medio-auto",
+  "version": "v1.2.1339-custo-medio-minuto",
   "date": "2027-01-01",
   "status": "publicada",
   "branch": "main",
-  "tag": "v1.2.1338-custo-medio-auto",
+  "tag": "v1.2.1339-custo-medio-minuto",
   "release_vps": "/var/www/mdv-site/releases/20261231-104500-v1332-pendencias",
   "release_print3d_vps": "/var/www/print3d-site/releases/20261014-220101-gcode3d-domain-verified",
-  "summary": "Custo médio automático: entrada lançada direto no Bling (preço de compra + 10% + frete do lote) recalcula a média do MdV em até 20 minutos; sem preço por 24 h ou com valor estranho vai para Pendências. Só API; site e n8n iguais.",
+  "summary": "Custo médio automático: entradas iguais no mesmo minuto usam cada uma o estoque de antes dela. Só API; site e n8n iguais.",
   "gestao_mdv_android": {
     "version_name": "0.18.3",
     "version_code": 76
